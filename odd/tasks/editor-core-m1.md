@@ -40,7 +40,7 @@ Engine decisions live in `features.org` › Engine requirements. Porting method:
 | T5 | S1, S2 | worker: winit + wgpu + glyphon window, text and cursor rendering | e504ebe |
 | T6 | S2, S3, S4 | worker: Editor wiring, init.rb, winit key conversion | bf4d00f |
 | T8 | S6, S7, S8 | inline (worker stalled on a permission prompt): quit, space, C-g, app_id | 6d94e49 |
-| T7 | S1–S8 | verify: run all tests, launch the window, smoke-test manually | |
+| T7 | S1–S8 | verify: 38/38 tests, clippy, hyprctl, user hands-on check | done |
 
 ## Log
 
@@ -87,3 +87,5 @@ Engine decisions live in `features.org` › Engine requirements. Porting method:
   RED observed (missing `should_quit` / `convert_key`), GREEN: `cargo test` 38/38, clippy clean.
   Extra bug found and fixed: C-g ran `keyboard-quit` through Ruby ("Unknown command"); now echoes "Quit".
   S8 checked with hyprctl: class my-emacs, title "my-emacs — x.txt", grouped 0, opened on the current workspace.
+- L12 (user, 2026-12-10): "everything works now" — hands-on check of S1-S8 in the real window passed.
+  Milestone 1 complete. Review slices: 1 = T1-T3 (f6734ec..06cbf08), 2 = T4-T6 (56af165..1a2030e), 3 = T8 (6d94e49..).
