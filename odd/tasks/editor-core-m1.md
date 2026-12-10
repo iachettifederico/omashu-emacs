@@ -42,3 +42,18 @@ Engine decisions live in `features.org` › Engine requirements. Porting method:
 - L2: Toolchain: no global Rust; devenv + direnv available (user's convention). nixpkgs mruby 4.0.0
   ships `libmruby.a` with MRB_WORD_BOXING. glyphon 0.12 → wgpu 30, winit 0.30.
 - L3: FFI design: a small C shim wraps mruby macros so Rust never depends on `mrb_value` layout.
+  - The shim MUST be compiled with the exact defines from `$MRUBY_PREFIX/lib/libmruby.flags.mak`
+    (`-DMRB_USE_SET -DHAVE_MRUBY_IO_GEM -DMRB_USE_RATIONAL -DMRB_USE_COMPLEX -DMRB_USE_BIGINT
+    -DMRB_USE_DEBUG_HOOK`): they change `mrb_state` layout. Link `-lmruby -lm`.
+    `build.rs` must parse the `-D` flags from that file at build time, never hardcode them:
+    devenv's nixpkgs gives a different mruby store path than the system one.
+  - mruby 4.0 renamed compile contexts: `mrb_ccontext_new/free`, `mrb_ccontext_filename`
+    (`mrbc_*` are macros). Errors land in `mrb->exc`.
+  - Shape: one native host callback (Ruby calls `Editor.__host(name, *string_args)` → Rust
+    closure → optional string result); everything else (`Editor.command`, `Editor.bind`,
+    `Editor.insert`, the command registry hash) is a Ruby prelude evaluated at startup.
+    Rust calls commands by name through a Ruby `Editor.__run(name)` that rescues errors.
+- L4: `.envrc` writes are blocked by the session safety policy; run tools via
+  `devenv shell -- <cmd>`. The user can add `.envrc` with `use devenv` themselves.
+- L5: Skeleton committed by parent: `Cargo.toml`, `build.rs` (stub), `src/{lib,main,buffer,keys}.rs`,
+  `src/ruby/mod.rs`. Each task owns its module files.
