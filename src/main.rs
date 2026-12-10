@@ -1,9 +1,6 @@
 use std::{env, path::PathBuf, process::ExitCode};
 
-use my_emacs::{
-    buffer::Buffer,
-    render::{DesktopFrontend, Frontend},
-};
+use my_emacs::{buffer::Buffer, editor::Editor, render::run_window};
 
 fn main() -> ExitCode {
     match run() {
@@ -16,26 +13,39 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<(), String> {
-    let path = parse_args(env::args().skip(1))?;
+    let (path, init) = parse_args(env::args().skip(1))?;
     let buffer = Buffer::open(&path).map_err(|error| format!("could not open {}: {error}", path.display()))?;
+    let mut editor = Editor::new(buffer)?;
+    match init {
+        Some(path) => editor.load_init(path),
+        None => {
+            if let Some(path) = Editor::default_init_path() {
+                editor.load_default_init(path);
+            }
+        }
+    }
     let file_name = path
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_else(|| path.to_string_lossy().into_owned());
-    DesktopFrontend.run(buffer, format!("my-emacs — {file_name}"))
+    run_window(editor, format!("my-emacs — {file_name}"))
 }
 
-fn parse_args(args: impl Iterator<Item = String>) -> Result<PathBuf, String> {
+fn parse_args(args: impl Iterator<Item = String>) -> Result<(PathBuf, Option<PathBuf>), String> {
     let mut path = None;
+    let mut init = None;
     let mut args = args.peekable();
     while let Some(argument) = args.next() {
         if argument == "--init" {
-            args.next().ok_or_else(|| "--init requires a path\nusage: my-emacs [--init <path>] <file>".to_owned())?;
+            let value = args.next().ok_or_else(|| "--init requires a path\nusage: my-emacs [--init <path>] <file>".to_owned())?;
+            if init.replace(PathBuf::from(value)).is_some() {
+                return Err("--init may only be given once\nusage: my-emacs [--init <path>] <file>".to_owned());
+            }
         } else if argument.starts_with('-') {
             return Err(format!("unknown option: {argument}\nusage: my-emacs [--init <path>] <file>"));
         } else if path.replace(PathBuf::from(argument)).is_some() {
             return Err("expected exactly one file path\nusage: my-emacs [--init <path>] <file>".to_owned());
         }
     }
-    path.ok_or_else(|| "missing file path\nusage: my-emacs [--init <path>] <file>".to_owned())
+    path.map(|path| (path, init)).ok_or_else(|| "missing file path\nusage: my-emacs [--init <path>] <file>".to_owned())
 }
