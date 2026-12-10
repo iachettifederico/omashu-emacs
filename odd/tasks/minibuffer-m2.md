@@ -48,7 +48,7 @@ commands that use it. Builds on milestone 1 (odd/tasks/editor-core-m1.md). Branc
 |---|---|---|---|
 | T1 | — | inline: branch, feature document, Engram mirror | |
 | T2 | S2-S4, S6-S8 | worker + parent: oracle recordings in fixtures/, exact specs (S8 deferred to T7) | e18d5bd |
-| T3 | S6, S7 | multiple buffers: buffer list, current buffer, rendering the current one | |
+| T3 | S6, S7 | worker: buffer list, current buffer, rendering the current one | 591cd70 |
 | T4 | S1, S8 | minibuffer core: prompt, input editing, read_string, y/n question, Ruby API | |
 | T5 | S2-S4 | completion engine: ivy matching, selection state, TAB, counter (pure, oracle-tested) | |
 | T6 | S2 | render minibuffer and candidate list | |
