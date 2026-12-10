@@ -113,9 +113,13 @@ impl EditorApplication {
         Self { editor, modifiers: ModifiersState::default(), title, state: None, failure: None }
     }
 
-    fn handle_keyboard_input(&mut self, input: KeyEvent) {
+    fn handle_keyboard_input(&mut self, event_loop: &ActiveEventLoop, input: KeyEvent) {
         if let Some(key) = winit_key(&input, self.modifiers) {
             self.editor.handle_key(key);
+            if self.editor.should_quit() {
+                event_loop.exit();
+                return;
+            }
             if let Some(state) = &self.state {
                 state.window.request_redraw();
             }
@@ -131,6 +135,14 @@ impl ApplicationHandler for EditorApplication {
         let attributes = Window::default_attributes()
             .with_inner_size(LogicalSize::new(900.0, 650.0))
             .with_title(&self.title);
+        // Wayland app_id / X11 class, so compositors such as Hyprland can identify the window.
+        #[cfg(target_os = "linux")]
+        let attributes = {
+            let attributes = winit::platform::wayland::WindowAttributesExtWayland::with_name(
+                attributes, APP_ID, APP_ID,
+            );
+            winit::platform::x11::WindowAttributesExtX11::with_name(attributes, APP_ID, APP_ID)
+        };
         let window = match event_loop.create_window(attributes) {
             Ok(window) => Arc::new(window),
             Err(error) => {
@@ -155,7 +167,7 @@ impl ApplicationHandler for EditorApplication {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
-            WindowEvent::KeyboardInput { event, .. } => self.handle_keyboard_input(event),
+            WindowEvent::KeyboardInput { event, .. } => self.handle_keyboard_input(event_loop, event),
             WindowEvent::Resized(size) => {
                 if let Some(state) = &mut self.state {
                     state.resize(size.width, size.height);
@@ -176,11 +188,20 @@ impl ApplicationHandler for EditorApplication {
     }
 }
 
+/// Wayland app_id and X11 class of the editor window.
+pub const APP_ID: &str = "my-emacs";
+
 /// Converts a pressed winit event into the editor's platform-independent key.
 fn winit_key(input: &KeyEvent, modifiers: ModifiersState) -> Option<Key> {
     if input.state != ElementState::Pressed {
         return None;
     }
+    convert_key(&input.logical_key, input.text.as_deref(), modifiers)
+}
+
+/// Converts a winit logical key, its text and the modifier state into an editor key.
+/// Returns `None` for keys the editor does not handle (for example Caps Lock).
+pub fn convert_key(logical_key: &WinitKey, text: Option<&str>, modifiers: ModifiersState) -> Option<Key> {
     let mut modifiers = Modifiers {
         ctrl: modifiers.control_key(),
         meta: modifiers.alt_key(),
@@ -188,10 +209,10 @@ fn winit_key(input: &KeyEvent, modifiers: ModifiersState) -> Option<Key> {
         super_key: modifiers.super_key(),
         hyper: false,
     };
-    let base = match &input.logical_key {
+    let base = match logical_key {
         WinitKey::Named(named) => named_key(*named)?,
         WinitKey::Character(character) => {
-            let character = input.text.as_deref().unwrap_or(character).chars().collect::<Vec<_>>();
+            let character = text.unwrap_or(character).chars().collect::<Vec<_>>();
             if character.len() != 1 {
                 return None;
             }
@@ -207,6 +228,7 @@ fn winit_key(input: &KeyEvent, modifiers: ModifiersState) -> Option<Key> {
 
 fn named_key(key: NamedKey) -> Option<KeyBase> {
     Some(match key {
+        NamedKey::Space => KeyBase::Char(' '),
         NamedKey::Enter => KeyBase::Return,
         NamedKey::Backspace => KeyBase::Backspace,
         NamedKey::Delete => KeyBase::Delete,
