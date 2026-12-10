@@ -97,6 +97,17 @@ pub fn visible_top_line(
     }
 }
 
+/// Builds the full screen text: the buffer's visible lines, padded with blank rows to
+/// exactly `buffer_rows`, then the bottom area (echo line or minibuffer). Padding keeps
+/// the minibuffer at the bottom of the window even when the buffer is short, so text,
+/// cursor and candidate highlight all use the same row numbers.
+pub fn compose_screen_lines(mut buffer_lines: Vec<String>, buffer_rows: usize, bottom: &[String]) -> Vec<String> {
+    buffer_lines.truncate(buffer_rows);
+    buffer_lines.resize(buffer_rows, String::new());
+    buffer_lines.extend(bottom.iter().cloned());
+    buffer_lines
+}
+
 /// Font attributes used for all editor text.
 pub fn text_attrs() -> Attrs<'static> {
     Attrs::new().family(Family::Name("Inconsolata")).weight(Weight::MEDIUM)
@@ -423,9 +434,9 @@ impl WindowState {
         let (point_line, point_column) = buffer.point();
         self.top_line = visible_top_line(layout.buffer_rows, line_count, self.top_line, point_line);
         let bottom = (self.top_line + layout.buffer_rows).min(line_count);
-        let mut lines = (self.top_line..bottom).filter_map(|line| buffer.line_text(line)).collect::<Vec<_>>();
-        lines.extend(layout.rows.iter().map(|row| row.text.clone()));
-        let lines = lines.join("\n");
+        let buffer_lines = (self.top_line..bottom).filter_map(|line| buffer.line_text(line)).collect::<Vec<_>>();
+        let bottom_rows = layout.rows.iter().map(|row| row.text.clone()).collect::<Vec<_>>();
+        let lines = compose_screen_lines(buffer_lines, layout.buffer_rows, &bottom_rows).join("\n");
         let attrs = text_attrs();
         self.text.set_size(Some(logical_width - PADDING * 2.0), Some(logical_height));
         self.text.set_text(&lines, &attrs, Shaping::Advanced, None);

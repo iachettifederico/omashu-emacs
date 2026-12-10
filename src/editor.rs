@@ -336,7 +336,8 @@ impl Editor {
     fn finish_find_file(&mut self, directory: PathBuf, answer: &str) {
         let path = directory.join(answer);
         if answer.ends_with('/') || path.is_dir() {
-            self.start_find_file(path);
+            // Emacs shows resolved directories: "/a/b/../" is "/a/", "/a/./" is "/a/".
+            self.start_find_file(normalize_directory(&path));
         } else if let Err(error) = self.find_file(path) {
             self.state.borrow_mut().echo_message = error.to_string();
         }
@@ -350,6 +351,25 @@ impl Editor {
         let completion = crate::completion::Completion::with_initial_selection(names, 1);
         self.start_minibuffer(format!("Switch to buffer (default {default}): "), MinibufferKind::Completion(completion), MinibufferCallback::SwitchBuffer);
     }
+}
+
+/// Resolves `.` and `..` lexically (without following symlinks), like Emacs's
+/// `expand-file-name`; `..` at the root stays at the root.
+pub fn normalize_directory(path: &Path) -> PathBuf {
+    use std::path::Component;
+    let mut normalized = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if !normalized.pop() || normalized.as_os_str().is_empty() {
+                    normalized.push("/");
+                }
+            }
+            other => normalized.push(other.as_os_str()),
+        }
+    }
+    if normalized.as_os_str().is_empty() { PathBuf::from("/") } else { normalized }
 }
 
 /// Emacs `abbreviate-file-name` for the home directory: `/home/me/x` -> `~/x`.
