@@ -23,6 +23,8 @@ struct State {
     dispatcher: Dispatcher,
     echo_message: String,
     ruby_commands: Vec<String>,
+    /// ivy-count-format set from Ruby (`Editor.counter_format = ...`); None = ivy default.
+    counter_format: Option<String>,
     should_quit: bool,
     minibuffer: Option<(Minibuffer, MinibufferCallback)>,
 }
@@ -58,6 +60,7 @@ impl Editor {
             keymap,
             echo_message: String::new(),
             ruby_commands: Vec::new(),
+            counter_format: None,
             should_quit: false,
             minibuffer: None,
         }));
@@ -194,6 +197,10 @@ impl Editor {
             state.echo_message = "Command attempted to use minibuffer while in minibuffer".into();
             return;
         }
+        let mut kind = kind;
+        if let (MinibufferKind::Completion(completion), Some(format)) = (&mut kind, &state.counter_format) {
+            completion.set_counter_format(format.clone());
+        }
         state.minibuffer = Some((Minibuffer::new(prompt, kind), callback));
     }
 
@@ -212,10 +219,24 @@ impl Editor {
             self.start_find_file(directory);
             return;
         }
+        let is_tab = key == Key::from_str("TAB").expect("static key is valid");
         let result = {
             let mut state = self.state.borrow_mut();
-            let (minibuffer, _) = state.minibuffer.as_mut().expect("active minibuffer checked");
-            minibuffer.handle_key(key)
+            let (minibuffer, callback) = state.minibuffer.as_mut().expect("active minibuffer checked");
+            let result = minibuffer.handle_key(key);
+            // ivy-partial-or-done in find-file: TAB that completes to a single directory
+            // enters it (recorded "find-file enter directory TAB"). Plain completion only
+            // completes the text.
+            match (&result, &*callback, minibuffer.completion()) {
+                (InputResult::Continue, MinibufferCallback::FindFile { .. }, Some(completion))
+                    if is_tab
+                        && completion.input().ends_with('/')
+                        && completion.matches() == [completion.input().to_owned()] =>
+                {
+                    InputResult::Finish(Some(completion.input().to_owned()))
+                }
+                _ => result,
+            }
         };
         match result {
             InputResult::Continue => {}
@@ -306,7 +327,9 @@ impl Editor {
             candidates.extend(directories);
             candidates.extend(files);
         }
-        let prompt = format!("Find file: {}/", directory.display().to_string().trim_end_matches('/'));
+        let home = std::env::var("HOME").ok();
+        let shown = abbreviate_home(directory.to_string_lossy().trim_end_matches('/'), home.as_deref());
+        let prompt = format!("Find file: {}/", shown.trim_end_matches('/'));
         self.start_minibuffer(prompt, MinibufferKind::Completion(crate::completion::Completion::new(candidates)), MinibufferCallback::FindFile { directory });
     }
 
@@ -329,6 +352,19 @@ impl Editor {
     }
 }
 
+/// Emacs `abbreviate-file-name` for the home directory: `/home/me/x` -> `~/x`.
+/// Only whole path components match (`/home/meow` is not under `/home/me`).
+pub fn abbreviate_home(path: &str, home: Option<&str>) -> String {
+    let Some(home) = home.map(|home| home.trim_end_matches('/')).filter(|home| !home.is_empty()) else {
+        return path.to_owned();
+    };
+    match path.strip_prefix(home) {
+        Some("") => "~".to_owned(),
+        Some(rest) if rest.starts_with('/') => format!("~{rest}"),
+        _ => path.to_owned(),
+    }
+}
+
 fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Result<Option<String>, String> {
     match (name, args) {
         ("insert", [text]) => {
@@ -344,6 +380,10 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
         }
         ("message", [message]) => {
             state.borrow_mut().echo_message.clone_from(message);
+            Ok(None)
+        }
+        ("counter_format", [format]) => {
+            state.borrow_mut().counter_format = Some(format.clone());
             Ok(None)
         }
         ("command", [command]) => {
