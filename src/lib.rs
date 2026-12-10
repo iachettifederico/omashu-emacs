@@ -1,7 +1,9 @@
 //! my-emacs core library. Modules are filled in by milestone-1 tasks
 //! (see odd/tasks/editor-core-m1.md).
 
-pub mod buffer; // T3
+pub mod buffer; // M1 T3
+pub mod buffers; // M2 T3: buffer list
+pub mod completion; // M2 T5: ivy-style completion engine
 pub mod editor; // T6
 pub mod keys; // T4
 pub mod render; // T5
