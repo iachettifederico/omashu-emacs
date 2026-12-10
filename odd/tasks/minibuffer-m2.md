@@ -50,7 +50,7 @@ commands that use it. Builds on milestone 1 (odd/tasks/editor-core-m1.md). Branc
 | T2 | S2-S4, S6-S8 | worker + parent: oracle recordings in fixtures/, exact specs (S8 deferred to T7) | e18d5bd |
 | T3 | S6, S7 | worker: buffer list, current buffer, rendering the current one | 591cd70 |
 | T4 | S1, S8 | minibuffer core: prompt, input editing, read_string, y/n question, Ruby API | |
-| T5 | S2-S4 | completion engine: ivy matching, selection state, TAB, counter (pure, oracle-tested) | |
+| T5 | S2-S4 | worker: ivy matching, selection state, TAB, counter (pure, oracle-tested) | 01cec84 |
 | T6 | S2 | render minibuffer and candidate list | |
 | T7 | S5-S8 | commands: M-x, C-x C-f, C-x b, quit prompt | |
 | T8 | S1-S8 | verify: tests, oracle replays, user hands-on check | |
@@ -72,3 +72,5 @@ commands that use it. Builds on milestone 1 (odd/tasks/editor-core-m1.md). Branc
   before the first snapshot, wider frame to read the full prompt).
 - L5: T2 done (e18d5bd): interactive recordings deterministic across two runs (0 diff lines outside
   run-directory paths); matching fixture reproduces byte-for-byte.
+- L6: T3 (591cd70) and T5 (01cec84) verified by parent: 48/48 tests, clippy clean. T5 replays all 16 matching
+  cases and the 7 ivy-read interaction cases from the fixtures. New dependencies: regex, serde_json (dev).
