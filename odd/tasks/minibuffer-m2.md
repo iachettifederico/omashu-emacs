@@ -105,3 +105,8 @@ commands that use it. Builds on milestone 1 (odd/tasks/editor-core-m1.md). Branc
   milestone-1 test changes all trace to L8/L10/L11; no RefCell borrow across Ruby or callbacks.
   Known inherited limitation: Buffer::save syncs the directory after rename, so a reported failure can
   follow a completed rename. Result: 75/75 tests, clippy clean, smoke exit 124.
+- L13 (user, 2026-12-10): "the cursor is not working right. If I hit space several times, the cursor
+  moves faster than the space". Cause: render.rs placed the cursor at column * FONT_SIZE * 0.6 (12 px)
+  while Inconsolata's advance is 0.5 em (10 px), so it drifted 2 px per character (any character,
+  most visible with spaces). Fixed in c2aa5e9: cell width measured by shaping text; RED reproduced the
+  report (glyph at 10 px vs cursor at 12 px), GREEN 77/77. The candidate highlight bar used the same guess.
