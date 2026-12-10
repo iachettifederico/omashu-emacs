@@ -51,8 +51,9 @@ commands that use it. Builds on milestone 1 (odd/tasks/editor-core-m1.md). Branc
 | T3 | S6, S7 | worker: buffer list, current buffer, rendering the current one | 591cd70 |
 | T4 | S1, S8 | worker: minibuffer core, completion/y-n kinds, Fiber-based Ruby reads | ac02792 |
 | T5 | S2-S4 | worker: ivy matching, selection state, TAB, counter (pure, oracle-tested) | 01cec84 |
-| T6 | S2 | render minibuffer and candidate list | |
-| T7 | S5-S8 | commands: M-x, C-x C-f, C-x b, quit prompt | |
+| T6 | S2 | worker + parent fix: render minibuffer and candidate list | 3451af3 |
+| T7 | S5-S7 | worker + parent test updates: M-x, C-x C-f, C-x b | 0a42e08 |
+| T9 | S8 | quit save prompt: blocked on a user decision (Emacs 31 choice menu not recordable) | |
 | T8 | S1-S8 | verify: tests, oracle replays, user hands-on check | |
 
 ## Log
@@ -80,3 +81,14 @@ commands that use it. Builds on milestone 1 (odd/tasks/editor-core-m1.md). Branc
   no period, shown as " [Please answer y or n]" after the input for 2 s while the question stays.
   T6 must render it that way. Known gap for T7: after C-g, a different error raised by the resumed
   Ruby command is dropped together with the expected Quit; Rust on_done callbacks get no &mut Editor yet.
+- L8: T6 (3451af3) and T7 (0a42e08) verified by parent: 67/67 tests, clippy clean, window smoke test exit 124.
+  Parent fixes: render windows candidates around the selection (a test fed 12 lines); updated
+  milestone-1 tests that pinned old contracts: keys_core used M-x as its "undefined key" example (now
+  M-q; M-x runs execute-extended-command), ruby_embedding now expects the new ("command", name) host
+  call that lets M-x list Ruby commands. S6 deviation: after entering a subdirectory the prompt shows
+  "Find file: <that dir>/" (not re-recorded; check by hand).
+- L9: S8 recording failed twice: Emacs 31's save question is a choice menu ("Save file <path>?  > "
+  with Yes, No, Skip This Buffer And Mark It Unmodified, View This Buffer, View This Buffer And Quit,
+  View Changes In This Buffer, Save This But No More, Save All Buffers, No For All) that does not
+  consume injected keys; source confirms the follow-up "Modified buffers exist; exit anyway? " via
+  yes-or-no-p. Moved to T9, waiting for the user to choose the prompt style.
