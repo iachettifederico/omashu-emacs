@@ -88,6 +88,16 @@ impl BufferList {
         Ok(self.current_mut())
     }
 
+    /// Starts an undo group in every buffer (a command may edit more than one).
+    pub(crate) fn begin_undo_groups(&mut self) {
+        for buffer in &mut self.buffers { buffer.begin_undo_group(); }
+    }
+
+    /// Closes the undo group of every buffer; buffers the command did not edit get none.
+    pub(crate) fn finish_undo_groups(&mut self, amalgamate: bool) {
+        for buffer in &mut self.buffers { buffer.finish_undo_group(amalgamate); }
+    }
+
     /// Whether any file-backed buffer has unsaved edits.
     pub fn has_modified_file_buffer(&self) -> bool {
         self.buffers.iter().any(|buffer| buffer.file_path().is_some() && buffer.is_modified())

@@ -30,6 +30,7 @@ struct State {
     should_quit: bool,
     kill_ring: KillRing,
     last_command_was_kill: bool,
+    last_command_was_self_insert: bool,
     minibuffer: Option<(Minibuffer, MinibufferCallback)>,
 }
 
@@ -69,6 +70,7 @@ impl Editor {
             should_quit: false,
             kill_ring: KillRing::new(),
             last_command_was_kill: false,
+            last_command_was_self_insert: false,
             minibuffer: None,
         }));
         let host_state = Rc::clone(&state);
@@ -90,16 +92,25 @@ impl Editor {
             state.dispatcher.feed(key)
         };
         match outcome {
-            DispatchOutcome::Run(name) => self.run_command(&name),
+            DispatchOutcome::Run(name) => {
+                self.dispatch_command(&name);
+                self.state.borrow_mut().last_command_was_self_insert = false;
+            }
             DispatchOutcome::SelfInsert(character) => {
-                let mut state = self.state.borrow_mut();
-                state.buffers.current_mut().delete_region();
-                self_insert(character, state.buffers.current_mut());
-                state.buffers.current_mut().deactivate_mark();
-                state.last_command_was_kill = false;
+                let amalgamate = self.state.borrow().last_command_was_self_insert;
+                self.record_edit(amalgamate, |editor| {
+                    let mut state = editor.state.borrow_mut();
+                    state.buffers.current_mut().delete_region();
+                    self_insert(character, state.buffers.current_mut());
+                    state.buffers.current_mut().deactivate_mark();
+                    state.last_command_was_kill = false;
+                });
+                self.state.borrow_mut().last_command_was_self_insert = true;
             }
             DispatchOutcome::Pending(message) | DispatchOutcome::Undefined(message) => {
-                self.state.borrow_mut().echo_message = message;
+                let mut state = self.state.borrow_mut();
+                state.echo_message = message;
+                state.last_command_was_self_insert = false;
             }
         }
     }
@@ -188,7 +199,8 @@ impl Editor {
             state.echo_message.clear();
             state.last_command_error = None;
         }
-        self.run_command(name);
+        self.dispatch_command(name);
+        self.state.borrow_mut().last_command_was_self_insert = false;
         self.state.borrow().last_command_error.clone().map_or(Ok(()), Err)
     }
 
@@ -231,6 +243,25 @@ impl Editor {
 
     /// Forces an mruby collection; exposed for embedding and GC-safety tests.
     pub fn full_gc(&mut self) { self.ruby.full_gc(); }
+
+    /// Executes a named command at an undo boundary. Undo and redo themselves
+    /// move through history and must not become new history nodes.
+    fn dispatch_command(&mut self, name: &str) {
+        if matches!(name, "undo-tree-undo" | "undo-tree-redo") {
+            self.run_command(name);
+        } else {
+            self.record_edit(false, |editor| editor.run_command(name));
+        }
+    }
+
+    /// Runs one command as an undo boundary: every buffer collects the edits the
+    /// command makes (recorded where text changes, so cost follows the edit size,
+    /// not the buffer size), and each buffer's edits become one undo group.
+    fn record_edit(&mut self, amalgamate: bool, action: impl FnOnce(&mut Self)) {
+        self.state.borrow_mut().buffers.begin_undo_groups();
+        action(self);
+        self.state.borrow_mut().buffers.finish_undo_groups(amalgamate);
+    }
 
     fn start_minibuffer(&mut self, prompt: String, kind: MinibufferKind, callback: MinibufferCallback) {
         let mut state = self.state.borrow_mut();
@@ -287,15 +318,15 @@ impl Editor {
                 if answer.is_none() { self.state.borrow_mut().echo_message = "Quit".into(); }
                 match callback {
                     MinibufferCallback::Rust(callback) => callback(self, answer),
-                    MinibufferCallback::Ruby => {
-                        if let Err(error) = self.ruby.resume(answer.as_deref())
+                    MinibufferCallback::Ruby => self.record_edit(false, |editor| {
+                        if let Err(error) = editor.ruby.resume(answer.as_deref())
                             && !error.starts_with("Editor::Quit")
                         {
-                            self.state.borrow_mut().echo_message = error;
+                            editor.state.borrow_mut().echo_message = error;
                         }
-                    }
+                    }),
                     MinibufferCallback::Command => {
-                        if let Some(name) = answer { self.run_command(&name); }
+                        if let Some(name) = answer { self.dispatch_command(&name); }
                     }
                     MinibufferCallback::FindFile { directory } => {
                         if let Some(answer) = answer { self.finish_find_file(directory, &answer); }
@@ -367,6 +398,16 @@ impl Editor {
     fn run_editing_command(&mut self, name: &str) -> Option<Result<(), String>> {
         let mut state = self.state.borrow_mut();
         match name {
+            "undo-tree-undo" => {
+                let result = state.buffers.current_mut().undo();
+                state.last_command_was_kill = false;
+                Some(result)
+            }
+            "undo-tree-redo" => {
+                let result = state.buffers.current_mut().redo();
+                state.last_command_was_kill = false;
+                Some(result)
+            }
             "set-mark-command" => {
                 state.buffers.current_mut().set_mark();
                 state.echo_message = "Mark set".into(); state.last_command_was_kill = false; Some(Ok(()))

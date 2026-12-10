@@ -77,9 +77,12 @@ pub fn replay_group_with(
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures");
     let cases_source = fs::read_to_string(root.join(format!("{group}.cases.el")))
         .map_err(|error| format!("cannot read {group}.cases.el: {error}"))?;
-    let cases = parse_cases(&cases_source)?;
     let results_source = fs::read_to_string(root.join(format!("{group}.json")))
         .map_err(|error| format!("cannot read {group}.json: {error}"))?;
+    if group == "undo" {
+        return replay_undo_cases(&cases_source, &results_source);
+    }
+    let cases = parse_cases(&cases_source)?;
     let results = parse_results(&results_source, group)?;
 
     let mut report = ReplayReport { skipped: Vec::new(), replayed: 0, divergences: Vec::new(), mismatches: Vec::new() };
@@ -114,6 +117,52 @@ pub fn replay_group_with(
         compare(&mut report.mismatches, &case.name, "after", &expected.after, &render(&editor));
         compare_option(&mut report.mismatches, &case.name, "kill", &expected.kill, &editor.kill_ring().latest().map(str::to_owned));
         compare_option(&mut report.mismatches, &case.name, "error", &expected.error, &editor.last_command_error());
+    }
+    Ok(report)
+}
+
+/// Replays command-loop recordings, whose actions carry individual snapshots
+/// instead of the single `:before`/`:after` shape used by batch capture.el.
+fn replay_undo_cases(cases_source: &str, results_source: &str) -> Result<ReplayReport, String> {
+    let results: Vec<serde_json::Value> = serde_json::from_str(results_source)
+        .map_err(|error| format!("cannot parse undo.json: {error}"))?;
+    let mut report = ReplayReport { skipped: Vec::new(), replayed: 0, divergences: Vec::new(), mismatches: Vec::new() };
+    for form in top_level_case_forms(cases_source) {
+        let case_fields = fields(&form);
+        let name = string_field(&case_fields, ":name")?;
+        let recorded = results.iter().find(|result| result.get("name").and_then(serde_json::Value::as_str) == Some(&name))
+            .ok_or_else(|| format!("{name}: no JSON result"))?;
+        let actions = case_fields.iter().find(|(key, _)| key == ":actions")
+            .ok_or_else(|| format!("{name}: no :actions"))?.1.as_str();
+        let mut editor = Editor::new(Buffer::new())?;
+        let mut errors = Vec::new();
+        for action in top_level_case_forms(actions) {
+            let action_fields = fields(&action);
+            let keys = parse_lisp_string(action_fields.iter().find(|(key, _)| key == ":keys")
+                .ok_or_else(|| format!("{name}: action has no :keys"))?.1.trim())?;
+            for notation in keys.split_whitespace() {
+                if notation.chars().count() > 1 && !notation.contains('-') && notation != "RET" && notation != "DEL" && notation != "TAB" {
+                    for character in notation.chars() { editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char(character))); }
+                } else {
+                    editor.handle_key(Key::from_str(notation).map_err(|error| format!("{name}: invalid key {notation}: {error}"))?);
+                }
+                if let Some(error) = editor.last_command_error() { errors.push(error); }
+            }
+            if let Some((_, label)) = action_fields.iter().find(|(key, _)| key == ":snapshot") {
+                let label = parse_lisp_string(label)?;
+                let snapshot = recorded.get("snapshots").and_then(serde_json::Value::as_array)
+                    .and_then(|snapshots| snapshots.iter().find(|snapshot| snapshot.get("label").and_then(serde_json::Value::as_str) == Some(&label)))
+                    .ok_or_else(|| format!("{name}: no JSON snapshot {label}"))?;
+                let expected = snapshot.get("buffer").and_then(serde_json::Value::as_str)
+                    .ok_or_else(|| format!("{name}: snapshot {label} has no buffer"))?;
+                compare(&mut report.mismatches, &name, &format!("snapshot {label}"), expected, &render(&editor));
+            }
+        }
+        let expected_errors: Vec<String> = recorded.get("command_errors").and_then(serde_json::Value::as_array)
+            .ok_or_else(|| format!("{name}: no command_errors"))?.iter().map(|value| value.as_str()
+                .map(str::to_owned).ok_or_else(|| format!("{name}: non-string command error"))).collect::<Result<_, _>>()?;
+        if errors != expected_errors { report.mismatches.push(format!("{name}: command_errors: expected {expected_errors:?}, got {errors:?}")); }
+        report.replayed += 1;
     }
     Ok(report)
 }

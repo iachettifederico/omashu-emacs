@@ -1,0 +1,26 @@
+//! Undo history must cost time proportional to the edit, not to the buffer size
+//! (L6: the first version copied and diffed the whole buffer on every command).
+
+use std::time::{Duration, Instant};
+
+use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
+
+#[test]
+fn typing_in_a_large_buffer_stays_fast_and_undoes_in_one_group() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("big.txt");
+    let line = "the quick brown fox jumps over the lazy dog 0123456789\n";
+    std::fs::write(&path, line.repeat(4 * 1024 * 1024 / line.len())).unwrap();
+    let mut editor = Editor::new(Buffer::open(&path).unwrap()).unwrap();
+    let original = editor.buffer().contents();
+
+    let start = Instant::now();
+    for _ in 0..200 {
+        editor.handle_key(Key::named(KeyBase::Char('x')));
+    }
+    let elapsed = start.elapsed();
+    assert!(elapsed < Duration::from_secs(2), "200 keystrokes in a 4 MB buffer took {elapsed:?}");
+
+    editor.handle_key("C-/".parse().unwrap());
+    assert_eq!(editor.buffer().contents(), original, "typing amalgamates and undo restores the text");
+}

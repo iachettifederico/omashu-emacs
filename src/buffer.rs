@@ -9,6 +9,8 @@ use std::{
 
 use ropey::Rope;
 
+use crate::undo::{Change, UndoHistory};
+
 static TEMPFILE_COUNTER: AtomicUsize = AtomicUsize::new(0);
 
 /// Editable text, its optional backing file, and point as a character offset.
@@ -22,6 +24,13 @@ pub struct Buffer {
     active_region: bool,
     modified: bool,
     goal_column: Option<usize>,
+    undo: UndoHistory,
+    /// True while an editor command runs; edits are then collected into `pending_undo`.
+    undo_recording: bool,
+    /// Changes made by the running command, in order (one undo group when it finishes).
+    pending_undo: Vec<Change>,
+    /// Point when the running command started; restored by undoing its group.
+    pending_undo_point: usize,
 }
 
 impl Buffer {
@@ -36,6 +45,10 @@ impl Buffer {
             active_region: false,
             modified: false,
             goal_column: None,
+            undo: UndoHistory::new(),
+            undo_recording: false,
+            pending_undo: Vec::new(),
+            pending_undo_point: 0,
         }
     }
 
@@ -52,6 +65,10 @@ impl Buffer {
                 active_region: false,
                 modified: false,
                 goal_column: None,
+                undo: UndoHistory::new(),
+                undo_recording: false,
+                pending_undo: Vec::new(),
+                pending_undo_point: 0,
             }),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Self {
                 name: file_name(&path),
@@ -62,6 +79,10 @@ impl Buffer {
                 active_region: false,
                 modified: false,
                 goal_column: None,
+                undo: UndoHistory::new(),
+                undo_recording: false,
+                pending_undo: Vec::new(),
+                pending_undo_point: 0,
             }),
             Err(error) => Err(error),
         }
@@ -88,6 +109,7 @@ impl Buffer {
             return;
         }
         let length = value.chars().count();
+        self.note_undo(Change::Insert { at: self.point, text: value.to_owned() });
         self.adjust_mark_for_insert(self.point, length);
         self.text.insert(self.point, value);
         self.point += length;
@@ -275,6 +297,48 @@ impl Buffer {
         deleted
     }
 
+    /// Starts collecting the edits of one editor command. Edits made outside a command
+    /// (e.g. building a buffer in tests or on load) are not part of undo history.
+    pub(crate) fn begin_undo_group(&mut self) {
+        self.undo_recording = true;
+        self.pending_undo.clear();
+        self.pending_undo_point = self.point;
+    }
+
+    /// Ends the running command: its edits, if any, become one undo group.
+    /// Cost is proportional to the edited text, never to the buffer size.
+    pub(crate) fn finish_undo_group(&mut self, amalgamate: bool) {
+        self.undo_recording = false;
+        if !self.pending_undo.is_empty() {
+            let changes = std::mem::take(&mut self.pending_undo);
+            self.undo.record(changes, self.pending_undo_point, amalgamate);
+        }
+    }
+
+    fn note_undo(&mut self, change: Change) {
+        if self.undo_recording {
+            self.pending_undo.push(change);
+        }
+    }
+
+    /// Reverts the most recent command group, preserving branches for redo.
+    pub(crate) fn undo(&mut self) -> Result<(), String> {
+        let (changes, point) = self.undo.undo()?;
+        for change in changes.iter().rev() { self.apply_change(change, true); }
+        self.point = point;
+        self.deactivate_mark();
+        Ok(())
+    }
+
+    /// Reapplies the latest branch below the current undo node.
+    pub(crate) fn redo(&mut self) -> Result<(), String> {
+        let (changes, point) = self.undo.redo()?;
+        for change in &changes { self.apply_change(change, false); }
+        self.point = point;
+        self.deactivate_mark();
+        Ok(())
+    }
+
     /// Reports whether edits since opening or saving have changed the buffer.
     pub fn is_modified(&self) -> bool {
         self.modified
@@ -318,6 +382,23 @@ impl Buffer {
         Ok(format!("Wrote {}", absolute_path.display()))
     }
 
+    fn apply_change(&mut self, change: &Change, inverse: bool) {
+        // Undo/redo replays history; it must never record itself.
+        let recording = std::mem::replace(&mut self.undo_recording, false);
+        match (change, inverse) {
+            (Change::Insert { at, text }, false) | (Change::Delete { at, text }, true) => {
+                self.adjust_mark_for_insert(*at, text.chars().count());
+                self.text.insert(*at, text);
+            }
+            (Change::Delete { at, text }, false) | (Change::Insert { at, text }, true) => {
+                self.remove_chars(*at..*at + text.chars().count());
+            }
+        }
+        self.modified = true;
+        self.reset_goal_column();
+        self.undo_recording = recording;
+    }
+
     fn position(&self, offset: usize) -> (usize, usize) {
         let line = self.text.char_to_line(offset);
         (line, offset - self.text.line_to_char(line))
@@ -330,6 +411,10 @@ impl Buffer {
     fn remove_chars(&mut self, range: std::ops::Range<usize>) {
         let start = range.start;
         let length = range.end - range.start;
+        if self.undo_recording {
+            let text = self.text.slice(range.clone()).to_string();
+            self.note_undo(Change::Delete { at: start, text });
+        }
         if let Some(mark) = &mut self.mark {
             if *mark >= range.end { *mark -= length; }
             else if *mark >= start { *mark = start; }
