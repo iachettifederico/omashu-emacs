@@ -81,7 +81,9 @@ fn self_insert_allows_shift_only_but_not_bound_or_modified_keys() {
     let mut dispatcher = Dispatcher::new(default_global_keymap());
     assert_eq!(dispatcher.feed(key("S-a")), DispatchOutcome::SelfInsert('a'));
     assert_eq!(dispatcher.feed(key("C-f")), DispatchOutcome::Run("forward-char".into()));
-    assert_eq!(dispatcher.feed(key("M-x")), DispatchOutcome::Undefined("M-x is undefined".into()));
+    // A modified key that is not bound is undefined, not self-inserted.
+    assert_eq!(dispatcher.feed(key("M-q")), DispatchOutcome::Undefined("M-q is undefined".into()));
+    assert_eq!(dispatcher.feed(key("M-x")), DispatchOutcome::Run("execute-extended-command".into()));
 
     let mut buffer = Buffer::new();
     self_insert('A', &mut buffer);

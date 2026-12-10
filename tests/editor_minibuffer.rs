@@ -134,7 +134,7 @@ fn rust_read_callback_runs_after_the_minibuffer_closes() {
     let mut editor = Editor::new(Buffer::new()).unwrap();
     let answer = Rc::new(RefCell::new(None));
     let recorded = Rc::clone(&answer);
-    editor.read("Value: ", my_emacs::minibuffer::MinibufferKind::String, move |value| *recorded.borrow_mut() = value);
+    editor.read("Value: ", my_emacs::minibuffer::MinibufferKind::String, move |_editor, value| *recorded.borrow_mut() = value);
     type_text(&mut editor, "ok");
     press(&mut editor, "RET");
     assert_eq!(*answer.borrow(), Some("ok".to_owned()));

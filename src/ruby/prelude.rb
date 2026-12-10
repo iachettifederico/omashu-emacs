@@ -3,7 +3,9 @@ module Editor
 
   def self.command(name, &block)
     raise ArgumentError, "Editor.command requires a block" unless block
-    COMMANDS[name.to_s] = block
+    name = name.to_s
+    COMMANDS[name] = block
+    __host("command", name)
   end
 
   def self.bind(key, name)

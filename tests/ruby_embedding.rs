@@ -38,13 +38,18 @@ fn commands_bind_and_invoke_host() {
     .expect("config evaluates");
     assert_eq!(
         *events.lock().expect("events lock"),
-        vec![("bind".to_owned(), vec!["C-c h".to_owned(), "hello".to_owned()])]
+        vec![
+            // Editor.command registers the name with the host so M-x can list it.
+            ("command".to_owned(), vec!["hello".to_owned()]),
+            ("bind".to_owned(), vec!["C-c h".to_owned(), "hello".to_owned()]),
+        ]
     );
 
     ruby.run_command("hello").expect("command runs");
     assert_eq!(
         *events.lock().expect("events lock"),
         vec![
+            ("command".to_owned(), vec!["hello".to_owned()]),
             ("bind".to_owned(), vec!["C-c h".to_owned(), "hello".to_owned()]),
             ("insert".to_owned(), vec!["hello".to_owned()]),
         ]
@@ -67,7 +72,10 @@ fn command_registry_keeps_captures_alive_across_gc() {
     ruby.run_command("retained").expect("command survives GC");
     assert_eq!(
         *events.lock().expect("events lock"),
-        vec![("insert".to_owned(), vec!["captured-value".to_owned()])]
+        vec![
+            ("command".to_owned(), vec!["retained".to_owned()]),
+            ("insert".to_owned(), vec!["captured-value".to_owned()]),
+        ]
     );
 }
 

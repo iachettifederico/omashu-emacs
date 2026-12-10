@@ -269,10 +269,23 @@ pub fn default_global_keymap() -> Keymap {
         ("C-x C-s", "save-buffer"),
         ("H-s", "save-buffer"),
         ("C-x C-c", "save-buffers-kill-terminal"),
+        ("M-x", "execute-extended-command"),
+        ("C-x C-f", "find-file"),
+        ("C-x b", "switch-to-buffer"),
     ] {
         keymap.bind(keys.parse().expect("static key notation is valid"), command);
     }
     keymap
+}
+
+/// Built-in and editor-level command names offered by `M-x`.
+pub fn command_names() -> Vec<String> {
+    [
+        "backward-char", "delete-backward-char", "delete-forward-char",
+        "execute-extended-command", "find-file", "forward-char", "keyboard-quit",
+        "move-beginning-of-line", "move-end-of-line", "newline", "next-line",
+        "previous-line", "save-buffer", "save-buffers-kill-terminal", "switch-to-buffer",
+    ].into_iter().map(str::to_owned).collect()
 }
 
 /// Inserts a character at point for a self-insert dispatch outcome.
