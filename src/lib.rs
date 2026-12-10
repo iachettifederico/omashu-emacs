@@ -3,4 +3,5 @@
 
 pub mod buffer; // T3
 pub mod keys; // T4
+pub mod render; // T5
 pub mod ruby; // T2

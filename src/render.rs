@@ -1,0 +1,1 @@
+//! Window rendering (T5).

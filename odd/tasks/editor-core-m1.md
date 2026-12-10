@@ -61,3 +61,5 @@ Engine decisions live in `features.org` › Engine requirements. Porting method:
   Nix mruby 4.0 omits generated `mruby/presym/id.h`; `src/ruby/mruby/presym/id.h` defines the
   four `MRB_SYM_*` the shim uses via runtime interning (same symbol ids; a missing one fails to compile).
   Known noise: gcc `_FORTIFY_SOURCE` warning at -O0 in debug builds.
+- L7: Slice boundary: commits f6734ec..06cbf08 (T1-T3, ~1000 lines incl. tests) form review slice 1;
+  T4-T6 form slice 2. Added `src/render.rs` stub and `pub mod render` for T5.
