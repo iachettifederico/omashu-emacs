@@ -145,3 +145,37 @@ fn counter_format_is_configurable_from_ruby() {
     let prompt = editor.minibuffer().unwrap().display_prompt;
     assert!(prompt.starts_with("(2/"), "C-x b starts on index 1, so the counter shows 2/N: {prompt}");
 }
+
+// L14 (user screenshot): choosing ./ and ../ produced "/tmp/x/./../../" in the prompt.
+#[test]
+fn find_file_resolves_dot_and_dotdot_like_emacs() {
+    let directory = tempdir().unwrap();
+    fs::create_dir(directory.path().join("dir")).unwrap();
+    let inner = directory.path().join("dir/inner.txt");
+    fs::write(&inner, "inner").unwrap();
+    let mut editor = file_editor(&inner);
+
+    press(&mut editor, "C-x C-f");
+    let start = editor.minibuffer().unwrap().display_prompt;
+    assert!(start.ends_with(&format!("Find file: {}/dir/", directory.path().display())), "{start}");
+
+    type_text(&mut editor, "../");
+    press(&mut editor, "RET");
+    let up = editor.minibuffer().unwrap().display_prompt;
+    assert!(up.ends_with(&format!("Find file: {}/", directory.path().display())), "../ goes to the parent: {up}");
+
+    type_text(&mut editor, "./");
+    press(&mut editor, "RET");
+    let same = editor.minibuffer().unwrap().display_prompt;
+    assert!(same.ends_with(&format!("Find file: {}/", directory.path().display())), "./ stays: {same}");
+    assert!(!same.contains("/./") && !same.contains("/../"), "{same}");
+}
+
+#[test]
+fn find_file_dotdot_at_root_stays_at_root() {
+    use my_emacs::editor::normalize_directory;
+    use std::path::Path;
+    assert_eq!(normalize_directory(Path::new("/tmp/a/./../../../././dev")), Path::new("/dev"));
+    assert_eq!(normalize_directory(Path::new("/../..")), Path::new("/"));
+    assert_eq!(normalize_directory(Path::new("/tmp/a/b/..")), Path::new("/tmp/a"));
+}

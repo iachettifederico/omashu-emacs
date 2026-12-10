@@ -128,3 +128,26 @@ fn reports_cursor_cell_for_multibyte_text_and_a_final_line_without_newline() {
     // Columns intentionally count Unicode scalar values, not display widths, for T5.
     assert_eq!(cursor_cell(2, 5, 3, 6), (3, 3));
 }
+
+// L14 (user screenshot): with a short buffer the minibuffer was drawn right after the
+// buffer text while the cursor and highlight used the bottom rows.
+#[test]
+fn screen_pads_short_buffers_so_the_minibuffer_sits_at_the_bottom() {
+    use my_emacs::render::compose_screen_lines;
+    let buffer_lines = vec!["one".to_owned(), "two".to_owned()];
+    let bottom = vec!["2    Pick: ".to_owned(), "alpha".to_owned(), "beta".to_owned()];
+    let screen = compose_screen_lines(buffer_lines, 6, &bottom);
+    assert_eq!(screen.len(), 9);
+    assert_eq!(&screen[..2], ["one", "two"]);
+    assert!(screen[2..6].iter().all(String::is_empty), "blank rows fill the buffer area");
+    assert_eq!(screen[6], "2    Pick: ", "the prompt row is the first row after the buffer area");
+    assert_eq!(&screen[7..], ["alpha", "beta"]);
+}
+
+#[test]
+fn screen_never_exceeds_the_buffer_area() {
+    use my_emacs::render::compose_screen_lines;
+    let buffer_lines = (0..10).map(|i| i.to_string()).collect::<Vec<_>>();
+    let screen = compose_screen_lines(buffer_lines, 4, &["echo".to_owned()]);
+    assert_eq!(screen, ["0", "1", "2", "3", "echo"]);
+}
