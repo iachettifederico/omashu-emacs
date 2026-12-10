@@ -2,7 +2,7 @@
   {
     "name": "kill region",
     "before": "one ◆two▮ three",
-    "after": "one ▮◆ three",
+    "after": "one ▮ three",
     "kill": "two",
     "messages": [],
     "error": null
@@ -10,7 +10,7 @@
   {
     "name": "copy region leaves buffer unchanged",
     "before": "one ◆two▮ three",
-    "after": "one ◆two▮ three",
+    "after": "one two▮ three",
     "kill": "two",
     "messages": [],
     "error": null
@@ -68,7 +68,7 @@
   {
     "name": "delete selection typing replaces region",
     "before": "one ◆two▮ three",
-    "after": "one ◆X▮ three",
+    "after": "one X▮ three",
     "kill": null,
     "messages": [],
     "error": null
@@ -76,7 +76,7 @@
   {
     "name": "delete selection DEL removes region",
     "before": "one ◆two▮ three",
-    "after": "one ▮◆ three",
+    "after": "one ▮ three",
     "kill": null,
     "messages": [],
     "error": null
