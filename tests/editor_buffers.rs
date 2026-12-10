@@ -50,9 +50,10 @@ fn quit_warns_for_a_modified_non_current_file_buffer() {
     editor.find_file(&second).unwrap();
     press(&mut editor, "C-x C-c");
 
+    // A modified file buffer that is not current still triggers the save question (S8).
     assert!(!editor.should_quit());
     assert_eq!(
-        editor.echo_message(),
-        "Buffer modified; C-x C-s to save, or C-x C-c again to quit without saving"
+        editor.minibuffer().map(|view| view.display_prompt).as_deref(),
+        Some("Save modified buffers before quitting? (y or n) ")
     );
 }

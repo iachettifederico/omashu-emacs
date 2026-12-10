@@ -23,8 +23,6 @@ struct State {
     dispatcher: Dispatcher,
     echo_message: String,
     ruby_commands: Vec<String>,
-    /// A modified-buffer quit warning was shown; the next C-x C-c quits.
-    quit_pending: bool,
     should_quit: bool,
     minibuffer: Option<(Minibuffer, MinibufferCallback)>,
 }
@@ -40,8 +38,9 @@ enum MinibufferCallback {
 }
 
 const QUIT_COMMAND: &str = "save-buffers-kill-terminal";
-const MODIFIED_QUIT_WARNING: &str =
-    "Buffer modified; C-x C-s to save, or C-x C-c again to quit without saving";
+/// S8 ("Simple y/n only"): one question for all modified file buffers; the y/n
+/// minibuffer appends " (y or n) ".
+const QUIT_SAVE_QUESTION: &str = "Save modified buffers before quitting?";
 
 /// The front-end-independent editor state and its Ruby configuration VM.
 pub struct Editor {
@@ -59,7 +58,6 @@ impl Editor {
             keymap,
             echo_message: String::new(),
             ruby_commands: Vec::new(),
-            quit_pending: false,
             should_quit: false,
             minibuffer: None,
         }));
@@ -79,13 +77,6 @@ impl Editor {
             state.echo_message.clear();
             state.dispatcher.feed(key)
         };
-        // Any completed command other than quit cancels a pending quit confirmation;
-        // a prefix key (Pending) does not, so `C-x C-c` can be typed twice.
-        if !matches!(&outcome, DispatchOutcome::Pending(_))
-            && !matches!(&outcome, DispatchOutcome::Run(name) if name == QUIT_COMMAND)
-        {
-            self.state.borrow_mut().quit_pending = false;
-        }
         match outcome {
             DispatchOutcome::Run(name) => self.run_command(&name),
             DispatchOutcome::SelfInsert(character) => {
@@ -174,6 +165,26 @@ impl Editor {
         self.start_minibuffer(prompt.into(), kind, MinibufferCallback::Rust(Box::new(on_done)));
     }
 
+    /// C-x C-c: quit at once when no file buffer is modified; otherwise ask once
+    /// whether to save them all (y saves and quits, n quits, C-g cancels).
+    fn save_buffers_kill_terminal(&mut self) {
+        if !self.state.borrow().buffers.has_modified_file_buffer() {
+            self.state.borrow_mut().should_quit = true;
+            return;
+        }
+        self.read(QUIT_SAVE_QUESTION, MinibufferKind::YesOrNo, |editor, answer| {
+            let mut state = editor.state.borrow_mut();
+            match answer.as_deref() {
+                Some("y") => match state.buffers.save_modified_file_buffers() {
+                    Ok(()) => state.should_quit = true,
+                    Err(error) => state.echo_message = error,
+                },
+                Some(_) => state.should_quit = true,
+                None => {} // C-g: the minibuffer already echoed "Quit".
+            }
+        });
+    }
+
     /// Forces an mruby collection; exposed for embedding and GC-safety tests.
     pub fn full_gc(&mut self) { self.ruby.full_gc(); }
 
@@ -249,13 +260,7 @@ impl Editor {
             _ => {}
         }
         if name == QUIT_COMMAND {
-            let mut state = self.state.borrow_mut();
-            if !state.buffers.has_modified_file_buffer() || state.quit_pending {
-                state.should_quit = true;
-            } else {
-                state.quit_pending = true;
-                state.echo_message = MODIFIED_QUIT_WARNING.to_string();
-            }
+            self.save_buffers_kill_terminal();
             return;
         }
         let builtin = {
