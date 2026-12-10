@@ -1,7 +1,7 @@
 //! Window-independent editor core: buffer, keys, echo area, and mruby.
 
 use std::{
-    cell::{Ref, RefCell},
+    cell::{Ref, RefCell, RefMut},
     fs,
     io,
     path::{Path, PathBuf},
@@ -13,6 +13,7 @@ use crate::{
     buffer::Buffer,
     buffers::BufferList,
     keys::{default_global_keymap, run_builtin, self_insert, DispatchOutcome, Dispatcher, Key, KeySequence, Keymap},
+    killring::KillRing,
     minibuffer::{InputResult, Minibuffer, MinibufferKind, MinibufferView},
     ruby::Ruby,
 };
@@ -26,6 +27,8 @@ struct State {
     /// ivy-count-format set from Ruby (`Editor.counter_format = ...`); None = ivy default.
     counter_format: Option<String>,
     should_quit: bool,
+    kill_ring: KillRing,
+    last_command_was_kill: bool,
     minibuffer: Option<(Minibuffer, MinibufferCallback)>,
 }
 
@@ -62,6 +65,8 @@ impl Editor {
             ruby_commands: Vec::new(),
             counter_format: None,
             should_quit: false,
+            kill_ring: KillRing::new(),
+            last_command_was_kill: false,
             minibuffer: None,
         }));
         let host_state = Rc::clone(&state);
@@ -85,7 +90,10 @@ impl Editor {
             DispatchOutcome::Run(name) => self.run_command(&name),
             DispatchOutcome::SelfInsert(character) => {
                 let mut state = self.state.borrow_mut();
+                state.buffers.current_mut().delete_region();
                 self_insert(character, state.buffers.current_mut());
+                state.buffers.current_mut().deactivate_mark();
+                state.last_command_was_kill = false;
             }
             DispatchOutcome::Pending(message) | DispatchOutcome::Undefined(message) => {
                 self.state.borrow_mut().echo_message = message;
@@ -135,6 +143,16 @@ impl Editor {
     /// Borrows the current buffer for drawing or inspection.
     pub fn buffer(&self) -> Ref<'_, Buffer> {
         Ref::map(self.state.borrow(), |state| state.buffers.current())
+    }
+
+    /// Borrows the internal (non-system) kill ring.
+    pub fn kill_ring(&self) -> Ref<'_, KillRing> {
+        Ref::map(self.state.borrow(), |state| &state.kill_ring)
+    }
+
+    /// Borrows the internal kill ring mutably, primarily for embedding setup.
+    pub fn kill_ring_mut(&self) -> RefMut<'_, KillRing> {
+        RefMut::map(self.state.borrow_mut(), |state| &mut state.kill_ring)
     }
 
     /// Returns open buffer names in most-recently-selected order.
@@ -285,9 +303,21 @@ impl Editor {
             self.save_buffers_kill_terminal();
             return;
         }
+        if let Some(result) = self.run_editing_command(name) {
+            if let Err(error) = result { self.state.borrow_mut().echo_message = error; }
+            return;
+        }
         let builtin = {
             let mut state = self.state.borrow_mut();
-            run_builtin(name, state.buffers.current_mut())
+            let deleting = matches!(name, "delete-backward-char" | "delete-forward-char") && state.buffers.current().region().is_some();
+            let result = if deleting { state.buffers.current_mut().delete_region(); Some(Ok(None)) }
+                else { run_builtin(name, state.buffers.current_mut()) };
+            if result.is_some() {
+                if matches!(name, "newline" | "delete-backward-char" | "delete-forward-char") { state.buffers.current_mut().deactivate_mark(); }
+                if name == "keyboard-quit" { state.buffers.current_mut().deactivate_mark(); }
+                state.last_command_was_kill = false;
+            }
+            result
         };
         match builtin {
             Some(Ok(Some(message))) => self.state.borrow_mut().echo_message = message,
@@ -298,6 +328,59 @@ impl Editor {
                     self.state.borrow_mut().echo_message = error;
                 }
             }
+        }
+    }
+
+    /// Runs stateful region and kill-ring commands. `None` means another layer owns the command.
+    fn run_editing_command(&mut self, name: &str) -> Option<Result<(), String>> {
+        let mut state = self.state.borrow_mut();
+        match name {
+            "set-mark-command" => {
+                state.buffers.current_mut().set_mark();
+                state.echo_message = "Mark set".into(); state.last_command_was_kill = false; Some(Ok(()))
+            }
+            "exchange-point-and-mark" => {
+                state.buffers.current_mut().exchange_point_and_mark();
+                state.last_command_was_kill = false; Some(Ok(()))
+            }
+            "kill-region" => {
+                let killed = { let buffer = state.buffers.current_mut(); let killed = buffer.delete_region(); buffer.deactivate_mark(); killed };
+                if let Some(killed) = killed {
+                    if state.last_command_was_kill { state.kill_ring.kill_append(&killed); } else { state.kill_ring.kill_new(killed); }
+                    state.last_command_was_kill = true;
+                } else { state.last_command_was_kill = false; }
+                Some(Ok(()))
+            }
+            "kill-ring-save" => {
+                let text = { let buffer = state.buffers.current_mut(); let text = buffer.region_text(); buffer.deactivate_mark(); text };
+                if let Some(text) = text { state.kill_ring.kill_new(text); }
+                state.last_command_was_kill = false; Some(Ok(()))
+            }
+            "kill-line" => {
+                let killed = { let buffer = state.buffers.current_mut(); let result = buffer.kill_line(); if result.is_ok() { buffer.deactivate_mark(); } result };
+                match killed {
+                    Ok(killed) => {
+                        if state.last_command_was_kill { state.kill_ring.kill_append(&killed); } else { state.kill_ring.kill_new(killed); }
+                        state.last_command_was_kill = true; Some(Ok(()))
+                    }
+                    Err(error) => { state.last_command_was_kill = false; Some(Err(error)) }
+                }
+            }
+            "kill-whole-line" => {
+                let killed = { let buffer = state.buffers.current_mut(); let killed = buffer.kill_whole_line(); buffer.deactivate_mark(); killed };
+                if state.last_command_was_kill { state.kill_ring.kill_append(&killed); } else { state.kill_ring.kill_new(killed); }
+                state.last_command_was_kill = true; Some(Ok(()))
+            }
+            "yank" => {
+                let text = state.kill_ring.latest().map(str::to_owned);
+                if let Some(text) = text {
+                    let buffer = state.buffers.current_mut();
+                    buffer.set_mark(); buffer.insert_str(&text); buffer.deactivate_mark();
+                    state.echo_message = "Mark set".into();
+                }
+                state.last_command_was_kill = false; Some(Ok(()))
+            }
+            _ => None,
         }
     }
 
@@ -389,7 +472,10 @@ pub fn abbreviate_home(path: &str, home: Option<&str>) -> String {
 fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Result<Option<String>, String> {
     match (name, args) {
         ("insert", [text]) => {
-            state.borrow_mut().buffers.current_mut().insert_str(text);
+            let mut state = state.borrow_mut();
+            state.buffers.current_mut().insert_str(text);
+            state.buffers.current_mut().deactivate_mark();
+            state.last_command_was_kill = false;
             Ok(None)
         }
         ("bind", [keys, command]) => {

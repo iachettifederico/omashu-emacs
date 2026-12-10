@@ -17,6 +17,9 @@ pub struct Buffer {
     text: Rope,
     path: Option<PathBuf>,
     point: usize,
+    /// Emacs-style marker: it follows edits before it and stays before text inserted at it.
+    mark: Option<usize>,
+    active_region: bool,
     modified: bool,
     goal_column: Option<usize>,
 }
@@ -29,6 +32,8 @@ impl Buffer {
             text: Rope::new(),
             path: None,
             point: 0,
+            mark: None,
+            active_region: false,
             modified: false,
             goal_column: None,
         }
@@ -43,6 +48,8 @@ impl Buffer {
                 text: Rope::from_str(&contents),
                 path: Some(path),
                 point: 0,
+                mark: None,
+                active_region: false,
                 modified: false,
                 goal_column: None,
             }),
@@ -51,6 +58,8 @@ impl Buffer {
                 text: Rope::new(),
                 path: Some(path),
                 point: 0,
+                mark: None,
+                active_region: false,
                 modified: false,
                 goal_column: None,
             }),
@@ -78,8 +87,10 @@ impl Buffer {
         if value.is_empty() {
             return;
         }
+        let length = value.chars().count();
+        self.adjust_mark_for_insert(self.point, length);
         self.text.insert(self.point, value);
-        self.point += value.chars().count();
+        self.point += length;
         self.modified = true;
     }
 
@@ -94,9 +105,8 @@ impl Buffer {
         if self.point == 0 {
             return;
         }
-        self.text.remove(self.point - 1..self.point);
+        self.remove_chars(self.point - 1..self.point);
         self.point -= 1;
-        self.modified = true;
     }
 
     /// Removes the character after point, if one exists.
@@ -105,8 +115,7 @@ impl Buffer {
         if self.point == self.text.len_chars() {
             return;
         }
-        self.text.remove(self.point..self.point + 1);
-        self.modified = true;
+        self.remove_chars(self.point..self.point + 1);
     }
 
     /// Moves one character forward, stopping at the end of the buffer.
@@ -182,6 +191,68 @@ impl Buffer {
         (self.current_line(), self.current_column())
     }
 
+    /// Returns the complete buffer contents.
+    pub fn contents(&self) -> String { self.text.chars().collect() }
+
+    /// Sets mark at point and activates the region.
+    pub fn set_mark(&mut self) { self.mark = Some(self.point); self.active_region = true; }
+
+    /// Returns mark coordinates, if a mark exists.
+    pub fn mark(&self) -> Option<(usize, usize)> { self.mark.map(|mark| self.position(mark)) }
+
+    /// Returns the active region in sorted `(start, end)` coordinates.
+    pub fn region(&self) -> Option<((usize, usize), (usize, usize))> {
+        let mark = self.mark?;
+        self.active_region.then(|| (self.position(mark.min(self.point)), self.position(mark.max(self.point))))
+    }
+
+    /// Deactivates the region without removing the mark.
+    pub fn deactivate_mark(&mut self) { self.active_region = false; }
+
+    /// Returns the active region's text without changing the buffer.
+    pub fn region_text(&self) -> Option<String> {
+        let mark = self.mark?;
+        self.active_region.then(|| self.text.slice(mark.min(self.point)..mark.max(self.point)).chars().collect())
+    }
+
+    /// Exchanges point and mark and activates the region.
+    pub fn exchange_point_and_mark(&mut self) {
+        if let Some(mark) = self.mark { self.mark = Some(self.point); self.point = mark; self.active_region = true; }
+    }
+
+    /// Deletes the active region, returning its text. The mark remains adjusted.
+    pub fn delete_region(&mut self) -> Option<String> {
+        let mark = self.mark?;
+        if !self.active_region { return None; }
+        let start = mark.min(self.point);
+        let end = mark.max(self.point);
+        let deleted = self.text.slice(start..end).chars().collect();
+        self.remove_chars(start..end);
+        self.point = start;
+        Some(deleted)
+    }
+
+    /// Deletes from point to the end of the line, or its following newline at EOL.
+    pub fn kill_line(&mut self) -> Result<String, String> {
+        let line_end = self.line_end_char(self.current_line());
+        let end = if self.point == line_end && line_end < self.text.len_chars() { line_end + 1 } else { line_end };
+        if end == self.point { return Err("End of buffer".into()); }
+        let deleted = self.text.slice(self.point..end).chars().collect();
+        self.remove_chars(self.point..end);
+        Ok(deleted)
+    }
+
+    /// Deletes the line containing point, including its line feed when present.
+    pub fn kill_whole_line(&mut self) -> String {
+        let line = self.current_line();
+        let start = self.text.line_to_char(line);
+        let end = if line + 1 < self.text.len_lines() { self.text.line_to_char(line + 1) } else { self.text.len_chars() };
+        let deleted = self.text.slice(start..end).chars().collect();
+        self.remove_chars(start..end);
+        self.point = start;
+        deleted
+    }
+
     /// Reports whether edits since opening or saving have changed the buffer.
     pub fn is_modified(&self) -> bool {
         self.modified
@@ -223,6 +294,26 @@ impl Buffer {
 
         self.modified = false;
         Ok(format!("Wrote {}", absolute_path.display()))
+    }
+
+    fn position(&self, offset: usize) -> (usize, usize) {
+        let line = self.text.char_to_line(offset);
+        (line, offset - self.text.line_to_char(line))
+    }
+
+    fn adjust_mark_for_insert(&mut self, at: usize, length: usize) {
+        if let Some(mark) = &mut self.mark && *mark > at { *mark += length; }
+    }
+
+    fn remove_chars(&mut self, range: std::ops::Range<usize>) {
+        let start = range.start;
+        let length = range.end - range.start;
+        if let Some(mark) = &mut self.mark {
+            if *mark >= range.end { *mark -= length; }
+            else if *mark >= start { *mark = start; }
+        }
+        self.text.remove(range);
+        self.modified = true;
     }
 
     fn reset_goal_column(&mut self) {
