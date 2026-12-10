@@ -4,3 +4,4 @@
 devenv.lock.bak
 .direnv/
 .atl/
+/.cache/
