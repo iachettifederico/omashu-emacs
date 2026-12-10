@@ -81,3 +81,11 @@ when the line below the region is the last line and has no trailing newline.
 Emacs and most packages are GPLv3. Translating their code produces a derivative
 work: fine for a personal editor, but publishing it requires GPL compatibility.
 Prefer specifying behavior from recordings over translating code line by line.
+
+### Errors reported by the command loop
+
+Errors signalled while the command loop runs (`user-error`, undo-tree's "No further undo
+information", "End of buffer") are displayed without calling `message`, so the `messages`
+field misses them. Set `:capture-errors t` on the case to get them in `command_errors`
+(opt-in, so existing recordings keep their exact JSON). Use `:capture-buffer t` to snapshot
+the edited buffer (`▮` point) instead of only the minibuffer.

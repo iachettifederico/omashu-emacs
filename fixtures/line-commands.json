@@ -1,0 +1,250 @@
+[
+  {
+    "name": "move line up middle",
+    "before": "one\ntw▮o\nthree",
+    "after": "tw▮o\none\nthree",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "move line down middle",
+    "before": "one\ntw▮o\nthree\n",
+    "after": "one\nthree\ntw▮o\n",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "move region up forward",
+    "before": "one\n◆two\nthr▮ee\nfour",
+    "after": "◆two\nthree▮\none\nfour",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "move region down backward",
+    "before": "one\ntw▮o\nthree\n◆four\nfive",
+    "after": "one\nfour\n◆two\nthree▮\nfive",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "move first line up",
+    "before": "▮one\ntwo",
+    "after": "▮one\ntwo",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "move last line down",
+    "before": "one\ntw▮o",
+    "after": "one\ntw▮o",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "move last line without trailing newline down quirk",
+    "before": "one\ntw▮o\nthree",
+    "after": "one\ntw▮o\nthree",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "move region onto last line without trailing newline divergence",
+    "before": "one\n◆two\nthr▮ee\nfour",
+    "after": "one\n◆two\nthree▮\nfour",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "move empty line down",
+    "before": "one\n▮\ntwo\n",
+    "after": "one\ntwo\n▮\n",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "move region ending at column zero up",
+    "before": "one\n◆two\n▮three\nfour",
+    "after": "◆two▮\none\nthree\nfour",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "move multibyte line up",
+    "before": "café\n😀▮x\nlast",
+    "after": "😀▮x\ncafé\nlast",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "duplicate middle line keeps column",
+    "before": "one\ntw▮o\nthree",
+    "after": "one\ntwo\ntw▮o\nthree",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "duplicate last line with newline",
+    "before": "one\ntw▮o\n",
+    "after": "one\ntwo\ntw▮o\n",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "duplicate last line without newline",
+    "before": "one\ntw▮o",
+    "after": "one\ntwo\ntw▮o",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "duplicate empty buffer",
+    "before": "▮",
+    "after": "\n▮",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "open line below first line mid-line",
+    "before": "al▮pha\nbeta",
+    "after": "alpha\n▮\nbeta",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "open line below middle line mid-line",
+    "before": "alpha\nbe▮ta\ngamma",
+    "after": "alpha\nbeta\n▮\ngamma",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "open line below last line mid-line",
+    "before": "alpha\nbe▮ta",
+    "after": "alpha\nbeta\n▮",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "open line above first line mid-line",
+    "before": "al▮pha\nbeta",
+    "after": "▮\nalpha\nbeta",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "open line above middle line mid-line",
+    "before": "alpha\nbe▮ta\ngamma",
+    "after": "alpha\n▮\nbeta\ngamma",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "open line above last line mid-line",
+    "before": "alpha\nbe▮ta",
+    "after": "alpha\n▮\nbeta",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "kill whole middle line",
+    "before": "one\ntw▮o\nthree",
+    "after": "one\n▮three",
+    "kill": "two\n",
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "kill whole last line with newline",
+    "before": "one\ntw▮o\n",
+    "after": "one\n▮",
+    "kill": "two\n",
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "kill whole last line without newline",
+    "before": "one\ntw▮o",
+    "after": "one\n▮",
+    "kill": "two",
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "join previous line in middle",
+    "before": "one\ntw▮o\nthree",
+    "after": "one\ntwo▮ three",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "join previous line at last line",
+    "before": "one\ntw▮o",
+    "after": "one\ntwo▮",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "join previous line strips leading whitespace",
+    "before": "one\ntw▮o\n   three",
+    "after": "one\ntwo▮ three",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "sort lines unsorted region",
+    "before": "zebra\n◆mango\napple▮\nlast",
+    "after": "zebra\n◆apple\nmango▮\nlast",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "sort lines already sorted region",
+    "before": "zero\n◆apple\nbanana▮\nlast",
+    "after": "zero\n◆apple\nbanana▮\nlast",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "sort lines duplicate region",
+    "before": "zero\n◆banana\napple\nbanana▮\nlast",
+    "after": "zero\n◆apple\nbanana\nbanana▮\nlast",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "sort lines region not at line boundaries",
+    "before": "zero\nal◆pha\nbet▮a\nlast",
+    "after": "zero\nal◆bet\npha▮a\nlast",
+    "kill": null,
+    "messages": [],
+    "error": null
+  }
+]
