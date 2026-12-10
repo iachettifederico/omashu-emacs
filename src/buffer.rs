@@ -13,6 +13,7 @@ static TEMPFILE_COUNTER: AtomicUsize = AtomicUsize::new(0);
 
 /// Editable text, its optional backing file, and point as a character offset.
 pub struct Buffer {
+    name: String,
     text: Rope,
     path: Option<PathBuf>,
     point: usize,
@@ -24,6 +25,7 @@ impl Buffer {
     /// Creates an empty buffer that is not associated with a file.
     pub fn new() -> Self {
         Self {
+            name: "*scratch*".into(),
             text: Rope::new(),
             path: None,
             point: 0,
@@ -37,6 +39,7 @@ impl Buffer {
         let path = path.as_ref().to_path_buf();
         match fs::read_to_string(&path) {
             Ok(contents) => Ok(Self {
+                name: file_name(&path),
                 text: Rope::from_str(&contents),
                 path: Some(path),
                 point: 0,
@@ -44,6 +47,7 @@ impl Buffer {
                 goal_column: None,
             }),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Self {
+                name: file_name(&path),
                 text: Rope::new(),
                 path: Some(path),
                 point: 0,
@@ -52,6 +56,20 @@ impl Buffer {
             }),
             Err(error) => Err(error),
         }
+    }
+
+    /// Returns the display name assigned by the buffer list.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Returns the associated file path, if this is a file buffer.
+    pub fn file_path(&self) -> Option<&Path> {
+        self.path.as_deref()
+    }
+
+    pub(crate) fn set_name(&mut self, name: String) {
+        self.name = name;
     }
 
     /// Inserts text at point and advances point by its character length.
@@ -243,6 +261,13 @@ impl Default for Buffer {
     fn default() -> Self {
         Self::new()
     }
+}
+
+fn file_name(path: &Path) -> String {
+    path.file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| path.display().to_string())
 }
 
 fn absolute_path(path: &Path) -> io::Result<PathBuf> {

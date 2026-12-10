@@ -1,1 +1,129 @@
 //! Buffer list and current buffer (milestone 2, T3).
+
+use std::{
+    io,
+    path::{Path, PathBuf},
+};
+
+use crate::buffer::Buffer;
+
+const SCRATCH: &str = "*scratch*";
+const MESSAGES: &str = "*Messages*";
+
+/// Named buffers ordered by most recent selection, with the current buffer first.
+pub struct BufferList {
+    buffers: Vec<Buffer>,
+}
+
+impl BufferList {
+    /// Creates a buffer list containing `buffer`, `*scratch*`, and `*Messages*`.
+    pub fn new(mut buffer: Buffer) -> Self {
+        let mut buffers = Vec::new();
+        if buffer.file_path().is_none() && buffer.name() == SCRATCH {
+            buffers.push(buffer);
+        } else {
+            let name = buffer.name().to_string();
+            buffer.set_name(name);
+            buffers.push(buffer);
+            buffers.push(named_empty(SCRATCH));
+        }
+        buffers.push(named_empty(MESSAGES));
+        Self { buffers }
+    }
+
+    /// Returns the current buffer.
+    pub fn current(&self) -> &Buffer {
+        &self.buffers[0]
+    }
+
+    /// Returns the current buffer mutably.
+    pub fn current_mut(&mut self) -> &mut Buffer {
+        &mut self.buffers[0]
+    }
+
+    /// Returns buffer names in most-recently-selected order.
+    pub fn names(&self) -> Vec<String> {
+        self.buffers.iter().map(|buffer| buffer.name().to_string()).collect()
+    }
+
+    /// Returns the most recently selected buffer other than the current buffer.
+    pub fn other_buffer(&self) -> Option<&Buffer> {
+        self.buffers.get(1)
+    }
+
+    /// Selects `name`, moving it to the front of the recency list.
+    pub fn switch_to(&mut self, name: &str) -> bool {
+        let Some(index) = self.buffers.iter().position(|buffer| buffer.name() == name) else {
+            return false;
+        };
+        self.select(index);
+        true
+    }
+
+    /// Returns an existing non-file buffer named `name`, or creates one without selecting it.
+    pub fn get_or_create(&mut self, name: &str) -> &mut Buffer {
+        if let Some(index) = self.buffers.iter().position(|buffer| buffer.name() == name) {
+            return &mut self.buffers[index];
+        }
+        let name = self.unique_name(name);
+        self.buffers.push(named_empty(&name));
+        self.buffers.last_mut().expect("buffer was just added")
+    }
+
+    /// Selects an already-open file buffer, or opens and selects a new one.
+    pub fn find_file(&mut self, path: impl AsRef<Path>) -> io::Result<&mut Buffer> {
+        let path = path.as_ref();
+        let absolute = absolute_path(path)?;
+        if let Some(index) = self.buffers.iter().position(|buffer| {
+            buffer.file_path().is_some_and(|existing| absolute_path(existing).ok().as_ref() == Some(&absolute))
+        }) {
+            self.select(index);
+            return Ok(self.current_mut());
+        }
+
+        let mut buffer = Buffer::open(path)?;
+        let name = self.unique_name(buffer.name());
+        buffer.set_name(name);
+        self.buffers.insert(0, buffer);
+        Ok(self.current_mut())
+    }
+
+    /// Whether any file-backed buffer has unsaved edits.
+    pub fn has_modified_file_buffer(&self) -> bool {
+        self.buffers.iter().any(|buffer| buffer.file_path().is_some() && buffer.is_modified())
+    }
+
+    fn select(&mut self, index: usize) {
+        if index != 0 {
+            let buffer = self.buffers.remove(index);
+            self.buffers.insert(0, buffer);
+        }
+    }
+
+    fn unique_name(&self, preferred: &str) -> String {
+        if !self.buffers.iter().any(|buffer| buffer.name() == preferred) {
+            return preferred.to_string();
+        }
+        for number in 2.. {
+            let candidate = format!("{preferred}<{number}>");
+            if !self.buffers.iter().any(|buffer| buffer.name() == candidate) {
+                return candidate;
+            }
+        }
+        unreachable!("unbounded integer range always finds a buffer name")
+    }
+}
+
+fn named_empty(name: &str) -> Buffer {
+    let mut buffer = Buffer::new();
+    buffer.set_name(name.to_string());
+    buffer
+}
+
+fn absolute_path(path: &Path) -> io::Result<PathBuf> {
+    if path.is_absolute() {
+        Ok(path.to_path_buf())
+    } else {
+        Ok(std::env::current_dir()?.join(path))
+    }
+}
