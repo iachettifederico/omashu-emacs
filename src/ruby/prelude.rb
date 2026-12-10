@@ -18,9 +18,44 @@ module Editor
     __host("message", str)
   end
 
+  class Quit < StandardError
+  end
+
+  def self.read_string(prompt)
+    answer = __request("string", prompt)
+    raise Quit if answer.nil?
+    answer
+  end
+
+  def self.completing_read(prompt, candidates)
+    answer = __request("completion", prompt, *candidates)
+    raise Quit if answer.nil?
+    answer
+  end
+
+  def self.y_or_n_p(question)
+    answer = __request("yes-or-no", question)
+    raise Quit if answer.nil?
+    answer == "y"
+  end
+
+  def self.__request(kind, prompt, *candidates)
+    __host("read", kind, prompt, *candidates)
+    Fiber.yield
+  end
   def self.__run(name)
     command = COMMANDS[name]
     raise NameError, "Unknown command: #{name}" unless command
-    command.call
+    raise RuntimeError, "Command attempted to use minibuffer while in minibuffer" if @waiting_fiber
+    @waiting_fiber = Fiber.new { command.call }
+    @waiting_fiber.resume
+    @waiting_fiber = nil unless @waiting_fiber.alive?
+  end
+
+  def self.__resume(answer)
+    fiber = @waiting_fiber
+    raise RuntimeError, "no minibuffer fiber is waiting" unless fiber
+    fiber.resume(answer)
+    @waiting_fiber = nil unless fiber.alive?
   end
 end

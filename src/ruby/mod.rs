@@ -27,6 +27,7 @@ unsafe extern "C" {
         result: *mut *mut c_char,
     ) -> c_int;
     fn ruby_call_editor(vm: *mut RubyVm, name: *const c_char, result: *mut *mut c_char) -> c_int;
+    fn ruby_resume_editor(vm: *mut RubyVm, answer: *const c_char, result: *mut *mut c_char) -> c_int;
     fn ruby_full_gc(vm: *mut RubyVm);
     fn ruby_string_free(value: *mut c_char);
     fn malloc(size: usize) -> *mut c_void;
@@ -86,6 +87,15 @@ impl Ruby {
         let name = c_string(name)?;
         let mut result = ptr::null_mut();
         let ok = unsafe { ruby_call_editor(self.vm.as_ptr(), name.as_ptr(), &mut result) };
+        self.take_result(ok, result).map(|_| ())
+    }
+
+    pub fn resume(&mut self, answer: Option<&str>) -> Result<(), String> {
+        let answer = answer.map(c_string).transpose()?;
+        let mut result = ptr::null_mut();
+        let ok = unsafe {
+            ruby_resume_editor(self.vm.as_ptr(), answer.as_ref().map_or(ptr::null(), |value| value.as_ptr()), &mut result)
+        };
         self.take_result(ok, result).map(|_| ())
     }
 

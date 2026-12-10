@@ -133,5 +133,12 @@ int ruby_call_editor(ruby_vm *vm, const char *name, char **result) {
   return finish_value(vm->mrb, value, result);
 }
 
+int ruby_resume_editor(ruby_vm *vm, const char *answer, char **result) {
+  struct RClass *editor = mrb_module_get(vm->mrb, "Editor");
+  mrb_value value = mrb_funcall(vm->mrb, mrb_obj_value(editor), "__resume", 1,
+                                answer == NULL ? mrb_nil_value() : mrb_str_new_cstr(vm->mrb, answer));
+  return finish_value(vm->mrb, value, result);
+}
+
 void ruby_full_gc(ruby_vm *vm) { mrb_full_gc(vm->mrb); }
 void ruby_string_free(char *string) { free(string); }
