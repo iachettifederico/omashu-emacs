@@ -1,1 +1,280 @@
-//! Window rendering (T5).
+//! Desktop front end and rendering (T5).
+//!
+//! The layout helpers are deliberately independent of winit and wgpu.  A later
+//! terminal front end can reuse them while providing its own `Frontend`.
+
+use std::sync::Arc;
+
+use glyphon::{
+    Attrs, Buffer as TextBuffer, Cache, Color, Family, FontSystem, Metrics, Resolution, Shaping,
+    SwashCache, TextArea, TextAtlas, TextBounds, TextRenderer, Viewport, Weight,
+};
+use wgpu::{
+    CompositeAlphaMode, DeviceDescriptor, Instance, InstanceDescriptor, LoadOp, MultisampleState,
+    Operations, PresentMode, RenderPassColorAttachment, RenderPassDescriptor,
+    RequestAdapterOptions, SurfaceColorSpace, SurfaceConfiguration, TextureFormat, TextureUsages,
+    TextureViewDescriptor,
+};
+use winit::{
+    application::ApplicationHandler,
+    dpi::LogicalSize,
+    event::{KeyEvent, WindowEvent},
+    event_loop::{ActiveEventLoop, EventLoop},
+    window::{Window, WindowId},
+};
+
+use crate::buffer::Buffer;
+
+const BACKGROUND: wgpu::Color = wgpu::Color::BLACK;
+const FOREGROUND: Color = Color::rgb(210, 210, 210);
+const CURSOR: Color = Color::rgb(245, 245, 245);
+const FONT_SIZE: f32 = 20.0; // 15pt at 96 DPI.
+const LINE_HEIGHT: f32 = 24.0;
+const PADDING: f32 = 12.0;
+
+/// The small boundary shared by GUI and future front ends.
+pub trait Frontend {
+    /// Displays `buffer` until the front end is closed.
+    fn run(self, buffer: Buffer, title: String) -> Result<(), String>;
+}
+
+/// A winit/wgpu desktop front end.
+pub struct DesktopFrontend;
+
+impl Frontend for DesktopFrontend {
+    fn run(self, buffer: Buffer, title: String) -> Result<(), String> {
+        run_window(buffer, title)
+    }
+}
+
+/// Starts the desktop front end.
+pub fn run_window(buffer: Buffer, title: String) -> Result<(), String> {
+    let event_loop = EventLoop::new().map_err(|error| format!("could not create event loop: {error}"))?;
+    let mut app = EditorApplication::new(buffer, title);
+    event_loop
+        .run_app(&mut app)
+        .map_err(|error| format!("window event loop failed: {error}"))?;
+    app.failure.map_or(Ok(()), Err)
+}
+
+/// Calculates the first visible line, scrolling only once point leaves the viewport.
+///
+/// A jump at least one viewport beyond either edge is centred to retain context.
+pub fn visible_top_line(
+    viewport_lines: usize,
+    line_count: usize,
+    current_top: usize,
+    point_line: usize,
+) -> usize {
+    if viewport_lines == 0 || line_count <= viewport_lines {
+        return 0;
+    }
+
+    let last_top = line_count - viewport_lines;
+    let top = current_top.min(last_top);
+    let point = point_line.min(line_count - 1);
+    let bottom = top + viewport_lines;
+    if point >= top && point < bottom {
+        return top;
+    }
+
+    let far_below = point >= bottom.saturating_add(viewport_lines);
+    let far_above = top >= point.saturating_add(viewport_lines);
+    if far_below || far_above {
+        point.saturating_sub(viewport_lines / 2).min(last_top)
+    } else if point < top {
+        point
+    } else {
+        (point + 1 - viewport_lines).min(last_top)
+    }
+}
+
+/// Returns the cursor's zero-based `(row, column)` cell in the viewport.
+/// Columns intentionally use Unicode scalar values until display-width support lands.
+pub fn cursor_cell(top_line: usize, point_line: usize, point_column: usize, _line_count: usize) -> (usize, usize) {
+    (point_line.saturating_sub(top_line), point_column)
+}
+
+struct EditorApplication {
+    buffer: Buffer,
+    title: String,
+    state: Option<WindowState>,
+    failure: Option<String>,
+}
+
+impl EditorApplication {
+    fn new(buffer: Buffer, title: String) -> Self {
+        Self { buffer, title, state: None, failure: None }
+    }
+
+    /// T6 will dispatch this to the keymap, mutate `buffer`, and request a redraw.
+    fn handle_keyboard_input(&mut self, _input: KeyEvent) {
+        if let Some(state) = &self.state {
+            state.window.request_redraw();
+        }
+    }
+}
+
+impl ApplicationHandler for EditorApplication {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if self.state.is_some() || self.failure.is_some() {
+            return;
+        }
+        let attributes = Window::default_attributes()
+            .with_inner_size(LogicalSize::new(900.0, 650.0))
+            .with_title(&self.title);
+        let window = match event_loop.create_window(attributes) {
+            Ok(window) => Arc::new(window),
+            Err(error) => {
+                self.failure = Some(format!("could not create window: {error}"));
+                event_loop.exit();
+                return;
+            }
+        };
+        match pollster::block_on(WindowState::new(window, event_loop)) {
+            Ok(state) => {
+                state.window.request_redraw();
+                self.state = Some(state);
+            }
+            Err(error) => {
+                self.failure = Some(error);
+                event_loop.exit();
+            }
+        }
+    }
+
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        match event {
+            WindowEvent::CloseRequested => event_loop.exit(),
+            WindowEvent::KeyboardInput { event, .. } => self.handle_keyboard_input(event),
+            WindowEvent::Resized(size) => {
+                if let Some(state) = &mut self.state {
+                    state.resize(size.width, size.height);
+                }
+            }
+            WindowEvent::RedrawRequested => {
+                if let Some(state) = &mut self.state
+                    && let Err(error) = state.redraw(&self.buffer, "")
+                {
+                    self.failure = Some(error);
+                    event_loop.exit();
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+struct WindowState {
+    instance: Instance,
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    surface: wgpu::Surface<'static>,
+    config: SurfaceConfiguration,
+    font_system: FontSystem,
+    swash_cache: SwashCache,
+    viewport: Viewport,
+    atlas: TextAtlas,
+    text_renderer: TextRenderer,
+    text: TextBuffer,
+    cursor: TextBuffer,
+    top_line: usize,
+    // Drop this after the surface; wgpu requires that ordering on some platforms.
+    window: Arc<Window>,
+}
+
+impl WindowState {
+    async fn new(window: Arc<Window>, event_loop: &ActiveEventLoop) -> Result<Self, String> {
+        let size = window.inner_size();
+        let instance = Instance::new(InstanceDescriptor::new_with_display_handle(Box::new(event_loop.owned_display_handle())));
+        let surface = instance.create_surface(window.clone()).map_err(|error| format!("could not create GPU surface: {error}"))?;
+        let adapter = instance
+            .request_adapter(&RequestAdapterOptions { compatible_surface: Some(&surface), ..Default::default() })
+            .await
+            .map_err(|error| format!("no GPU adapter available: {error}"))?;
+        let (device, queue) = adapter
+            .request_device(&DeviceDescriptor::default())
+            .await
+            .map_err(|error| format!("could not create GPU device: {error}"))?;
+        let capabilities = surface.get_capabilities(&adapter);
+        let format = capabilities.formats.iter().copied().find(TextureFormat::is_srgb)
+            .or_else(|| capabilities.formats.first().copied())
+            .ok_or_else(|| "GPU surface has no supported texture format".to_owned())?;
+        let config = SurfaceConfiguration {
+            usage: TextureUsages::RENDER_ATTACHMENT,
+            format,
+            width: size.width.max(1), height: size.height.max(1),
+            present_mode: capabilities.present_modes.into_iter().find(|mode| *mode == PresentMode::Fifo).unwrap_or(PresentMode::Fifo),
+            alpha_mode: capabilities.alpha_modes.first().copied().unwrap_or(CompositeAlphaMode::Opaque),
+            view_formats: vec![], desired_maximum_frame_latency: 2, color_space: SurfaceColorSpace::Auto,
+        };
+        surface.configure(&device, &config);
+        let mut font_system = FontSystem::new();
+        let mut text = TextBuffer::new(&mut font_system, Metrics::new(FONT_SIZE, LINE_HEIGHT));
+        let cursor = TextBuffer::new(&mut font_system, Metrics::new(FONT_SIZE, LINE_HEIGHT));
+        text.set_size(Some(config.width as f32), Some(config.height as f32));
+        let cache = Cache::new(&device);
+        let viewport = Viewport::new(&device, &cache);
+        let mut atlas = TextAtlas::new(&device, &queue, &cache, format);
+        let text_renderer = TextRenderer::new(&mut atlas, &device, MultisampleState::default(), None);
+        Ok(Self { instance, device, queue, surface, config, font_system, swash_cache: SwashCache::new(), viewport, atlas, text_renderer, text, cursor, top_line: 0, window })
+    }
+
+    fn resize(&mut self, width: u32, height: u32) {
+        if width == 0 || height == 0 { return; }
+        self.config.width = width;
+        self.config.height = height;
+        self.surface.configure(&self.device, &self.config);
+        self.window.request_redraw();
+    }
+
+    fn redraw(&mut self, buffer: &Buffer, echo: &str) -> Result<(), String> {
+        // wgpu surface dimensions are physical pixels; glyph layout remains in
+        // logical pixels and TextArea::scale maps it onto the HiDPI surface.
+        let scale = self.window.scale_factor() as f32;
+        let logical_width = self.config.width as f32 / scale;
+        let logical_height = self.config.height as f32 / scale;
+        let content_height = logical_height - PADDING * 3.0 - LINE_HEIGHT;
+        let rows = (content_height / LINE_HEIGHT).floor().max(1.0) as usize;
+        let line_count = buffer.line_count();
+        let (point_line, point_column) = buffer.point();
+        self.top_line = visible_top_line(rows, line_count, self.top_line, point_line);
+        let bottom = (self.top_line + rows).min(line_count);
+        let mut lines = (self.top_line..bottom).filter_map(|line| buffer.line_text(line)).collect::<Vec<_>>().join("\n");
+        if !echo.is_empty() { lines.push_str("\n\n"); lines.push_str(echo); }
+        let attrs = Attrs::new().family(Family::Name("Inconsolata")).weight(Weight::MEDIUM);
+        self.text.set_size(Some(logical_width - PADDING * 2.0), Some(logical_height));
+        self.text.set_text(&lines, &attrs, Shaping::Advanced, None);
+        self.text.shape_until_scroll(&mut self.font_system, false);
+
+        let (row, column) = cursor_cell(self.top_line, point_line, point_column, line_count);
+        let cursor_text = format!("{}█", "\n".repeat(row));
+        self.cursor.set_size(Some(logical_width), Some(logical_height));
+        self.cursor.set_text(&cursor_text, &attrs, Shaping::Advanced, None);
+        self.cursor.shape_until_scroll(&mut self.font_system, false);
+
+        self.viewport.update(&self.queue, Resolution { width: self.config.width, height: self.config.height });
+        let bounds = TextBounds { left: 0, top: 0, right: self.config.width as i32, bottom: self.config.height as i32 };
+        self.text_renderer.prepare(&self.device, &self.queue, &mut self.font_system, &mut self.atlas, &self.viewport,
+            [TextArea { buffer: &self.text, left: PADDING * scale, top: PADDING * scale, scale, bounds, default_color: FOREGROUND, custom_glyphs: &[] },
+             TextArea { buffer: &self.cursor, left: (PADDING + column as f32 * (FONT_SIZE * 0.6)) * scale, top: PADDING * scale, scale, bounds, default_color: CURSOR, custom_glyphs: &[] }],
+            &mut self.swash_cache).map_err(|error| format!("could not prepare text rendering: {error}"))?;
+        let frame = match self.surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(frame) => frame,
+            wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => { self.window.request_redraw(); return Ok(()); }
+            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Suboptimal(_) => { self.surface.configure(&self.device, &self.config); self.window.request_redraw(); return Ok(()); }
+            wgpu::CurrentSurfaceTexture::Lost => { self.surface = self.instance.create_surface(self.window.clone()).map_err(|error| format!("could not recreate GPU surface: {error}"))?; self.surface.configure(&self.device, &self.config); self.window.request_redraw(); return Ok(()); }
+            wgpu::CurrentSurfaceTexture::Validation => return Err("GPU surface validation failed".to_owned()),
+        };
+        let view = frame.texture.create_view(&TextureViewDescriptor::default());
+        let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("my-emacs render") });
+        {
+            let mut pass = encoder.begin_render_pass(&RenderPassDescriptor { label: Some("my-emacs text"), color_attachments: &[Some(RenderPassColorAttachment { view: &view, depth_slice: None, resolve_target: None, ops: Operations { load: LoadOp::Clear(BACKGROUND), store: wgpu::StoreOp::Store } })], depth_stencil_attachment: None, timestamp_writes: None, occlusion_query_set: None, multiview_mask: None });
+            self.text_renderer.render(&self.atlas, &self.viewport, &mut pass).map_err(|error| format!("could not render text: {error}"))?;
+        }
+        self.queue.submit(Some(encoder.finish()));
+        self.queue.present(frame);
+        self.atlas.trim();
+        Ok(())
+    }
+}
