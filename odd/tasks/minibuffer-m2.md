@@ -116,3 +116,8 @@ commands that use it. Builds on milestone 1 (odd/tasks/editor-core-m1.md). Branc
   pads the buffer area to its full height. Earlier layout tests checked the bottom rows alone, never the
   composed screen. (2) find-file joined "./" and "../" literally ("/tmp/my-emacs-try/./../../../././dev/");
   normalize_directory resolves them like expand-file-name ("/dev/"). 81/81, clippy clean, smoke 124.
+- L15 (user, 2026-12-10, screenshot): "now I see the highlighted row, but a highlight right below".
+  Cause: highlight and cursor are drawn with full-block glyphs taller than LINE_HEIGHT, so they bled
+  into the next row. Fixed in bfffeaf: each is clipped to its cell (cell_clip_rect). 83/83, smoke 124.
+  Follow-up worth doing later: draw backgrounds and the cursor as real rectangles (quad pipeline)
+  instead of glyphs; needed anyway for region highlighting and multiple cursors.
