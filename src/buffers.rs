@@ -93,6 +93,21 @@ impl BufferList {
         self.buffers.iter().any(|buffer| buffer.file_path().is_some() && buffer.is_modified())
     }
 
+    /// Saves every modified file-backed buffer. Every buffer is attempted even if one
+    /// fails; the first failure is returned as `"<buffer name>: <error>"`.
+    pub fn save_modified_file_buffers(&mut self) -> Result<(), String> {
+        let mut first_error = None;
+        for buffer in &mut self.buffers {
+            if buffer.file_path().is_some()
+                && buffer.is_modified()
+                && let Err(error) = buffer.save()
+            {
+                first_error.get_or_insert_with(|| format!("{}: {error}", buffer.name()));
+            }
+        }
+        first_error.map_or(Ok(()), Err)
+    }
+
     fn select(&mut self, index: usize) {
         if index != 0 {
             let buffer = self.buffers.remove(index);
