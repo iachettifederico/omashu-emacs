@@ -28,11 +28,14 @@ use crate::{
     buffer::Buffer,
     editor::Editor,
     keys::{Key, KeyBase, Modifiers},
+    minibuffer::MinibufferView,
 };
 
 const BACKGROUND: wgpu::Color = wgpu::Color::BLACK;
 const FOREGROUND: Color = Color::rgb(210, 210, 210);
 const CURSOR: Color = Color::rgb(245, 245, 245);
+/// Doom ir-black's subdued selection background.
+const SELECTED_CANDIDATE: Color = Color::rgb(63, 63, 63);
 const FONT_SIZE: f32 = 20.0; // 15pt at 96 DPI.
 const LINE_HEIGHT: f32 = 24.0;
 const PADDING: f32 = 12.0;
@@ -98,6 +101,57 @@ pub fn visible_top_line(
 /// Columns intentionally use Unicode scalar values until display-width support lands.
 pub fn cursor_cell(top_line: usize, point_line: usize, point_column: usize, _line_count: usize) -> (usize, usize) {
     (point_line.saturating_sub(top_line), point_column)
+}
+
+/// One row in the bottom (echo/minibuffer) area.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BottomRow {
+    pub text: String,
+    pub selected: bool,
+}
+
+/// Front-end-independent layout of the echo area or active minibuffer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BottomAreaLayout {
+    pub buffer_rows: usize,
+    pub rows: Vec<BottomRow>,
+    /// Cursor cell for an active minibuffer, relative to the whole window.
+    pub cursor: Option<(usize, usize)>,
+}
+
+/// Lay out the bottom area while retaining at least one row for the buffer.
+pub fn bottom_area_layout(window_rows: usize, echo: &str, minibuffer: Option<&MinibufferView>) -> BottomAreaLayout {
+    let maximum_bottom_rows = window_rows.saturating_sub(1);
+    let mut rows = Vec::new();
+    let cursor;
+
+    if let Some(minibuffer) = minibuffer {
+        let message = (!echo.is_empty()).then(|| format!(" [{echo}]"));
+        rows.push(BottomRow {
+            text: format!("{}{}", minibuffer.display_prompt, message.unwrap_or_default()),
+            selected: false,
+        });
+        // The engine normally sends at most ivy-height (10) lines; if it sends more,
+        // show the 10 that keep the selected candidate visible.
+        let selected = minibuffer.candidates.iter().position(|candidate| candidate.selected).unwrap_or(0);
+        let first = (selected + 1).saturating_sub(10);
+        rows.extend(minibuffer.candidates.iter().skip(first).take(10).map(|candidate| BottomRow {
+            text: candidate.text.clone(),
+            selected: candidate.selected,
+        }));
+        rows.truncate(maximum_bottom_rows);
+        let buffer_rows = window_rows.saturating_sub(rows.len()).max(1);
+        cursor = Some((buffer_rows, minibuffer.input_start_column + minibuffer.point_column));
+        return BottomAreaLayout { buffer_rows, rows, cursor };
+    }
+
+    rows.push(BottomRow { text: echo.to_owned(), selected: false });
+    rows.truncate(maximum_bottom_rows);
+    BottomAreaLayout {
+        buffer_rows: window_rows.saturating_sub(rows.len()).max(1),
+        rows,
+        cursor: None,
+    }
 }
 
 struct EditorApplication {
@@ -176,8 +230,9 @@ impl ApplicationHandler for EditorApplication {
             WindowEvent::RedrawRequested => {
                 let buffer = self.editor.buffer();
                 let echo = self.editor.echo_message();
+                let minibuffer = self.editor.minibuffer();
                 if let Some(state) = &mut self.state
-                    && let Err(error) = state.redraw(&buffer, &echo)
+                    && let Err(error) = state.redraw(&buffer, &echo, minibuffer.as_ref())
                 {
                     self.failure = Some(error);
                     event_loop.exit();
@@ -265,6 +320,7 @@ struct WindowState {
     text_renderer: TextRenderer,
     text: TextBuffer,
     cursor: TextBuffer,
+    selection: TextBuffer,
     top_line: usize,
     // Drop this after the surface; wgpu requires that ordering on some platforms.
     window: Arc<Window>,
@@ -299,12 +355,13 @@ impl WindowState {
         let mut font_system = FontSystem::new();
         let mut text = TextBuffer::new(&mut font_system, Metrics::new(FONT_SIZE, LINE_HEIGHT));
         let cursor = TextBuffer::new(&mut font_system, Metrics::new(FONT_SIZE, LINE_HEIGHT));
+        let selection = TextBuffer::new(&mut font_system, Metrics::new(FONT_SIZE, LINE_HEIGHT));
         text.set_size(Some(config.width as f32), Some(config.height as f32));
         let cache = Cache::new(&device);
         let viewport = Viewport::new(&device, &cache);
         let mut atlas = TextAtlas::new(&device, &queue, &cache, format);
         let text_renderer = TextRenderer::new(&mut atlas, &device, MultisampleState::default(), None);
-        Ok(Self { instance, device, queue, surface, config, font_system, swash_cache: SwashCache::new(), viewport, atlas, text_renderer, text, cursor, top_line: 0, window })
+        Ok(Self { instance, device, queue, surface, config, font_system, swash_cache: SwashCache::new(), viewport, atlas, text_renderer, text, cursor, selection, top_line: 0, window })
     }
 
     fn resize(&mut self, width: u32, height: u32) {
@@ -315,35 +372,45 @@ impl WindowState {
         self.window.request_redraw();
     }
 
-    fn redraw(&mut self, buffer: &Buffer, echo: &str) -> Result<(), String> {
+    fn redraw(&mut self, buffer: &Buffer, echo: &str, minibuffer: Option<&MinibufferView>) -> Result<(), String> {
         // wgpu surface dimensions are physical pixels; glyph layout remains in
         // logical pixels and TextArea::scale maps it onto the HiDPI surface.
         let scale = self.window.scale_factor() as f32;
         let logical_width = self.config.width as f32 / scale;
         let logical_height = self.config.height as f32 / scale;
-        let content_height = logical_height - PADDING * 3.0 - LINE_HEIGHT;
-        let rows = (content_height / LINE_HEIGHT).floor().max(1.0) as usize;
+        let window_rows = ((logical_height - PADDING * 2.0) / LINE_HEIGHT).floor().max(1.0) as usize;
+        let layout = bottom_area_layout(window_rows, echo, minibuffer);
         let line_count = buffer.line_count();
         let (point_line, point_column) = buffer.point();
-        self.top_line = visible_top_line(rows, line_count, self.top_line, point_line);
-        let bottom = (self.top_line + rows).min(line_count);
-        let mut lines = (self.top_line..bottom).filter_map(|line| buffer.line_text(line)).collect::<Vec<_>>().join("\n");
-        if !echo.is_empty() { lines.push_str("\n\n"); lines.push_str(echo); }
+        self.top_line = visible_top_line(layout.buffer_rows, line_count, self.top_line, point_line);
+        let bottom = (self.top_line + layout.buffer_rows).min(line_count);
+        let mut lines = (self.top_line..bottom).filter_map(|line| buffer.line_text(line)).collect::<Vec<_>>();
+        lines.extend(layout.rows.iter().map(|row| row.text.clone()));
+        let lines = lines.join("\n");
         let attrs = Attrs::new().family(Family::Name("Inconsolata")).weight(Weight::MEDIUM);
         self.text.set_size(Some(logical_width - PADDING * 2.0), Some(logical_height));
         self.text.set_text(&lines, &attrs, Shaping::Advanced, None);
         self.text.shape_until_scroll(&mut self.font_system, false);
 
-        let (row, column) = cursor_cell(self.top_line, point_line, point_column, line_count);
+        let (row, column) = layout.cursor.unwrap_or_else(|| cursor_cell(self.top_line, point_line, point_column, line_count));
         let cursor_text = format!("{}█", "\n".repeat(row));
         self.cursor.set_size(Some(logical_width), Some(logical_height));
         self.cursor.set_text(&cursor_text, &attrs, Shaping::Advanced, None);
         self.cursor.shape_until_scroll(&mut self.font_system, false);
 
+        let selected_row = layout.rows.iter().position(|row| row.selected).map(|index| layout.buffer_rows + index);
+        let selection_text = selected_row.map_or_else(String::new, |row| {
+            format!("{}{}", "\n".repeat(row), "█".repeat((logical_width / (FONT_SIZE * 0.6)).ceil() as usize))
+        });
+        self.selection.set_size(Some(logical_width), Some(logical_height));
+        self.selection.set_text(&selection_text, &attrs, Shaping::Advanced, None);
+        self.selection.shape_until_scroll(&mut self.font_system, false);
+
         self.viewport.update(&self.queue, Resolution { width: self.config.width, height: self.config.height });
         let bounds = TextBounds { left: 0, top: 0, right: self.config.width as i32, bottom: self.config.height as i32 };
         self.text_renderer.prepare(&self.device, &self.queue, &mut self.font_system, &mut self.atlas, &self.viewport,
-            [TextArea { buffer: &self.text, left: PADDING * scale, top: PADDING * scale, scale, bounds, default_color: FOREGROUND, custom_glyphs: &[] },
+            [TextArea { buffer: &self.selection, left: PADDING * scale, top: PADDING * scale, scale, bounds, default_color: SELECTED_CANDIDATE, custom_glyphs: &[] },
+             TextArea { buffer: &self.text, left: PADDING * scale, top: PADDING * scale, scale, bounds, default_color: FOREGROUND, custom_glyphs: &[] },
              TextArea { buffer: &self.cursor, left: (PADDING + column as f32 * (FONT_SIZE * 0.6)) * scale, top: PADDING * scale, scale, bounds, default_color: CURSOR, custom_glyphs: &[] }],
             &mut self.swash_cache).map_err(|error| format!("could not prepare text rendering: {error}"))?;
         let frame = match self.surface.get_current_texture() {
