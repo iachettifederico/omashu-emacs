@@ -36,7 +36,7 @@ Builds on milestone 2 (odd/tasks/minibuffer-m2.md). Branch: feat/editing-m3. Por
 | ID | Specs | Route | Commit |
 |---|---|---|---|
 | T1 | — | inline: branch, feature document, mirror | |
-| T2 | S3-S5 | record oracle cases with capture.el / record-interactive.sh | |
+| T2 | S3-S5 | worker + parent fixes: oracle recordings | 6506426 |
 | T3 | S1 | inline: Hyper translation in Editor::handle_key (front-end independent) | 8c4c268 |
 | T4 | S2 | mark, region, delete-selection, rectangle highlight | |
 | T5 | S3 | kill ring commands | |
