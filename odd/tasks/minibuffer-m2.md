@@ -35,12 +35,12 @@ commands that use it. Builds on milestone 1 (odd/tasks/editor-core-m1.md). Branc
   `"Switch to buffer (default <other-buffer>): "`; candidates in buffer-list order (most recently
   selected first); the initial selection is the default (the most recent buffer other than the current
   one, index 1), so RET right away switches back to the previous buffer.
-- S8: "y/n prompt for quit": replaces the "press C-x C-c again" workaround (milestone 1, S6) with
-  Emacs's save prompt for modified buffers when quitting. Exact prompt text and accepted answers
-  still to be recorded (see L4): in Emacs 31 the question starts `"Save file <path>? "` and lists
-  choices (Yes, No, Skip This Buffer And Mark It Unmodified, View This Buffer, ..., Save All Buffers,
-  No For All). Minimum to implement: y (save), n (don't), ! (save all), q (no for all), C-g (cancel
-  quitting); then `"Modified buffers exist; exit anyway?"` if unsaved buffers remain.
+- S8: "y/n prompt for quit", decided "Simple y/n only" (L10): C-x C-c with no modified file buffers
+  quits at once. Otherwise ask once, in the minibuffer y/n prompt (T4):
+  "Save modified buffers before quitting? (y or n) ". y saves every modified file buffer and quits; if
+  any save fails, the error is echoed and the editor stays open. n quits without saving. C-g cancels
+  quitting and echoes "Quit". Replaces the milestone-1 "press C-x C-c again" workaround.
+  Deliberate divergence from Emacs 31 (per-buffer choice menu, then "Modified buffers exist; exit anyway?").
 
 ## Tasks
 
@@ -53,7 +53,7 @@ commands that use it. Builds on milestone 1 (odd/tasks/editor-core-m1.md). Branc
 | T5 | S2-S4 | worker: ivy matching, selection state, TAB, counter (pure, oracle-tested) | 01cec84 |
 | T6 | S2 | worker + parent fix: render minibuffer and candidate list | 3451af3 |
 | T7 | S5-S7 | worker + parent test updates: M-x, C-x C-f, C-x b | 0a42e08 |
-| T9 | S8 | quit save prompt: blocked on a user decision (Emacs 31 choice menu not recordable) | |
+| T9 | S8 | inline: single y/n save question on quit | 737a290 |
 | T8 | S1-S8 | verify: tests, oracle replays, user hands-on check | |
 
 ## Log
@@ -92,3 +92,7 @@ commands that use it. Builds on milestone 1 (odd/tasks/editor-core-m1.md). Branc
   View Changes In This Buffer, Save This But No More, Save All Buffers, No For All) that does not
   consume injected keys; source confirms the follow-up "Modified buffers exist; exit anyway? " via
   yes-or-no-p. Moved to T9, waiting for the user to choose the prompt style.
+- L10 (user, 2026-12-10): chose "Simple y/n only" for the quit save question
+  (offered: classic y/n keys, Emacs 31 menu, simple y/n only).
+- L11: T9 (737a290): RED 5 failing quit tests, GREEN 71/71, clippy clean. Milestone-1 quit tests rewritten
+  for the S8 decision (the press-again expectation is gone by request); failed save on y keeps the editor open.
