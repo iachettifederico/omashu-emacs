@@ -6,5 +6,6 @@ pub mod buffers; // M2 T3: buffer list
 pub mod completion; // M2 T5: ivy-style completion engine
 pub mod editor; // T6
 pub mod keys; // T4
+pub mod minibuffer; // M2 T4: modal input
 pub mod render; // T5
 pub mod ruby; // T2

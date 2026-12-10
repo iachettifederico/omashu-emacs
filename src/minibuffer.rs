@@ -1,0 +1,146 @@
+//! Modal minibuffer input, independent of any particular front end.
+
+use crate::{completion::Completion, keys::{Key, KeyBase, Modifiers}};
+
+/// The kind of input requested from the minibuffer.
+pub enum MinibufferKind {
+    /// An unrestricted one-line string.
+    String,
+    /// Ivy-style completion using the supplied completion engine.
+    Completion(Completion),
+    /// A `y` or `n` question.
+    YesOrNo,
+}
+
+/// One visible completion row for front ends.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CandidateLine {
+    pub text: String,
+    pub selected: bool,
+}
+
+/// A snapshot of the active minibuffer for front-end rendering.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MinibufferView {
+    pub display_prompt: String,
+    pub point_column: usize,
+    pub candidates: Vec<CandidateLine>,
+}
+
+/// Result of processing an input key.
+pub enum InputResult {
+    Continue,
+    Finish(Option<String>),
+    Message(String),
+}
+
+/// An active minibuffer request.
+pub struct Minibuffer {
+    prompt: String,
+    input: String,
+    point: usize,
+    kind: MinibufferKind,
+}
+
+impl Minibuffer {
+    pub fn new(prompt: impl Into<String>, kind: MinibufferKind) -> Self {
+        Self { prompt: prompt.into(), input: String::new(), point: 0, kind }
+    }
+
+    pub fn view(&self) -> MinibufferView {
+        match &self.kind {
+            MinibufferKind::Completion(completion) => {
+                let lines = completion.display_lines(10);
+                let start = completion.selected_index().saturating_add(1).saturating_sub(10);
+                MinibufferView {
+                    display_prompt: completion.display_prompt(&self.prompt),
+                    point_column: self.point,
+                    candidates: lines.into_iter().enumerate().map(|(index, text)| CandidateLine {
+                        text,
+                        selected: start + index == completion.selected_index(),
+                    }).collect(),
+                }
+            }
+            MinibufferKind::YesOrNo => MinibufferView {
+                display_prompt: format!("{} (y or n) ", self.prompt),
+                point_column: 0,
+                candidates: Vec::new(),
+            },
+            MinibufferKind::String => MinibufferView {
+                display_prompt: format!("{}{}", self.prompt, self.input),
+                point_column: self.point,
+                candidates: Vec::new(),
+            },
+        }
+    }
+
+    pub fn handle_key(&mut self, key: Key) -> InputResult {
+        if is_ctrl(&key, 'g') {
+            return InputResult::Finish(None);
+        }
+        if matches!(self.kind, MinibufferKind::YesOrNo) {
+            return match key {
+                Key { modifiers, base: KeyBase::Char('y') } if modifiers == Modifiers::default() => InputResult::Finish(Some("y".into())),
+                Key { modifiers, base: KeyBase::Char('n') } if modifiers == Modifiers::default() => InputResult::Finish(Some("n".into())),
+                _ => InputResult::Message("Please answer y or n".into()),
+            };
+        }
+        match key {
+            Key { modifiers, base: KeyBase::Char(character) } if modifiers == Modifiers::default() && !character.is_control() => {
+                self.input.insert(char_byte_index(&self.input, self.point), character);
+                self.point += 1;
+                self.sync_completion();
+            }
+            Key { modifiers, base: KeyBase::Backspace } if modifiers == Modifiers::default() => {
+                if self.point > 0 {
+                    let end = char_byte_index(&self.input, self.point);
+                    let start = char_byte_index(&self.input, self.point - 1);
+                    self.input.replace_range(start..end, "");
+                    self.point -= 1;
+                    self.sync_completion();
+                }
+            }
+            Key { modifiers, base: KeyBase::Return } if modifiers == Modifiers::default() => {
+                let answer = match &self.kind {
+                    MinibufferKind::Completion(completion) => completion.accept(),
+                    _ => Some(self.input.clone()),
+                };
+                return InputResult::Finish(answer);
+            }
+            key if is_ctrl(&key, 'a') => self.point = 0,
+            key if is_ctrl(&key, 'e') => self.point = self.input.chars().count(),
+            key if is_ctrl(&key, 'b') || is_plain(&key, KeyBase::Left) => self.point = self.point.saturating_sub(1),
+            key if is_ctrl(&key, 'f') || is_plain(&key, KeyBase::Right) => self.point = (self.point + 1).min(self.input.chars().count()),
+            key if matches!(self.kind, MinibufferKind::Completion(_)) && (is_ctrl(&key, 'n') || is_plain(&key, KeyBase::Down)) => self.completion_mut().expect("completion checked").next(),
+            key if matches!(self.kind, MinibufferKind::Completion(_)) && (is_ctrl(&key, 'p') || is_plain(&key, KeyBase::Up)) => self.completion_mut().expect("completion checked").previous(),
+            key if matches!(self.kind, MinibufferKind::Completion(_)) && is_plain(&key, KeyBase::Tab) => {
+                let input = {
+                    let completion = self.completion_mut().expect("completion checked");
+                    completion.tab();
+                    completion.input().to_owned()
+                };
+                self.point = input.chars().count();
+                self.input = input;
+            }
+            _ => {}
+        }
+        InputResult::Continue
+    }
+
+    fn sync_completion(&mut self) {
+        let input = self.input.clone();
+        if let Some(completion) = self.completion_mut() {
+            completion.set_input(input);
+        }
+    }
+
+    fn completion_mut(&mut self) -> Option<&mut Completion> {
+        match &mut self.kind { MinibufferKind::Completion(completion) => Some(completion), _ => None }
+    }
+}
+
+fn char_byte_index(text: &str, index: usize) -> usize {
+    text.char_indices().nth(index).map_or(text.len(), |(offset, _)| offset)
+}
+fn is_ctrl(key: &Key, character: char) -> bool { key.modifiers == Modifiers { ctrl: true, ..Modifiers::default() } && key.base == KeyBase::Char(character) }
+fn is_plain(key: &Key, base: KeyBase) -> bool { key.modifiers == Modifiers::default() && key.base == base }
