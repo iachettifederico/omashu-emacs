@@ -268,6 +268,7 @@ pub fn default_global_keymap() -> Keymap {
         ("<delete>", "delete-forward-char"),
         ("C-x C-s", "save-buffer"),
         ("H-s", "save-buffer"),
+        ("C-x C-c", "save-buffers-kill-terminal"),
     ] {
         keymap.bind(keys.parse().expect("static key notation is valid"), command);
     }
@@ -292,6 +293,7 @@ pub fn run_builtin(name: &str, buffer: &mut Buffer) -> Option<Result<Option<Stri
         "delete-backward-char" => { buffer.delete_backward(); Ok(None) }
         "delete-forward-char" => { buffer.delete_forward(); Ok(None) }
         "save-buffer" => buffer.save().map(Some).map_err(|error| error.to_string()),
+        "keyboard-quit" => Ok(Some("Quit".to_string())),
         _ => return None,
     };
     Some(result)

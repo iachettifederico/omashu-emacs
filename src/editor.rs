@@ -19,7 +19,14 @@ struct State {
     keymap: Keymap,
     dispatcher: Dispatcher,
     echo_message: String,
+    /// A modified-buffer quit warning was shown; the next C-x C-c quits.
+    quit_pending: bool,
+    should_quit: bool,
 }
+
+const QUIT_COMMAND: &str = "save-buffers-kill-terminal";
+const MODIFIED_QUIT_WARNING: &str =
+    "Buffer modified; C-x C-s to save, or C-x C-c again to quit without saving";
 
 /// The front-end-independent editor state and its Ruby configuration VM.
 pub struct Editor {
@@ -36,6 +43,8 @@ impl Editor {
             dispatcher: Dispatcher::new(keymap.clone()),
             keymap,
             echo_message: String::new(),
+            quit_pending: false,
+            should_quit: false,
         }));
         let host_state = Rc::clone(&state);
         let ruby = Ruby::new(Box::new(move |name, args| host_action(&host_state, name, args)))?;
@@ -49,6 +58,13 @@ impl Editor {
             state.echo_message.clear();
             state.dispatcher.feed(key)
         };
+        // Any completed command other than quit cancels a pending quit confirmation;
+        // a prefix key (Pending) does not, so `C-x C-c` can be typed twice.
+        if !matches!(&outcome, DispatchOutcome::Pending(_))
+            && !matches!(&outcome, DispatchOutcome::Run(name) if name == QUIT_COMMAND)
+        {
+            self.state.borrow_mut().quit_pending = false;
+        }
         match outcome {
             DispatchOutcome::Run(name) => self.run_command(&name),
             DispatchOutcome::SelfInsert(character) => {
@@ -59,6 +75,11 @@ impl Editor {
                 self.state.borrow_mut().echo_message = message;
             }
         }
+    }
+
+    /// True once the user asked to quit; the front end should close.
+    pub fn should_quit(&self) -> bool {
+        self.state.borrow().should_quit
     }
 
     /// Evaluates Ruby source, showing any error in the echo area.
@@ -106,6 +127,16 @@ impl Editor {
     }
 
     fn run_command(&mut self, name: &str) {
+        if name == QUIT_COMMAND {
+            let mut state = self.state.borrow_mut();
+            if !state.buffer.is_modified() || state.quit_pending {
+                state.should_quit = true;
+            } else {
+                state.quit_pending = true;
+                state.echo_message = MODIFIED_QUIT_WARNING.to_string();
+            }
+            return;
+        }
         let builtin = {
             let mut state = self.state.borrow_mut();
             run_builtin(name, &mut state.buffer)
