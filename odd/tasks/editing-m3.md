@@ -38,8 +38,9 @@ Builds on milestone 2 (odd/tasks/minibuffer-m2.md). Branch: feat/editing-m3. Por
 | T1 | — | inline: branch, feature document, mirror | |
 | T2 | S3-S5 | worker + parent fixes: oracle recordings | 6506426 |
 | T3 | S1 | inline: Hyper translation in Editor::handle_key (front-end independent) | 8c4c268 |
-| T4 | S2 | mark, region, delete-selection, rectangle highlight | |
-| T5 | S3 | kill ring commands | |
+| T4 | S2 | worker: mark, region, delete-selection, rectangle highlight | 152f9b2 |
+| T5 | S3 | worker: kill ring commands | 152f9b2 |
+| T9 | S2-S5 | shared fixture replay harness reading fixtures/*.json (tests must not copy expectations) | |
 | T6 | S4 | undo-tree core | |
 | T7 | S5 | Ruby buffer API + line commands in Ruby | |
 | T8 | S1-S5 | verify: tests, recordings replayed, user hands-on check | |
@@ -66,3 +67,8 @@ Builds on milestone 2 (odd/tasks/minibuffer-m2.md). Branch: feat/editing-m3. Por
   `:capture-errors t` / `command_errors`; ivy recording re-checked identical. The single-line form of
   the move-down quirk ("one\ntw▮o\nthree" unchanged in Emacs) is marked `:diverge` with expected
   "one\nthree\ntw▮o", applying the user's "fix it" decision (features.org) to the line case too.
+- L4: T4+T5 (152f9b2) verified by parent: 95/95 tests, clippy clean, smoke 124. Gap found in review:
+  tests/killring_m3.rs hand-copies the recorded expectations instead of reading
+  fixtures/kill-ring.json (port-from-emacs Hard Rule: tests replay the recordings). Added T9: a shared
+  replay harness used by kill-ring, undo and line-command tests. Cursor and candidate highlight are
+  still clipped glyphs; the region uses the new rectangle pipeline.
