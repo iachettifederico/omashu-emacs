@@ -40,7 +40,7 @@ Builds on milestone 2 (odd/tasks/minibuffer-m2.md). Branch: feat/editing-m3. Por
 | T3 | S1 | inline: Hyper translation in Editor::handle_key (front-end independent) | 8c4c268 |
 | T4 | S2 | worker: mark, region, delete-selection, rectangle highlight | 152f9b2 |
 | T5 | S3 | worker: kill ring commands | 152f9b2 |
-| T9 | S2-S5 | shared fixture replay harness reading fixtures/*.json (tests must not copy expectations) | |
+| T9 | S2-S5 | worker: shared fixture replay harness (tests/support/oracle.rs) | 6b9d1c7 |
 | T6 | S4 | undo-tree core | |
 | T7 | S5 | Ruby buffer API + line commands in Ruby | |
 | T8 | S1-S5 | verify: tests, recordings replayed, user hands-on check | |
@@ -72,3 +72,8 @@ Builds on milestone 2 (odd/tasks/minibuffer-m2.md). Branch: feat/editing-m3. Por
   fixtures/kill-ring.json (port-from-emacs Hard Rule: tests replay the recordings). Added T9: a shared
   replay harness used by kill-ring, undo and line-command tests. Cursor and candidate highlight are
   still clipped glyphs; the region uses the new rectangle pipeline.
+- L5: The harness exposed a recorder bug: capture.el (batch, no command loop) never applied
+  `deactivate-mark`, so recordings showed regions active after C-w / M-w / delete-selection / sort-lines.
+  Fixed in capture.el (95b2cf1), kill-ring and line-commands re-recorded (deterministic); move-region
+  cases keep an active region because the user's command sets deactivate-mark nil. T9 (6b9d1c7): 10/10
+  kill-ring cases replayed from JSON, no skips; self-test proves mismatches are reported; 96/96 tests.
