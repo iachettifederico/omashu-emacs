@@ -49,7 +49,7 @@ commands that use it. Builds on milestone 1 (odd/tasks/editor-core-m1.md). Branc
 | T1 | — | inline: branch, feature document, Engram mirror | |
 | T2 | S2-S4, S6-S8 | worker + parent: oracle recordings in fixtures/, exact specs (S8 deferred to T7) | e18d5bd |
 | T3 | S6, S7 | worker: buffer list, current buffer, rendering the current one | 591cd70 |
-| T4 | S1, S8 | minibuffer core: prompt, input editing, read_string, y/n question, Ruby API | |
+| T4 | S1, S8 | worker: minibuffer core, completion/y-n kinds, Fiber-based Ruby reads | ac02792 |
 | T5 | S2-S4 | worker: ivy matching, selection state, TAB, counter (pure, oracle-tested) | 01cec84 |
 | T6 | S2 | render minibuffer and candidate list | |
 | T7 | S5-S8 | commands: M-x, C-x C-f, C-x b, quit prompt | |
@@ -74,3 +74,9 @@ commands that use it. Builds on milestone 1 (odd/tasks/editor-core-m1.md). Branc
   run-directory paths); matching fixture reproduces byte-for-byte.
 - L6: T3 (591cd70) and T5 (01cec84) verified by parent: 48/48 tests, clippy clean. T5 replays all 16 matching
   cases and the 7 ivy-read interaction cases from the fixtures. New dependencies: regex, serde_json (dev).
+- L7: T4 (ac02792) verified by parent: 56/56 tests, clippy clean; mruby has Fiber. Ruby reads are
+  synchronous in user code (Fiber.yield in Ruby, resumed from Rust). Parent fix: Emacs 31 default
+  y-or-n-p (y-or-n-p-use-read-key nil) answers a wrong key with (minibuffer-message "Please answer y or n"):
+  no period, shown as " [Please answer y or n]" after the input for 2 s while the question stays.
+  T6 must render it that way. Known gap for T7: after C-g, a different error raised by the resumed
+  Ruby command is dropped together with the expected Quit; Rust on_done callbacks get no &mut Editor yet.
