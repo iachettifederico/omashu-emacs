@@ -296,6 +296,10 @@ pub fn default_global_keymap() -> Keymap {
         ("M-w", "kill-ring-save"),
         ("C-k", "kill-line"),
         ("C-y", "yank"),
+        ("C-/", "undo-tree-undo"),
+        ("C-_", "undo-tree-undo"),
+        ("C-?", "undo-tree-redo"),
+        ("M-_", "undo-tree-redo"),
         ("H--", "kill-whole-line"),
         ("H-s", "save-buffer"),
         ("C-x C-c", "save-buffers-kill-terminal"),
@@ -315,6 +319,7 @@ pub fn command_names() -> Vec<String> {
         "execute-extended-command", "find-file", "forward-char", "keyboard-quit",
         "move-beginning-of-line", "move-end-of-line", "newline", "next-line",
         "previous-line", "save-buffer", "save-buffers-kill-terminal", "switch-to-buffer",
+        "undo-tree-redo", "undo-tree-undo",
     ].into_iter().map(str::to_owned).collect()
 }
 

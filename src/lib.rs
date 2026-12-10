@@ -10,3 +10,4 @@ pub mod killring; // M3 T5: internal kill ring
 pub mod minibuffer; // M2 T4: modal input
 pub mod render; // T5
 pub mod ruby; // T2
+pub mod undo; // M3 T6: per-buffer branching undo
