@@ -1,5 +1,31 @@
+# Editor::Buffer is a proxy for the current native buffer.  Its host calls use
+# character offsets and touch only the requested rope range; commands run once,
+# while storage and all hot-path navigation remain native.
 module Editor
   COMMANDS = {}
+
+  module Buffer
+    def self.point; Editor.__host("buffer_point").to_i; end
+    def self.goto(pos); Editor.__host("buffer_goto", pos.to_i.to_s); end
+    def self.mark
+      value = Editor.__host("buffer_mark")
+      value.nil? || value.empty? ? nil : value.to_i
+    end
+    def self.region_active?; Editor.__host("buffer_region_active") == "true"; end
+    def self.set_mark(pos); Editor.__host("buffer_set_mark", pos.to_i.to_s); end
+    def self.deactivate_mark; Editor.__host("buffer_deactivate_mark"); end
+    def self.line_beginning(pos); Editor.__host("buffer_line_beginning", pos.to_i.to_s).to_i; end
+    def self.line_end(pos); Editor.__host("buffer_line_end", pos.to_i.to_s).to_i; end
+    def self.current_column; Editor.__host("buffer_current_column").to_i; end
+    def self.move_to_column(col); Editor.__host("buffer_move_to_column", col.to_i.to_s); end
+    def self.forward_line(n); Editor.__host("buffer_forward_line", n.to_i.to_s); end
+    def self.buffer_size; Editor.__host("buffer_size").to_i; end
+    def self.point_min; 0; end
+    def self.point_max; buffer_size; end
+    def self.substring(start, ending); Editor.__host("buffer_substring", start.to_i.to_s, ending.to_i.to_s); end
+    def self.insert(text); Editor.__host("buffer_insert", text.to_s); end
+    def self.delete_region(start, ending); Editor.__host("buffer_delete_region", start.to_i.to_s, ending.to_i.to_s); end
+  end
 
   def self.command(name, &block)
     raise ArgumentError, "Editor.command requires a block" unless block
