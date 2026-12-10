@@ -42,7 +42,7 @@ Builds on milestone 2 (odd/tasks/minibuffer-m2.md). Branch: feat/editing-m3. Por
 | T5 | S3 | worker: kill ring commands | 152f9b2 |
 | T9 | S2-S5 | worker: shared fixture replay harness (tests/support/oracle.rs) | 6b9d1c7 |
 | T6 | S4 | worker + parent redesign: undo-tree core | ca58ca0 |
-| T7 | S5 | Ruby buffer API + line commands in Ruby | |
+| T7 | S5 | worker: Ruby buffer API (Editor::Buffer) + line commands in src/ruby/runtime/editing.rb | 1dcd8e6 |
 | T8 | S1-S5 | verify: tests, recordings replayed, user hands-on check | |
 
 ## Log
@@ -85,3 +85,8 @@ Builds on milestone 2 (odd/tasks/minibuffer-m2.md). Branch: feat/editing-m3. Por
   debug, 0.04 s release. tests/undo_perf.rs pins it (2 s bound). 100/100 tests, clippy clean, smoke 124.
   Open: no amalgamation limit (Emacs groups at most 20 self-inserts; recordings did not cover it);
   history is unbounded in memory.
+- L7: T7 (1dcd8e6) verified by parent: 31/31 line-command recordings replayed (29 exact, 2 approved
+  :diverge asserted, 0 skipped); 104/104 tests (the worker reported 88, a miscount); clippy clean;
+  smoke 124. Host buffer calls return numbers or the touched range only (no whole-buffer copies);
+  tests/line_commands_perf.rs pins a Ruby command on a 4 MB buffer. Runtime commands load before
+  init.rb, so the user can rebind or redefine them.
