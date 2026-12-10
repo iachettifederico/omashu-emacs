@@ -87,3 +87,61 @@ fn quit_resumed_ruby_errors_are_echoed_after_keyboard_quit() {
     press(&mut editor, "C-c f C-g");
     assert_eq!(editor.echo_message(), "RuntimeError: boom");
 }
+
+// Parent fixes after independent verification (L12).
+
+#[test]
+fn find_file_tab_enters_unique_directory() {
+    let directory = tempdir().unwrap();
+    fs::create_dir(directory.path().join("dir")).unwrap();
+    fs::write(directory.path().join("dir/inside.txt"), "inside").unwrap();
+    let current = directory.path().join("current.txt");
+    fs::write(&current, "current").unwrap();
+    let mut editor = file_editor(&current);
+
+    press(&mut editor, "C-x C-f");
+    type_text(&mut editor, "dir");
+    press(&mut editor, "TAB");
+
+    let view = editor.minibuffer().unwrap();
+    assert_eq!(view.display_prompt, format!("3    Find file: {}/dir/", directory.path().display()));
+    assert_eq!(
+        view.candidates.iter().map(|line| line.text.as_str()).collect::<Vec<_>>(),
+        vec!["./", "../", "inside.txt"]
+    );
+    assert!(view.candidates[0].selected);
+    assert_eq!(fs::read_to_string(current).unwrap(), "current");
+}
+
+#[test]
+fn completing_read_tab_completes_without_finishing() {
+    let mut editor = Editor::new(Buffer::new()).unwrap();
+    editor.eval(
+        "Editor.command(:pick) { Editor.insert(Editor.completing_read(\"Pick: \", [\"describe-function\", \"dir/\"])) }\nEditor.bind(\"C-c p\", :pick)",
+        "init.rb",
+    );
+    press(&mut editor, "C-c p");
+    type_text(&mut editor, "di");
+    press(&mut editor, "TAB");
+    assert_eq!(editor.minibuffer().unwrap().display_prompt, "1    Pick: dir/", "a unique dir/ candidate in plain completion is only completed");
+}
+
+#[test]
+fn abbreviates_home_directory_like_emacs() {
+    use my_emacs::editor::abbreviate_home;
+    assert_eq!(abbreviate_home("/home/me/code/x", Some("/home/me")), "~/code/x");
+    assert_eq!(abbreviate_home("/home/me", Some("/home/me")), "~");
+    assert_eq!(abbreviate_home("/home/meow/x", Some("/home/me")), "/home/meow/x", "only whole path components");
+    assert_eq!(abbreviate_home("/tmp/x", Some("/home/me")), "/tmp/x");
+    assert_eq!(abbreviate_home("/tmp/x", None), "/tmp/x");
+}
+
+#[test]
+fn counter_format_is_configurable_from_ruby() {
+    let mut editor = Editor::new(Buffer::new()).unwrap();
+    editor.eval("Editor.counter_format = \"(%d/%d) \"", "init.rb");
+    assert_eq!(editor.echo_message(), "", "setting the format raises no error");
+    press(&mut editor, "C-x b");
+    let prompt = editor.minibuffer().unwrap().display_prompt;
+    assert!(prompt.starts_with("(2/"), "C-x b starts on index 1, so the counter shows 2/N: {prompt}");
+}

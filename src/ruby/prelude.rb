@@ -8,6 +8,11 @@ module Editor
     __host("command", name)
   end
 
+  # ivy-count-format for completion prompts, e.g. "(%d/%d) "; ivy's default is "%-4d ".
+  def self.counter_format=(format)
+    __host("counter_format", format.to_s)
+  end
+
   def self.bind(key, name)
     __host("bind", key, name.to_s)
   end

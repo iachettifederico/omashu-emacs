@@ -145,6 +145,11 @@ impl Minibuffer {
         }
     }
 
+    /// The completion state, when this minibuffer completes.
+    pub fn completion(&self) -> Option<&Completion> {
+        match &self.kind { MinibufferKind::Completion(completion) => Some(completion), _ => None }
+    }
+
     fn completion_mut(&mut self) -> Option<&mut Completion> {
         match &mut self.kind { MinibufferKind::Completion(completion) => Some(completion), _ => None }
     }
