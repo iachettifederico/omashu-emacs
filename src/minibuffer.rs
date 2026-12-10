@@ -23,6 +23,9 @@ pub struct CandidateLine {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MinibufferView {
     pub display_prompt: String,
+    /// Column (in chars) of `display_prompt` where the editable input begins.
+    pub input_start_column: usize,
+    /// Point within the input, in chars from `input_start_column`.
     pub point_column: usize,
     pub candidates: Vec<CandidateLine>,
 }
@@ -52,8 +55,12 @@ impl Minibuffer {
             MinibufferKind::Completion(completion) => {
                 let lines = completion.display_lines(10);
                 let start = completion.selected_index().saturating_add(1).saturating_sub(10);
+                let display_prompt = completion.display_prompt(&self.prompt);
+                let input_start_column =
+                    display_prompt.chars().count() - completion.input().chars().count();
                 MinibufferView {
-                    display_prompt: completion.display_prompt(&self.prompt),
+                    display_prompt,
+                    input_start_column,
                     point_column: self.point,
                     candidates: lines.into_iter().enumerate().map(|(index, text)| CandidateLine {
                         text,
@@ -63,11 +70,13 @@ impl Minibuffer {
             }
             MinibufferKind::YesOrNo => MinibufferView {
                 display_prompt: format!("{} (y or n) ", self.prompt),
+                input_start_column: self.prompt.chars().count() + " (y or n) ".len(),
                 point_column: 0,
                 candidates: Vec::new(),
             },
             MinibufferKind::String => MinibufferView {
                 display_prompt: format!("{}{}", self.prompt, self.input),
+                input_start_column: self.prompt.chars().count(),
                 point_column: self.point,
                 candidates: Vec::new(),
             },
