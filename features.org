@@ -1,0 +1,537 @@
+#+TITLE: Emacs Feature Inventory
+#+STARTUP: overview
+#+TODO: TODO MAYBE IN-PROGRESS | DONE DROPPED
+
+Source: =~/.emacs.d/Readme.org= (literate config, tangled to =Readme.el=), plus
+=init.el=, =custom.el= and =snippets/=. References use the Readme.org section
+path (=§ Section / Subsection=) so they stay valid when the config changes.
+
+Plan:
+1. Inventory features (this file).
+2. Reverse engineer the core engine (see "Engine requirements").
+3. Reverse engineer one feature at a time; move each heading TODO -> DONE.
+   Use the =port-from-emacs= skill: real Emacs records the expected behavior
+   (=fixtures/<feature>.json=) and the new editor must reproduce it.
+
+Status keywords:
+- TODO: carry over.
+- MAYBE: not decided; revisit when we reach it, after the TODOs around it.
+- IN-PROGRESS / DONE: being reverse engineered / finished.
+- DROPPED: will not be carried over.
+
+Totals in Readme.org: 35 =use-package= declarations, 33 custom =defun=s,
+34 =global-set-key= calls.
+
+* Engine requirements
+Core capabilities the features below implicitly depend on. Build these first.
+
+** TODO Core language
+   - Decision (2026-12-10): *Rust*.
+   - Why: mature editor ecosystem (=ropey= for text, tree-sitter, LSP types,
+     async runtime, terminal and GUI rendering); Helix and Zed show it works.
+   - Cost: no maintained mruby bindings, so we write a thin FFI layer ourselves.
+     Garbage-collector rooting (mruby objects held from Rust) is the riskiest
+     part; design and test it first.
+
+** TODO Front end
+   - Decision (2026-12-10): *desktop window (GUI) first*; drawing goes through a
+     separate interface so a terminal version can be added later.
+   - Why: the config needs things a terminal can't do reliably: the Hyper key
+     (Wayland Menu-key mapping), runtime font resizing (=H-[= / =H-]=), precise
+     mouse clicks (=H-<mouse-1>=), pixel-sized popups (eldoc-box 800x600),
+     indent bars and org-modern styling.
+   - Cost: we build a GPU renderer for text, fonts, icons and popups. Rust stack
+     to be chosen during engine work (candidates: winit + wgpu with
+     cosmic-text/glyphon).
+
+** TODO Text buffers and editing primitives
+   - Evidence: § Editing, § Global keybindings / Lines, § Formatting buffers
+   - Needs: buffers, point, mark/region, lines/columns, indentation, kill ring,
+     region-aware commands that preserve the cursor column.
+
+** TODO Windows, splits and layout history
+   - Evidence: § Windows (winner-mode, windmove, split vertically by default)
+   - Needs: multiple windows per frame, splits, directional movement, balance,
+     undo/redo of window configurations.
+
+** TODO Minibuffer and completion framework
+   - Evidence: § Completion UI (Vertico, Orderless, Consult, Embark, Marginalia)
+   - Needs: interactive prompts, candidate lists, pluggable matching styles,
+     annotations, actions on the candidate at point, live preview.
+
+** TODO Keymaps, prefix keys and event translation
+   - Evidence: § Global keybindings / Menu key as Hyper, mode-local maps throughout
+   - Needs: global and mode-local keymaps, multi-key prefixes (=H-D=, =H-o=, =H-r=),
+     key translation (Menu+mods -> Hyper), mouse events, remapping commands.
+
+** TODO Major/minor modes and hooks
+   - Evidence: whole config (tree-sitter remaps, mode hooks, file associations)
+   - Needs: file-type -> mode selection, buffer-local state, global minor modes,
+     lifecycle hooks (after-init, find-file, mode hooks), advice/overrides.
+
+** TODO Persistent state and file I/O
+   - Evidence: § Configurations / Files, § Backup files, § Undo tree, save-place
+   - Needs: read/write files, auto-revert on external change, saved cursor
+     positions, versioned backups, persisted undo history, bookmarks.
+
+** TODO Faces, fonts, icons and rendering
+   - Evidence: § Appearance, § Interface tweaks, nerd-icons, org-modern, diredfl
+   - Needs: theming, font family/size changes at runtime, line numbers,
+     current-line highlight, paren matching, icons, word wrap, child-frame popups.
+
+** TODO Async processes and external tools
+   - Evidence: consult (ripgrep), magit (git), eglot (LSP), envrc (direnv),
+     rspec-mode (compilation), ob-mermaid (=mmdc=)
+   - Needs: spawn processes, stream output into buffers, JSON-RPC for LSP,
+     per-project environment variables.
+
+** TODO Project detection
+   - Evidence: § Global keybindings / Finding files, § Search and replace, § Ruby LSP
+   - Needs: project root discovery, project-scoped file finding and search.
+   - Note: no TRAMP/remote editing configured.
+
+** TODO Tree-sitter parsing
+   - Evidence: § Tree-sitter support
+   - Needs: tree-sitter grammars, syntax highlighting (font-lock level 4),
+     structural navigation (also used by expand-region).
+
+** MAYBE Server / client
+   - Evidence: § Initial configuration / Start the Emacs server
+   - Needs: a running instance that external =emacsclient= invocations can open files in.
+
+** TODO Extension/config language
+   - Evidence: entire config is Emacs Lisp; package install via use-package
+   - Decision (2026-12-10): embed *mruby* as the extension language. The core
+     stays native; Ruby scripts handle commands, keymaps, settings and mode setup.
+   - Rule: scripts run once per command, never once per character or frame. Hot
+     paths stay native: buffer storage, redisplay, tree-sitter, candidate
+     matching, undo tree, LSP client and async processes.
+   - Must support: loading and reloading the config while the editor runs, and
+     evaluating Ruby snippets live (the equivalent of =C-M-x= / =M-:=).
+   - Rejected: Spinel (whole-program AOT, no =eval= or runtime loading, so every
+     config change means recompile + restart; first released in 2026).
+     It could still compile stable features to native code later.
+   - No package system (decided 2026-12-10): the editor loads only your own Ruby
+     config files. No package archive, installer, =try= or Customize-style state file.
+   - The Ruby scratch buffer (see "Windows and buffers / Scratch buffer") is the
+     main place to evaluate code live.
+
+* Core editing
+
+** TODO Interface tweaks
+   - Source: § Interface tweaks
+   - Does: no startup screen, no toolbar/menu bar/scroll bar, y/n prompts,
+     no cursor blink, no bell, show matching parens, global line numbers,
+     highlight current line.
+
+** TODO Indentation defaults
+   - Source: § Indentation
+   - Does: spaces instead of tabs; 2-column indent for every language
+
+** TODO Auto-revert buffers
+   - Source: § Configurations / Buffer
+   - Does: global auto-revert when files change on disk.
+   - Keys: =<f5>= revert current buffer.
+
+** TODO Word wrap
+   - Source: § Configurations / Word and line wrap
+   - Does: no line truncation; wrap at word boundaries.
+
+** TODO Save place
+   - Source: § Configurations / Files
+   - Does: reopening a file restores the last cursor position.
+
+** TODO Delete selection
+   - Source: § Editing / Delete selection
+   - Does: typing replaces the active region.
+
+** TODO Dead characters
+   - Source: § Editing / Dead characters (=iso-transl=)
+   - Does: dead-key input for accented characters.
+
+** TODO Electric pairs
+   - Package: =elec-pair= — § Auto close parenthesis
+   - Does: auto-insert matching delimiters, keep them balanced.
+
+** TODO Undo tree
+   - Package: =undo-tree= — § Undo tree
+   - Does: tree-shaped undo/redo, global; history persisted in =~/.emacs.d/undo=
+     (kept out of project repos).
+
+* Editing commands
+
+** TODO Move line or region up/down
+   - Source: =fiachetti/move-line-or-region-up=, =fiachetti/move-line-or-region-down= — § Editing / Line manipulation
+   - Does: moves the current line, or the whole region, by one line; keeps the
+     column / keeps the region selected.
+   - Keys: =H-S-<up>=, =H-S-<down>=.
+   - Quirk (found by the recorder): moving a region down does nothing when the
+     line below it is the last line and has no trailing newline.
+   - Decision (2026-12-10): *fix it* (=:diverge= in the recordings). Expected:
+     ="one\n◆two\nthr▮ee\nfour"= -> ="one\nfour\n◆two\nthree▮"=, the same move as
+     when the file ends with a newline, and the file still has no trailing newline.
+   - When porting: also record the mirror cases (moving up when the region
+     includes a last line without a newline; moving a single line) and check them for the same quirk.
+
+** TODO Duplicate line
+   - Source: =fiachetti/duplicate-line= — § Editing / Line manipulation
+   - Does: duplicates the line without touching the kill ring; point lands at the
+     same column in the copy.
+   - Keys: =H-d=.
+
+** TODO Delete, join and sort lines
+   - Source: § Global keybindings / Lines
+   - Keys: =H--= delete whole line; =H-j= join with previous line; =H-l= sort lines in region.
+
+** TODO Open line above/below
+   - Source: =fiachetti/open-line-above=, =fiachetti/open-line-below= — § Global keybindings / Lines
+   - Does: insert an indented new line above/below and move to it.
+   - Keys: =C-S-<return>= above; =C-<return>= below.
+
+** TODO Expand region
+   - Package: =expand-region= — § Expand region
+   - Does: grow selection semantically (word -> expression -> block -> defun) or shrink it.
+   - Keys: =H-e= expand; =H-E= contract.
+
+** TODO Multiple cursors
+   - Package: =multiple-cursors= — § Multiple cursors
+   - Does: simultaneous editing at several points.
+   - Keys: =C-c a= mark all like this; =C-c C-a= / =C-M-<return>= edit lines;
+     =H-.= mark next; =H-,= mark previous; =H->= skip to next;
+     =H-<mouse-1>= (also raw =C-M-s-<mouse-1>=) add cursor at click.
+
+** MAYBE String inflection
+   - Package: =string-inflection= — § String inflections
+   - Does: convert symbol at point between casings.
+   - Keys: =H-o s= snake_case; =H-o c= CamelCase; =H-o l= lowerCamelCase;
+     =H-o k= kebab-case; =H-o u= UPPER_SNAKE.
+
+** MAYBE Language-specific inflection cycles
+   - Source: § String inflections / Language-specific inflection cycles
+   - Keys: =H-O= cycles Ruby-style casings in Ruby buffers, JS-style in JavaScript buffers.
+
+** TODO Ruby path <-> constant conversion
+   - Source: =fiachetti/ruby-path-to-constant=, =fiachetti/ruby-constant-to-path=
+     (+ =ruby--snake-to-camel=, =ruby--camel-to-snake= helpers)
+     — § String inflections / Ruby path ↔ constant helpers
+   - Does: =foo/bar_baz= <-> =Foo::BarBaz= on region or symbol at point.
+   - Keys (Ruby): =H-o n= path -> constant; =H-o p= constant -> path.
+
+** TODO Format / reindent buffer
+   - Source: =fiachetti/format-buffer=, =fiachetti/reindent-buffer= — § Formatting buffers
+   - Does: format picks buffer-local formatter, else LSP formatter, else Org tag
+     alignment, else reindent. Reindent = strip trailing whitespace + indent + untabify.
+   - Keys: =H-== format; =H-+= reindent.
+
+** TODO Snippets
+   - Package: =yasnippet=, =fiachetti/recompile-snippets= — § Snippets
+   - Does: snippets in prog/text/conf modes; recompile + reload on demand.
+   - Keys: =<backtab>= expand; =C-<tab>= insert snippet; =S-<f7>= recompile.
+   - Snippet sets in =~/.emacs.d/snippets=: adoc, dockerfile, emacs-lisp,
+     fundamental, haml, html, js-ts, makefile, markdown, org, rhtml, rjsx,
+     ruby-ts (largest), slim, snippet, web, yaml.
+
+** TODO Define keybinding on the fly
+   - Source: § Global keybindings / Define keybindings on the fly
+   - Keys: =H-k= runs =global-set-key= interactively.
+
+** TODO Save buffer
+   - Source: § Global keybindings / Save current buffer
+   - Keys: =H-s=.
+
+* UI and appearance
+
+** TODO Font
+   - Source: § Appearance / Font
+   - Does: Inconsolata Medium, size 15; icons use FiraCode Nerd Font Mono.
+
+** TODO Theme
+   - Package: =doom-themes= — § Appearance / Theme
+   - Does: =doom-ir-black= theme with bold and italic enabled.
+
+** TODO Font size adjust
+   - Source: =fiachetti/increase-font=, =fiachetti/decrease-font= — § Font size customizations
+   - Does: change default font size in 0.5 pt steps.
+   - Keys: =H-[= increase; =H-]= decrease.
+
+** TODO Which-key
+   - Source: § Which key
+   - Does: after 0.4 s idle on a prefix, show possible continuations
+     (alphabetical, descriptions up to 60 chars, as many columns as fit).
+
+* Navigation and search
+
+** TODO Consult commands
+   - Package: =consult= — § Completion UI / Consult
+   - Keys: =C-s= search lines in buffer; =C-x b= switch buffer; =C-x 4 b= switch
+     buffer in other window; =M-y= yank from kill ring; =C-c f= find file
+     recursively; =C-c r= ripgrep; =C-c m= imenu (jump to symbol).
+
+** TODO Project / directory ripgrep
+   - Source: =fiachetti/consult-ripgrep-project=, =fiachetti/consult-ripgrep-dir=
+     — § Search and replace / Consult ripgrep
+   - Keys: =H-g= search project root; =H-G= search current directory.
+
+** TODO Project file finder
+   - Source: § Global keybindings / Finding files
+   - Keys: =H-f= =project-find-file=.
+
+** TODO Bookmarks
+   - Source: § Bookmarks
+   - Keys: =H-0= jump to bookmark (consult); =H-)= set bookmark.
+
+** TODO Embark actions
+   - Package: =embark=, =embark-consult= — § Completion UI / Embark
+   - Does: context actions on the thing at point or the current candidate;
+     export consult results to a buffer.
+   - Keys: =C-.= act; =C-;= do-what-I-mean; =C-h B= show bindings.
+
+* Completion
+
+I used to use ivy and it worked nicely for me. I think I want to re-think this entire section as we go to be more compatible with ivy
+
+Approach: decide feature by feature while implementing. For each entry below,
+try the current behavior next to the ivy/swiper equivalent and keep whichever is
+easier to understand. The current packages work well; ivy/swiper felt simpler.
+
+** MAYBE Ivy-style behaviors to evaluate
+   - Compact minibuffer: a few candidate lines under the prompt with an =N/M= counter.
+   - Ivy matching: spaces in the input act as wildcards.
+   - Swiper / counsel workflow: swiper for buffer search; counsel-* for files,
+     ripgrep, M-x and yank history.
+   - ivy-occur (=C-c C-o=): dump the current candidates into a buffer you can keep
+     and edit. It overlaps with "Embark actions" export + wgrep.
+   - =M-o= action menu: choose an alternative action for the selected candidate.
+     It overlaps with "Embark actions" (=C-.=).
+
+** TODO Vertico minibuffer
+   - Package: =vertico=, =vertico-directory= — § Completion UI / Vertico
+   - Does: vertical candidate list; path-aware editing when completing files.
+   - Keys (file prompts): =RET= enter dir; =DEL= delete char or dir; =M-DEL= delete word.
+
+** TODO Orderless matching
+   - Package: =orderless=, =fiachetti/orderless-dispatch= — § Completion UI / Orderless
+   - Does: space-separated terms in any order; styles literal + initialism;
+     files use partial completion. Prefixes: =~= flex, === literal, =!= exclude.
+
+** TODO Marginalia annotations
+   - Package: =marginalia= — § Completion UI / Marginalia
+   - Does: extra info next to candidates (docstrings, file sizes, modes...).
+
+** TODO Corfu in-buffer completion
+   - Package: =corfu= — § Completion UI / Corfu
+   - Does: auto popup after 0.05 s and 1 char; cycling; =RET= inserts.
+   - Note: TAB is not bound in the popup — TAB always indents.
+
+* Files and directories
+
+** TODO Dired
+   - Packages: dired, =dired-x=, =diredfl=, =dired-narrow=, =nerd-icons-dired= — § Dired
+   - Does: directory listing with dirs first (=-aBhl --group-directories-first=),
+     details hidden, colored entries, icons, quiet auto-refresh.
+   - Keys: =a= open in same buffer; =/= fuzzy narrow.
+
+** TODO Dired top/bottom
+   - Source: =fiachetti/dired-top=, =fiachetti/dired-bottom= — § Dired / Jump to top and bottom
+   - Does: =M-<= / =M->= jump to first / last real entry (remapped).
+
+** TODO File commands
+   - Source: =fiachetti/delete-file-and-buffer=, =fiachetti/rename-current-file=,
+     =fiachetti/copy-file-path=, =fiachetti/copy-file-name=, =fiachetti/change-file-mode=
+     — § File commands
+   - Keys (prefix =H-D=): =d= delete file + buffer (confirm); =r= rename file +
+     buffer (VC-aware); =p= copy full path; =n= copy file name; =m= chmod.
+
+** TODO Create parent directories
+   - Source: =fiachetti/make-parent-directory= — § Directories
+   - Does: visiting a path whose directory doesn't exist creates it.
+
+** TODO Backups
+   - Source: § Backup files
+   - Does: versioned backups in =~/.emacs.d/backup-files=, by copying;
+     keep 6 newest and 2 oldest.
+
+** TODO Edit as sudo
+   - Package: =sudo-edit= — § Edit as sudo
+   - Does: reopen the current file with root privileges (no custom key).
+
+* Windows and buffers
+
+** TODO Window movement and layout
+   - Source: § Windows (windmove, winner-mode)
+   - Keys: =H-<left/right/up/down>= move between windows; =H-w= balance windows;
+     winner-mode undo/redo of layouts.
+   - Note: always split side by side (=split-height-threshold= nil, =split-width-threshold= 0).
+
+** TODO Scratch buffer
+
+scratch buffer should be ruby so we can add on-the-fly configurations/tests
+
+   - Source: § Buffers / Switch to scratch buffer
+   - Keys: =C-x C-w= jump to =*scratch*=.
+   - New behavior: =*scratch*= is a Ruby buffer connected to the editor's live
+     mruby VM, like Emacs's lisp-interaction-mode for elisp. You can evaluate the
+     line, region or buffer and see the result inline. Anything defined there
+     (commands, keybindings, settings) takes effect immediately; nothing is saved
+     unless copied into the config.
+
+** MAYBE Emacs server
+
+   - Source: § Initial configuration / Start the Emacs server
+   - Does: =emacsclient= opens files in the running instance.
+
+* Org-mode
+
+** TODO Block templates
+   - Source: § org-mode / Blocks / Custom block templates
+   - Does: shortcuts for src, quote, verse, comment, example, export and center blocks.
+
+** TODO Org eye candy
+   - Package: =org-modern= — § org-mode / Eye candy
+
+** MAYBE Clocking
+   - Source: § org-mode / Clocking
+   - Does: clock entries go into a =CLOCKING= drawer; durations shown as h:mm.
+
+** TODO Org Babel
+   - Package: =org=, =ob-mermaid=, =fiachetti/org-confirm-babel-evaluate=
+     — § org-mode / Org Babel, § org-mode / Mermaid
+   - Does: native fontification in src blocks; execute Ruby, Emacs Lisp, Org and
+     Mermaid (via =mmdc=). Mermaid runs without confirmation; others ask.
+
+** TODO Shot macros
+   - Source: =fiachetti/populate-org-shots=, =fiachetti/insert-and-populate-org-shots=
+     — § org-mode / Populate org-mode shots
+   - Does: renumber ={{{shot(N)}}}= macros in order; insert a new one and renumber.
+
+** TODO HTML export highlighting
+   - Package: =htmlize= — § org-mode / Org Export Support
+
+** MAYBE Org export to different types of files
+   - Evidence: =ox-pandoc= is still in the custom.el package list (not configured in Readme.org).
+   - Formats: HTML, PDF (via LaTeX or pandoc), Markdown (GitHub-flavored),
+     Word / ODT and other pandoc formats.
+   - Likely approach: shell out to pandoc for most formats instead of writing exporters.
+* Version control and testing
+
+** TODO Magit
+   - Package: =magit=, =fiachetti/magit-status-show-level-2=, =fiachetti/magit-quit-session=
+     — § Magit
+   - Does: full-screen status with sections unfolded to level 2; quitting
+     restores previous windows; commit summary/fill limits 1000.
+   - Keys: =C-c g=, =C-c C-g= status.
+
+** TODO Project-wide search & replace
+   - Packages: consult + embark + =wgrep= — § Search and replace
+   - Does: ripgrep -> =C-.= export to grep buffer -> =C-c C-e= edit results ->
+     save applies edits to all files (auto-save on).
+
+** TODO RSpec
+   - Package: =rspec-mode=, =fiachetti/screencasts-rspec-runner-advice= — § Rspec
+   - Does: run/rerun/toggle spec <-> source, verify file/all/single, rerun failed.
+     Inside the screencasts project, uses the LiveTyping runner without Bundler;
+     kills old compilation before rerunning.
+   - Keys (prefix =H-r=): =r= rerun; =t= toggle; =v= verify; =a= / =H-a= verify all;
+     =s= verify single; =f= run last failed.
+
+* Languages and IDE
+
+** TODO Tree-sitter modes
+   - Source: § Tree-sitter support
+   - Does: Ruby, JSON, JavaScript, CSS, HTML, Nix, YAML use tree-sitter modes
+     when grammars exist; font-lock level 4.
+
+** TODO Ruby LSP (LiveTyping)
+   - Package: =eglot=, =fiachetti/eglot-live-typing-contact= — § Ruby LSP
+   - Does: starts the LiveTyping standalone LSP for Ruby buffers at project root
+     (=LIVETYPING_HOME= overrides the checkout path); runtime-aware completion/hover.
+
+** TODO Ruby hover popups
+   - Package: =eldoc-box=, =fiachetti/enable-eldoc-box-for-ruby= — § Ruby LSP / Ruby hover popups
+   - Does: LSP hover docs in a popup at point (max 800x600 px, 0.6 s delay).
+   - Keys: =H-o h= help at point.
+
+** TODO direnv environment
+
+I'm using direnv and devenv, so we must take both into configuration
+
+   - Package: =envrc= — § Environment / Direnv
+   - Does: per-buffer environment loaded from the project's =.envrc=.
+   - devenv: used through direnv (=use devenv= in =.envrc=), so loading direnv
+     covers it. Running =devenv up= / devenv tasks from the editor is out of scope.
+   - Engine note: evaluating devenv can take seconds, so loading the environment
+     must be async and cached per project; it must never block editing.
+     Processes started from a buffer (LSP, rspec, ripgrep) must inherit that
+     buffer's environment.
+
+** TODO Major modes and file associations
+   - Packages: =web-mode=, =yaml-ts-mode=, =nix-ts-mode=, =dockerfile-ts-mode=
+     — § Web mode, § Yaml, § Nix mode, § Docker, § Extra file extensions
+   - Does: =.js=/=.jsx= -> =js-ts-mode=; =.html=/=.html.erb= -> web-mode;
+     Makefile, YAML, Nix, Dockerfile and Ledger journal associations.
+
+** MAYBE Ledger
+   - Package: =ledger-mode= — § Ledger mode
+   - Does: edit ledger journals; monthly reports without expanded account balances.
+
+* Global key scheme
+
+** TODO Menu key as Hyper
+   - Source: § Global keybindings / Menu key as Hyper
+   - Does: translates the Menu+Control+Meta+Super combo (sent by the Wayland/Nomarchy
+     Menu-key mapping) into Hyper, for letters, digits, punctuation, arrows and
+     F1–F12, including Shift variants. Most custom bindings above live on =H-=.
+
+* Meta / config tooling
+Probably not needed in a hard-coded editor; listed for completeness.
+
+The only one that might be useful is =try=, since we'd be able to create packages and try them without installing them definitely
+
+Decision (2026-12-10): drop all three; there is no package system. To try
+something out, evaluate it in the Ruby scratch buffer.
+
+** DROPPED Package bootstrap
+   - Source: § Initial configuration (package.el + use-package, always-ensure)
+
+** DROPPED Try packages temporarily
+   - Package: =try= — § Try
+
+** DROPPED custom.el
+   - Does: Customize-generated state (package list, git-commit settings, safe
+     dir-locals). Contains stale entries not used by Readme.org.
+
+* Disabled in the config
+Not active in Emacs today. DROPPED entries must not be rebuilt by accident;
+TODO entries are disabled features you want back, reworked.
+
+** DROPPED JetBrains Mono font
+   - Source: § Appearance / Font / JetBrains Mono (disabled)
+
+** TODO Indent bars
+
+This one was dropped because I didn't like how it looked, but I'd like to be able to use this concept
+
+   - Source: § Indentation (=indent-bars= block is commented out)
+   - Does: draws vertical guides at each indentation level in code buffers.
+   - Reimplement with a different look, chosen when we build it (for example
+     thinner or dimmer guides, or highlighting only the current level).
+     Tree-sitter can compute levels instead of counting columns.
+
+** DROPPED Org clock persistence
+   - Source: § org-mode / Clocking (=org-clock-persist= commented out)
+
+** DROPPED Auto-newline between electric pairs
+   - Source: § Auto close parenthesis (commented out)
+
+** TODO Dired omit mode
+
+I liked this but I didn't know how to properly use it
+
+   - Source: § Dired / Dired omit (configured but not enabled)
+   - Does: hides "noise" entries in directory listings. Your pattern
+     (=^\.?#\|^\.$\|^\.[^\.]=) hides autosave/lock files (=#foo#=, =.#foo=),
+     the =.= entry and dotfiles, but keeps =..=.
+   - Why it felt hard to use: in Emacs it is off by default and toggled with
+     =C-x M-o= (dired-x), which is easy to forget.
+   - Plan: on by default, with one obvious toggle key (to be chosen) and a
+     header-line hint showing how many entries are hidden.
