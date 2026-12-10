@@ -26,9 +26,9 @@ Engine decisions live in `features.org` › Engine requirements. Porting method:
 
 | ID | Specs | Route | Commit |
 |---|---|---|---|
-| T1 | — | inline: git init, devenv shell, cargo workspace skeleton | |
-| T2 | S4, S5 | inline: mruby C shim + Rust FFI + GC test | |
-| T3 | S2, S3 | inline: buffer (ropey), point, edits, atomic save + tests | |
+| T1 | — | inline: git init, devenv shell, cargo workspace skeleton | f6734ec |
+| T2 | S4, S5 | worker: mruby C shim + Rust FFI + GC test | 3c2d46e |
+| T3 | S2, S3 | worker: buffer (ropey), point, edits, atomic save + tests | 1c44245 |
 | T4 | S2, S3, S4 | inline: key events, key sequences, keymap, command dispatch + tests | |
 | T5 | S1, S2 | inline: winit + wgpu + glyphon window, text and cursor rendering | |
 | T6 | S4 | inline: init.rb loading, end-to-end Ruby command via key | |
@@ -57,3 +57,7 @@ Engine decisions live in `features.org` › Engine requirements. Porting method:
   `devenv shell -- <cmd>`. The user can add `.envrc` with `use devenv` themselves.
 - L5: Skeleton committed by parent: `Cargo.toml`, `build.rs` (stub), `src/{lib,main,buffer,keys}.rs`,
   `src/ruby/mod.rs`. Each task owns its module files.
+- L6: T2/T3 verified by parent: `cargo test` 10/10 pass (5 buffer, 5 ruby), clippy clean.
+  Nix mruby 4.0 omits generated `mruby/presym/id.h`; `src/ruby/mruby/presym/id.h` defines the
+  four `MRB_SYM_*` the shim uses via runtime interning (same symbol ids; a missing one fails to compile).
+  Known noise: gcc `_FORTIFY_SOURCE` warning at -O0 in debug builds.
