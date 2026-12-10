@@ -1,0 +1,84 @@
+[
+  {
+    "name": "kill region",
+    "before": "one ◆two▮ three",
+    "after": "one ▮◆ three",
+    "kill": "two",
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "copy region leaves buffer unchanged",
+    "before": "one ◆two▮ three",
+    "after": "one ◆two▮ three",
+    "kill": "two",
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "kill line from middle",
+    "before": "one\ntw▮o\nthree",
+    "after": "one\ntw▮\nthree",
+    "kill": "o",
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "kill line at end joins next line",
+    "before": "one▮\ntwo",
+    "after": "one▮two",
+    "kill": "\n",
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "kill line on empty line",
+    "before": "one\n▮\ntwo",
+    "after": "one\n▮two",
+    "kill": "\n",
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "kill line at end of buffer errors",
+    "before": "one\nlast▮",
+    "after": "one\nlast▮",
+    "kill": null,
+    "messages": [],
+    "error": "End of buffer"
+  },
+  {
+    "name": "yank after kill",
+    "before": "one\n▮two",
+    "after": "one\ninserted▮two",
+    "kill": "inserted",
+    "messages": [
+      "Mark set"
+    ],
+    "error": null
+  },
+  {
+    "name": "consecutive kill line appends to one kill entry",
+    "before": "one▮\ntwo\nthree",
+    "after": "one▮\nthree",
+    "kill": "\ntwo",
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "delete selection typing replaces region",
+    "before": "one ◆two▮ three",
+    "after": "one ◆X▮ three",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "delete selection DEL removes region",
+    "before": "one ◆two▮ three",
+    "after": "one ▮◆ three",
+    "kill": null,
+    "messages": [],
+    "error": null
+  }
+]

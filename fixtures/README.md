@@ -8,6 +8,9 @@ Specs that quote them: `odd/tasks/minibuffer-m2.md` (S2-S4, S6, S7).
 |---|---|---|
 | `ivy-matching.cases.el` / `.json` | S3 ivy matching | `fixtures/record-ivy-matching.el` (`emacs --batch -Q -l fixtures/record-ivy-matching.el`) |
 | `ivy-interaction.cases.el` / `.json` | S2, S4, S6, S7 (S8 cases timed out, see below) | `record-interactive.sh` |
+| `line-commands.cases.el` / `.json` | Editing M3 S5: user line commands, whole-line kill, join, and sort | `capture.el` |
+| `kill-ring.cases.el` / `.json` | Editing M3 S3 and S2 delete-selection behavior | `capture.el` |
+| `undo.cases.el` / `.json` | Editing M3 S4 undo-tree command-loop boundaries | `record-interactive.sh` |
 
 ## Re-recording
 
@@ -17,16 +20,33 @@ emacs --batch -Q --eval '(progn (setq package-user-dir (expand-file-name ".cache
 
 # interactive cases: one fresh terminal Emacs per case
 .agents/skills/port-from-emacs/assets/record-interactive.sh fixtures/ivy-interaction.cases.el fixtures/ivy-interaction.json
+.agents/skills/port-from-emacs/assets/record-interactive.sh fixtures/undo.cases.el fixtures/undo.json
+
+# batch command and kill-ring recordings
+emacs --batch -Q -l .agents/skills/port-from-emacs/assets/capture.el fixtures/line-commands.cases.el fixtures/line-commands.json
+emacs --batch -Q -l .agents/skills/port-from-emacs/assets/capture.el fixtures/kill-ring.cases.el fixtures/kill-ring.json
 ```
 
 The matching fixture must be computed the way an ivy session does:
 `(ivy--re-filter (ivy--regex-plus input) candidates)` with `case-fold-search` bound to
 `(ivy--case-fold-p input)`. Plain `ivy--filter` outside a session uses `ivy--regex` and is wrong.
 
+## Recorded quirks
+
+- `fiachetti/move-line-or-region-down` does nothing when the line below the selected
+  line or region is the final line without a trailing newline. The region case has the
+  S5-approved `:diverge` marker for the editor's decided fix.
+- `undo-tree-redo` restores `abc` at point-minimum after undoing a self-insert run;
+  a redo attempted after typing on a new branch leaves that new text unchanged.
+- At the beginning of undo-tree history `C-/` signals "No further undo information"; redo with
+  nothing to redo (e.g. after typing on a new branch) signals "No further redo information".
+  These are command-loop errors, recorded in `command_errors` (cases set `:capture-errors t`).
+
 ## Known gaps
 
 - The four `quit modified buffer y/n/bang/q` cases record `"outcome": "timeout"`: Emacs 31's save
-  question did not consume the injected keys. Re-record before implementing S8.
+  question did not consume the injected keys. Not needed: the user chose a single y/n question
+  instead (odd/tasks/minibuffer-m2.md, S8 and L10).
 - Find-file prompts contain the per-case run directory (`.cache/run/ivy-interaction/<n>/`); tests
   must compare the prompt relative to that directory.
 - `M-x` candidates depend on Emacs's command list; only the prompt shape (`"3261 M-x "`) is meaningful.

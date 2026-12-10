@@ -25,7 +25,8 @@ Builds on milestone 2 (odd/tasks/minibuffer-m2.md). Branch: feat/editing-m3. Por
 - S5: The user's line commands, written in Ruby on a Ruby buffer API, each from recordings of the
   user's own definitions:
   - H-S-<up> / H-S-<down>: fiachetti/move-line-or-region-up/down, including the decided fix:
-    "one\n◆two\nthr▮ee\nfour" -> "one\nfour\n◆two\nthree▮" (features.org, :diverge).
+    "one\n◆two\nthr▮ee\nfour" -> "one\nfour\n◆two\nthree▮" and, for a single line,
+    "one\ntw▮o\nthree" -> "one\nthree\ntw▮o" (features.org "fix it", :diverge; L3).
   - H-d: fiachetti/duplicate-line (kill ring untouched, point at the same column in the copy).
   - H--: kill-whole-line. H-j: (join-line -1) (join with the next line). H-l: sort-lines.
   - C-<return>: fiachetti/open-line-below. C-S-<return>: fiachetti/open-line-above.
@@ -50,3 +51,18 @@ Builds on milestone 2 (odd/tasks/minibuffer-m2.md). Branch: feat/editing-m3. Por
 - L2: Prerequisites added by the parent because the requested commands need them: mark/region (move
   region, sort-lines), kill ring (kill-whole-line). Deferred to keep the milestone reviewable: system
   clipboard, undo persistence, undo-tree visualizer, M-y.
+- L3: T2 recordings (worker; parent fixes): fixtures/line-commands (31 cases), kill-ring (10),
+  undo (5, interactive with undo-tree). Deterministic across two runs. Recorded facts the
+  implementation must reproduce (fixtures are the authority, these are reminders):
+  - Undo: typing "abc" is one undo group; "abc RET de" undoes "de", then the newline, then "abc";
+    redo restores "abc" with point at its start ("▮abc"); after undo + new typing, redo signals
+    "No further redo information" (old branch kept, not on the redo path); undo at the start of
+    history signals "No further undo information".
+  - Kill: C-k at end of buffer signals "End of buffer"; consecutive kills append into one entry.
+  - Move region keeps mark at the start and point at the end of the moved lines whatever the original
+    direction ("one\ntw▮o\nthree\n◆four\nfive" down -> "one\nfour\n◆two\nthree▮\nfive").
+  Parent fixes: the interactive recorder missed command-loop errors (they do not go through
+  `message`; the worker reported "Mark set", which came from the case setup) -> opt-in
+  `:capture-errors t` / `command_errors`; ivy recording re-checked identical. The single-line form of
+  the move-down quirk ("one\ntw▮o\nthree" unchanged in Emacs) is marked `:diverge` with expected
+  "one\nthree\ntw▮o", applying the user's "fix it" decision (features.org) to the line case too.

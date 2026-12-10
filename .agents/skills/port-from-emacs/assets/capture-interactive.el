@@ -16,6 +16,22 @@
 (defvar capture-interactive--snapshot-labels nil)
 (defvar capture-interactive--messages nil)
 (defvar capture-interactive--stopped nil)
+(defvar capture-interactive--target-buffer nil)
+(defvar capture-interactive--capture-buffer nil)
+
+(defun capture-interactive--render-target-buffer ()
+  "Render the recorded editing buffer with point and active mark markers."
+  (when (buffer-live-p capture-interactive--target-buffer)
+    (with-current-buffer capture-interactive--target-buffer
+      (let ((text (buffer-string))
+            (pt (1- (point)))
+            (mk (and (region-active-p) (1- (mark)))))
+        (cond
+         ((null mk) (concat (substring text 0 pt) "▮" (substring text pt)))
+         ((< mk pt) (concat (substring text 0 mk) "◆"
+                            (substring text mk pt) "▮" (substring text pt)))
+         (t (concat (substring text 0 pt) "▮"
+                    (substring text pt mk) "◆" (substring text mk))))))))
 
 (defun capture-interactive--string (value)
   (and value (substring-no-properties (format "%s" value))))
@@ -34,15 +50,19 @@
          (contents (and in-minibuffer (minibuffer-contents-no-properties)))
          (display-lines (and contents (cdr (split-string contents "\n"))))
          (selected (and index (nth index display-lines))))
-    (push `((label . ,label)
-            (prompt . ,(and in-minibuffer (capture-interactive--string (minibuffer-prompt))))
-            (display_prompt . ,(and text (car (split-string text "\n"))))
-            (contents . ,contents)
-            (minibuffer_text . ,text)
-            (candidate_lines . ,(vconcat display-lines))
-            (selected_index . ,index)
-            (selected . ,selected)
-            (ivy_height . ,(and (boundp 'ivy-height) ivy-height)))
+    (push (append
+           `((label . ,label)
+             (prompt . ,(and in-minibuffer (capture-interactive--string (minibuffer-prompt))))
+             (display_prompt . ,(and text (car (split-string text "\n"))))
+             (contents . ,contents)
+             (minibuffer_text . ,text)
+             (candidate_lines . ,(vconcat display-lines))
+             (selected_index . ,index)
+             (selected . ,selected)
+             (ivy_height . ,(and (boundp 'ivy-height) ivy-height)))
+           (when capture-interactive--capture-buffer
+             `((buffer . ,(capture-interactive--render-target-buffer))))
+           )
           capture-interactive--snapshots)))
 
 (defun capture-interactive--marker-command ()
@@ -91,7 +111,18 @@
          (capture-interactive--messages nil)
          (capture-interactive--stopped nil)
          (outcome "returned")
-         (err nil))
+         (err nil)
+         ;; Errors the command loop reports (e.g. undo-tree's "No further undo information")
+         ;; never go through `message'; :capture-errors records them via command-error-function.
+         (command-errors nil)
+         (command-error-function
+          (if (plist-get case :capture-errors)
+              (let ((original command-error-function))
+                (lambda (data context signal)
+                  (push (error-message-string data) command-errors)
+                  (funcall original data context signal)))
+            command-error-function))
+         (_ nil))
     ;; Keep ivy defaults (e.g. ivy-count-format "%-4d "); cases override them in :setup.
     (ivy-mode 1)
     (global-set-key [f24] #'capture-interactive--marker-command)
@@ -101,6 +132,8 @@
         (condition-case e
             (progn
               (dolist (form (plist-get case :setup)) (eval form t))
+              (setq capture-interactive--target-buffer (current-buffer)
+                    capture-interactive--capture-buffer (plist-get case :capture-buffer))
               (capture-interactive--schedule-actions (plist-get case :actions))
               (eval (plist-get case :start) t))
           (quit (setq outcome "quit"))
@@ -113,6 +146,8 @@
       (result . ,(capture-interactive--string capture-interactive--result))
       (error . ,err)
       (messages . ,(vconcat (nreverse capture-interactive--messages)))
+      ,@(when (plist-get case :capture-errors)
+          `((command_errors . ,(vconcat (nreverse command-errors)))))
       (snapshots . ,(vconcat (nreverse capture-interactive--snapshots))))))
 
 (defun capture-interactive-main (cases-file out-file &optional case-index)
@@ -121,11 +156,17 @@
   (package-initialize)
   (require 'ivy)
   (let* ((cases (with-temp-buffer (insert-file-contents cases-file) (read (current-buffer))))
-         (cases (if case-index (list (nth case-index cases)) cases))
-         (results (mapcar #'capture-interactive--run-case cases))
+         (requires (delete-dups
+                    (cl-mapcan (lambda (case) (copy-sequence (plist-get case :requires))) cases)))
+         (cases (if case-index (list (nth case-index cases)) cases)))
+    (when requires
+      (let ((package-user-dir (expand-file-name "~/.emacs.d/elpa")))
+        (package-initialize)
+        (mapc #'require requires)))
+    (let ((results (mapcar #'capture-interactive--run-case cases))
          (json-encoding-pretty-print t))
-    (with-temp-file out-file (insert (json-encode (vconcat results)) "\n"))
-    (kill-emacs 0)))
+      (with-temp-file out-file (insert (json-encode (vconcat results)) "\n"))
+      (kill-emacs 0))))
 
 (when (memq (length command-line-args-left) '(2 3))
   (let ((args command-line-args-left))

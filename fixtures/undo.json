@@ -1,0 +1,226 @@
+[
+  {
+    "name": "self inserts amalgamate into one undo",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set"
+    ],
+    "command_errors": [],
+    "snapshots": [
+      {
+        "label": "after-insert",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "abc",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "abc▮"
+      },
+      {
+        "label": "after-undo",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "▮"
+      }
+    ]
+  },
+  {
+    "name": "undo text newline text with command boundaries",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set"
+    ],
+    "command_errors": [],
+    "snapshots": [
+      {
+        "label": "after-edits",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "abc\nde",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "de"
+        ],
+        "selected_index": 0,
+        "selected": "de",
+        "ivy_height": 10,
+        "buffer": "abc\nde▮"
+      },
+      {
+        "label": "after-first-undo",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "abc\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "",
+        "ivy_height": 10,
+        "buffer": "abc\n▮"
+      },
+      {
+        "label": "after-second-undo",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "abc",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "abc▮"
+      }
+    ]
+  },
+  {
+    "name": "undo then redo restores text",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set"
+    ],
+    "command_errors": [],
+    "snapshots": [
+      {
+        "label": "after-insert",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "abc",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "abc▮"
+      },
+      {
+        "label": "after-undo",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "▮"
+      },
+      {
+        "label": "after-redo",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "abc",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "▮abc"
+      }
+    ]
+  },
+  {
+    "name": "undo then edit then redo preserves old branch",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set"
+    ],
+    "command_errors": [
+      "No further redo information"
+    ],
+    "snapshots": [
+      {
+        "label": "after-insert",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "abc",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "abc▮"
+      },
+      {
+        "label": "after-undo",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "▮"
+      },
+      {
+        "label": "after-new-branch",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "X",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "X▮"
+      },
+      {
+        "label": "after-redo",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "X",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "X▮"
+      }
+    ]
+  },
+  {
+    "name": "undo at beginning of history messages",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set"
+    ],
+    "command_errors": [
+      "No further undo information"
+    ],
+    "snapshots": [
+      {
+        "label": "after-undo-at-history-start",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "▮"
+      }
+    ]
+  }
+]
