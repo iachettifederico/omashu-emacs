@@ -1,0 +1,6 @@
+/target
+.devenv/
+.devenv.flake.nix
+devenv.lock.bak
+.direnv/
+.atl/
