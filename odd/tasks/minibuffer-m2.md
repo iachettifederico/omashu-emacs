@@ -8,29 +8,46 @@ commands that use it. Builds on milestone 1 (odd/tasks/editor-core-m1.md). Branc
 - S1: Minibuffer. The echo line becomes an editable prompt: typed keys edit the input (insert, DEL,
   C-a/C-e, C-f/C-b), RET submits, C-g aborts with "Quit" and returns to the previous state.
   Ruby can read input: `Editor.read_string(prompt)` and `Editor.completing_read(prompt, candidates)`.
-- S2: "Ivy-style only" (user, L1): candidates shown in a compact list with an N/M counter in the
-  prompt, the selected candidate highlighted, at most ivy-height lines. Exact format, height and
-  ordering come from recordings of real ivy (port-from-emacs), not from memory.
-- S3: Ivy matching (ivy--regex-plus): space-separated terms, each matched in order; "!" introduces
-  exclusion terms. Exact semantics from recordings of real ivy.
-- S4: Selection keys while completing: C-n/C-p and down/up move the selection, RET accepts the
-  selected candidate, TAB completes the common part (ivy-partial-or-done), C-g aborts.
-  Exact behaviors (wrap-around, TAB, empty-match RET) from recordings.
+- S2: "Ivy-style only" (user, L1): candidates shown in a compact list under the prompt, the selected
+  candidate highlighted, at most ivy-height (10) lines. Recorded (ivy 0.15.1, fixtures/ivy-interaction.json):
+  the prompt starts with ivy's default counter `%-4d ` = number of matches padded to 4 columns, e.g.
+  `"9    Pick: "`, `"2    Pick: fi"`, `"0    Pick: zzz"`, `"3261 M-x "`. Candidates keep the order given.
+  The counter format is configurable from Ruby; `"(%d/%d) "` gives `"(1/9) Pick: "` (recorded).
+- S3: Ivy matching (ivy--regex-plus), recorded in fixtures/ivy-matching.json: space-separated terms
+  must all appear, in order (`"fi fi"` matches find-file; `"file find"` matches nothing); terms are
+  regexps (`"^s"`, `"e$"`, `"."`); an invalid regexp such as `"["` matches everything; `!` starts
+  exclusion terms (`"!buf"`, `"f !other"` and `"f ! other"` exclude matches of the excluded terms);
+  input with an uppercase letter is case-sensitive (`"Find"` matches nothing), otherwise case-insensitive.
+  The engine must reproduce every case in that fixture.
+- S4: Selection keys while completing (recorded): C-n/C-p and down/up move the selection; no
+  wrap-around (C-p on the first and C-n on the last candidate stay put); RET accepts the selected
+  candidate; RET with no matches returns the typed input (`"zzz"`); TAB completes the common part of
+  the matches (`"fi"` -> `"find-file"`, `"describe-f"` -> `"describe-function"`); C-g aborts.
 - S5: "M-x": run any command by name, builtin or Ruby (from init.rb), via completion.
 - S6: "C-x C-f find file": open a file with path completion from the current buffer's directory.
-  Several buffers can be open; a new path opens an empty buffer created on save. Ivy file-completion
-  keys (DEL at an empty input goes up one directory, entering a directory descends) from recordings.
-- S7: "C-x b switch buffer": switch between open buffers via completion; ordering from recordings.
+  Several buffers can be open; a new path opens an empty buffer created on save. Recorded: prompt
+  `"6    Find file: <dir>/"` (dir abbreviated with `~`); candidates `./`, `../`, then directories, then
+  files, alphabetically (`"./" "../" "dir/" "alpha.txt" "beta.txt" "quit.txt"`); the first candidate
+  selected; TAB or RET on a directory enters it; DEL on an empty input goes up one directory; RET on a
+  non-existent name opens a new buffer for it. Open question for T7: the recorder showed the prompt
+  without the directory after entering a subdirectory; re-record before relying on that display.
+- S7: "C-x b switch buffer": switch between open buffers via completion. Recorded: prompt
+  `"Switch to buffer (default <other-buffer>): "`; candidates in buffer-list order (most recently
+  selected first); the initial selection is the default (the most recent buffer other than the current
+  one, index 1), so RET right away switches back to the previous buffer.
 - S8: "y/n prompt for quit": replaces the "press C-x C-c again" workaround (milestone 1, S6) with
   Emacs's save prompt for modified buffers when quitting. Exact prompt text and accepted answers
-  from recordings of `save-buffers-kill-terminal`.
+  still to be recorded (see L4): in Emacs 31 the question starts `"Save file <path>? "` and lists
+  choices (Yes, No, Skip This Buffer And Mark It Unmodified, View This Buffer, ..., Save All Buffers,
+  No For All). Minimum to implement: y (save), n (don't), ! (save all), q (no for all), C-g (cancel
+  quitting); then `"Modified buffers exist; exit anyway?"` if unsaved buffers remain.
 
 ## Tasks
 
 | ID | Specs | Route | Commit |
 |---|---|---|---|
 | T1 | — | inline: branch, feature document, Engram mirror | |
-| T2 | S2-S4, S6-S8 | worker: record real ivy/Emacs behavior into fixtures/ (port-from-emacs) and write exact specs | |
+| T2 | S2-S4, S6-S8 | worker + parent: oracle recordings in fixtures/, exact specs (S8 deferred to T7) | e18d5bd |
 | T3 | S6, S7 | multiple buffers: buffer list, current buffer, rendering the current one | |
 | T4 | S1, S8 | minibuffer core: prompt, input editing, read_string, y/n question, Ruby API | |
 | T5 | S2-S4 | completion engine: ivy matching, selection state, TAB, counter (pure, oracle-tested) | |
@@ -44,3 +61,14 @@ commands that use it. Builds on milestone 1 (odd/tasks/editor-core-m1.md). Branc
   "Ivy-style only" for completion; scope "M-x, C-x C-f find file, C-x b switch buffer, y/n prompt for quit".
 - L2: ivy is not installed in ~/.emacs.d/elpa (the user's git history has no ivy config either).
   For recordings, install ivy into a temporary package directory under /tmp; never touch ~/.emacs.d.
+  (Revised: installed in the repo's gitignored .cache/ivy-elpa, version 0.15.1.)
+- L3: T2 worker returned partial twice. Parent fixes: matching fixture regenerated with
+  ivy--regex-plus + ivy--case-fold-p (ivy--filter outside a session uses ivy--regex); the interactive
+  recorder ran every case in one Emacs (leaking quit prompts) and hardcoded ivy-count-format
+  "[%d/%d] "; replaced by assets/record-interactive.sh (one fresh `emacs -nw` per case in `script`,
+  pristine fixtures, per-case timeout). 16/20 cases recorded.
+- L4: The 4 save-prompt cases timed out: Emacs 31 asks with a choice menu the recorder's key
+  injection did not answer, and batch mode just signals Quit. Re-record S8 during T7 (longer delay
+  before the first snapshot, wider frame to read the full prompt).
+- L5: T2 done (e18d5bd): interactive recordings deterministic across two runs (0 diff lines outside
+  run-directory paths); matching fixture reproduces byte-for-byte.
