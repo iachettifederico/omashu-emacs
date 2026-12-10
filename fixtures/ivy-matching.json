@@ -1,0 +1,154 @@
+{
+  "ivy_version": "0.15.1",
+  "candidates": [
+    "find-file",
+    "find-file-other-window",
+    "save-buffer",
+    "switch-to-buffer",
+    "kill-buffer",
+    "describe-function",
+    "src/",
+    "src/buffer.rs",
+    "Cargo.toml"
+  ],
+  "cases": [
+    {
+      "input": "",
+      "matches": [
+        "find-file",
+        "find-file-other-window",
+        "save-buffer",
+        "switch-to-buffer",
+        "kill-buffer",
+        "describe-function",
+        "src/",
+        "src/buffer.rs",
+        "Cargo.toml"
+      ]
+    },
+    {
+      "input": "fi",
+      "matches": [
+        "find-file",
+        "find-file-other-window"
+      ]
+    },
+    {
+      "input": "find",
+      "matches": [
+        "find-file",
+        "find-file-other-window"
+      ]
+    },
+    {
+      "input": "fi fi",
+      "matches": [
+        "find-file",
+        "find-file-other-window"
+      ]
+    },
+    {
+      "input": "file find",
+      "matches": []
+    },
+    {
+      "input": "buf",
+      "matches": [
+        "save-buffer",
+        "switch-to-buffer",
+        "kill-buffer",
+        "src/buffer.rs"
+      ]
+    },
+    {
+      "input": "!buf",
+      "matches": [
+        "find-file",
+        "find-file-other-window",
+        "describe-function",
+        "src/",
+        "Cargo.toml"
+      ]
+    },
+    {
+      "input": "f !other",
+      "matches": [
+        "find-file",
+        "save-buffer",
+        "switch-to-buffer",
+        "kill-buffer",
+        "describe-function",
+        "src/buffer.rs"
+      ]
+    },
+    {
+      "input": "f ! other",
+      "matches": [
+        "find-file",
+        "save-buffer",
+        "switch-to-buffer",
+        "kill-buffer",
+        "describe-function",
+        "src/buffer.rs"
+      ]
+    },
+    {
+      "input": "^s",
+      "matches": [
+        "save-buffer",
+        "switch-to-buffer",
+        "src/",
+        "src/buffer.rs"
+      ]
+    },
+    {
+      "input": "e$",
+      "matches": [
+        "find-file"
+      ]
+    },
+    {
+      "input": "s-b",
+      "matches": []
+    },
+    {
+      "input": "Find",
+      "matches": []
+    },
+    {
+      "input": "find",
+      "matches": [
+        "find-file",
+        "find-file-other-window"
+      ]
+    },
+    {
+      "input": ".",
+      "matches": [
+        "find-file",
+        "find-file-other-window",
+        "save-buffer",
+        "switch-to-buffer",
+        "kill-buffer",
+        "describe-function",
+        "src/",
+        "src/buffer.rs",
+        "Cargo.toml"
+      ]
+    },
+    {
+      "input": "[",
+      "matches": [
+        "find-file",
+        "find-file-other-window",
+        "save-buffer",
+        "switch-to-buffer",
+        "kill-buffer",
+        "describe-function",
+        "src/",
+        "src/buffer.rs",
+        "Cargo.toml"
+      ]
+    }
+  ]
+}

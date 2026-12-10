@@ -46,6 +46,26 @@ The new editor's test harness reads the same JSON, builds the buffer from `befor
 runs the equivalent command, and compares `after`, `kill`, `messages`, `error`.
 For `:diverge` cases it asserts the spec's expected value instead.
 
+## Interactive cases (minibuffer, ivy)
+
+Batch Emacs cannot drive the minibuffer (it reads stdin). Use
+`assets/record-interactive.sh CASES.el OUT.json`: it runs every case in its own fresh
+`emacs -nw -Q` inside `script`, with pristine fixture files under `.cache/run/<group>/<i>/`
+and a per-case timeout (`CASE_TIMEOUT`, default 30 s; a hung case is recorded as
+`"outcome": "timeout"`). Never run several interactive cases in one Emacs: prompts leak.
+
+```elisp
+((:name "ivy-read navigation"
+  :setup ((setq ivy-count-format "(%d/%d) "))   ; optional forms
+  :start (ivy-read "Pick: " '("a" "b") :action (lambda (x) (setq capture-interactive--result x)))
+  :actions ((:keys "a" :snapshot "after-a") (:keys "RET"))))
+```
+
+Each snapshot records the minibuffer prompt line (with ivy's counter), contents, candidate
+lines, selected index and `ivy-height`. Results: `outcome` (returned, quit, error, timeout,
+kill-emacs), `result`, `messages`, `snapshots`. Prompts that read single keys outside the
+minibuffer (Emacs 31's save question) are not captured yet.
+
 ## Edge-case checklist
 
 Cover each that applies: first line, last line, last line without trailing newline,

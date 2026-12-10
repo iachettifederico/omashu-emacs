@@ -1,0 +1,549 @@
+[
+  {
+    "name": "ivy-read default initial",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "snapshots": [
+      {
+        "label": "initial",
+        "prompt": "Pick: ",
+        "display_prompt": "9    Pick: ",
+        "contents": "\nfind-file\nfind-file-other-window\nsave-buffer\nswitch-to-buffer\nkill-buffer\ndescribe-function\nsrc/\nsrc/buffer.rs\nCargo.toml",
+        "minibuffer_text": "9    Pick: \nfind-file\nfind-file-other-window\nsave-buffer\nswitch-to-buffer\nkill-buffer\ndescribe-function\nsrc/\nsrc/buffer.rs\nCargo.toml",
+        "candidate_lines": [
+          "find-file",
+          "find-file-other-window",
+          "save-buffer",
+          "switch-to-buffer",
+          "kill-buffer",
+          "describe-function",
+          "src/",
+          "src/buffer.rs",
+          "Cargo.toml"
+        ],
+        "selected_index": 0,
+        "selected": "find-file",
+        "ivy_height": 10
+      }
+    ]
+  },
+  {
+    "name": "ivy-read default navigation and accept",
+    "outcome": "returned",
+    "result": "find-file",
+    "error": null,
+    "messages": [],
+    "snapshots": [
+      {
+        "label": "after-fi",
+        "prompt": "Pick: ",
+        "display_prompt": "2    Pick: fi",
+        "contents": "fi\nfind-file\nfind-file-other-window",
+        "minibuffer_text": "2    Pick: fi\nfind-file\nfind-file-other-window",
+        "candidate_lines": [
+          "find-file",
+          "find-file-other-window"
+        ],
+        "selected_index": 0,
+        "selected": "find-file",
+        "ivy_height": 10
+      },
+      {
+        "label": "after-c-n",
+        "prompt": "Pick: ",
+        "display_prompt": "2    Pick: fi",
+        "contents": "fi\nfind-file\nfind-file-other-window",
+        "minibuffer_text": "2    Pick: fi\nfind-file\nfind-file-other-window",
+        "candidate_lines": [
+          "find-file",
+          "find-file-other-window"
+        ],
+        "selected_index": 1,
+        "selected": "find-file-other-window",
+        "ivy_height": 10
+      },
+      {
+        "label": "after-c-n-c-n",
+        "prompt": "Pick: ",
+        "display_prompt": "2    Pick: fi",
+        "contents": "fi\nfind-file\nfind-file-other-window",
+        "minibuffer_text": "2    Pick: fi\nfind-file\nfind-file-other-window",
+        "candidate_lines": [
+          "find-file",
+          "find-file-other-window"
+        ],
+        "selected_index": 1,
+        "selected": "find-file-other-window",
+        "ivy_height": 10
+      },
+      {
+        "label": "after-c-p",
+        "prompt": "Pick: ",
+        "display_prompt": "2    Pick: fi",
+        "contents": "fi\nfind-file\nfind-file-other-window",
+        "minibuffer_text": "2    Pick: fi\nfind-file\nfind-file-other-window",
+        "candidate_lines": [
+          "find-file",
+          "find-file-other-window"
+        ],
+        "selected_index": 0,
+        "selected": "find-file",
+        "ivy_height": 10
+      }
+    ]
+  },
+  {
+    "name": "ivy-read default wrap boundaries",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "snapshots": [
+      {
+        "label": "c-p-at-top",
+        "prompt": "Pick: ",
+        "display_prompt": "9    Pick: ",
+        "contents": "\nfind-file\nfind-file-other-window\nsave-buffer\nswitch-to-buffer\nkill-buffer\ndescribe-function\nsrc/\nsrc/buffer.rs\nCargo.toml",
+        "minibuffer_text": "9    Pick: \nfind-file\nfind-file-other-window\nsave-buffer\nswitch-to-buffer\nkill-buffer\ndescribe-function\nsrc/\nsrc/buffer.rs\nCargo.toml",
+        "candidate_lines": [
+          "find-file",
+          "find-file-other-window",
+          "save-buffer",
+          "switch-to-buffer",
+          "kill-buffer",
+          "describe-function",
+          "src/",
+          "src/buffer.rs",
+          "Cargo.toml"
+        ],
+        "selected_index": 0,
+        "selected": "find-file",
+        "ivy_height": 10
+      },
+      {
+        "label": "c-n-past-bottom",
+        "prompt": "Pick: ",
+        "display_prompt": "9    Pick: ",
+        "contents": "\nfind-file\nfind-file-other-window\nsave-buffer\nswitch-to-buffer\nkill-buffer\ndescribe-function\nsrc/\nsrc/buffer.rs\nCargo.toml",
+        "minibuffer_text": "9    Pick: \nfind-file\nfind-file-other-window\nsave-buffer\nswitch-to-buffer\nkill-buffer\ndescribe-function\nsrc/\nsrc/buffer.rs\nCargo.toml",
+        "candidate_lines": [
+          "find-file",
+          "find-file-other-window",
+          "save-buffer",
+          "switch-to-buffer",
+          "kill-buffer",
+          "describe-function",
+          "src/",
+          "src/buffer.rs",
+          "Cargo.toml"
+        ],
+        "selected_index": 8,
+        "selected": "Cargo.toml",
+        "ivy_height": 10
+      }
+    ]
+  },
+  {
+    "name": "ivy-read default tab unique",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "snapshots": [
+      {
+        "label": "before-tab",
+        "prompt": "Pick: ",
+        "display_prompt": "1    Pick: describe-f",
+        "contents": "describe-f\ndescribe-function",
+        "minibuffer_text": "1    Pick: describe-f\ndescribe-function",
+        "candidate_lines": [
+          "describe-function"
+        ],
+        "selected_index": 0,
+        "selected": "describe-function",
+        "ivy_height": 10
+      },
+      {
+        "label": "after-tab",
+        "prompt": "Pick: ",
+        "display_prompt": "1    Pick: describe-function",
+        "contents": "describe-function\ndescribe-function",
+        "minibuffer_text": "1    Pick: describe-function\ndescribe-function",
+        "candidate_lines": [
+          "describe-function"
+        ],
+        "selected_index": 0,
+        "selected": "describe-function",
+        "ivy_height": 10
+      }
+    ]
+  },
+  {
+    "name": "ivy-read default tab several",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "snapshots": [
+      {
+        "label": "before-tab",
+        "prompt": "Pick: ",
+        "display_prompt": "2    Pick: fi",
+        "contents": "fi\nfind-file\nfind-file-other-window",
+        "minibuffer_text": "2    Pick: fi\nfind-file\nfind-file-other-window",
+        "candidate_lines": [
+          "find-file",
+          "find-file-other-window"
+        ],
+        "selected_index": 0,
+        "selected": "find-file",
+        "ivy_height": 10
+      },
+      {
+        "label": "after-tab",
+        "prompt": "Pick: ",
+        "display_prompt": "2    Pick: find-file",
+        "contents": "find-file\nfind-file\nfind-file-other-window",
+        "minibuffer_text": "2    Pick: find-file\nfind-file\nfind-file-other-window",
+        "candidate_lines": [
+          "find-file",
+          "find-file-other-window"
+        ],
+        "selected_index": 0,
+        "selected": "find-file",
+        "ivy_height": 10
+      }
+    ]
+  },
+  {
+    "name": "ivy-read default ret no matches",
+    "outcome": "returned",
+    "result": "zzz",
+    "error": null,
+    "messages": [],
+    "snapshots": [
+      {
+        "label": "before-ret",
+        "prompt": "Pick: ",
+        "display_prompt": "0    Pick: zzz",
+        "contents": "zzz",
+        "minibuffer_text": "0    Pick: zzz",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10
+      }
+    ]
+  },
+  {
+    "name": "ivy-read custom count format",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "snapshots": [
+      {
+        "label": "initial",
+        "prompt": "Pick: ",
+        "display_prompt": "(1/9) Pick: ",
+        "contents": "\nfind-file\nfind-file-other-window\nsave-buffer\nswitch-to-buffer\nkill-buffer\ndescribe-function\nsrc/\nsrc/buffer.rs\nCargo.toml",
+        "minibuffer_text": "(1/9) Pick: \nfind-file\nfind-file-other-window\nsave-buffer\nswitch-to-buffer\nkill-buffer\ndescribe-function\nsrc/\nsrc/buffer.rs\nCargo.toml",
+        "candidate_lines": [
+          "find-file",
+          "find-file-other-window",
+          "save-buffer",
+          "switch-to-buffer",
+          "kill-buffer",
+          "describe-function",
+          "src/",
+          "src/buffer.rs",
+          "Cargo.toml"
+        ],
+        "selected_index": 0,
+        "selected": "find-file",
+        "ivy_height": 10
+      }
+    ]
+  },
+  {
+    "name": "M-x ivy prompt",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "snapshots": [
+      {
+        "label": "initial",
+        "prompt": "M-x ",
+        "display_prompt": "3261 M-x ",
+        "contents": "\neval-print-last-sexp (C-j)\ntab-switcher-unmark\nkill-comment (comment-kill)\nstudlify-buffer\npixel-scroll-precision-mode\nfortune-add-fortune\ntear-off-window (C-x w ^ f)\nrun-python\nyank-pop (M-y)",
+        "minibuffer_text": "3261 M-x \neval-print-last-sexp (C-j)\ntab-switcher-unmark\nkill-comment (comment-kill)\nstudlify-buffer\npixel-scroll-precision-mode\nfortune-add-fortune\ntear-off-window (C-x w ^ f)\nrun-python\nyank-pop (M-y)",
+        "candidate_lines": [
+          "eval-print-last-sexp (C-j)",
+          "tab-switcher-unmark",
+          "kill-comment (comment-kill)",
+          "studlify-buffer",
+          "pixel-scroll-precision-mode",
+          "fortune-add-fortune",
+          "tear-off-window (C-x w ^ f)",
+          "run-python",
+          "yank-pop (M-y)"
+        ],
+        "selected_index": 0,
+        "selected": "eval-print-last-sexp (C-j)",
+        "ivy_height": 10
+      }
+    ]
+  },
+  {
+    "name": "find-file ivy navigation",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "snapshots": [
+      {
+        "label": "initial",
+        "prompt": "Find file: ",
+        "display_prompt": "6    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/8/.cache/ivy-files/",
+        "contents": "\n./\n../\ndir/\nalpha.txt\nbeta.txt\nquit.txt",
+        "minibuffer_text": "6    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/8/.cache/ivy-files/\n./\n../\ndir/\nalpha.txt\nbeta.txt\nquit.txt",
+        "candidate_lines": [
+          "./",
+          "../",
+          "dir/",
+          "alpha.txt",
+          "beta.txt",
+          "quit.txt"
+        ],
+        "selected_index": 0,
+        "selected": "./",
+        "ivy_height": 10
+      },
+      {
+        "label": "after-alpha",
+        "prompt": "Find file: ",
+        "display_prompt": "1    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/8/.cache/ivy-files/",
+        "contents": "alpha\nalpha.txt",
+        "minibuffer_text": "1    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/8/.cache/ivy-files/\nalpha\nalpha.txt",
+        "candidate_lines": [
+          "alpha.txt"
+        ],
+        "selected_index": 0,
+        "selected": "alpha.txt",
+        "ivy_height": 10
+      }
+    ]
+  },
+  {
+    "name": "find-file enter directory RET",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "snapshots": [
+      {
+        "label": "before-ret",
+        "prompt": "Find file: ",
+        "display_prompt": "1    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/9/.cache/ivy-files/",
+        "contents": "dir\ndir/",
+        "minibuffer_text": "1    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/9/.cache/ivy-files/\ndir\ndir/",
+        "candidate_lines": [
+          "dir/"
+        ],
+        "selected_index": 0,
+        "selected": "dir/",
+        "ivy_height": 10
+      }
+    ]
+  },
+  {
+    "name": "find-file enter directory TAB",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "snapshots": [
+      {
+        "label": "before-tab",
+        "prompt": "Find file: ",
+        "display_prompt": "1    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/10/.cache/ivy-files/",
+        "contents": "dir\ndir/",
+        "minibuffer_text": "1    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/10/.cache/ivy-files/\ndir\ndir/",
+        "candidate_lines": [
+          "dir/"
+        ],
+        "selected_index": 0,
+        "selected": "dir/",
+        "ivy_height": 10
+      },
+      {
+        "label": "after-tab",
+        "prompt": "Find file: ",
+        "display_prompt": "3    Find file: ",
+        "contents": "\n./\n../\ninside.txt",
+        "minibuffer_text": "3    Find file: \n~/code/my-emacs/.cache/run/ivy-interaction/10/.cache/ivy-files/dir/\n\n./\n../\ninside.txt",
+        "candidate_lines": [
+          "./",
+          "../",
+          "inside.txt"
+        ],
+        "selected_index": 0,
+        "selected": "./",
+        "ivy_height": 10
+      }
+    ]
+  },
+  {
+    "name": "find-file DEL empty goes parent",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "snapshots": [
+      {
+        "label": "initial",
+        "prompt": "Find file: ",
+        "display_prompt": "3    Find file: ",
+        "contents": "\n./\n../\ninside.txt",
+        "minibuffer_text": "3    Find file: \n~/code/my-emacs/.cache/run/ivy-interaction/11/.cache/ivy-files/dir/\n\n./\n../\ninside.txt",
+        "candidate_lines": [
+          "./",
+          "../",
+          "inside.txt"
+        ],
+        "selected_index": 0,
+        "selected": "./",
+        "ivy_height": 10
+      },
+      {
+        "label": "after-del",
+        "prompt": "Find file: ",
+        "display_prompt": "6    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/11/.cache/ivy-files/",
+        "contents": "\n./\n../\ndir/\nalpha.txt\nbeta.txt\nquit.txt",
+        "minibuffer_text": "6    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/11/.cache/ivy-files/\n./\n../\ndir/\nalpha.txt\nbeta.txt\nquit.txt",
+        "candidate_lines": [
+          "./",
+          "../",
+          "dir/",
+          "alpha.txt",
+          "beta.txt",
+          "quit.txt"
+        ],
+        "selected_index": 0,
+        "selected": "./",
+        "ivy_height": 10
+      }
+    ]
+  },
+  {
+    "name": "find-file nonexistent RET",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "(New file)"
+    ],
+    "snapshots": [
+      {
+        "label": "before-ret",
+        "prompt": "Find file: ",
+        "display_prompt": "0    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/12/.cache/ivy-files/",
+        "contents": "new-name.txt",
+        "minibuffer_text": "0    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/12/.cache/ivy-files/\nnew-name.txt",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10
+      }
+    ]
+  },
+  {
+    "name": "find-file nonexistent C-M-j",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "(New file)"
+    ],
+    "snapshots": [
+      {
+        "label": "before-c-m-j",
+        "prompt": "Find file: ",
+        "display_prompt": "0    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/13/.cache/ivy-files/",
+        "contents": "new-name-c-m-j.txt",
+        "minibuffer_text": "0    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/13/.cache/ivy-files/\nnew-name-c-m-j.txt",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10
+      }
+    ]
+  },
+  {
+    "name": "switch-to-buffer ivy order",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "snapshots": [
+      {
+        "label": "initial",
+        "prompt": "Switch to buffer (default *Messages*): ",
+        "display_prompt": "5    Switch to buffer (default *Messages*): ",
+        "contents": "\n*scratch*\n*Messages*\nm2-extra-one\nm2-extra-two\nm2-extra-three",
+        "minibuffer_text": "5    Switch to buffer (default *Messages*): \n*scratch*\n*Messages*\nm2-extra-one\nm2-extra-two\nm2-extra-three",
+        "candidate_lines": [
+          "*scratch*",
+          "*Messages*",
+          "m2-extra-one",
+          "m2-extra-two",
+          "m2-extra-three"
+        ],
+        "selected_index": 1,
+        "selected": "*Messages*",
+        "ivy_height": 10
+      }
+    ]
+  },
+  {
+    "name": "quit modified buffer y",
+    "outcome": "timeout"
+  },
+  {
+    "name": "quit modified buffer n",
+    "outcome": "timeout"
+  },
+  {
+    "name": "quit modified buffer bang",
+    "outcome": "timeout"
+  },
+  {
+    "name": "quit modified buffer q",
+    "outcome": "timeout"
+  },
+  {
+    "name": "quit modified buffer C-g",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "snapshots": [
+      {
+        "label": "initial",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "modified\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "",
+        "ivy_height": 10
+      }
+    ]
+  }
+]

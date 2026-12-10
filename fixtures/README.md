@@ -1,0 +1,32 @@
+# Fixtures: recordings of real Emacs
+
+Expected behavior for the new editor, recorded from real Emacs 31.1 with `emacs -Q`
+(plus ivy 0.15.1 from GNU ELPA where noted). Tests replay these; never edit the JSON by hand.
+Specs that quote them: `odd/tasks/minibuffer-m2.md` (S2-S4, S6, S7).
+
+| Files | Covers | Recorder |
+|---|---|---|
+| `ivy-matching.cases.el` / `.json` | S3 ivy matching | `fixtures/record-ivy-matching.el` (`emacs --batch -Q -l fixtures/record-ivy-matching.el`) |
+| `ivy-interaction.cases.el` / `.json` | S2, S4, S6, S7 (S8 cases timed out, see below) | `record-interactive.sh` |
+
+## Re-recording
+
+```sh
+# once: install ivy into the gitignored cache
+emacs --batch -Q --eval '(progn (setq package-user-dir (expand-file-name ".cache/ivy-elpa") package-archives (quote (("gnu" . "https://elpa.gnu.org/packages/")))) (package-initialize) (package-refresh-contents) (package-install (quote ivy)))'
+
+# interactive cases: one fresh terminal Emacs per case
+.agents/skills/port-from-emacs/assets/record-interactive.sh fixtures/ivy-interaction.cases.el fixtures/ivy-interaction.json
+```
+
+The matching fixture must be computed the way an ivy session does:
+`(ivy--re-filter (ivy--regex-plus input) candidates)` with `case-fold-search` bound to
+`(ivy--case-fold-p input)`. Plain `ivy--filter` outside a session uses `ivy--regex` and is wrong.
+
+## Known gaps
+
+- The four `quit modified buffer y/n/bang/q` cases record `"outcome": "timeout"`: Emacs 31's save
+  question did not consume the injected keys. Re-record before implementing S8.
+- Find-file prompts contain the per-case run directory (`.cache/run/ivy-interaction/<n>/`); tests
+  must compare the prompt relative to that directory.
+- `M-x` candidates depend on Emacs's command list; only the prompt shape (`"3261 M-x "`) is meaningful.
