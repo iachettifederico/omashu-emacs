@@ -54,7 +54,11 @@ Core capabilities the features below implicitly depend on. Build these first.
    - Needs: multiple windows per frame, splits, directional movement, balance,
      undo/redo of window configurations.
 
-** TODO Minibuffer and completion framework
+** DONE Minibuffer and completion framework
+   - Done in milestone 2 (odd/tasks/minibuffer-m2.md): minibuffer with Ruby read_string /
+     completing_read / y_or_n_p, ivy-style completion engine (ivy 0.15.1 recordings), M-x,
+     C-x C-f, C-x b, single y/n save question on quit. Not yet: annotations (marginalia),
+     contextual actions (embark), live preview.
    - Evidence: § Completion UI (Vertico, Orderless, Consult, Embark, Marginalia)
    - Needs: interactive prompts, candidate lists, pluggable matching styles,
      annotations, actions on the candidate at point, live preview.

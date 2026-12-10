@@ -54,7 +54,7 @@ commands that use it. Builds on milestone 1 (odd/tasks/editor-core-m1.md). Branc
 | T6 | S2 | worker + parent fix: render minibuffer and candidate list | 3451af3 |
 | T7 | S5-S7 | worker + parent test updates: M-x, C-x C-f, C-x b | 0a42e08 |
 | T9 | S8 | inline: single y/n save question on quit | 737a290 |
-| T8 | S1-S8 | independent verify + parent fixes; user hands-on check pending | a1d2407 |
+| T8 | S1-S8 | independent verify + parent fixes; user hands-on check passed | a1d2407 |
 
 ## Log
 
@@ -121,3 +121,5 @@ commands that use it. Builds on milestone 1 (odd/tasks/editor-core-m1.md). Branc
   into the next row. Fixed in bfffeaf: each is clipped to its cell (cell_clip_rect). 83/83, smoke 124.
   Follow-up worth doing later: draw backgrounds and the cursor as real rectangles (quad pipeline)
   instead of glyphs; needed anyway for region highlighting and multiple cursors.
+- L16 (user, 2026-12-10): "yies" — the highlight is limited to the selected row and the checklist
+  (M-x, C-x C-f, C-x b, quit question) works. Milestone 2 complete.
