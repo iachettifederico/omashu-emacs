@@ -108,6 +108,26 @@ pub fn compose_screen_lines(mut buffer_lines: Vec<String>, buffer_rows: usize, b
     buffer_lines
 }
 
+/// Physical-pixel clip rectangle `(left, top, right, bottom)` for one screen row.
+/// `left` is in logical pixels; `width` limits it to one cell (cursor) or, when `None`,
+/// it extends to the surface edge (candidate highlight). Block glyphs are taller than a
+/// line, so clipping keeps them from bleeding into neighbouring rows.
+pub fn cell_clip_rect(
+    row: usize,
+    left: f32,
+    width: Option<f32>,
+    padding: f32,
+    line_height: f32,
+    scale: f32,
+    surface_width: u32,
+) -> (i32, i32, i32, i32) {
+    let top = ((padding + row as f32 * line_height) * scale).round() as i32;
+    let bottom = ((padding + (row + 1) as f32 * line_height) * scale).round() as i32;
+    let left_px = (left * scale).round() as i32;
+    let right = width.map_or(surface_width as i32, |width| ((left + width) * scale).round() as i32);
+    (left_px, top, right, bottom)
+}
+
 /// Font attributes used for all editor text.
 pub fn text_attrs() -> Attrs<'static> {
     Attrs::new().family(Family::Name("Inconsolata")).weight(Weight::MEDIUM)
@@ -458,10 +478,17 @@ impl WindowState {
 
         self.viewport.update(&self.queue, Resolution { width: self.config.width, height: self.config.height });
         let bounds = TextBounds { left: 0, top: 0, right: self.config.width as i32, bottom: self.config.height as i32 };
+        let to_bounds = |(left, top, right, bottom): (i32, i32, i32, i32)| TextBounds { left, top, right, bottom };
+        let selection_bounds = selected_row.map_or(TextBounds { left: 0, top: 0, right: 0, bottom: 0 }, |selected| {
+            to_bounds(cell_clip_rect(selected, 0.0, None, PADDING, LINE_HEIGHT, scale, self.config.width))
+        });
+        let cursor_bounds = to_bounds(cell_clip_rect(
+            row, PADDING + column as f32 * self.cell_width, Some(self.cell_width), PADDING, LINE_HEIGHT, scale, self.config.width,
+        ));
         self.text_renderer.prepare(&self.device, &self.queue, &mut self.font_system, &mut self.atlas, &self.viewport,
-            [TextArea { buffer: &self.selection, left: PADDING * scale, top: PADDING * scale, scale, bounds, default_color: SELECTED_CANDIDATE, custom_glyphs: &[] },
+            [TextArea { buffer: &self.selection, left: PADDING * scale, top: PADDING * scale, scale, bounds: selection_bounds, default_color: SELECTED_CANDIDATE, custom_glyphs: &[] },
              TextArea { buffer: &self.text, left: PADDING * scale, top: PADDING * scale, scale, bounds, default_color: FOREGROUND, custom_glyphs: &[] },
-             TextArea { buffer: &self.cursor, left: (PADDING + column as f32 * self.cell_width) * scale, top: PADDING * scale, scale, bounds, default_color: CURSOR, custom_glyphs: &[] }],
+             TextArea { buffer: &self.cursor, left: (PADDING + column as f32 * self.cell_width) * scale, top: PADDING * scale, scale, bounds: cursor_bounds, default_color: CURSOR, custom_glyphs: &[] }],
             &mut self.swash_cache).map_err(|error| format!("could not prepare text rendering: {error}"))?;
         let frame = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame) => frame,
