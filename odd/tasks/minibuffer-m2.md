@@ -110,3 +110,9 @@ commands that use it. Builds on milestone 1 (odd/tasks/editor-core-m1.md). Branc
   while Inconsolata's advance is 0.5 em (10 px), so it drifted 2 px per character (any character,
   most visible with spaces). Fixed in c2aa5e9: cell width measured by shaping text; RED reproduced the
   report (glyph at 10 px vs cursor at 12 px), GREEN 77/77. The candidate highlight bar used the same guess.
+- L14 (user, 2026-12-10, screenshot): "the minibuffer is not where it should be". Two causes, fixed in
+  ac65c1d test-first: (1) render.rs appended the minibuffer rows right after the visible buffer lines, so a
+  short buffer pulled it up while cursor and highlight used the bottom rows; compose_screen_lines now
+  pads the buffer area to its full height. Earlier layout tests checked the bottom rows alone, never the
+  composed screen. (2) find-file joined "./" and "../" literally ("/tmp/my-emacs-try/./../../../././dev/");
+  normalize_directory resolves them like expand-file-name ("/dev/"). 81/81, clippy clean, smoke 124.
