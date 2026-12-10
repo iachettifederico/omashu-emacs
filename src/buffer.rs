@@ -227,8 +227,63 @@ impl Buffer {
     /// Returns the active mark as a zero-based character offset.
     pub fn active_mark_char_index(&self) -> Option<usize> { self.active_region.then_some(self.mark).flatten() }
 
+    /// Returns the mark whether or not its region is active.
+    pub fn mark_char_index(&self) -> Option<usize> { self.mark }
+
+    /// True when the mark delimits an active region.
+    pub fn region_active(&self) -> bool { self.active_region }
+
     /// Returns the complete buffer contents.
     pub fn contents(&self) -> String { self.text.chars().collect() }
+
+    /// Returns the number of characters in the buffer without materializing it.
+    pub fn size(&self) -> usize { self.text.len_chars() }
+
+    /// Returns the beginning of the line containing `char_index`.
+    pub fn line_beginning_at(&self, char_index: usize) -> Result<usize, String> {
+        if char_index > self.text.len_chars() { return Err(format!("position {char_index} is beyond buffer end")); }
+        Ok(self.text.line_to_char(self.text.char_to_line(char_index)))
+    }
+
+    /// Returns the end of the line containing `char_index`, before its newline.
+    pub fn line_end_at(&self, char_index: usize) -> Result<usize, String> {
+        if char_index > self.text.len_chars() { return Err(format!("position {char_index} is beyond buffer end")); }
+        Ok(self.line_end_char(self.text.char_to_line(char_index)))
+    }
+
+    /// Moves point to `column` on its current line, clamping at its end.
+    pub fn move_to_column(&mut self, column: usize) {
+        self.reset_goal_column();
+        self.point = self.line_to_column(self.current_line(), column);
+    }
+
+    /// Moves point by `count` lines, retaining its current column when possible.
+    pub fn forward_line(&mut self, count: isize) {
+        let column = self.current_column();
+        let line = self.current_line();
+        let target = if count.is_negative() {
+            line.saturating_sub(count.unsigned_abs())
+        } else {
+            line.saturating_add(count as usize).min(self.text.len_lines().saturating_sub(1))
+        };
+        self.point = self.line_to_column(target, column);
+        self.reset_goal_column();
+    }
+
+    /// Copies only the requested character range from the rope.
+    pub fn substring(&self, start: usize, end: usize) -> Result<String, String> {
+        if start > end || end > self.text.len_chars() { return Err(format!("invalid buffer range {start}..{end}")); }
+        Ok(self.text.slice(start..end).chars().collect())
+    }
+
+    /// Deletes a character range and leaves point at its beginning.
+    pub fn delete_range(&mut self, start: usize, end: usize) -> Result<(), String> {
+        if start > end || end > self.text.len_chars() { return Err(format!("invalid buffer range {start}..{end}")); }
+        self.reset_goal_column();
+        self.remove_chars(start..end);
+        self.point = start;
+        Ok(())
+    }
 
     /// Sets mark at point and activates the region.
     pub fn set_mark(&mut self) { self.mark = Some(self.point); self.active_region = true; }
@@ -431,7 +486,8 @@ impl Buffer {
         self.text.char_to_line(self.point)
     }
 
-    fn current_column(&self) -> usize {
+    /// Returns point's zero-based character column on its line.
+    pub fn current_column(&self) -> usize {
         self.point - self.text.line_to_char(self.current_line())
     }
 

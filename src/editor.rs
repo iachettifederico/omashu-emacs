@@ -74,7 +74,8 @@ impl Editor {
             minibuffer: None,
         }));
         let host_state = Rc::clone(&state);
-        let ruby = Ruby::new(Box::new(move |name, args| host_action(&host_state, name, args)))?;
+        let mut ruby = Ruby::new(Box::new(move |name, args| host_action(&host_state, name, args)))?;
+        ruby.load_editing_runtime()?;
         Ok(Self { state, ruby })
     }
 
@@ -544,6 +545,58 @@ pub fn abbreviate_home(path: &str, home: Option<&str>) -> String {
 
 fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Result<Option<String>, String> {
     match (name, args) {
+        ("buffer_point", []) => Ok(Some(state.borrow().buffers.current().point_char_index().to_string())),
+        ("buffer_goto", [position]) => {
+            let position = parse_host_number(position, "position")?;
+            state.borrow_mut().buffers.current_mut().set_point(position)?;
+            Ok(None)
+        }
+        ("buffer_mark", []) => Ok(Some(state.borrow().buffers.current().mark_char_index().map_or_else(String::new, |mark| mark.to_string()))),
+        ("buffer_region_active", []) => Ok(Some(state.borrow().buffers.current().region_active().to_string())),
+        ("buffer_set_mark", [position]) => {
+            let position = parse_host_number(position, "position")?;
+            state.borrow_mut().buffers.current_mut().set_mark_at(position)?;
+            Ok(None)
+        }
+        ("buffer_deactivate_mark", []) => {
+            state.borrow_mut().buffers.current_mut().deactivate_mark();
+            Ok(None)
+        }
+        ("buffer_line_beginning", [position]) => {
+            let position = parse_host_number(position, "position")?;
+            Ok(Some(state.borrow().buffers.current().line_beginning_at(position)?.to_string()))
+        }
+        ("buffer_line_end", [position]) => {
+            let position = parse_host_number(position, "position")?;
+            Ok(Some(state.borrow().buffers.current().line_end_at(position)?.to_string()))
+        }
+        ("buffer_current_column", []) => Ok(Some(state.borrow().buffers.current().current_column().to_string())),
+        ("buffer_move_to_column", [column]) => {
+            let column = parse_host_number(column, "column")?;
+            state.borrow_mut().buffers.current_mut().move_to_column(column);
+            Ok(None)
+        }
+        ("buffer_forward_line", [count]) => {
+            let count = count.parse::<isize>().map_err(|_| format!("invalid line count {count:?}"))?;
+            state.borrow_mut().buffers.current_mut().forward_line(count);
+            Ok(None)
+        }
+        ("buffer_size", []) => Ok(Some(state.borrow().buffers.current().size().to_string())),
+        ("buffer_substring", [start, end]) => {
+            let start = parse_host_number(start, "start")?;
+            let end = parse_host_number(end, "end")?;
+            Ok(Some(state.borrow().buffers.current().substring(start, end)?))
+        }
+        ("buffer_insert", [text]) => {
+            state.borrow_mut().buffers.current_mut().insert_str(text);
+            Ok(None)
+        }
+        ("buffer_delete_region", [start, end]) => {
+            let start = parse_host_number(start, "start")?;
+            let end = parse_host_number(end, "end")?;
+            state.borrow_mut().buffers.current_mut().delete_range(start, end)?;
+            Ok(None)
+        }
         ("insert", [text]) => {
             let mut state = state.borrow_mut();
             state.buffers.current_mut().insert_str(text);
@@ -588,4 +641,8 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
         }
         _ => Err(format!("invalid Editor host call {name}")),
     }
+}
+
+fn parse_host_number(value: &str, name: &str) -> Result<usize, String> {
+    value.parse().map_err(|_| format!("invalid {name} {value:?}"))
 }

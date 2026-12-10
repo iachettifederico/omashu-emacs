@@ -218,10 +218,14 @@ fn parse_cases(source: &str) -> Result<Vec<Definition>, String> {
             let command = fields.iter().find(|(key, _)| key == ":command")
                 .ok_or_else(|| format!("{name}: no :command or :keys"))?.1.trim();
             if command.starts_with("(lambda") {
-                let event = command.split("last-command-event ?").nth(1)
-                    .and_then(|tail| tail.chars().next())
-                    .ok_or_else(|| format!("{name}: unsupported command lambda"))?;
-                Action::SelfInsert(event)
+                if command.contains("join-line -1") {
+                    Action::Command("fiachetti/join-next-line".to_owned())
+                } else {
+                    let event = command.split("last-command-event ?").nth(1)
+                        .and_then(|tail| tail.chars().next())
+                        .ok_or_else(|| format!("{name}: unsupported command lambda"))?;
+                    Action::SelfInsert(event)
+                }
             } else {
                 Action::Command(command.split_whitespace().next().unwrap_or_default().to_owned())
             }
