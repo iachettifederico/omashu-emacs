@@ -218,7 +218,7 @@
   {
     "name": "sort lines unsorted region",
     "before": "zebra\n◆mango\napple▮\nlast",
-    "after": "zebra\n◆apple\nmango▮\nlast",
+    "after": "zebra\napple\nmango▮\nlast",
     "kill": null,
     "messages": [],
     "error": null
@@ -226,7 +226,7 @@
   {
     "name": "sort lines already sorted region",
     "before": "zero\n◆apple\nbanana▮\nlast",
-    "after": "zero\n◆apple\nbanana▮\nlast",
+    "after": "zero\napple\nbanana▮\nlast",
     "kill": null,
     "messages": [],
     "error": null
@@ -234,7 +234,7 @@
   {
     "name": "sort lines duplicate region",
     "before": "zero\n◆banana\napple\nbanana▮\nlast",
-    "after": "zero\n◆apple\nbanana\nbanana▮\nlast",
+    "after": "zero\napple\nbanana\nbanana▮\nlast",
     "kill": null,
     "messages": [],
     "error": null
@@ -242,7 +242,7 @@
   {
     "name": "sort lines region not at line boundaries",
     "before": "zero\nal◆pha\nbet▮a\nlast",
-    "after": "zero\nal◆bet\npha▮a\nlast",
+    "after": "zero\nalbet\npha▮a\nlast",
     "kill": null,
     "messages": [],
     "error": null

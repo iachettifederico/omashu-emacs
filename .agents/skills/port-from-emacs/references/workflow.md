@@ -89,3 +89,10 @@ information", "End of buffer") are displayed without calling `message`, so the `
 field misses them. Set `:capture-errors t` on the case to get them in `command_errors`
 (opt-in, so existing recordings keep their exact JSON). Use `:capture-buffer t` to snapshot
 the edited buffer (`▮` point) instead of only the minibuffer.
+
+### Region state after a command (capture.el)
+
+Commands ask for the region to be deactivated by setting `deactivate-mark`; the command loop
+deactivates it after the command returns. capture.el reproduces that step, so `◆` in `after`
+means the region is really still active (e.g. move-line-or-region sets `deactivate-mark nil`),
+exactly as an interactive user would see it.

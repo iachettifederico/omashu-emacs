@@ -94,10 +94,15 @@
       (funcall (or (plist-get case :mode) #'fundamental-mode))
       (port-capture--insert-with-markers (or (plist-get case :before) ""))
       (advice-add 'message :before #'port-capture--record-message)
+      ;; Commands request deactivation by setting `deactivate-mark'; the command loop
+      ;; does the actual deactivation after the command returns. Batch mode has no
+      ;; command loop, so do that step ourselves (see the `unwind-protect' below).
+      (setq deactivate-mark nil)
       (unwind-protect
           (condition-case e
               (progn
                 (dolist (form (plist-get case :setup)) (eval form t))
+                (setq deactivate-mark nil)
                 (cond
                  ((plist-get case :command)
                   (let ((this-command (plist-get case :command)))
@@ -115,6 +120,7 @@
                  (t (error "Case has neither :command nor :keys"))))
             (error (setq err (error-message-string e))))
         (advice-remove 'message #'port-capture--record-message))
+      (when deactivate-mark (deactivate-mark))
       (setq after (port-capture--render)))
     `((name . ,(plist-get case :name))
       (before . ,(or (plist-get case :before) ""))
