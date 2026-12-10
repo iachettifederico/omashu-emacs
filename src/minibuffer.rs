@@ -83,6 +83,8 @@ impl Minibuffer {
         }
     }
 
+    pub fn is_empty(&self) -> bool { self.input.is_empty() }
+
     pub fn handle_key(&mut self, key: Key) -> InputResult {
         if is_ctrl(&key, 'g') {
             return InputResult::Finish(None);

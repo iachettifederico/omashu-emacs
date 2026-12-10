@@ -22,15 +22,21 @@ struct State {
     keymap: Keymap,
     dispatcher: Dispatcher,
     echo_message: String,
+    ruby_commands: Vec<String>,
     /// A modified-buffer quit warning was shown; the next C-x C-c quits.
     quit_pending: bool,
     should_quit: bool,
     minibuffer: Option<(Minibuffer, MinibufferCallback)>,
 }
 
+type RustMinibufferCallback = dyn FnOnce(&mut Editor, Option<String>);
+
 enum MinibufferCallback {
-    Rust(Box<dyn FnOnce(Option<String>)>),
+    Rust(Box<RustMinibufferCallback>),
     Ruby,
+    Command,
+    FindFile { directory: PathBuf },
+    SwitchBuffer,
 }
 
 const QUIT_COMMAND: &str = "save-buffers-kill-terminal";
@@ -52,6 +58,7 @@ impl Editor {
             dispatcher: Dispatcher::new(keymap.clone()),
             keymap,
             echo_message: String::new(),
+            ruby_commands: Vec::new(),
             quit_pending: false,
             should_quit: false,
             minibuffer: None,
@@ -163,7 +170,7 @@ impl Editor {
     /// Starts an asynchronous minibuffer request. Its callback runs after the
     /// minibuffer has closed, with `None` when the user types C-g.
     pub fn read<F>(&mut self, prompt: impl Into<String>, kind: MinibufferKind, on_done: F)
-    where F: FnOnce(Option<String>) + 'static {
+    where F: FnOnce(&mut Editor, Option<String>) + 'static {
         self.start_minibuffer(prompt.into(), kind, MinibufferCallback::Rust(Box::new(on_done)));
     }
 
@@ -180,6 +187,20 @@ impl Editor {
     }
 
     fn handle_minibuffer_key(&mut self, key: Key) {
+        let parent_directory = {
+            let state = self.state.borrow();
+            match state.minibuffer.as_ref() {
+                Some((minibuffer, MinibufferCallback::FindFile { directory }))
+                    if minibuffer.is_empty() && key == Key::from_str("DEL").expect("static key is valid") =>
+                    directory.parent().map(Path::to_path_buf),
+                _ => None,
+            }
+        };
+        if let Some(directory) = parent_directory {
+            self.state.borrow_mut().minibuffer.take();
+            self.start_find_file(directory);
+            return;
+        }
         let result = {
             let mut state = self.state.borrow_mut();
             let (minibuffer, _) = state.minibuffer.as_mut().expect("active minibuffer checked");
@@ -192,12 +213,27 @@ impl Editor {
                 let callback = self.state.borrow_mut().minibuffer.take().expect("active minibuffer checked").1;
                 if answer.is_none() { self.state.borrow_mut().echo_message = "Quit".into(); }
                 match callback {
-                    MinibufferCallback::Rust(callback) => callback(answer),
+                    MinibufferCallback::Rust(callback) => callback(self, answer),
                     MinibufferCallback::Ruby => {
                         if let Err(error) = self.ruby.resume(answer.as_deref())
-                            && answer.is_some()
+                            && !error.starts_with("Editor::Quit")
                         {
                             self.state.borrow_mut().echo_message = error;
+                        }
+                    }
+                    MinibufferCallback::Command => {
+                        if let Some(name) = answer { self.run_command(&name); }
+                    }
+                    MinibufferCallback::FindFile { directory } => {
+                        if let Some(answer) = answer { self.finish_find_file(directory, &answer); }
+                    }
+                    MinibufferCallback::SwitchBuffer => {
+                        if let Some(name) = answer {
+                            let mut state = self.state.borrow_mut();
+                            if !state.buffers.switch_to(&name) {
+                                state.buffers.get_or_create(&name);
+                                state.buffers.switch_to(&name);
+                            }
                         }
                     }
                 }
@@ -206,6 +242,12 @@ impl Editor {
     }
 
     fn run_command(&mut self, name: &str) {
+        match name {
+            "execute-extended-command" => { self.start_command_prompt(); return; }
+            "find-file" => { self.start_find_file(self.current_directory()); return; }
+            "switch-to-buffer" => { self.start_switch_buffer(); return; }
+            _ => {}
+        }
         if name == QUIT_COMMAND {
             let mut state = self.state.borrow_mut();
             if !state.buffers.has_modified_file_buffer() || state.quit_pending {
@@ -231,6 +273,55 @@ impl Editor {
             }
         }
     }
+
+    fn start_command_prompt(&mut self) {
+        let mut names = crate::keys::command_names();
+        names.extend(self.state.borrow().ruby_commands.iter().cloned());
+        names.sort();
+        names.dedup();
+        self.start_minibuffer("M-x ".into(), MinibufferKind::Completion(crate::completion::Completion::new(names)), MinibufferCallback::Command);
+    }
+
+    fn current_directory(&self) -> PathBuf {
+        self.buffer().file_path().and_then(Path::parent).map(Path::to_path_buf)
+            .unwrap_or_else(|| std::env::current_dir().expect("current directory is available"))
+    }
+
+    fn start_find_file(&mut self, directory: PathBuf) {
+        let mut candidates = vec!["./".to_owned(), "../".to_owned()];
+        if let Ok(entries) = fs::read_dir(&directory) {
+            let mut directories = Vec::new();
+            let mut files = Vec::new();
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if entry.path().is_dir() { directories.push(format!("{name}/")); } else { files.push(name); }
+            }
+            directories.sort();
+            files.sort();
+            candidates.extend(directories);
+            candidates.extend(files);
+        }
+        let prompt = format!("Find file: {}/", directory.display().to_string().trim_end_matches('/'));
+        self.start_minibuffer(prompt, MinibufferKind::Completion(crate::completion::Completion::new(candidates)), MinibufferCallback::FindFile { directory });
+    }
+
+    fn finish_find_file(&mut self, directory: PathBuf, answer: &str) {
+        let path = directory.join(answer);
+        if answer.ends_with('/') || path.is_dir() {
+            self.start_find_file(path);
+        } else if let Err(error) = self.find_file(path) {
+            self.state.borrow_mut().echo_message = error.to_string();
+        }
+    }
+
+    fn start_switch_buffer(&mut self) {
+        let state = self.state.borrow();
+        let names = state.buffers.names();
+        let default = state.buffers.other_buffer().map(Buffer::name).unwrap_or("").to_owned();
+        drop(state);
+        let completion = crate::completion::Completion::with_initial_selection(names, 1);
+        self.start_minibuffer(format!("Switch to buffer (default {default}): "), MinibufferKind::Completion(completion), MinibufferCallback::SwitchBuffer);
+    }
 }
 
 fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Result<Option<String>, String> {
@@ -248,6 +339,11 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
         }
         ("message", [message]) => {
             state.borrow_mut().echo_message.clone_from(message);
+            Ok(None)
+        }
+        ("command", [command]) => {
+            let mut state = state.borrow_mut();
+            if !state.ruby_commands.contains(command) { state.ruby_commands.push(command.clone()); }
             Ok(None)
         }
         ("read", [kind, prompt, candidates @ ..]) => {
