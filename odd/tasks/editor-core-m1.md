@@ -31,7 +31,7 @@ Engine decisions live in `features.org` › Engine requirements. Porting method:
 | T3 | S2, S3 | worker: buffer (ropey), point, edits, atomic save + tests | 1c44245 |
 | T4 | S2, S3, S4 | worker: key notation, keymaps, dispatcher, builtins + tests | db56ee6 |
 | T5 | S1, S2 | worker: winit + wgpu + glyphon window, text and cursor rendering | e504ebe |
-| T6 | S4 | inline: init.rb loading, end-to-end Ruby command via key | |
+| T6 | S2, S3, S4 | worker: Editor wiring, init.rb, winit key conversion | bf4d00f |
 | T7 | S1–S5 | verify: run all tests, launch the window, smoke-test manually | |
 
 ## Log
@@ -66,3 +66,7 @@ Engine decisions live in `features.org` › Engine requirements. Porting method:
 - L8: T4/T5 verified by parent: `cargo test` 22/22, clippy clean. S1 visually confirmed from a
   screenshot: window "my-emacs — Cargo.toml" shows the file text and a block cursor at 1:1.
   Text looks small on the HiDPI monitor; revisit font scaling with the Font feature.
+- L9: T6 verified by parent: `cargo test` 27/27, clippy clean, borrows released before Ruby calls.
+  port-from-emacs oracle not used for M1 (walking skeleton, new Ruby API; Emacs messages pinned by T4 tests).
+  Hyper is not reported by winit; tracked under features.org "Menu key as Hyper".
+  T7 automated part done; interactive typing in the real window needs the user (no synthetic input on their desktop).
