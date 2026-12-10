@@ -41,7 +41,7 @@ Builds on milestone 2 (odd/tasks/minibuffer-m2.md). Branch: feat/editing-m3. Por
 | T4 | S2 | worker: mark, region, delete-selection, rectangle highlight | 152f9b2 |
 | T5 | S3 | worker: kill ring commands | 152f9b2 |
 | T9 | S2-S5 | worker: shared fixture replay harness (tests/support/oracle.rs) | 6b9d1c7 |
-| T6 | S4 | undo-tree core | |
+| T6 | S4 | worker + parent redesign: undo-tree core | ca58ca0 |
 | T7 | S5 | Ruby buffer API + line commands in Ruby | |
 | T8 | S1-S5 | verify: tests, recordings replayed, user hands-on check | |
 
@@ -77,3 +77,11 @@ Builds on milestone 2 (odd/tasks/minibuffer-m2.md). Branch: feat/editing-m3. Por
   Fixed in capture.el (95b2cf1), kill-ring and line-commands re-recorded (deterministic); move-region
   cases keep an active region because the user's command sets deactivate-mark nil. T9 (6b9d1c7): 10/10
   kill-ring cases replayed from JSON, no skips; self-test proves mismatches are reported; 96/96 tests.
+- L6: T6 (ca58ca0). Worker's version (5/5 undo recordings replayed) recorded each command by copying and
+  diffing the whole buffer: 200 keystrokes in a 4 MB buffer took 89 s in a debug build (measured by
+  putting the old record_edit back temporarily). Parent redesign: changes are captured at the two
+  edit primitives (insert_str, remove_chars) while a command runs; every buffer collects its own group
+  (a command may edit several buffers); undo/redo replay never records itself. Same test: 0.38 s
+  debug, 0.04 s release. tests/undo_perf.rs pins it (2 s bound). 100/100 tests, clippy clean, smoke 124.
+  Open: no amalgamation limit (Emacs groups at most 20 self-inserts; recordings did not cover it);
+  history is unbounded in memory.
