@@ -3,6 +3,7 @@
 use std::{
     cell::{Ref, RefCell},
     fs,
+    io,
     path::{Path, PathBuf},
     rc::Rc,
     str::FromStr,
@@ -10,12 +11,13 @@ use std::{
 
 use crate::{
     buffer::Buffer,
+    buffers::BufferList,
     keys::{default_global_keymap, run_builtin, self_insert, DispatchOutcome, Dispatcher, Key, KeySequence, Keymap},
     ruby::Ruby,
 };
 
 struct State {
-    buffer: Buffer,
+    buffers: BufferList,
     keymap: Keymap,
     dispatcher: Dispatcher,
     echo_message: String,
@@ -39,7 +41,7 @@ impl Editor {
     pub fn new(buffer: Buffer) -> Result<Self, String> {
         let keymap = default_global_keymap();
         let state = Rc::new(RefCell::new(State {
-            buffer,
+            buffers: BufferList::new(buffer),
             dispatcher: Dispatcher::new(keymap.clone()),
             keymap,
             echo_message: String::new(),
@@ -69,7 +71,7 @@ impl Editor {
             DispatchOutcome::Run(name) => self.run_command(&name),
             DispatchOutcome::SelfInsert(character) => {
                 let mut state = self.state.borrow_mut();
-                self_insert(character, &mut state.buffer);
+                self_insert(character, state.buffers.current_mut());
             }
             DispatchOutcome::Pending(message) | DispatchOutcome::Undefined(message) => {
                 self.state.borrow_mut().echo_message = message;
@@ -118,7 +120,22 @@ impl Editor {
 
     /// Borrows the current buffer for drawing or inspection.
     pub fn buffer(&self) -> Ref<'_, Buffer> {
-        Ref::map(self.state.borrow(), |state| &state.buffer)
+        Ref::map(self.state.borrow(), |state| state.buffers.current())
+    }
+
+    /// Returns open buffer names in most-recently-selected order.
+    pub fn buffer_names(&self) -> Vec<String> {
+        self.state.borrow().buffers.names()
+    }
+
+    /// Selects an open buffer by name.
+    pub fn switch_to_buffer(&mut self, name: &str) -> bool {
+        self.state.borrow_mut().buffers.switch_to(name)
+    }
+
+    /// Opens `path`, or selects its existing buffer when it is already open.
+    pub fn find_file(&mut self, path: impl AsRef<Path>) -> io::Result<()> {
+        self.state.borrow_mut().buffers.find_file(path).map(|_| ())
     }
 
     /// Returns the current echo-area message.
@@ -129,7 +146,7 @@ impl Editor {
     fn run_command(&mut self, name: &str) {
         if name == QUIT_COMMAND {
             let mut state = self.state.borrow_mut();
-            if !state.buffer.is_modified() || state.quit_pending {
+            if !state.buffers.has_modified_file_buffer() || state.quit_pending {
                 state.should_quit = true;
             } else {
                 state.quit_pending = true;
@@ -139,7 +156,7 @@ impl Editor {
         }
         let builtin = {
             let mut state = self.state.borrow_mut();
-            run_builtin(name, &mut state.buffer)
+            run_builtin(name, state.buffers.current_mut())
         };
         match builtin {
             Some(Ok(Some(message))) => self.state.borrow_mut().echo_message = message,
@@ -157,7 +174,7 @@ impl Editor {
 fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Result<Option<String>, String> {
     match (name, args) {
         ("insert", [text]) => {
-            state.borrow_mut().buffer.insert_str(text);
+            state.borrow_mut().buffers.current_mut().insert_str(text);
             Ok(None)
         }
         ("bind", [keys, command]) => {
