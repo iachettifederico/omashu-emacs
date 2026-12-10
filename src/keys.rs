@@ -1,1 +1,365 @@
-//! Key events, keymaps and command dispatch (T4).
+//! Front-end-independent key events, keymaps and command dispatch (T4).
+
+use std::{fmt, str::FromStr};
+
+use crate::buffer::Buffer;
+
+/// Modifier state for a key event.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct Modifiers {
+    pub ctrl: bool,
+    pub meta: bool,
+    pub shift: bool,
+    pub super_key: bool,
+    pub hyper: bool,
+}
+
+/// The non-modifier portion of a key event.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum KeyBase {
+    Char(char),
+    Return,
+    Backspace,
+    Delete,
+    Tab,
+    Escape,
+    Left,
+    Right,
+    Up,
+    Down,
+    Home,
+    End,
+    PageUp,
+    PageDown,
+    F(u8),
+}
+
+/// A front-end-independent key event.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Key {
+    pub modifiers: Modifiers,
+    pub base: KeyBase,
+}
+
+impl Key {
+    pub fn new(modifiers: Modifiers, base: KeyBase) -> Self {
+        Self { modifiers, base }
+    }
+
+    pub fn named(base: KeyBase) -> Self {
+        Self::new(Modifiers::default(), base)
+    }
+
+    fn is_keyboard_quit(&self) -> bool {
+        self.modifiers == Modifiers { ctrl: true, ..Modifiers::default() }
+            && self.base == KeyBase::Char('g')
+    }
+
+    fn is_self_insert(&self) -> Option<char> {
+        if !self.modifiers.ctrl
+            && !self.modifiers.meta
+            && !self.modifiers.super_key
+            && !self.modifiers.hyper
+            && let KeyBase::Char(character) = self.base
+            && !character.is_control()
+        {
+            return Some(character);
+        }
+        None
+    }
+}
+
+impl FromStr for Key {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        if value.is_empty() || value.contains(char::is_whitespace) {
+            return Err(format!("invalid key notation {value:?}"));
+        }
+
+        let mut rest = value;
+        let mut modifiers = Modifiers::default();
+        while let Some((prefix, after)) = rest.split_once('-') {
+            let slot = match prefix {
+                "C" => &mut modifiers.ctrl,
+                "M" => &mut modifiers.meta,
+                "S" => &mut modifiers.shift,
+                "s" => &mut modifiers.super_key,
+                "H" => &mut modifiers.hyper,
+                _ => break,
+            };
+            if *slot {
+                return Err(format!("duplicate modifier in key notation {value:?}"));
+            }
+            *slot = true;
+            rest = after;
+        }
+        if rest.is_empty() {
+            return Err(format!("missing base key in notation {value:?}"));
+        }
+        Ok(Self::new(modifiers, parse_base(rest)?))
+    }
+}
+
+impl fmt::Display for Key {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for (present, label) in [
+            (self.modifiers.ctrl, "C-"),
+            (self.modifiers.meta, "M-"),
+            (self.modifiers.hyper, "H-"),
+            (self.modifiers.shift, "S-"),
+            (self.modifiers.super_key, "s-"),
+        ] {
+            if present {
+                formatter.write_str(label)?;
+            }
+        }
+        formatter.write_str(&display_base(&self.base, self.modifiers != Modifiers::default()))
+    }
+}
+
+/// A sequence of one or more keys.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct KeySequence(Vec<Key>);
+
+impl KeySequence {
+    pub fn new(keys: Vec<Key>) -> Result<Self, String> {
+        if keys.is_empty() {
+            Err("a key sequence cannot be empty".into())
+        } else {
+            Ok(Self(keys))
+        }
+    }
+
+    pub fn keys(&self) -> &[Key] {
+        &self.0
+    }
+}
+
+impl From<Key> for KeySequence {
+    fn from(key: Key) -> Self {
+        Self(vec![key])
+    }
+}
+
+impl FromStr for KeySequence {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        if value.is_empty() || value.split(' ').any(str::is_empty) {
+            return Err(format!("invalid key sequence {value:?}"));
+        }
+        Self::new(value.split(' ').map(str::parse).collect::<Result<_, _>>()?)
+    }
+}
+
+impl fmt::Display for KeySequence {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for (index, key) in self.0.iter().enumerate() {
+            if index > 0 {
+                formatter.write_str(" ")?;
+            }
+            key.fmt(formatter)?;
+        }
+        Ok(())
+    }
+}
+
+/// The result of looking up a key sequence in a keymap.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Lookup {
+    Command(String),
+    Prefix,
+    Unbound,
+}
+
+/// A keymap that maps sequences to command names.
+#[derive(Debug, Clone, Default)]
+pub struct Keymap {
+    bindings: Vec<(KeySequence, String)>,
+}
+
+impl Keymap {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Binds a sequence, replacing any command above or below that sequence.
+    pub fn bind(&mut self, sequence: KeySequence, command: impl Into<String>) {
+        self.bindings.retain(|(existing, _)| {
+            !starts_with(existing.keys(), sequence.keys()) && !starts_with(sequence.keys(), existing.keys())
+        });
+        self.bindings.push((sequence, command.into()));
+    }
+
+    pub fn lookup(&self, sequence: &KeySequence) -> Lookup {
+        if let Some((_, command)) = self.bindings.iter().find(|(binding, _)| binding == sequence) {
+            return Lookup::Command(command.clone());
+        }
+        if self.bindings.iter().any(|(binding, _)| starts_with(binding.keys(), sequence.keys())) {
+            Lookup::Prefix
+        } else {
+            Lookup::Unbound
+        }
+    }
+}
+
+/// Result of feeding one key to a [`Dispatcher`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DispatchOutcome {
+    Run(String),
+    Pending(String),
+    SelfInsert(char),
+    Undefined(String),
+}
+
+/// Stateful key sequence dispatcher.
+pub struct Dispatcher {
+    keymap: Keymap,
+    pending: Vec<Key>,
+}
+
+impl Dispatcher {
+    pub fn new(keymap: Keymap) -> Self {
+        Self { keymap, pending: Vec::new() }
+    }
+
+    pub fn feed(&mut self, key: Key) -> DispatchOutcome {
+        if key.is_keyboard_quit() {
+            self.pending.clear();
+            return DispatchOutcome::Run("keyboard-quit".into());
+        }
+
+        self.pending.push(key.clone());
+        let sequence = KeySequence(self.pending.clone());
+        match self.keymap.lookup(&sequence) {
+            Lookup::Command(command) => {
+                self.pending.clear();
+                DispatchOutcome::Run(command)
+            }
+            Lookup::Prefix => DispatchOutcome::Pending(format!("{sequence}-")),
+            Lookup::Unbound => {
+                self.pending.clear();
+                if sequence.keys().len() == 1 && let Some(character) = key.is_self_insert() {
+                    return DispatchOutcome::SelfInsert(character);
+                }
+                DispatchOutcome::Undefined(format!("{sequence} is undefined"))
+            }
+        }
+    }
+}
+
+/// Returns the global bindings provided by the editor core.
+pub fn default_global_keymap() -> Keymap {
+    let mut keymap = Keymap::new();
+    for (keys, command) in [
+        ("<left>", "backward-char"),
+        ("C-b", "backward-char"),
+        ("<right>", "forward-char"),
+        ("C-f", "forward-char"),
+        ("<up>", "previous-line"),
+        ("C-p", "previous-line"),
+        ("<down>", "next-line"),
+        ("C-n", "next-line"),
+        ("C-a", "move-beginning-of-line"),
+        ("C-e", "move-end-of-line"),
+        ("RET", "newline"),
+        ("DEL", "delete-backward-char"),
+        ("<delete>", "delete-forward-char"),
+        ("C-x C-s", "save-buffer"),
+        ("H-s", "save-buffer"),
+    ] {
+        keymap.bind(keys.parse().expect("static key notation is valid"), command);
+    }
+    keymap
+}
+
+/// Inserts a character at point for a self-insert dispatch outcome.
+pub fn self_insert(character: char, buffer: &mut Buffer) {
+    buffer.insert_str(&character.to_string());
+}
+
+/// Runs a core command, or returns `None` for commands handled by Ruby in T6.
+pub fn run_builtin(name: &str, buffer: &mut Buffer) -> Option<Result<Option<String>, String>> {
+    let result = match name {
+        "forward-char" => { buffer.forward_char(); Ok(None) }
+        "backward-char" => { buffer.backward_char(); Ok(None) }
+        "next-line" => { buffer.next_line(); Ok(None) }
+        "previous-line" => { buffer.previous_line(); Ok(None) }
+        "move-beginning-of-line" => { buffer.beginning_of_line(); Ok(None) }
+        "move-end-of-line" => { buffer.end_of_line(); Ok(None) }
+        "newline" => { buffer.newline(); Ok(None) }
+        "delete-backward-char" => { buffer.delete_backward(); Ok(None) }
+        "delete-forward-char" => { buffer.delete_forward(); Ok(None) }
+        "save-buffer" => buffer.save().map(Some).map_err(|error| error.to_string()),
+        _ => return None,
+    };
+    Some(result)
+}
+
+fn starts_with(keys: &[Key], prefix: &[Key]) -> bool {
+    keys.starts_with(prefix)
+}
+
+fn parse_base(value: &str) -> Result<KeyBase, String> {
+    let named = match value {
+        "RET" => Some(KeyBase::Return),
+        "DEL" => Some(KeyBase::Backspace),
+        "TAB" => Some(KeyBase::Tab),
+        "SPC" => Some(KeyBase::Char(' ')),
+        _ => None,
+    };
+    if let Some(base) = named {
+        return Ok(base);
+    }
+    if value.starts_with('<') && value.ends_with('>') {
+        return match &value[1..value.len() - 1] {
+            "return" => Ok(KeyBase::Return),
+            "backspace" => Ok(KeyBase::Backspace),
+            "delete" => Ok(KeyBase::Delete),
+            "tab" => Ok(KeyBase::Tab),
+            "escape" => Ok(KeyBase::Escape),
+            "left" => Ok(KeyBase::Left),
+            "right" => Ok(KeyBase::Right),
+            "up" => Ok(KeyBase::Up),
+            "down" => Ok(KeyBase::Down),
+            "home" => Ok(KeyBase::Home),
+            "end" => Ok(KeyBase::End),
+            "prior" | "pageup" => Ok(KeyBase::PageUp),
+            "next" | "pagedown" => Ok(KeyBase::PageDown),
+            name if name.strip_prefix('f').and_then(|number| number.parse::<u8>().ok()).is_some_and(|number| (1..=12).contains(&number)) => {
+                Ok(KeyBase::F(name[1..].parse().unwrap()))
+            }
+            _ => Err(format!("unknown named key {value:?}")),
+        };
+    }
+    let mut characters = value.chars();
+    match (characters.next(), characters.next()) {
+        (Some(character), None) if !character.is_control() && !character.is_whitespace() => Ok(KeyBase::Char(character)),
+        _ => Err(format!("invalid base key {value:?}")),
+    }
+}
+
+fn display_base(base: &KeyBase, modified: bool) -> String {
+    match base {
+        KeyBase::Char(' ') => "SPC".into(),
+        KeyBase::Char(character) => character.to_string(),
+        KeyBase::Return if !modified => "RET".into(),
+        KeyBase::Backspace if !modified => "DEL".into(),
+        KeyBase::Tab if !modified => "TAB".into(),
+        KeyBase::Return => "<return>".into(),
+        KeyBase::Backspace => "<backspace>".into(),
+        KeyBase::Tab => "<tab>".into(),
+        KeyBase::Delete => "<delete>".into(),
+        KeyBase::Escape => "<escape>".into(),
+        KeyBase::Left => "<left>".into(),
+        KeyBase::Right => "<right>".into(),
+        KeyBase::Up => "<up>".into(),
+        KeyBase::Down => "<down>".into(),
+        KeyBase::Home => "<home>".into(),
+        KeyBase::End => "<end>".into(),
+        KeyBase::PageUp => "<pageup>".into(),
+        KeyBase::PageDown => "<pagedown>".into(),
+        KeyBase::F(number) => format!("<f{number}>"),
+    }
+}
