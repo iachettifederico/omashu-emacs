@@ -191,11 +191,33 @@ impl Buffer {
         (self.current_line(), self.current_column())
     }
 
+    /// Returns point as a zero-based character offset.
+    pub fn point_char_index(&self) -> usize { self.point }
+
+    /// Moves point to `char_index`, rejecting offsets beyond the buffer contents.
+    pub fn set_point(&mut self, char_index: usize) -> Result<(), String> {
+        if char_index > self.text.len_chars() { return Err(format!("point {char_index} is beyond buffer end")); }
+        self.point = char_index;
+        self.reset_goal_column();
+        Ok(())
+    }
+
+    /// Returns the active mark as a zero-based character offset.
+    pub fn active_mark_char_index(&self) -> Option<usize> { self.active_region.then_some(self.mark).flatten() }
+
     /// Returns the complete buffer contents.
     pub fn contents(&self) -> String { self.text.chars().collect() }
 
     /// Sets mark at point and activates the region.
     pub fn set_mark(&mut self) { self.mark = Some(self.point); self.active_region = true; }
+
+    /// Sets mark at `char_index` and activates the region.
+    pub fn set_mark_at(&mut self, char_index: usize) -> Result<(), String> {
+        if char_index > self.text.len_chars() { return Err(format!("mark {char_index} is beyond buffer end")); }
+        self.mark = Some(char_index);
+        self.active_region = true;
+        Ok(())
+    }
 
     /// Returns mark coordinates, if a mark exists.
     pub fn mark(&self) -> Option<(usize, usize)> { self.mark.map(|mark| self.position(mark)) }

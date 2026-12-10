@@ -1,0 +1,339 @@
+//! Shared replay support for recorded Emacs fixture cases.
+//!
+//! Integration tests call [`replay_group`] for their fixture group, assert the
+//! report has the intended skip allow-list, and assert it has no mismatches.
+//! [`replay_group_with`] is available for harness self-tests that adjust an
+//! expectation in memory.
+
+use std::{fs, path::PathBuf, str::FromStr};
+
+use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+
+#[derive(Clone, Debug)]
+pub struct Expectation {
+    after: String,
+    kill: Option<String>,
+    error: Option<String>,
+}
+
+impl Expectation {
+    /// Returns this expected result with only its rendered buffer changed.
+    pub fn with_after(mut self, after: impl Into<String>) -> Self {
+        self.after = after.into();
+        self
+    }
+}
+
+#[derive(Debug)]
+pub struct Case {
+    pub name: String,
+}
+
+#[derive(Debug)]
+pub struct ReplayReport {
+    skipped: Vec<String>,
+    replayed: usize,
+    divergences: Vec<Divergence>,
+    mismatches: Vec<String>,
+}
+
+/// The actual result for a case intentionally marked `:diverge` in its case file.
+/// Tests must assert this against the spec-approved behavior instead of the Emacs recording.
+#[derive(Debug)]
+pub struct Divergence {
+    pub name: String,
+    pub reason: String,
+    pub after: String,
+    pub kill: Option<String>,
+    pub error: Option<String>,
+}
+
+impl ReplayReport {
+    /// Cases with setup the harness cannot reproduce, for an explicit test allow-list.
+    pub fn skipped(&self) -> &[String] { &self.skipped }
+
+    /// Number of fixture cases whose actions were replayed.
+    pub fn replayed_count(&self) -> usize { self.replayed }
+
+    /// Results excluded from fixture comparison because their case has `:diverge`.
+    pub fn divergences(&self) -> &[Divergence] { &self.divergences }
+
+    /// Human-readable field mismatches, including fixture case names.
+    pub fn mismatches(&self) -> &[String] { &self.mismatches }
+}
+
+/// Loads and replays `fixtures/<group>.cases.el` against `fixtures/<group>.json`.
+pub fn replay_group(group: &str) -> Result<ReplayReport, String> {
+    replay_group_with(group, |_, expected| expected)
+}
+
+/// Replays a fixture group after allowing a caller to replace each in-memory expectation.
+///
+/// This is intentionally useful for testing the oracle itself without mutating recordings.
+pub fn replay_group_with(
+    group: &str,
+    mut adjust: impl FnMut(&Case, Expectation) -> Expectation,
+) -> Result<ReplayReport, String> {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures");
+    let cases_source = fs::read_to_string(root.join(format!("{group}.cases.el")))
+        .map_err(|error| format!("cannot read {group}.cases.el: {error}"))?;
+    let cases = parse_cases(&cases_source)?;
+    let results_source = fs::read_to_string(root.join(format!("{group}.json")))
+        .map_err(|error| format!("cannot read {group}.json: {error}"))?;
+    let results = parse_results(&results_source, group)?;
+
+    let mut report = ReplayReport { skipped: Vec::new(), replayed: 0, divergences: Vec::new(), mismatches: Vec::new() };
+    for definition in cases {
+        let recorded = results.iter().find(|result| result.name == definition.name)
+            .ok_or_else(|| format!("{}: no JSON result", definition.name))?;
+        if !setup_is_supported(definition.setup.as_deref()) {
+            report.skipped.push(definition.name);
+            continue;
+        }
+
+        let case = Case { name: definition.name.clone() };
+        let mut editor = editor_from_markers(&definition.before)?;
+        apply_setup(&mut editor, definition.setup.as_deref())?;
+        run_action(&mut editor, &definition.action)?;
+        report.replayed += 1;
+        if let Some(reason) = definition.diverge {
+            report.divergences.push(Divergence {
+                name: case.name,
+                reason,
+                after: render(&editor),
+                kill: editor.kill_ring().latest().map(str::to_owned),
+                error: editor.last_command_error(),
+            });
+            continue;
+        }
+        let expected = adjust(&case, Expectation {
+            after: recorded.after.clone(),
+            kill: recorded.kill.clone(),
+            error: recorded.error.clone(),
+        });
+        compare(&mut report.mismatches, &case.name, "after", &expected.after, &render(&editor));
+        compare_option(&mut report.mismatches, &case.name, "kill", &expected.kill, &editor.kill_ring().latest().map(str::to_owned));
+        compare_option(&mut report.mismatches, &case.name, "error", &expected.error, &editor.last_command_error());
+    }
+    Ok(report)
+}
+
+struct RecordedResult {
+    name: String,
+    after: String,
+    kill: Option<String>,
+    error: Option<String>,
+}
+
+fn parse_results(source: &str, group: &str) -> Result<Vec<RecordedResult>, String> {
+    let values = serde_json::from_str::<Vec<serde_json::Value>>(source)
+        .map_err(|error| format!("cannot parse {group}.json: {error}"))?;
+    values.into_iter().map(|value| {
+        let object = value.as_object().ok_or_else(|| format!("{group}.json: result is not an object"))?;
+        let string = |field: &str| object.get(field).and_then(serde_json::Value::as_str)
+            .map(str::to_owned).ok_or_else(|| format!("{group}.json: missing string {field}"));
+        let optional_string = |field: &str| match object.get(field) {
+            Some(serde_json::Value::Null) | None => Ok(None),
+            Some(value) => value.as_str().map(|value| Some(value.to_owned()))
+                .ok_or_else(|| format!("{group}.json: {field} is not string or null")),
+        };
+        Ok(RecordedResult { name: string("name")?, after: string("after")?, kill: optional_string("kill")?, error: optional_string("error")? })
+    }).collect()
+}
+
+struct Definition {
+    name: String,
+    before: String,
+    setup: Option<String>,
+    diverge: Option<String>,
+    action: Action,
+}
+
+enum Action {
+    Keys(String),
+    Command(String),
+    SelfInsert(char),
+}
+
+fn parse_cases(source: &str) -> Result<Vec<Definition>, String> {
+    top_level_case_forms(source).into_iter().map(|form| {
+        let fields = fields(&form);
+        let name = string_field(&fields, ":name")?;
+        let before = string_field(&fields, ":before")?;
+        let setup = fields.iter().find(|(key, _)| key == ":setup").map(|(_, value)| value.trim().to_owned());
+        let diverge = fields.iter().find(|(key, _)| key == ":diverge")
+            .map(|(_, value)| parse_lisp_string(value)).transpose()?;
+        let action = if let Some(keys) = fields.iter().find(|(key, _)| key == ":keys") {
+            Action::Keys(parse_lisp_string(keys.1.trim())?)
+        } else {
+            let command = fields.iter().find(|(key, _)| key == ":command")
+                .ok_or_else(|| format!("{name}: no :command or :keys"))?.1.trim();
+            if command.starts_with("(lambda") {
+                let event = command.split("last-command-event ?").nth(1)
+                    .and_then(|tail| tail.chars().next())
+                    .ok_or_else(|| format!("{name}: unsupported command lambda"))?;
+                Action::SelfInsert(event)
+            } else {
+                Action::Command(command.split_whitespace().next().unwrap_or_default().to_owned())
+            }
+        };
+        Ok(Definition { name, before, setup, diverge, action })
+    }).collect()
+}
+
+fn top_level_case_forms(source: &str) -> Vec<String> {
+    let mut forms = Vec::new();
+    let mut depth = 0usize;
+    let mut start = None;
+    let mut quoted = false;
+    let mut escaped = false;
+    for (index, character) in source.char_indices() {
+        if quoted {
+            if escaped { escaped = false; } else if character == '\\' { escaped = true; } else if character == '"' { quoted = false; }
+            continue;
+        }
+        if character == '"' { quoted = true; continue; }
+        match character {
+            '(' => {
+                depth += 1;
+                if depth == 2 { start = Some(index); }
+            }
+            ')' => {
+                if depth == 2 { forms.push(source[start.take().expect("case start")..=index].to_owned()); }
+                depth = depth.saturating_sub(1);
+            }
+            _ => {}
+        }
+    }
+    forms
+}
+
+fn fields(form: &str) -> Vec<(String, String)> {
+    let inner = &form[1..form.len() - 1];
+    let mut keys = Vec::new();
+    let mut depth = 0usize;
+    let mut quoted = false;
+    let mut escaped = false;
+    for (index, character) in inner.char_indices() {
+        if quoted {
+            if escaped { escaped = false; } else if character == '\\' { escaped = true; } else if character == '"' { quoted = false; }
+            continue;
+        }
+        if character == '"' { quoted = true; continue; }
+        match character {
+            '(' => depth += 1,
+            ')' => depth = depth.saturating_sub(1),
+            ':' if depth == 0 => {
+                let end = inner[index + 1..].find(|c: char| !(c.is_ascii_alphanumeric() || c == '-'))
+                    .map(|offset| index + 1 + offset).unwrap_or(inner.len());
+                keys.push((inner[index..end].to_owned(), index, end));
+            }
+            _ => {}
+        }
+    }
+    keys.iter().enumerate().map(|(position, (key, _, end))| {
+        let value_end = keys.get(position + 1).map(|(_, start, _)| *start).unwrap_or(inner.len());
+        (key.clone(), inner[*end..value_end].trim().to_owned())
+    }).collect()
+}
+
+fn string_field(fields: &[(String, String)], name: &str) -> Result<String, String> {
+    fields.iter().find(|(key, _)| key == name)
+        .ok_or_else(|| format!("missing {name}"))
+        .and_then(|(_, value)| parse_lisp_string(value))
+}
+
+fn parse_lisp_string(value: &str) -> Result<String, String> {
+    let Some(rest) = value.strip_prefix('"') else { return Err(format!("expected Lisp string: {value}")); };
+    let mut output = String::new();
+    let mut escaped = false;
+    for character in rest.chars() {
+        if escaped {
+            output.push(match character { 'n' => '\n', 'r' => '\r', 't' => '\t', other => other });
+            escaped = false;
+        } else if character == '\\' { escaped = true; }
+        else if character == '"' { return Ok(output); }
+        else { output.push(character); }
+    }
+    Err(format!("unterminated Lisp string: {value}"))
+}
+
+fn setup_is_supported(setup: Option<&str>) -> bool {
+    setup.is_none_or(|setup| {
+        setup.contains("delete-selection-mode")
+            || setup.contains("kill-new")
+            || (setup.contains("kill-line 1") && setup.contains("last-command 'kill-region"))
+    })
+}
+
+fn apply_setup(editor: &mut Editor, setup: Option<&str>) -> Result<(), String> {
+    let Some(setup) = setup else { return Ok(()); };
+    if let Some(index) = setup.find("kill-new") {
+        let value = parse_lisp_string(setup[index + "kill-new".len()..].trim_start_matches([')', ' ']))?;
+        editor.kill_ring_mut().kill_new(&value);
+    }
+    if setup.contains("kill-line 1") {
+        editor.run_command_by_name("kill-line")?;
+    }
+    Ok(())
+}
+
+fn editor_from_markers(before: &str) -> Result<Editor, String> {
+    let mut text = String::new();
+    let mut point = None;
+    let mut mark = None;
+    for character in before.chars() {
+        match character {
+            '▮' => point = Some(text.chars().count()),
+            '◆' => mark = Some(text.chars().count()),
+            character => text.push(character),
+        }
+    }
+    let mut buffer = Buffer::new();
+    buffer.insert_str(&text);
+    buffer.set_point(point.unwrap_or(0))?;
+    if let Some(mark) = mark { buffer.set_mark_at(mark)?; }
+    Editor::new(buffer)
+}
+
+fn run_action(editor: &mut Editor, action: &Action) -> Result<(), String> {
+    match action {
+        Action::Keys(keys) => {
+            for notation in keys.split_whitespace() {
+                editor.handle_key(Key::from_str(notation).map_err(|error| format!("invalid fixture key {notation}: {error}"))?);
+            }
+            Ok(())
+        }
+        Action::Command(name) => {
+            let _ = editor.run_command_by_name(name);
+            Ok(())
+        }
+        Action::SelfInsert(character) => {
+            editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char(*character)));
+            Ok(())
+        }
+    }
+}
+
+fn render(editor: &Editor) -> String {
+    let buffer = editor.buffer();
+    let point = buffer.point_char_index();
+    let mark = buffer.active_mark_char_index();
+    let mut rendered = String::new();
+    for (index, character) in buffer.contents().chars().enumerate() {
+        if index == point { rendered.push('▮'); }
+        if mark == Some(index) { rendered.push('◆'); }
+        rendered.push(character);
+    }
+    if point == buffer.contents().chars().count() { rendered.push('▮'); }
+    if mark == Some(buffer.contents().chars().count()) { rendered.push('◆'); }
+    rendered
+}
+
+fn compare(mismatches: &mut Vec<String>, case: &str, field: &str, expected: &str, actual: &str) {
+    if expected != actual { mismatches.push(format!("{case}: {field}: expected {expected:?}, got {actual:?}")); }
+}
+
+fn compare_option(mismatches: &mut Vec<String>, case: &str, field: &str, expected: &Option<String>, actual: &Option<String>) {
+    if expected != actual { mismatches.push(format!("{case}: {field}: expected {expected:?}, got {actual:?}")); }
+}

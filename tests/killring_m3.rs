@@ -1,6 +1,9 @@
+mod support;
+
 use std::str::FromStr;
 
 use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
+use support::oracle;
 
 fn key(notation: &str) -> Key { Key::from_str(notation).unwrap() }
 fn press(editor: &mut Editor, keys: &str) { for key_name in keys.split(' ') { editor.handle_key(key(key_name)); } }
@@ -23,34 +26,12 @@ fn editor_at(before: &str, point: usize, mark: Option<usize>) -> Editor {
 
 #[test]
 fn replays_kill_and_delete_selection_recordings() {
-    let mut editor = editor_at("one two three", 7, Some(4));
-    press(&mut editor, "C-w");
-    assert_eq!(text(&editor), "one  three");
-    assert_eq!(editor.kill_ring().latest(), Some("two"));
-    assert_eq!(editor.buffer().point(), (0, 4));
-
-    let mut editor = editor_at("one two three", 7, Some(4));
-    press(&mut editor, "M-w");
-    assert_eq!(text(&editor), "one two three");
-    assert_eq!(editor.kill_ring().latest(), Some("two"));
-    assert_eq!(editor.buffer().region(), None);
-
-    for (before, point, after, killed) in [
-        ("one\ntwo\nthree", 6, "one\ntw\nthree", "o"),
-        ("one\ntwo", 3, "onetwo", "\n"),
-        ("one\n\ntwo", 4, "one\ntwo", "\n"),
-    ] {
-        let mut editor = editor_at(before, point, None);
-        press(&mut editor, "C-k");
-        assert_eq!(text(&editor), after);
-        assert_eq!(editor.kill_ring().latest(), Some(killed));
-    }
-
-    let mut editor = editor_at("one\nlast", 8, None);
-    press(&mut editor, "C-k");
-    assert_eq!(text(&editor), "one\nlast");
-    assert_eq!(editor.echo_message(), "End of buffer");
-    assert_eq!(editor.kill_ring().latest(), None);
+    let report = oracle::replay_group("kill-ring").expect("kill-ring fixtures load");
+    assert_eq!(report.replayed_count(), 10, "every kill-ring recording is replayed");
+    let allowed_skips: Vec<String> = vec![];
+    assert_eq!(report.skipped(), allowed_skips, "new unreproducible setup must be allow-listed");
+    assert!(report.divergences().is_empty(), "kill-ring has no spec-approved divergences: {report:#?}");
+    assert!(report.mismatches().is_empty(), "fixture mismatches: {report:#?}");
 }
 
 #[test]

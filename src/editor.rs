@@ -23,6 +23,7 @@ struct State {
     keymap: Keymap,
     dispatcher: Dispatcher,
     echo_message: String,
+    last_command_error: Option<String>,
     ruby_commands: Vec<String>,
     /// ivy-count-format set from Ruby (`Editor.counter_format = ...`); None = ivy default.
     counter_format: Option<String>,
@@ -62,6 +63,7 @@ impl Editor {
             dispatcher: Dispatcher::new(keymap.clone()),
             keymap,
             echo_message: String::new(),
+            last_command_error: None,
             ruby_commands: Vec::new(),
             counter_format: None,
             should_quit: false,
@@ -84,6 +86,7 @@ impl Editor {
         let outcome = {
             let mut state = self.state.borrow_mut();
             state.echo_message.clear();
+            state.last_command_error = None;
             state.dispatcher.feed(key)
         };
         match outcome {
@@ -173,6 +176,25 @@ impl Editor {
     /// Returns the current echo-area message.
     pub fn echo_message(&self) -> String {
         self.state.borrow().echo_message.clone()
+    }
+
+    /// Runs a command by its M-x name, returning its command error when it fails.
+    ///
+    /// This follows the same dispatch path as a selected `execute-extended-command`
+    /// candidate, without opening a minibuffer.
+    pub fn run_command_by_name(&mut self, name: &str) -> Result<(), String> {
+        {
+            let mut state = self.state.borrow_mut();
+            state.echo_message.clear();
+            state.last_command_error = None;
+        }
+        self.run_command(name);
+        self.state.borrow().last_command_error.clone().map_or(Ok(()), Err)
+    }
+
+    /// Returns the error produced by the most recently dispatched command, if any.
+    pub fn last_command_error(&self) -> Option<String> {
+        self.state.borrow().last_command_error.clone()
     }
 
     /// Returns a rendering snapshot of the active minibuffer, if any.
@@ -304,7 +326,11 @@ impl Editor {
             return;
         }
         if let Some(result) = self.run_editing_command(name) {
-            if let Err(error) = result { self.state.borrow_mut().echo_message = error; }
+            if let Err(error) = result {
+                let mut state = self.state.borrow_mut();
+                state.echo_message = error.clone();
+                state.last_command_error = Some(error);
+            }
             return;
         }
         let builtin = {
@@ -322,10 +348,16 @@ impl Editor {
         match builtin {
             Some(Ok(Some(message))) => self.state.borrow_mut().echo_message = message,
             Some(Ok(None)) => {}
-            Some(Err(error)) => self.state.borrow_mut().echo_message = error,
+            Some(Err(error)) => {
+                let mut state = self.state.borrow_mut();
+                state.echo_message = error.clone();
+                state.last_command_error = Some(error);
+            }
             None => {
                 if let Err(error) = self.ruby.run_command(name) {
-                    self.state.borrow_mut().echo_message = error;
+                    let mut state = self.state.borrow_mut();
+                    state.echo_message = error.clone();
+                    state.last_command_error = Some(error);
                 }
             }
         }
