@@ -10,7 +10,7 @@ use glyphon::{
     SwashCache, TextArea, TextAtlas, TextBounds, TextRenderer, Viewport, Weight,
 };
 use wgpu::{
-    CompositeAlphaMode, DeviceDescriptor, Instance, InstanceDescriptor, LoadOp, MultisampleState,
+    BufferDescriptor, BufferUsages, ColorTargetState, ColorWrites, CompositeAlphaMode, DeviceDescriptor, Instance, InstanceDescriptor, LoadOp, MultisampleState,
     Operations, PresentMode, RenderPassColorAttachment, RenderPassDescriptor,
     RequestAdapterOptions, SurfaceColorSpace, SurfaceConfiguration, TextureFormat, TextureUsages,
     TextureViewDescriptor,
@@ -39,6 +39,43 @@ const SELECTED_CANDIDATE: Color = Color::rgb(63, 63, 63);
 const FONT_SIZE: f32 = 20.0; // 15pt at 96 DPI.
 const LINE_HEIGHT: f32 = 24.0;
 const PADDING: f32 = 12.0;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct RectVertex { position: [f32; 2] }
+
+struct RectRenderer {
+    pipeline: wgpu::RenderPipeline,
+    vertices: wgpu::Buffer,
+    count: u32,
+}
+
+impl RectRenderer {
+    fn new(device: &wgpu::Device, format: TextureFormat) -> Self {
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("region rectangle shader"), source: wgpu::ShaderSource::Wgsl("@vertex fn vs(@location(0) position: vec2<f32>) -> @builtin(position) vec4<f32> { return vec4<f32>(position, 0.0, 1.0); } @fragment fn fs() -> @location(0) vec4<f32> { return vec4<f32>(0.18, 0.25, 0.35, 1.0); }".into()) });
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("region rectangle layout"), bind_group_layouts: &[], immediate_size: 0 });
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("region rectangles"), layout: Some(&layout), vertex: wgpu::VertexState { module: &shader, entry_point: Some("vs"), compilation_options: Default::default(), buffers: &[Some(wgpu::VertexBufferLayout { array_stride: std::mem::size_of::<RectVertex>() as u64, step_mode: wgpu::VertexStepMode::Vertex, attributes: &[wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x2, offset: 0, shader_location: 0 }] })] },
+            fragment: Some(wgpu::FragmentState { module: &shader, entry_point: Some("fs"), compilation_options: Default::default(), targets: &[Some(ColorTargetState { format, blend: None, write_mask: ColorWrites::ALL })] }), primitive: Default::default(), depth_stencil: None, multisample: Default::default(), multiview_mask: None, cache: None,
+        });
+        let vertices = device.create_buffer(&BufferDescriptor { label: Some("region rectangle vertices"), size: 4096 * std::mem::size_of::<RectVertex>() as u64, usage: BufferUsages::VERTEX | BufferUsages::COPY_DST, mapped_at_creation: false });
+        Self { pipeline, vertices, count: 0 }
+    }
+
+    fn update(&mut self, queue: &wgpu::Queue, vertices: &[RectVertex]) {
+        assert!(vertices.len() <= 4096, "visible region has too many rectangles");
+        self.count = vertices.len() as u32;
+        let bytes = unsafe { std::slice::from_raw_parts(vertices.as_ptr().cast::<u8>(), std::mem::size_of_val(vertices)) };
+        queue.write_buffer(&self.vertices, 0, bytes);
+    }
+
+    fn render<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+        if self.count == 0 { return; }
+        pass.set_pipeline(&self.pipeline);
+        pass.set_vertex_buffer(0, self.vertices.slice(..));
+        pass.draw(0..self.count, 0..1);
+    }
+}
 
 /// The small boundary shared by GUI and future front ends.
 pub trait Frontend {
@@ -162,6 +199,29 @@ pub fn glyph_x(font_system: &mut FontSystem, line: &str, column: usize) -> f32 {
         .next()
         .and_then(|run| run.glyphs.iter().find(|glyph| glyph.start == byte).map(|glyph| glyph.x))
         .unwrap_or(0.0)
+}
+
+/// One visible row segment of an active region, in character-cell columns.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RegionSegment {
+    pub row: usize,
+    pub start_col: usize,
+    pub end_col: usize,
+}
+
+/// Lays out an ordered region into visible row segments without depending on a GUI.
+/// `visible_line_lengths` supplies character-cell lengths for rows starting at `top_line`.
+pub fn region_segments(
+    start: (usize, usize), end: (usize, usize), top_line: usize, visible_line_lengths: &[usize],
+) -> Vec<RegionSegment> {
+    if start >= end { return Vec::new(); }
+    visible_line_lengths.iter().enumerate().filter_map(|(row, &line_length)| {
+        let line = top_line + row;
+        if line < start.0 || line > end.0 { return None; }
+        let start_col = if line == start.0 { start.1.min(line_length) } else { 0 };
+        let end_col = if line == end.0 { end.1.min(line_length) } else { line_length };
+        (start_col < end_col).then_some(RegionSegment { row, start_col, end_col })
+    }).collect()
 }
 
 /// Returns the cursor's zero-based `(row, column)` cell in the viewport.
@@ -391,6 +451,7 @@ struct WindowState {
     top_line: usize,
     /// Measured advance of one character cell (logical pixels).
     cell_width: f32,
+    region_renderer: RectRenderer,
     // Drop this after the surface; wgpu requires that ordering on some platforms.
     window: Arc<Window>,
 }
@@ -431,7 +492,8 @@ impl WindowState {
         let mut atlas = TextAtlas::new(&device, &queue, &cache, format);
         let text_renderer = TextRenderer::new(&mut atlas, &device, MultisampleState::default(), None);
         let cell_width = measure_cell_width(&mut font_system);
-        Ok(Self { instance, device, queue, surface, config, font_system, swash_cache: SwashCache::new(), viewport, atlas, text_renderer, text, cursor, selection, top_line: 0, cell_width, window })
+        let region_renderer = RectRenderer::new(&device, format);
+        Ok(Self { instance, device, queue, surface, config, font_system, swash_cache: SwashCache::new(), viewport, atlas, text_renderer, text, cursor, selection, top_line: 0, cell_width, region_renderer, window })
     }
 
     fn resize(&mut self, width: u32, height: u32) {
@@ -456,6 +518,17 @@ impl WindowState {
         let bottom = (self.top_line + layout.buffer_rows).min(line_count);
         let buffer_lines = (self.top_line..bottom).filter_map(|line| buffer.line_text(line)).collect::<Vec<_>>();
         let bottom_rows = layout.rows.iter().map(|row| row.text.clone()).collect::<Vec<_>>();
+        let visible_lengths = buffer_lines.iter().map(|line| line.chars().count()).chain(std::iter::repeat(0)).take(layout.buffer_rows).collect::<Vec<_>>();
+        let region_vertices = buffer.region().map(|(start, end)| region_segments(start, end, self.top_line, &visible_lengths)).unwrap_or_default().into_iter().flat_map(|segment| {
+            let left = PADDING + segment.start_col as f32 * self.cell_width;
+            let right = PADDING + segment.end_col as f32 * self.cell_width;
+            let top = PADDING + segment.row as f32 * LINE_HEIGHT;
+            let bottom = top + LINE_HEIGHT;
+            let x = |value: f32| value / logical_width * 2.0 - 1.0;
+            let y = |value: f32| 1.0 - value / logical_height * 2.0;
+            [RectVertex { position: [x(left), y(top)] }, RectVertex { position: [x(right), y(top)] }, RectVertex { position: [x(right), y(bottom)] }, RectVertex { position: [x(left), y(top)] }, RectVertex { position: [x(right), y(bottom)] }, RectVertex { position: [x(left), y(bottom)] }]
+        }).collect::<Vec<_>>();
+        self.region_renderer.update(&self.queue, &region_vertices);
         let lines = compose_screen_lines(buffer_lines, layout.buffer_rows, &bottom_rows).join("\n");
         let attrs = text_attrs();
         self.text.set_size(Some(logical_width - PADDING * 2.0), Some(logical_height));
@@ -501,6 +574,7 @@ impl WindowState {
         let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("my-emacs render") });
         {
             let mut pass = encoder.begin_render_pass(&RenderPassDescriptor { label: Some("my-emacs text"), color_attachments: &[Some(RenderPassColorAttachment { view: &view, depth_slice: None, resolve_target: None, ops: Operations { load: LoadOp::Clear(BACKGROUND), store: wgpu::StoreOp::Store } })], depth_stencil_attachment: None, timestamp_writes: None, occlusion_query_set: None, multiview_mask: None });
+            self.region_renderer.render(&mut pass);
             self.text_renderer.render(&self.atlas, &self.viewport, &mut pass).map_err(|error| format!("could not render text: {error}"))?;
         }
         self.queue.submit(Some(encoder.finish()));
