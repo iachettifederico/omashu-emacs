@@ -71,6 +71,7 @@ impl Editor {
 
     /// Feeds a front-end-independent key event to the editor.
     pub fn handle_key(&mut self, key: Key) {
+        let key = crate::keys::translate_hyper(key);
         if self.state.borrow().minibuffer.is_some() {
             self.handle_minibuffer_key(key);
             return;
