@@ -22,6 +22,13 @@ Engine decisions live in `features.org` › Engine requirements. Porting method:
   so mruby's GC keeps them alive; Rust refers to them by name only. A test runs a full
   GC between defining and calling a command.
 
+- S6: Quit with C-x C-c (Emacs save-buffers-kill-terminal). Unmodified buffer: exit at once.
+  Modified buffer (divergence until the minibuffer exists): echo
+  "Buffer modified; C-x C-s to save, or C-x C-c again to quit without saving"; a second consecutive
+  C-x C-c exits; any other command cancels. Closing the window still exits.
+- S7: The space bar inserts a space (winit reports it as NamedKey::Space).
+- S8: The window sets Wayland app_id / class "my-emacs" so compositors (Hyprland) can identify it.
+
 ## Tasks
 
 | ID | Specs | Route | Commit |
@@ -32,7 +39,8 @@ Engine decisions live in `features.org` › Engine requirements. Porting method:
 | T4 | S2, S3, S4 | worker: key notation, keymaps, dispatcher, builtins + tests | db56ee6 |
 | T5 | S1, S2 | worker: winit + wgpu + glyphon window, text and cursor rendering | e504ebe |
 | T6 | S2, S3, S4 | worker: Editor wiring, init.rb, winit key conversion | bf4d00f |
-| T7 | S1–S5 | verify: run all tests, launch the window, smoke-test manually | |
+| T8 | S6, S7, S8 | inline (worker stalled on a permission prompt): quit, space, C-g, app_id | 6d94e49 |
+| T7 | S1–S8 | verify: run all tests, launch the window, smoke-test manually | |
 
 ## Log
 
@@ -70,3 +78,12 @@ Engine decisions live in `features.org` › Engine requirements. Porting method:
   port-from-emacs oracle not used for M1 (walking skeleton, new Ruby API; Emacs messages pinned by T4 tests).
   Hyper is not reported by winit; tracked under features.org "Menu key as Hyper".
   T7 automated part done; interactive typing in the real window needs the user (no synthetic input on their desktop).
+- L10 (user, 2026-12-10, after trying the window): "- space is not working
+  - it opens in firefox, is that correct?
+  - I don't know how to quit. Other than that it looks good so far"
+  Diagnosis: render.rs key conversion has no NamedKey::Space arm (S7); no app_id set, Hyprland
+  likely places the class-less window with Firefox (S8, to be confirmed by the user); no quit binding (S6).
+- L11: T8 done inline after the worker stalled 30 min on an outside-worktree permission prompt.
+  RED observed (missing `should_quit` / `convert_key`), GREEN: `cargo test` 38/38, clippy clean.
+  Extra bug found and fixed: C-g ran `keyboard-quit` through Ruby ("Unknown command"); now echoes "Quit".
+  S8 checked with hyprctl: class my-emacs, title "my-emacs — x.txt", grouped 0, opened on the current workspace.
