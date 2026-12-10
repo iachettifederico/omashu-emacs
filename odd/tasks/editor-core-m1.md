@@ -29,8 +29,8 @@ Engine decisions live in `features.org` › Engine requirements. Porting method:
 | T1 | — | inline: git init, devenv shell, cargo workspace skeleton | f6734ec |
 | T2 | S4, S5 | worker: mruby C shim + Rust FFI + GC test | 3c2d46e |
 | T3 | S2, S3 | worker: buffer (ropey), point, edits, atomic save + tests | 1c44245 |
-| T4 | S2, S3, S4 | inline: key events, key sequences, keymap, command dispatch + tests | |
-| T5 | S1, S2 | inline: winit + wgpu + glyphon window, text and cursor rendering | |
+| T4 | S2, S3, S4 | worker: key notation, keymaps, dispatcher, builtins + tests | db56ee6 |
+| T5 | S1, S2 | worker: winit + wgpu + glyphon window, text and cursor rendering | e504ebe |
 | T6 | S4 | inline: init.rb loading, end-to-end Ruby command via key | |
 | T7 | S1–S5 | verify: run all tests, launch the window, smoke-test manually | |
 
@@ -63,3 +63,6 @@ Engine decisions live in `features.org` › Engine requirements. Porting method:
   Known noise: gcc `_FORTIFY_SOURCE` warning at -O0 in debug builds.
 - L7: Slice boundary: commits f6734ec..06cbf08 (T1-T3, ~1000 lines incl. tests) form review slice 1;
   T4-T6 form slice 2. Added `src/render.rs` stub and `pub mod render` for T5.
+- L8: T4/T5 verified by parent: `cargo test` 22/22, clippy clean. S1 visually confirmed from a
+  screenshot: window "my-emacs — Cargo.toml" shows the file text and a block cursor at 1:1.
+  Text looks small on the HiDPI monitor; revisit font scaling with the Font feature.
