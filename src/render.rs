@@ -18,12 +18,17 @@ use wgpu::{
 use winit::{
     application::ApplicationHandler,
     dpi::LogicalSize,
-    event::{KeyEvent, WindowEvent},
+    event::{ElementState, KeyEvent, WindowEvent},
     event_loop::{ActiveEventLoop, EventLoop},
+    keyboard::{Key as WinitKey, ModifiersState, NamedKey},
     window::{Window, WindowId},
 };
 
-use crate::buffer::Buffer;
+use crate::{
+    buffer::Buffer,
+    editor::Editor,
+    keys::{Key, KeyBase, Modifiers},
+};
 
 const BACKGROUND: wgpu::Color = wgpu::Color::BLACK;
 const FOREGROUND: Color = Color::rgb(210, 210, 210);
@@ -43,14 +48,14 @@ pub struct DesktopFrontend;
 
 impl Frontend for DesktopFrontend {
     fn run(self, buffer: Buffer, title: String) -> Result<(), String> {
-        run_window(buffer, title)
+        run_window(Editor::new(buffer)?, title)
     }
 }
 
 /// Starts the desktop front end.
-pub fn run_window(buffer: Buffer, title: String) -> Result<(), String> {
+pub fn run_window(editor: Editor, title: String) -> Result<(), String> {
     let event_loop = EventLoop::new().map_err(|error| format!("could not create event loop: {error}"))?;
-    let mut app = EditorApplication::new(buffer, title);
+    let mut app = EditorApplication::new(editor, title);
     event_loop
         .run_app(&mut app)
         .map_err(|error| format!("window event loop failed: {error}"))?;
@@ -96,21 +101,24 @@ pub fn cursor_cell(top_line: usize, point_line: usize, point_column: usize, _lin
 }
 
 struct EditorApplication {
-    buffer: Buffer,
+    editor: Editor,
+    modifiers: ModifiersState,
     title: String,
     state: Option<WindowState>,
     failure: Option<String>,
 }
 
 impl EditorApplication {
-    fn new(buffer: Buffer, title: String) -> Self {
-        Self { buffer, title, state: None, failure: None }
+    fn new(editor: Editor, title: String) -> Self {
+        Self { editor, modifiers: ModifiersState::default(), title, state: None, failure: None }
     }
 
-    /// T6 will dispatch this to the keymap, mutate `buffer`, and request a redraw.
-    fn handle_keyboard_input(&mut self, _input: KeyEvent) {
-        if let Some(state) = &self.state {
-            state.window.request_redraw();
+    fn handle_keyboard_input(&mut self, input: KeyEvent) {
+        if let Some(key) = winit_key(&input, self.modifiers) {
+            self.editor.handle_key(key);
+            if let Some(state) = &self.state {
+                state.window.request_redraw();
+            }
         }
     }
 }
@@ -146,6 +154,7 @@ impl ApplicationHandler for EditorApplication {
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
+            WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
             WindowEvent::KeyboardInput { event, .. } => self.handle_keyboard_input(event),
             WindowEvent::Resized(size) => {
                 if let Some(state) = &mut self.state {
@@ -153,8 +162,10 @@ impl ApplicationHandler for EditorApplication {
                 }
             }
             WindowEvent::RedrawRequested => {
+                let buffer = self.editor.buffer();
+                let echo = self.editor.echo_message();
                 if let Some(state) = &mut self.state
-                    && let Err(error) = state.redraw(&self.buffer, "")
+                    && let Err(error) = state.redraw(&buffer, &echo)
                 {
                     self.failure = Some(error);
                     event_loop.exit();
@@ -163,6 +174,60 @@ impl ApplicationHandler for EditorApplication {
             _ => {}
         }
     }
+}
+
+/// Converts a pressed winit event into the editor's platform-independent key.
+fn winit_key(input: &KeyEvent, modifiers: ModifiersState) -> Option<Key> {
+    if input.state != ElementState::Pressed {
+        return None;
+    }
+    let mut modifiers = Modifiers {
+        ctrl: modifiers.control_key(),
+        meta: modifiers.alt_key(),
+        shift: modifiers.shift_key(),
+        super_key: modifiers.super_key(),
+        hyper: false,
+    };
+    let base = match &input.logical_key {
+        WinitKey::Named(named) => named_key(*named)?,
+        WinitKey::Character(character) => {
+            let character = input.text.as_deref().unwrap_or(character).chars().collect::<Vec<_>>();
+            if character.len() != 1 {
+                return None;
+            }
+            // Logical text already includes Shift (for example, `A` or `!`).
+            modifiers.shift = false;
+            KeyBase::Char(character[0])
+        }
+        _ => return None,
+    };
+    // TODO(features.org: "Menu key as Hyper"): winit does not expose Hyper.
+    Some(Key::new(modifiers, base))
+}
+
+fn named_key(key: NamedKey) -> Option<KeyBase> {
+    Some(match key {
+        NamedKey::Enter => KeyBase::Return,
+        NamedKey::Backspace => KeyBase::Backspace,
+        NamedKey::Delete => KeyBase::Delete,
+        NamedKey::Tab => KeyBase::Tab,
+        NamedKey::Escape => KeyBase::Escape,
+        NamedKey::ArrowLeft => KeyBase::Left,
+        NamedKey::ArrowRight => KeyBase::Right,
+        NamedKey::ArrowUp => KeyBase::Up,
+        NamedKey::ArrowDown => KeyBase::Down,
+        NamedKey::Home => KeyBase::Home,
+        NamedKey::End => KeyBase::End,
+        NamedKey::PageUp => KeyBase::PageUp,
+        NamedKey::PageDown => KeyBase::PageDown,
+        NamedKey::F1 => KeyBase::F(1), NamedKey::F2 => KeyBase::F(2),
+        NamedKey::F3 => KeyBase::F(3), NamedKey::F4 => KeyBase::F(4),
+        NamedKey::F5 => KeyBase::F(5), NamedKey::F6 => KeyBase::F(6),
+        NamedKey::F7 => KeyBase::F(7), NamedKey::F8 => KeyBase::F(8),
+        NamedKey::F9 => KeyBase::F(9), NamedKey::F10 => KeyBase::F(10),
+        NamedKey::F11 => KeyBase::F(11), NamedKey::F12 => KeyBase::F(12),
+        _ => return None,
+    })
 }
 
 struct WindowState {
