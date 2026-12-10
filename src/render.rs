@@ -97,6 +97,42 @@ pub fn visible_top_line(
     }
 }
 
+/// Font attributes used for all editor text.
+pub fn text_attrs() -> Attrs<'static> {
+    Attrs::new().family(Family::Name("Inconsolata")).weight(Weight::MEDIUM)
+}
+
+/// Width in logical pixels of one character cell of the editor font, measured by
+/// shaping a run of digits (never guessed from the font size: Inconsolata's advance
+/// is 0.5 em, and a 0.6 em guess made the cursor outrun typed text).
+pub fn measure_cell_width(font_system: &mut FontSystem) -> f32 {
+    const SAMPLE: &str = "0123456789";
+    let mut buffer = TextBuffer::new(font_system, Metrics::new(FONT_SIZE, LINE_HEIGHT));
+    buffer.set_size(None, None);
+    buffer.set_text(SAMPLE, &text_attrs(), Shaping::Advanced, None);
+    buffer.shape_until_scroll(font_system, false);
+    buffer
+        .layout_runs()
+        .next()
+        .map(|run| run.line_w / SAMPLE.chars().count() as f32)
+        .filter(|width| *width > 0.0)
+        .unwrap_or(FONT_SIZE * 0.5)
+}
+
+/// Logical x position of the glyph at char `column` when `line` is shaped with the editor font.
+pub fn glyph_x(font_system: &mut FontSystem, line: &str, column: usize) -> f32 {
+    let mut buffer = TextBuffer::new(font_system, Metrics::new(FONT_SIZE, LINE_HEIGHT));
+    buffer.set_size(None, None);
+    buffer.set_text(line, &text_attrs(), Shaping::Advanced, None);
+    buffer.shape_until_scroll(font_system, false);
+    let byte = line.char_indices().nth(column).map_or(line.len(), |(index, _)| index);
+    buffer
+        .layout_runs()
+        .next()
+        .and_then(|run| run.glyphs.iter().find(|glyph| glyph.start == byte).map(|glyph| glyph.x))
+        .unwrap_or(0.0)
+}
+
 /// Returns the cursor's zero-based `(row, column)` cell in the viewport.
 /// Columns intentionally use Unicode scalar values until display-width support lands.
 pub fn cursor_cell(top_line: usize, point_line: usize, point_column: usize, _line_count: usize) -> (usize, usize) {
@@ -322,6 +358,8 @@ struct WindowState {
     cursor: TextBuffer,
     selection: TextBuffer,
     top_line: usize,
+    /// Measured advance of one character cell (logical pixels).
+    cell_width: f32,
     // Drop this after the surface; wgpu requires that ordering on some platforms.
     window: Arc<Window>,
 }
@@ -361,7 +399,8 @@ impl WindowState {
         let viewport = Viewport::new(&device, &cache);
         let mut atlas = TextAtlas::new(&device, &queue, &cache, format);
         let text_renderer = TextRenderer::new(&mut atlas, &device, MultisampleState::default(), None);
-        Ok(Self { instance, device, queue, surface, config, font_system, swash_cache: SwashCache::new(), viewport, atlas, text_renderer, text, cursor, selection, top_line: 0, window })
+        let cell_width = measure_cell_width(&mut font_system);
+        Ok(Self { instance, device, queue, surface, config, font_system, swash_cache: SwashCache::new(), viewport, atlas, text_renderer, text, cursor, selection, top_line: 0, cell_width, window })
     }
 
     fn resize(&mut self, width: u32, height: u32) {
@@ -387,7 +426,7 @@ impl WindowState {
         let mut lines = (self.top_line..bottom).filter_map(|line| buffer.line_text(line)).collect::<Vec<_>>();
         lines.extend(layout.rows.iter().map(|row| row.text.clone()));
         let lines = lines.join("\n");
-        let attrs = Attrs::new().family(Family::Name("Inconsolata")).weight(Weight::MEDIUM);
+        let attrs = text_attrs();
         self.text.set_size(Some(logical_width - PADDING * 2.0), Some(logical_height));
         self.text.set_text(&lines, &attrs, Shaping::Advanced, None);
         self.text.shape_until_scroll(&mut self.font_system, false);
@@ -400,7 +439,7 @@ impl WindowState {
 
         let selected_row = layout.rows.iter().position(|row| row.selected).map(|index| layout.buffer_rows + index);
         let selection_text = selected_row.map_or_else(String::new, |row| {
-            format!("{}{}", "\n".repeat(row), "█".repeat((logical_width / (FONT_SIZE * 0.6)).ceil() as usize))
+            format!("{}{}", "\n".repeat(row), "█".repeat((logical_width / self.cell_width).ceil() as usize))
         });
         self.selection.set_size(Some(logical_width), Some(logical_height));
         self.selection.set_text(&selection_text, &attrs, Shaping::Advanced, None);
@@ -411,7 +450,7 @@ impl WindowState {
         self.text_renderer.prepare(&self.device, &self.queue, &mut self.font_system, &mut self.atlas, &self.viewport,
             [TextArea { buffer: &self.selection, left: PADDING * scale, top: PADDING * scale, scale, bounds, default_color: SELECTED_CANDIDATE, custom_glyphs: &[] },
              TextArea { buffer: &self.text, left: PADDING * scale, top: PADDING * scale, scale, bounds, default_color: FOREGROUND, custom_glyphs: &[] },
-             TextArea { buffer: &self.cursor, left: (PADDING + column as f32 * (FONT_SIZE * 0.6)) * scale, top: PADDING * scale, scale, bounds, default_color: CURSOR, custom_glyphs: &[] }],
+             TextArea { buffer: &self.cursor, left: (PADDING + column as f32 * self.cell_width) * scale, top: PADDING * scale, scale, bounds, default_color: CURSOR, custom_glyphs: &[] }],
             &mut self.swash_cache).map_err(|error| format!("could not prepare text rendering: {error}"))?;
         let frame = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame) => frame,
