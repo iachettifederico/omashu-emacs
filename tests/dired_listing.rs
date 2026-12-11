@@ -76,3 +76,28 @@ fn dired_auto_revert_rereads_changed_directory_without_moving_point() {
     assert!(buffer.line_text(buffer.point().0).unwrap().contains("kept.txt"));
     assert!(editor.echo_message().is_empty());
 }
+
+// dired-m7 L24 (user): "if we're on dired and I hit C-x C-f, it should start looking from the
+// directory we have in dired" - a dired buffer's default-directory is the directory it shows.
+#[test]
+fn commands_in_dired_start_from_the_dired_directory() {
+    let root = tempfile::tempdir().unwrap();
+    let shown = root.path().join("shown");
+    std::fs::create_dir(&shown).unwrap();
+    std::fs::write(shown.join("inside.txt"), "x").unwrap();
+    let mut editor = my_emacs::editor::Editor::new(my_emacs::buffer::Buffer::new()).unwrap();
+    editor.dired(&shown);
+
+    editor.handle_key("C-x".parse().unwrap());
+    editor.handle_key("C-f".parse().unwrap());
+    let prompt = editor.minibuffer().expect("find-file prompt").display_prompt;
+    assert!(prompt.ends_with(&format!("Find file: {}/", shown.display())), "{prompt}");
+    let candidates: Vec<String> = editor.minibuffer().unwrap().candidates.iter().map(|line| line.text.clone()).collect();
+    assert!(candidates.contains(&"inside.txt".to_owned()), "{candidates:?}");
+    editor.handle_key("C-g".parse().unwrap());
+
+    editor.handle_key("H-G".parse().unwrap()); // ripgrep the current directory
+    let prompt = editor.minibuffer().expect("ripgrep prompt").display_prompt;
+    assert!(prompt.contains("shown"), "{prompt}");
+    editor.handle_key("C-g".parse().unwrap());
+}
