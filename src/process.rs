@@ -22,7 +22,8 @@ pub struct ProcessOutput {
 
 enum Event {
     Line(ProcessOutput),
-    Finished(ProcessId),
+    /// The reader reached end of output (the child is reaped separately with try_wait).
+    Finished,
 }
 
 /// Owns explicitly spawned children and their stdout readers.
@@ -77,7 +78,7 @@ impl ProcessManager {
                     }
                 }
             }
-            let _ = sender.send(Event::Finished(id));
+            let _ = sender.send(Event::Finished);
             if let Some(wake) = &wake { wake(); }
         });
         self.children.insert(id, child);
@@ -91,7 +92,7 @@ impl ProcessManager {
             changed = true;
             match event {
                 Event::Line(output) => on_line(output),
-                Event::Finished(_) => {}
+                Event::Finished => {}
             }
         }
         // EOF on stdout does not mean the child exited: it may keep running with stdout

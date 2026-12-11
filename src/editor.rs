@@ -356,7 +356,16 @@ impl Editor {
             let body_rows = window.edges[3].saturating_sub(window.edges[1]).saturating_sub(1);
             let line_count = buffer.line_count();
             let first_line = visible_top_line(body_rows, line_count, window.top_line, point.0);
-            let lines = (first_line..first_line.saturating_add(body_rows).min(line_count)).filter_map(|line| buffer.line_text(line)).collect();
+            let mut lines = (first_line..first_line.saturating_add(body_rows).min(line_count)).filter_map(|line| buffer.line_text(line)).collect::<Vec<_>>();
+            let dired_decorations = state.dired_listings.get(buffer.name()).map(|listing| listing.visible_line_decorations().into_iter().skip(first_line).take(lines.len()).collect()).unwrap_or_else(|| vec![None; lines.len()]);
+            // Omit status is display-only: preserve recordings, point, and buffer columns.
+            if first_line == 0 && buffer.mode_name() == "dired-mode"
+                && let Some(hint) = state.dired_listings.get(buffer.name()).and_then(|listing| {
+                    let hidden = listing.hidden_count();
+                    (hidden > 0).then(|| format!(" ({hidden} hidden — H-. to show)"))
+                })
+                && let Some(header) = lines.first_mut()
+            { header.push_str(&hint); }
             Some(WindowRenderInput {
                 id: window.id,
                 edges: window.edges,
@@ -364,6 +373,7 @@ impl Editor {
                 first_line,
                 line_count,
                 lines,
+                dired_decorations,
                 point,
                 region: window.selected.then(|| buffer.region()).flatten(),
                 selected: window.selected,

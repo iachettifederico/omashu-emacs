@@ -49,8 +49,9 @@ fn deleting_a_symlink_removes_only_the_link() {
 fn negative_and_quit_confirmations_leave_the_tree_unchanged() {
     for (operation, answer) in [("D", "n"), ("D", "C-g"), ("d x", "n"), ("d x", "C-g"), ("R beta.txt RET", "n"), ("R beta.txt RET", "C-g"), ("C beta.txt RET", "n"), ("C beta.txt RET", "C-g")] {
         let directory = fixture(); let before = tree(directory.path()); let mut editor = dired(directory.path()); alpha(&mut editor);
-        for key in operation.split_whitespace() { if key == "RET" { press(&mut editor, key); } else if key.len() == 1 { press(&mut editor, key); } else { type_text(&mut editor, key); } }
-        if answer == "C-g" { press(&mut editor, answer); } else { press(&mut editor, answer); }
+        // RET and single-key commands are pressed; longer words are typed into the prompt.
+        for key in operation.split_whitespace() { if key == "RET" || key.len() == 1 { press(&mut editor, key); } else { type_text(&mut editor, key); } }
+        press(&mut editor, answer);
         assert_eq!(tree(directory.path()), before, "{operation} / {answer}");
     }
 }

@@ -1,0 +1,31 @@
+use glyphon::FontSystem;
+use my_emacs::{dired::{EntryKind, LineDecoration}, render::{dired_display_line, glyph_x, glyph_x_with_icon_prefix, measure_cell_width, nerd_icon_advance, nerd_icon_font_size}};
+
+fn decoration() -> LineDecoration {
+    LineDecoration { kind: EntryKind::Regular, mark: ' ', mode: "-rw-r--r--".into(), details: None, name: 2..7 }
+}
+
+#[test]
+fn icon_prefix_is_display_only_and_fallback_reserves_no_cells() {
+    let source = "  a.txt";
+    assert_eq!(dired_display_line(source, Some(&decoration()), false), source);
+    let mut fonts = FontSystem::new();
+    let advance = nerd_icon_advance(&mut fonts, '\u{f15c}');
+    let size = nerd_icon_font_size(&mut fonts, '\u{f15c}');
+    let shown = dired_display_line(source, Some(&decoration()), size.is_some());
+    assert_eq!(shown.chars().count(), source.chars().count() + if size.is_some() { 2 } else { 0 });
+
+    let cell = measure_cell_width(&mut fonts);
+    if let Some(size) = size {
+        assert!(advance.unwrap() > 0.0, "installed Nerd icon has a measurable advance");
+        for column in 0..source.chars().count() {
+            let actual = glyph_x_with_icon_prefix(&mut fonts, '\u{f15c}', source, size, column);
+            assert!((actual - (column + 2) as f32 * cell).abs() < 0.5, "icon prefix column {column}: {actual} != {}", (column + 2) as f32 * cell);
+        }
+    } else {
+        for column in 0..source.chars().count() {
+            let actual = glyph_x(&mut fonts, source, column);
+            assert!((actual - column as f32 * cell).abs() < 0.5, "fallback column {column}: {actual} != {}", column as f32 * cell);
+        }
+    }
+}

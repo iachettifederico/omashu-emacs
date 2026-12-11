@@ -42,6 +42,10 @@ impl Theme {
             "font-lock-operator-face", "font-lock-property-name-face", "font-lock-property-use-face",
             "font-lock-punctuation-face", "font-lock-bracket-face", "font-lock-delimiter-face", "font-lock-escape-face",
             "ivy-current-match",
+            "diredfl-dir-name", "diredfl-file-name", "diredfl-symlink", "diredfl-exec-priv",
+            "diredfl-read-priv", "diredfl-write-priv", "diredfl-dir-heading", "diredfl-ignored-file-name",
+            "diredfl-flag-mark", "diredfl-deletion", "diredfl-dir-priv", "diredfl-no-priv",
+            "diredfl-number", "diredfl-date-time",
         ];
         let default = parse_face(json, "default", None).expect("theme fixture has default face");
         let faces = names.into_iter().map(|name| {
