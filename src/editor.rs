@@ -16,10 +16,12 @@ use crate::{
     killring::KillRing,
     minibuffer::{InputResult, Minibuffer, MinibufferKind, MinibufferView},
     ruby::Ruby,
+    windows::{Axis, WindowSnapshot, Windows},
 };
 
 struct State {
     buffers: BufferList,
+    windows: Windows,
     keymap: Keymap,
     dispatcher: Dispatcher,
     echo_message: String,
@@ -41,7 +43,9 @@ enum MinibufferCallback {
     Ruby,
     Command,
     FindFile { directory: PathBuf },
+    FindFileOtherWindow { directory: PathBuf },
     SwitchBuffer,
+    SwitchBufferOtherWindow,
 }
 
 const QUIT_COMMAND: &str = "save-buffers-kill-terminal";
@@ -59,8 +63,11 @@ impl Editor {
     /// Creates an editor around `buffer` with the standard global key bindings.
     pub fn new(buffer: Buffer) -> Result<Self, String> {
         let keymap = default_global_keymap();
+        let buffers = BufferList::new(buffer);
+        let windows = Windows::new(buffers.current().name(), buffers.current().point_char_index());
         let state = Rc::new(RefCell::new(State {
-            buffers: BufferList::new(buffer),
+            buffers,
+            windows,
             dispatcher: Dispatcher::new(keymap.clone()),
             keymap,
             echo_message: String::new(),
@@ -175,14 +182,32 @@ impl Editor {
         self.state.borrow().buffers.names()
     }
 
+    /// Window edges in the recorded terminal-frame coordinate system.
+    pub fn window_snapshots(&self) -> Vec<WindowSnapshot> { self.state.borrow().windows.snapshots(80, 24) }
+
+    /// The built-in M-x command names, before init-defined Ruby commands.
+    pub fn builtin_command_names() -> Vec<String> { crate::keys::command_names() }
+
     /// Selects an open buffer by name.
     pub fn switch_to_buffer(&mut self, name: &str) -> bool {
-        self.state.borrow_mut().buffers.switch_to(name)
+        let mut state = self.state.borrow_mut();
+        let point = state.buffers.current().point_char_index();
+        state.windows.save_selected_point(point);
+        if !state.buffers.switch_to(name) { return false; }
+        let name = state.buffers.current().name().to_owned();
+        let point = state.buffers.current().point_char_index();
+        state.windows.set_selected_buffer(name, point);
+        true
     }
 
     /// Opens `path`, or selects its existing buffer when it is already open.
     pub fn find_file(&mut self, path: impl AsRef<Path>) -> io::Result<()> {
-        self.state.borrow_mut().buffers.find_file(path).map(|_| ())
+        let mut state = self.state.borrow_mut();
+        state.buffers.find_file(path)?;
+        let name = state.buffers.current().name().to_owned();
+        let point = state.buffers.current().point_char_index();
+        state.windows.set_selected_buffer(name, point);
+        Ok(())
     }
 
     /// Returns the current echo-area message.
@@ -253,6 +278,9 @@ impl Editor {
         } else {
             self.record_edit(false, |editor| editor.run_command(name));
         }
+        let mut state = self.state.borrow_mut();
+        let point = state.buffers.current().point_char_index();
+        state.windows.save_selected_point(point);
     }
 
     /// Runs one command as an undo boundary: every buffer collects the edits the
@@ -332,13 +360,19 @@ impl Editor {
                     MinibufferCallback::FindFile { directory } => {
                         if let Some(answer) = answer { self.finish_find_file(directory, &answer); }
                     }
-                    MinibufferCallback::SwitchBuffer => {
+                    MinibufferCallback::FindFileOtherWindow { directory } => {
+                        if let Some(answer) = answer { self.split_window(Axis::Vertical); self.other_window(); self.finish_find_file(directory, &answer); }
+                    }
+                    MinibufferCallback::SwitchBuffer | MinibufferCallback::SwitchBufferOtherWindow => {
                         if let Some(name) = answer {
-                            let mut state = self.state.borrow_mut();
-                            if !state.buffers.switch_to(&name) {
-                                state.buffers.get_or_create(&name);
-                                state.buffers.switch_to(&name);
+                            if matches!(callback, MinibufferCallback::SwitchBufferOtherWindow) {
+                                self.split_window(Axis::Vertical);
+                                self.other_window();
                             }
+                            let mut state = self.state.borrow_mut();
+                            if !state.buffers.switch_to(&name) { state.buffers.get_or_create(&name); state.buffers.switch_to(&name); }
+                            let point = state.buffers.current().point_char_index();
+                            state.windows.set_selected_buffer(name, point);
                         }
                     }
                 }
@@ -350,7 +384,14 @@ impl Editor {
         match name {
             "execute-extended-command" => { self.start_command_prompt(); return; }
             "find-file" => { self.start_find_file(self.current_directory()); return; }
+            "find-file-other-window" => { self.start_find_file_other_window(self.current_directory()); return; }
             "switch-to-buffer" => { self.start_switch_buffer(); return; }
+            "switch-to-buffer-other-window" => { self.start_switch_buffer_other_window(); return; }
+            "split-window-below" => { self.split_window(Axis::Horizontal); return; }
+            "split-window-right" => { self.split_window(Axis::Vertical); return; }
+            "other-window" => { self.other_window(); return; }
+            "delete-window" => { if let Err(error) = self.delete_window() { self.command_error(error); } return; }
+            "delete-other-windows" => { self.state.borrow_mut().windows.delete_other_windows(); return; }
             _ => {}
         }
         if name == QUIT_COMMAND {
@@ -471,7 +512,11 @@ impl Editor {
             .unwrap_or_else(|| std::env::current_dir().expect("current directory is available"))
     }
 
-    fn start_find_file(&mut self, directory: PathBuf) {
+    fn start_find_file(&mut self, directory: PathBuf) { self.start_find_file_with_callback(directory, false); }
+
+    fn start_find_file_other_window(&mut self, directory: PathBuf) { self.start_find_file_with_callback(directory, true); }
+
+    fn start_find_file_with_callback(&mut self, directory: PathBuf, other_window: bool) {
         let mut candidates = vec!["./".to_owned(), "../".to_owned()];
         if let Ok(entries) = fs::read_dir(&directory) {
             let mut directories = Vec::new();
@@ -488,7 +533,8 @@ impl Editor {
         let home = std::env::var("HOME").ok();
         let shown = abbreviate_home(directory.to_string_lossy().trim_end_matches('/'), home.as_deref());
         let prompt = format!("Find file: {}/", shown.trim_end_matches('/'));
-        self.start_minibuffer(prompt, MinibufferKind::Completion(crate::completion::Completion::new(candidates)), MinibufferCallback::FindFile { directory });
+        let callback = if other_window { MinibufferCallback::FindFileOtherWindow { directory } } else { MinibufferCallback::FindFile { directory } };
+        self.start_minibuffer(prompt, MinibufferKind::Completion(crate::completion::Completion::new(candidates)), callback);
     }
 
     fn finish_find_file(&mut self, directory: PathBuf, answer: &str) {
@@ -501,6 +547,11 @@ impl Editor {
         }
     }
 
+    fn start_switch_buffer_other_window(&mut self) {
+        let names = self.state.borrow().buffers.names();
+        self.start_minibuffer("Switch to buffer: ".into(), MinibufferKind::Completion(crate::completion::Completion::new(names)), MinibufferCallback::SwitchBufferOtherWindow);
+    }
+
     fn start_switch_buffer(&mut self) {
         let state = self.state.borrow();
         let names = state.buffers.names();
@@ -509,6 +560,34 @@ impl Editor {
         let completion = crate::completion::Completion::with_initial_selection(names, 1);
         self.start_minibuffer(format!("Switch to buffer (default {default}): "), MinibufferKind::Completion(completion), MinibufferCallback::SwitchBuffer);
     }
+
+    fn split_window(&mut self, axis: Axis) {
+        let mut state = self.state.borrow_mut();
+        let point = state.buffers.current().point_char_index();
+        state.windows.save_selected_point(point);
+        state.windows.split_selected(axis, 80, 24);
+    }
+    fn other_window(&mut self) {
+        let mut state = self.state.borrow_mut();
+        let point = state.buffers.current().point_char_index();
+        state.windows.save_selected_point(point);
+        state.windows.other_window();
+        let name = state.windows.selected_buffer().to_owned();
+        let point = state.windows.selected_point();
+        state.buffers.switch_to(&name);
+        let _ = state.buffers.current_mut().set_point(point);
+    }
+    fn delete_window(&mut self) -> Result<(), String> {
+        let mut state = self.state.borrow_mut();
+        let current_point = state.buffers.current().point_char_index();
+        state.windows.save_selected_point(current_point);
+        state.windows.delete_selected()?;
+        let name = state.windows.selected_buffer().to_owned();
+        let point = state.windows.selected_point();
+        state.buffers.switch_to(&name);
+        state.buffers.current_mut().set_point(point)
+    }
+    fn command_error(&mut self, error: String) { let mut state = self.state.borrow_mut(); state.echo_message = error.clone(); state.last_command_error = Some(error); }
 }
 
 /// Resolves `.` and `..` lexically (without following symlinks), like Emacs's

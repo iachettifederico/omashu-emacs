@@ -306,6 +306,13 @@ pub fn default_global_keymap() -> Keymap {
         ("M-x", "execute-extended-command"),
         ("C-x C-f", "find-file"),
         ("C-x b", "switch-to-buffer"),
+        ("C-x 2", "split-window-below"),
+        ("C-x 3", "split-window-right"),
+        ("C-x 0", "delete-window"),
+        ("C-x 1", "delete-other-windows"),
+        ("C-x o", "other-window"),
+        ("C-x 4 b", "switch-to-buffer-other-window"),
+        ("C-x 4 f", "find-file-other-window"),
     ] {
         keymap.bind(keys.parse().expect("static key notation is valid"), command);
     }
@@ -319,6 +326,8 @@ pub fn command_names() -> Vec<String> {
         "execute-extended-command", "find-file", "forward-char", "keyboard-quit",
         "move-beginning-of-line", "move-end-of-line", "newline", "next-line",
         "previous-line", "save-buffer", "save-buffers-kill-terminal", "switch-to-buffer",
+        "split-window-below", "split-window-right", "delete-window", "delete-other-windows", "other-window",
+        "switch-to-buffer-other-window", "find-file-other-window",
         "undo-tree-redo", "undo-tree-undo",
     ].into_iter().map(str::to_owned).collect()
 }

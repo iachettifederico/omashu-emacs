@@ -11,3 +11,4 @@ pub mod minibuffer; // M2 T4: modal input
 pub mod render; // T5
 pub mod ruby; // T2
 pub mod undo; // M3 T6: per-buffer branching undo
+pub mod windows; // M4 T3: frame-level window tree
