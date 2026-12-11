@@ -67,6 +67,98 @@ pub fn replay_group(group: &str) -> Result<ReplayReport, String> {
     replay_group_with(group, |_, expected| expected)
 }
 
+/// Replays the T3/T4 subset of the dired recorder. Operations and interactive
+/// filtering deliberately remain visible as named T5/T6 skips rather than
+/// silently being omitted from the oracle.
+pub fn replay_dired() -> Result<ReplayReport, String> {
+    let skipped = [
+        ("listing hidden omit off", "T6"), ("mark unmark and unmark all", "T5"),
+        ("delete flagged confirmation and tree", "T5"), ("delete at point prompt and result", "T5"),
+        ("create directory prompt and result", "T5"), ("rename prompt and listing", "T5"),
+        ("copy prompt and result", "T5"), ("rename existing name error", "T5"),
+        ("create existing directory error", "T5"), ("dired narrow keeps filter", "T6"),
+        ("dired narrow quit restores listing", "T6"),
+    ];
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures");
+    let recorded: Vec<serde_json::Value> = serde_json::from_str(&fs::read_to_string(root.join("dired.json")).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    let mut report = ReplayReport { skipped: skipped.iter().map(|(name, task)| format!("{name}: {task}")).collect(), replayed: 0, divergences: Vec::new(), mismatches: Vec::new() };
+    for value in recorded {
+        let name = value.get("name").and_then(serde_json::Value::as_str).ok_or("dired case has no name")?;
+        if skipped.iter().any(|(skip, _)| *skip == name) { continue; }
+        let temporary = tempfile::tempdir().map_err(|e| e.to_string())?;
+        let fixture = make_dired_fixture(temporary.path())?;
+        let mut editor = Editor::new(Buffer::new())?;
+        for key in ["C-x", "d"] { editor.handle_key(Key::from_str(key).unwrap()); }
+        for character in fixture.to_string_lossy().chars() { editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char(character))); }
+        editor.handle_key(Key::from_str("RET").unwrap());
+        if name.contains("opens file") { for _ in 0..4 { editor.handle_key(Key::from_str("n").unwrap()); } }
+        let actions: &[&str] = match name {
+            "listing details shown omit on" => &["("],
+            "point and next previous movement" => &["n", "p", "C-n", "C-p"],
+            "top and bottom remaps" => &["M->", "M-<"],
+            "return opens directory" => &["RET"],
+            "alternate file replaces dired buffer" => &["a"],
+            "return opens file" => &["RET"],
+            "up goes parent" => &["^"],
+            "refresh rereads created file" => &["g"],
+            _ => &[],
+        };
+        if name == "refresh rereads created file" { fs::write(fixture.join("fresh.txt"), "fresh\n").map_err(|e| e.to_string())?; }
+        let snapshots = value.get("snapshots").and_then(serde_json::Value::as_array).ok_or_else(|| format!("{name}: no snapshots"))?;
+        for (index, action) in actions.iter().enumerate() {
+            for notation in action.split_whitespace() { feed_fixture_key(&mut editor, notation, name)?; }
+            let snapshot = snapshots.get(index).ok_or_else(|| format!("{name}: missing snapshot {index}"))?;
+            let expected = snapshot.get("buffer").and_then(serde_json::Value::as_str).ok_or_else(|| format!("{name}: snapshot has no buffer"))?;
+            compare(&mut report.mismatches, name, "buffer", &normalize_dired(expected, &fixture), &normalize_dired(&render(&editor), &fixture));
+        }
+        if actions.is_empty() {
+            let expected = snapshots[0].get("buffer").and_then(serde_json::Value::as_str).ok_or_else(|| format!("{name}: snapshot has no buffer"))?;
+            compare(&mut report.mismatches, name, "buffer", &normalize_dired(expected, &fixture), &normalize_dired(&render(&editor), &fixture));
+        }
+        report.replayed += 1;
+    }
+    Ok(report)
+}
+
+#[cfg(unix)]
+fn make_dired_fixture(temporary: &std::path::Path) -> Result<PathBuf, String> {
+    use std::os::unix::fs::{symlink, PermissionsExt};
+    let fixture = temporary.join(".cache/dired-parent/fixture");
+    let parent = fixture.parent().expect("fixture parent");
+    let mut paths = vec![parent.to_path_buf(), fixture.clone()];
+    for directory in ["alpha-dir", "beta-dir", "empty-dir"] {
+        let path = fixture.join(directory);
+        fs::create_dir_all(&path).map_err(|e| e.to_string())?;
+        paths.push(path);
+    }
+    for (name, text) in [("alpha-dir/inside.txt", "inside\n"), ("alpha.txt", "alpha\n"), ("beta.txt", "beta-beta\n"), (".dotfile", "dot\n"), (".#lock", "lock\n"), ("#autosave#", "autosave\n"), ("foo~", "backup\n"), ("run.sh", "#!/bin/sh\necho run\n")] {
+        let path = fixture.join(name);
+        fs::write(&path, text).map_err(|e| e.to_string())?;
+        paths.push(path);
+    }
+    let run = fixture.join("run.sh");
+    fs::set_permissions(&run, fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
+    let link = fixture.join("alpha-link");
+    symlink("alpha.txt", &link).map_err(|e| e.to_string())?;
+    // `touch -h` changes the link itself; Rust's stable filesystem API does
+    // not yet expose symlink timestamp updates. The fixture's file names are
+    // static and passed as argv, never interpreted by a shell.
+    for path in paths.into_iter().chain(std::iter::once(link)) {
+        let status = Command::new("touch").args(["-h", "-t", "202601020304.00"]).arg(&path).status().map_err(|e| e.to_string())?;
+        if !status.success() { return Err(format!("could not set fixture mtime for {}", path.display())); }
+    }
+    Ok(fixture)
+}
+#[cfg(not(unix))]
+fn make_dired_fixture(_: &std::path::Path) -> Result<PathBuf, String> { Err("dired fixture requires unix".into()) }
+
+fn normalize_dired(text: &str, fixture: &std::path::Path) -> String {
+    let parent = fixture.parent().expect("fixture parent");
+    let fixture = fixture.to_string_lossy();
+    let parent = parent.to_string_lossy();
+    text.replace('◆', "").replace(&*fixture, "<RUN>/fixture").replace(&*parent, "<RUN>")
+}
+
 /// Replays the interactive window recordings. `window-edges` in the fixture are
 /// total terminal cells, so `Editor::window_snapshots` uses the matching
 /// `[left, top, right, bottom]` frame coordinates `[0, 1, 80, 24]`.
