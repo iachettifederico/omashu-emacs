@@ -37,7 +37,7 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
 | ID | Specs | Route | Commit |
 |---|---|---|---|
 | T1 | — | inline: branch, feature document, mirror | |
-| T2 | S1-S6 | record dired behavior (visible text, prompts, messages) | |
+| T2 | S1-S6 | 2 worker rounds + parent checks: dired recordings | a995d35 |
 | T3 | S1, S3 | directory listing + mode-local keymaps (engine: major modes) | |
 | T4 | S2 | navigation, a, ^, RET, M-< M-> | |
 | T5 | S4 | marks and file operations (risk item 1: user files) | |
@@ -58,3 +58,5 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
   with invisible-p in a fresh dired buffer, not a recorder artifact). The interactive recorder renders
   Emacs's mark as ◆ even when the region is inactive; dired's mark is irrelevant to the listing, so the
   dired replay ignores ◆ in dired snapshots (documented normalization, not a weakened check).
+- L4: T2 (a995d35): after the recorder changes (:visible-text, :normalize) ivy-interaction, undo, windows,
+  consult, line-commands and kill-ring re-record byte-identical to HEAD.
