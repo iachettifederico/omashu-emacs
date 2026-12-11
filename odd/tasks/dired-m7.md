@@ -40,7 +40,7 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
 | T2 | S1-S6 | 2 worker rounds + parent checks: dired recordings | a995d35 |
 | T3a | — | worker: major modes, read-only buffers, mode-local keymaps | 457f6c1 |
 | T3 | S1 | worker + parent main.rs: directory listing | b7b5c4b |
-| T4 | S2 | navigation, a, ^, RET, M-< M-> | |
+| T4 | S2, S3 | worker + parent harness fix: navigation, g, auto-revert | ff8b54a |
 | T5 | S4 | marks and file operations (risk item 1: user files) | |
 | T6 | S5, S6 | omit mode + H-. + hidden count; dired-narrow | |
 | T7 | S7 | diredfl colors + nerd icons | |
@@ -84,3 +84,8 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
   cannot drift; omit on by default; 3 listing replays GREEN, 17 navigation/operation cases skipped
   (T4/T5/T6). 10,000-entry directory well under the bound (whole test 0.38 s). Parent: `my-emacs <dir>`
   opens dired (Editor::dired, main.rs). 169 passed, 2 ignored; smoke 124 for a dir and a file.
+- L9: T4 (ff8b54a): 10 dired recordings replay (listing + navigation + refresh); auto-revert polls the
+  directory mtime at most once a second on tick and re-lists only on change. Parent fix: the worker
+  aligned one case's snapshots by name (snapshot_offset for "point and next previous movement");
+  replaced by a data-driven rule (one extra snapshot = initial state, compared before any key; other
+  count mismatches are errors), which also checks the initial listing. 171 passed, 2 ignored.
