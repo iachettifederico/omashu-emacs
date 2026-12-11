@@ -264,14 +264,8 @@ pub struct DiredDisplayLayout {
 /// converts line-relative cells to frame cells so split windows use the same grid.
 pub fn dired_display_layout(line: &str, decoration: Option<&crate::dired::LineDecoration>, font_available: bool, window_left: usize) -> DiredDisplayLayout {
     let Some(decoration) = decoration else { return DiredDisplayLayout { text: line.to_owned(), icon_column: None, name_column: None }; };
-    let kind = match decoration.kind {
-        crate::dired::EntryKind::Directory => crate::icons::DiredIcon::Directory,
-        crate::dired::EntryKind::Regular => crate::icons::DiredIcon::Regular,
-        crate::dired::EntryKind::Symlink => crate::icons::DiredIcon::Symlink,
-        crate::dired::EntryKind::Executable => crate::icons::DiredIcon::Executable,
-    };
     let name = line.chars().skip(decoration.name.start).take(decoration.name.end - decoration.name.start).collect::<String>();
-    let prefix = crate::icons::icon_prefix(kind, &name, font_available);
+    let prefix = crate::icons::icon_prefix(decoration.icon, &name, font_available);
     let name_column = window_left + decoration.name.start + if prefix.is_empty() { 0 } else { 2 };
     if prefix.is_empty() { return DiredDisplayLayout { text: line.to_owned(), icon_column: None, name_column: Some(name_column) }; }
     let start = line.char_indices().nth(decoration.name.start).map_or(line.len(), |(byte, _)| byte);

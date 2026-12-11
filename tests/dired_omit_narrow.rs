@@ -33,14 +33,15 @@ fn omit_toggle_is_buffer_local_preserves_visible_file_and_reports_hidden_entries
     let directory = fixture();
     let mut editor = dired(directory.path());
     assert!(!editor.buffer().contents().contains(".hidden"));
-    assert_eq!(editor.dired_header_hint().as_deref(), Some(" (2 hidden — H-. to show)"));
+    let hint = editor.dired_header_hint().unwrap();
+    assert!(hint.ends_with(" (2 hidden — H-. to show)"), "{hint}");
 
     press(&mut editor, "n");
     let selected = editor.buffer().line_text(editor.buffer().point().0).unwrap().to_owned();
     press(&mut editor, "H-.");
     assert!(editor.buffer().contents().contains(".hidden"));
     assert_eq!(editor.buffer().line_text(editor.buffer().point().0), Some(selected.clone()));
-    assert_eq!(editor.dired_header_hint(), None);
+    assert!(editor.dired_header_hint().is_some(), "free-space remains display-only when omit is off");
 
     press(&mut editor, "H-.");
     assert!(!editor.buffer().contents().contains(".hidden"));
@@ -56,10 +57,10 @@ fn omit_toggle_is_buffer_local_preserves_visible_file_and_reports_hidden_entries
 }
 
 #[test]
-fn empty_omit_pattern_has_no_header_hint() {
+fn empty_omit_pattern_still_shows_free_space_header_hint() {
     let directory = tempfile::tempdir().unwrap();
     let editor = dired(directory.path());
-    assert_eq!(editor.dired_header_hint(), None);
+    assert!(editor.dired_header_hint().unwrap().ends_with(" available)"));
 }
 
 #[test]
