@@ -54,6 +54,9 @@ struct State {
     ripgrep: Option<RipgrepSearch>,
     next_ripgrep_generation: u64,
     yank_preview: Option<YankState>,
+    /// Dired's T3 default; T6 will add the interactive omit-mode toggle.
+    dired_omit: bool,
+    dired_listings: HashMap<String, crate::dired::Listing>,
 }
 
 type RustMinibufferCallback = dyn FnOnce(&mut Editor, Option<String>);
@@ -77,6 +80,7 @@ enum MinibufferCallback {
     YankPop,
     ProjectFindFile { root: PathBuf },
     ConsultLine { original_point: usize, line_starts: Vec<usize> },
+    Dired { default_directory: PathBuf },
     Ripgrep { directory: PathBuf },
 }
 
@@ -146,6 +150,8 @@ impl Editor {
             ripgrep: None,
             next_ripgrep_generation: 1,
             yank_preview: None,
+            dired_omit: true,
+            dired_listings: HashMap::new(),
         }));
         let host_state = Rc::clone(&state);
         let mut ruby = Ruby::new(Box::new(move |name, args| host_action(&host_state, name, args)))?;
@@ -417,6 +423,10 @@ impl Editor {
         Ok(())
     }
 
+    /// Selects whether subsequently opened Dired listings hide the configured omit pattern.
+    /// This supports recorded setup; T6 will expose the interactive mode command.
+    pub fn set_dired_omit(&mut self, omit: bool) { self.state.borrow_mut().dired_omit = omit; }
+
     /// Returns the current echo-area message.
     pub fn echo_message(&self) -> String {
         self.state.borrow().echo_message.clone()
@@ -623,6 +633,10 @@ impl Editor {
                     MinibufferCallback::ConsultLine { original_point, line_starts: _ } => {
                         if answer.is_none() { let _ = self.state.borrow_mut().buffers.current_mut().set_point(original_point); }
                     }
+                    MinibufferCallback::Dired { default_directory } => {
+                        let directory = answer.filter(|answer| !answer.is_empty()).map(PathBuf::from).unwrap_or(default_directory);
+                        self.open_dired(normalize_directory(&directory));
+                    }
                 }
             }
         }
@@ -632,6 +646,8 @@ impl Editor {
         match name {
             "execute-extended-command" => { self.start_command_prompt(); return; }
             "find-file" => { self.start_find_file(self.current_directory()); return; }
+            "dired" => { self.start_dired(); return; }
+            "dired-toggle-details" => { self.toggle_dired_details(); return; }
             "project-find-file" => { self.start_project_find_file(); return; }
             "fiachetti/consult-ripgrep-project" => { self.start_consult_ripgrep_project(); return; }
             "fiachetti/consult-ripgrep-dir" => { self.start_consult_ripgrep_dir(); return; }
@@ -858,6 +874,58 @@ impl Editor {
     fn current_directory(&self) -> PathBuf {
         self.buffer().file_path().and_then(Path::parent).map(Path::to_path_buf)
             .unwrap_or_else(|| std::env::current_dir().expect("current directory is available"))
+    }
+
+    fn start_dired(&mut self) {
+        let default_directory = self.current_directory();
+        self.start_minibuffer(
+            format!("Dired (directory): {}", default_directory.display()),
+            MinibufferKind::String,
+            MinibufferCallback::Dired { default_directory },
+        );
+    }
+
+    /// Opens dired on `directory` (like `emacs <directory>`; used by the binary for a directory argument).
+    pub fn dired(&mut self, directory: impl AsRef<Path>) {
+        self.open_dired(directory.as_ref().to_path_buf());
+    }
+
+    fn open_dired(&mut self, directory: PathBuf) {
+        self.bind_in_mode("dired-mode", "(", "dired-toggle-details").expect("static Dired key binding is valid");
+        let omit = self.state.borrow().dired_omit;
+        match crate::dired::read_directory(directory, omit) {
+            Ok(listing) => self.show_dired_listing(listing),
+            Err(error) => self.command_error(error),
+        }
+    }
+
+    fn toggle_dired_details(&mut self) {
+        let listing = {
+            let mut state = self.state.borrow_mut();
+            let name = state.buffers.current().name().to_owned();
+            state.dired_listings.get_mut(&name).map(|listing| { listing.toggle_details(); listing.clone() })
+        };
+        if let Some(listing) = listing { self.show_dired_listing(listing); }
+    }
+
+    fn show_dired_listing(&mut self, listing: crate::dired::Listing) {
+        let preferred_name = listing.buffer_name();
+        let mut buffer = match listing.to_buffer() {
+            Ok(buffer) => buffer,
+            Err(error) => { self.command_error(error); return; }
+        };
+        let mut state = self.state.borrow_mut();
+        let selected_name = {
+            let slot = state.buffers.get_or_create(&preferred_name);
+            let name = slot.name().to_owned();
+            buffer.set_name(name.clone());
+            *slot = buffer;
+            name
+        };
+        state.dired_listings.insert(selected_name.clone(), listing);
+        state.buffers.switch_to(&selected_name);
+        let point = state.buffers.current().point_char_index();
+        state.windows.set_selected_buffer(selected_name, point);
     }
 
     fn start_project_find_file(&mut self) {
