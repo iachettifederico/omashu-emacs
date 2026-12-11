@@ -67,3 +67,10 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
   ("alpha-link -> alpha.txt" became "user group alpha.txt"); (2) snapshots read the buffer current at
   setup, not the selected window's buffer after `^`/RET/`a`; (3) two runs differ (line 656);
   (4) 4 lines still contain /home/, the user name or "dired-parent". Sent to a recorder-fix worker.
+- L6: Dired oracle fixed (036bf4c): owner/group normalization anchored to ls -l columns (symlink line intact:
+  "alpha-link -> alpha.txt" with details shown); :capture-selected snapshots the selected window's buffer
+  (RET, ^, a); a race in "create existing directory error" fixed with :wait 1; ~-abbreviated paths
+  normalized; parent omits "." too because omit is now enabled from dired-mode-hook (every dired buffer,
+  S5). Two runs byte-identical, 20/20 returned, no /home/, user name or "dired-parent" in the JSON;
+  ivy-interaction, undo, windows, consult byte-identical to HEAD (consult needed one retry: rg result
+  order is asynchronous). Parent view: "  <RUN>:" / "  .." / "  fixture".
