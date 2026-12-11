@@ -176,3 +176,7 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
 - L23 (user, 2026-12-11): "everything looks good. Once we finish this slice, I'd like to add org, md, json, yaml
   and .html.erb to the tree sitter languages". Milestone 7 complete (JSON and YAML already highlighted
   since milestone 5; org, Markdown and .html.erb are the next milestone).
+- L24 (user, 2026-12-11): "if we're on dired and I hit C-x C-f, it should start looking from the directory
+  we have in dired". Fixed in 7d70a33: current_directory() (Emacs default-directory) prefers the dired
+  buffer's directory, so C-x C-f, C-x 4 f, C-x d, H-f project root and H-G ripgrep all start there.
+  RED: prompt showed "Find file: ~/code/my-emacs/".
