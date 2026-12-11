@@ -6,7 +6,7 @@ use std::{
     process::{Command, Stdio},
     sync::mpsc,
     thread,
-    time::Duration,
+    time::{Duration, Instant, SystemTime},
 };
 
 use crate::buffer::Buffer;
@@ -26,6 +26,8 @@ pub struct Listing {
     pub entries: Vec<Entry>,
     omit: bool,
     details_shown: bool,
+    directory_mtime: Option<SystemTime>,
+    last_auto_revert_check: Instant,
 }
 
 const LS_TIMEOUT: Duration = Duration::from_secs(5);
@@ -71,7 +73,8 @@ pub fn read_directory(directory: PathBuf, omit: bool) -> Result<Listing, String>
     let status = child.wait().map_err(|error| format!("could not wait for directory listing: {error}"))?;
     if !status.success() { return Err(format!("could not list {}", directory.display())); }
     let entries = String::from_utf8_lossy(&bytes).lines().filter_map(parse_listing_line).collect();
-    Ok(Listing { directory, entries, omit, details_shown: false })
+    let directory_mtime = directory_metadata_mtime(&directory);
+    Ok(Listing { directory, entries, omit, details_shown: false, directory_mtime, last_auto_revert_check: Instant::now() })
 }
 
 /// Parses one GNU `ls -l` record. The first eight whitespace-delimited fields are metadata;
@@ -92,6 +95,29 @@ pub fn parse_listing_line(line: &str) -> Option<Entry> {
 
 impl Listing {
     pub fn toggle_details(&mut self) { self.details_shown = !self.details_shown; }
+
+    pub fn details_shown(&self) -> bool { self.details_shown }
+
+    pub fn set_details_shown(&mut self, shown: bool) { self.details_shown = shown; }
+
+    /// Returns the entry rendered on `line`, where line zero is the Dired header.
+    pub fn entry_on_line(&self, line: usize) -> Option<&Entry> {
+        line.checked_sub(1).and_then(|index| self.entries.iter().filter(|entry| !self.omit || !omitted(&entry.name)).nth(index))
+    }
+
+    /// Returns the displayed filename column for a Dired entry line.
+    pub fn filename_column(&self, line: usize) -> Option<usize> {
+        let entry = self.entry_on_line(line)?;
+        Some(2 + if self.details_shown { entry.line.find(&entry.name)? } else { 0 })
+    }
+
+    /// Marks this listing checked and reports whether its directory mtime changed.
+    /// The metadata probe is constant work; directory entries are only re-read on a change.
+    pub fn auto_revert_due(&mut self, now: Instant) -> bool {
+        if now.duration_since(self.last_auto_revert_check) < Duration::from_secs(1) { return false; }
+        self.last_auto_revert_check = now;
+        directory_metadata_mtime(&self.directory) != self.directory_mtime
+    }
 
     pub fn buffer_name(&self) -> String {
         self.directory.file_name().filter(|name| !name.is_empty()).map(|name| name.to_string_lossy().into_owned())
@@ -125,6 +151,10 @@ impl Listing {
         buffer.set_read_only(true);
         Ok(buffer)
     }
+}
+
+fn directory_metadata_mtime(directory: &std::path::Path) -> Option<SystemTime> {
+    std::fs::metadata(directory).ok().and_then(|metadata| metadata.modified().ok())
 }
 
 fn omitted(name: &str) -> bool {

@@ -343,7 +343,7 @@ pub fn default_global_keymap() -> Keymap {
 pub fn command_names() -> Vec<String> {
     [
         "backward-char", "consult-line", "consult-yank-pop", "delete-backward-char", "delete-forward-char",
-        "dired", "dired-toggle-details", "execute-extended-command", "fiachetti/consult-ripgrep-dir", "fiachetti/consult-ripgrep-project", "find-file", "forward-char", "keyboard-quit", "project-find-file",
+        "dired", "dired-find-alternate-file", "dired-find-file", "dired-next-line", "dired-previous-line", "dired-toggle-details", "dired-up-directory", "execute-extended-command", "fiachetti/consult-ripgrep-dir", "fiachetti/consult-ripgrep-project", "fiachetti/dired-bottom", "fiachetti/dired-top", "find-file", "forward-char", "keyboard-quit", "project-find-file", "revert-buffer",
         "move-beginning-of-line", "move-end-of-line", "newline", "next-line",
         "previous-line", "save-buffer", "save-buffers-kill-terminal", "switch-to-buffer",
         "split-window-below", "split-window-right", "delete-window", "delete-other-windows", "other-window",

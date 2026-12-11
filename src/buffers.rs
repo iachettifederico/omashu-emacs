@@ -46,6 +46,17 @@ impl BufferList {
         self.buffers.iter().find(|buffer| buffer.name() == name)
     }
 
+    /// Finds an open buffer mutably without changing selection order.
+    pub fn get_mut(&mut self, name: &str) -> Option<&mut Buffer> {
+        self.buffers.iter_mut().find(|buffer| buffer.name() == name)
+    }
+
+    /// Removes a non-current buffer by name. The selected buffer is never removed.
+    pub fn remove_noncurrent(&mut self, name: &str) -> bool {
+        self.buffers.iter().position(|buffer| buffer.name() == name).filter(|index| *index != 0)
+            .map(|index| { self.buffers.remove(index); true }).unwrap_or(false)
+    }
+
     /// Returns buffer names in most-recently-selected order.
     pub fn names(&self) -> Vec<String> {
         self.buffers.iter().map(|buffer| buffer.name().to_string()).collect()

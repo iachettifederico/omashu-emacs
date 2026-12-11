@@ -205,7 +205,15 @@ impl Editor {
     }
 
     /// Runs pending deadline work once. Front ends call this when their timer expires.
-    pub fn tick(&mut self, now: Instant) -> bool { self.start_due_ripgrep(now) }
+    pub fn tick(&mut self, now: Instant) -> bool {
+        let started = self.start_due_ripgrep(now);
+        let due = {
+            let mut state = self.state.borrow_mut();
+            state.dired_listings.iter_mut().filter_map(|(name, listing)| listing.auto_revert_due(now).then(|| name.clone())).collect::<Vec<_>>()
+        };
+        for name in &due { self.refresh_dired_listing(name, false); }
+        started || !due.is_empty()
+    }
 
     /// Drains completed process output without blocking.
     pub fn poll_processes(&mut self) -> bool {
@@ -648,6 +656,14 @@ impl Editor {
             "find-file" => { self.start_find_file(self.current_directory()); return; }
             "dired" => { self.start_dired(); return; }
             "dired-toggle-details" => { self.toggle_dired_details(); return; }
+            "dired-next-line" => { self.dired_move_line(1); return; }
+            "dired-previous-line" => { self.dired_move_line(-1); return; }
+            "fiachetti/dired-top" => { self.dired_top(); return; }
+            "fiachetti/dired-bottom" => { self.dired_bottom(); return; }
+            "dired-find-file" => { self.dired_find_file(false); return; }
+            "dired-find-alternate-file" => { self.dired_find_file(true); return; }
+            "dired-up-directory" => { self.dired_up_directory(); return; }
+            "revert-buffer" => { let name = self.state.borrow().buffers.current().name().to_owned(); self.refresh_dired_listing(&name, true); return; }
             "project-find-file" => { self.start_project_find_file(); return; }
             "fiachetti/consult-ripgrep-project" => { self.start_consult_ripgrep_project(); return; }
             "fiachetti/consult-ripgrep-dir" => { self.start_consult_ripgrep_dir(); return; }
@@ -891,7 +907,12 @@ impl Editor {
     }
 
     fn open_dired(&mut self, directory: PathBuf) {
-        self.bind_in_mode("dired-mode", "(", "dired-toggle-details").expect("static Dired key binding is valid");
+        for (keys, command) in [
+            ("(", "dired-toggle-details"), ("n", "dired-next-line"), ("p", "dired-previous-line"),
+            ("C-n", "dired-next-line"), ("C-p", "dired-previous-line"), ("M-<", "fiachetti/dired-top"),
+            ("M->", "fiachetti/dired-bottom"), ("RET", "dired-find-file"), ("^", "dired-up-directory"),
+            ("a", "dired-find-alternate-file"), ("g", "revert-buffer"),
+        ] { self.bind_in_mode("dired-mode", keys, command).expect("static Dired key binding is valid"); }
         let omit = self.state.borrow().dired_omit;
         match crate::dired::read_directory(directory, omit) {
             Ok(listing) => self.show_dired_listing(listing),
@@ -906,6 +927,100 @@ impl Editor {
             state.dired_listings.get_mut(&name).map(|listing| { listing.toggle_details(); listing.clone() })
         };
         if let Some(listing) = listing { self.show_dired_listing(listing); }
+    }
+
+    fn dired_move_to_filename(&mut self) {
+        let (name, line) = { let state = self.state.borrow(); (state.buffers.current().name().to_owned(), state.buffers.current().point().0) };
+        let column = self.state.borrow().dired_listings.get(&name).and_then(|listing| listing.filename_column(line));
+        if let Some(column) = column { self.state.borrow_mut().buffers.current_mut().move_to_column(column); }
+    }
+
+    fn dired_move_line(&mut self, count: isize) {
+        self.state.borrow_mut().buffers.current_mut().forward_line(count);
+        self.dired_move_to_filename();
+    }
+
+    fn dired_top(&mut self) {
+        let _ = self.state.borrow_mut().buffers.current_mut().set_point(0);
+        self.dired_move_line(2);
+    }
+
+    fn dired_bottom(&mut self) {
+        let end = self.state.borrow().buffers.current().size();
+        let _ = self.state.borrow_mut().buffers.current_mut().set_point(end);
+        self.dired_move_line(-1);
+    }
+
+    fn dired_entry_at_point(&self) -> Option<(crate::dired::Listing, crate::dired::Entry)> {
+        let state = self.state.borrow();
+        let name = state.buffers.current().name();
+        let line = state.buffers.current().point().0;
+        state.dired_listings.get(name).and_then(|listing| listing.entry_on_line(line).cloned().map(|entry| (listing.clone(), entry)))
+    }
+
+    fn dired_find_file(&mut self, alternate: bool) {
+        let Some((listing, entry)) = self.dired_entry_at_point() else { return; };
+        let path = listing.directory.join(&entry.name);
+        if path.is_dir() {
+            let previous = self.state.borrow().buffers.current().name().to_owned();
+            self.open_dired(normalize_directory(&path));
+            if alternate {
+                let mut state = self.state.borrow_mut();
+                state.dired_listings.remove(&previous);
+                state.buffers.remove_noncurrent(&previous);
+            }
+        } else if let Err(error) = self.find_file(path) { self.command_error(error.to_string()); }
+    }
+
+    fn dired_up_directory(&mut self) {
+        let Some((listing, _)) = self.dired_entry_at_point() else { return; };
+        let Some(parent) = listing.directory.parent().map(Path::to_path_buf) else { return; };
+        let came_from = listing.directory.file_name().map(|name| name.to_string_lossy().into_owned());
+        self.open_dired(parent);
+        if let Some(name) = came_from { self.move_dired_to_entry(&name); }
+    }
+
+    fn move_dired_to_entry(&mut self, entry_name: &str) {
+        let (buffer_name, line) = {
+            let state = self.state.borrow();
+            let buffer_name = state.buffers.current().name().to_owned();
+            let line = state.dired_listings.get(&buffer_name).and_then(|listing| (1..state.buffers.current().line_count()).find(|line| listing.entry_on_line(*line).is_some_and(|entry| entry.name == entry_name)));
+            (buffer_name, line)
+        };
+        if let Some(line) = line {
+            let column = self.state.borrow().dired_listings.get(&buffer_name).and_then(|listing| listing.filename_column(line));
+            if let Some(column) = column {
+                let mut state = self.state.borrow_mut();
+                let buffer = state.buffers.current_mut();
+                buffer.forward_line(line as isize - buffer.point().0 as isize);
+                buffer.move_to_column(column);
+            }
+        }
+    }
+
+    fn refresh_dired_listing(&mut self, name: &str, select: bool) {
+        let (directory, details, point_entry) = {
+            let state = self.state.borrow();
+            let Some(listing) = state.dired_listings.get(name) else { return; };
+            let point_entry = (state.buffers.current().name() == name).then(|| state.buffers.current().point().0)
+                .and_then(|line| listing.entry_on_line(line).map(|entry| entry.name.clone()));
+            (listing.directory.clone(), listing.details_shown(), point_entry)
+        };
+        let omit = self.state.borrow().dired_omit;
+        let Ok(mut listing) = crate::dired::read_directory(directory, omit) else { return; };
+        listing.set_details_shown(details);
+        if select { self.show_dired_listing(listing); } else {
+            let buffer = match listing.to_buffer() { Ok(buffer) => buffer, Err(_) => return };
+            let mut state = self.state.borrow_mut();
+            if let Some(slot) = state.buffers.get_mut(name) { *slot = buffer; slot.set_name(name.to_owned()); }
+            state.dired_listings.insert(name.to_owned(), listing);
+        }
+        if let Some(entry) = point_entry { self.move_dired_to_entry(&entry); }
+        let mut state = self.state.borrow_mut();
+        if state.buffers.current().name() == name {
+            let point = state.buffers.current().point_char_index();
+            state.windows.save_selected_point(point);
+        }
     }
 
     fn show_dired_listing(&mut self, listing: crate::dired::Listing) {
@@ -1090,9 +1205,12 @@ impl Editor {
 
     fn finish_find_file(&mut self, directory: PathBuf, answer: &str) {
         let path = directory.join(answer);
-        if answer.ends_with('/') || path.is_dir() {
-            // Emacs shows resolved directories: "/a/b/../" is "/a/", "/a/./" is "/a/".
+        if answer.ends_with('/') {
+            // Completion uses directory suffixes to continue the existing minibuffer flow.
             self.start_find_file(normalize_directory(&path));
+        } else if path.is_dir() {
+            // C-x C-f visits an explicitly entered directory in Dired.
+            self.open_dired(normalize_directory(&path));
         } else if let Err(error) = self.find_file(path) {
             self.state.borrow_mut().echo_message = error.to_string();
         }

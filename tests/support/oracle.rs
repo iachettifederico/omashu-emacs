@@ -68,15 +68,12 @@ pub fn replay_group(group: &str) -> Result<ReplayReport, String> {
     replay_group_with(group, |_, expected| expected)
 }
 
-/// Replays the T3 listing subset of the dired recorder. Navigation, operations and
-/// interactive filtering remain visible as named future-task skips rather than silently
+/// Replays the T3 listing and T4 navigation subset of the dired recorder. Operations
+/// and interactive filtering remain visible as named future-task skips rather than silently
 /// being omitted from the oracle.
 pub fn replay_dired() -> Result<ReplayReport, String> {
     let skipped = [
-        ("point and next previous movement", "T4"), ("top and bottom remaps", "T4"),
-        ("return opens directory", "T4"), ("return opens file", "T4"),
-        ("up goes parent", "T4"), ("alternate file replaces dired buffer", "T4"),
-        ("refresh rereads created file", "T4"), ("mark unmark and unmark all", "T5"),
+        ("mark unmark and unmark all", "T5"),
         ("delete flagged confirmation and tree", "T5"), ("delete at point prompt and result", "T5"),
         ("create directory prompt and result", "T5"), ("rename prompt and listing", "T5"),
         ("copy prompt and result", "T5"), ("rename existing name error", "T5"),
@@ -110,9 +107,21 @@ pub fn replay_dired() -> Result<ReplayReport, String> {
         };
         if name == "refresh rereads created file" { fs::write(fixture.join("fresh.txt"), "fresh\n").map_err(|e| e.to_string())?; }
         let snapshots = value.get("snapshots").and_then(serde_json::Value::as_array).ok_or_else(|| format!("{name}: no snapshots"))?;
+        // Data-driven alignment (dired-m7 L9): a case recorded with one more snapshot than key
+        // actions starts with a snapshot of the initial state, which is compared before any key.
+        let snapshot_offset = match snapshots.len().checked_sub(actions.len()) {
+            Some(0) => 0,
+            Some(1) if !actions.is_empty() => {
+                let expected = snapshots[0].get("buffer").and_then(serde_json::Value::as_str).ok_or_else(|| format!("{name}: snapshot has no buffer"))?;
+                compare(&mut report.mismatches, name, "initial buffer", &normalize_dired(expected, &fixture), &normalize_dired(&render(&editor), &fixture));
+                1
+            }
+            _ if actions.is_empty() => 0,
+            _ => return Err(format!("{name}: {} snapshots for {} actions", snapshots.len(), actions.len())),
+        };
         for (index, action) in actions.iter().enumerate() {
             for notation in action.split_whitespace() { feed_fixture_key(&mut editor, notation, name)?; }
-            let snapshot = snapshots.get(index).ok_or_else(|| format!("{name}: missing snapshot {index}"))?;
+            let snapshot = snapshots.get(index + snapshot_offset).ok_or_else(|| format!("{name}: missing snapshot {}", index + snapshot_offset))?;
             let expected = snapshot.get("buffer").and_then(serde_json::Value::as_str).ok_or_else(|| format!("{name}: snapshot has no buffer"))?;
             compare(&mut report.mismatches, name, "buffer", &normalize_dired(expected, &fixture), &normalize_dired(&render(&editor), &fixture));
         }
