@@ -252,10 +252,18 @@ pub fn glyph_x_with_face(font_system: &mut FontSystem, line: &str, column: usize
     buffer.layout_runs().next().and_then(|run| run.glyphs.iter().find(|glyph| glyph.start == byte).map(|glyph| glyph.x)).unwrap_or(0.0)
 }
 
-/// Returns a display-only Dired row. The buffer's source text and point stay unchanged;
-/// the icon plus space occupies two drawn cells immediately before the filename.
-pub fn dired_display_line(line: &str, decoration: Option<&crate::dired::LineDecoration>, font_available: bool) -> String {
-    let Some(decoration) = decoration else { return line.to_owned(); };
+/// Display-only Dired text and its absolute frame-cell locations.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiredDisplayLayout {
+    pub text: String,
+    pub icon_column: Option<usize>,
+    pub name_column: Option<usize>,
+}
+
+/// Lays out a Dired icon immediately before the materialized filename. `window_left`
+/// converts line-relative cells to frame cells so split windows use the same grid.
+pub fn dired_display_layout(line: &str, decoration: Option<&crate::dired::LineDecoration>, font_available: bool, window_left: usize) -> DiredDisplayLayout {
+    let Some(decoration) = decoration else { return DiredDisplayLayout { text: line.to_owned(), icon_column: None, name_column: None }; };
     let kind = match decoration.kind {
         crate::dired::EntryKind::Directory => crate::icons::DiredIcon::Directory,
         crate::dired::EntryKind::Regular => crate::icons::DiredIcon::Regular,
@@ -264,9 +272,16 @@ pub fn dired_display_line(line: &str, decoration: Option<&crate::dired::LineDeco
     };
     let name = line.chars().skip(decoration.name.start).take(decoration.name.end - decoration.name.start).collect::<String>();
     let prefix = crate::icons::icon_prefix(kind, &name, font_available);
-    if prefix.is_empty() { return line.to_owned(); }
+    let name_column = window_left + decoration.name.start + if prefix.is_empty() { 0 } else { 2 };
+    if prefix.is_empty() { return DiredDisplayLayout { text: line.to_owned(), icon_column: None, name_column: Some(name_column) }; }
     let start = line.char_indices().nth(decoration.name.start).map_or(line.len(), |(byte, _)| byte);
-    format!("{}{}{}", &line[..start], prefix, &line[start..])
+    DiredDisplayLayout { text: format!("{}{}{}", &line[..start], prefix, &line[start..]), icon_column: Some(window_left + decoration.name.start), name_column: Some(name_column) }
+}
+
+/// Returns a display-only Dired row. The buffer's source text and point stay unchanged;
+/// the icon plus space occupies two drawn cells immediately before the filename.
+pub fn dired_display_line(line: &str, decoration: Option<&crate::dired::LineDecoration>, font_available: bool) -> String {
+    dired_display_layout(line, decoration, font_available, 0).text
 }
 
 pub fn glyph_x(font_system: &mut FontSystem, line: &str, column: usize) -> f32 {
@@ -445,9 +460,14 @@ pub struct BackgroundRectangle {
 /// Converts a frame layout into every background rectangle, in paint order.
 /// Region rectangles are emitted first so cursors remain visible above a selection.
 pub fn background_rectangles(frame: &FrameWindowLayout) -> Vec<BackgroundRectangle> {
-    let mut rectangles = frame.windows.iter().flat_map(|window| window.region.iter().map(|segment| BackgroundRectangle {
-        row: segment.row, start_col: segment.start_col, end_col: segment.end_col, face: "region",
+    // global-hl-line is visible only in the selected window (the Emacs default
+    // global-hl-line-sticky-flag is nil) and must be below region/text paint.
+    let mut rectangles = frame.windows.iter().filter_map(|window| window.selected.then_some(window.cursor).flatten().map(|(row, _, _)| BackgroundRectangle {
+        row, start_col: window.edges[0], end_col: window.edges[2], face: "hl-line",
     })).collect::<Vec<_>>();
+    rectangles.extend(frame.windows.iter().flat_map(|window| window.region.iter().map(|segment| BackgroundRectangle {
+        row: segment.row, start_col: segment.start_col, end_col: segment.end_col, face: "region",
+    })));
     for window in &frame.windows {
         rectangles.push(BackgroundRectangle { row: window.mode_line_row, start_col: window.edges[0], end_col: window.edges[2], face: if window.selected { "mode-line" } else { "mode-line-inactive" } });
         if let Some((row, column, style)) = window.cursor {
@@ -736,37 +756,40 @@ impl WindowState {
     }
 
     fn redraw(&mut self, editor: &mut Editor, echo: &str, minibuffer: Option<&MinibufferView>) -> Result<(), String> {
-        frame_stats::record_redraw();
+        let mut stats = frame_stats::begin();
         // wgpu surface dimensions are physical pixels; glyph layout remains in logical pixels.
         let scale = self.window.scale_factor() as f32;
         let logical_width = self.config.width as f32 / scale;
         let logical_height = self.config.height as f32 / scale;
         let frame_rows = ((logical_height - PADDING * 2.0) / LINE_HEIGHT).floor().max(1.0) as usize;
         let columns = ((logical_width - PADDING * 2.0) / self.cell_width).floor().max(1.0) as usize;
-        let bottom = bottom_area_layout(frame_rows, echo, minibuffer);
-        // Splits, balance and windmove must use the real frame size (windows-m4 L7).
-        editor.set_frame_size(columns, bottom.buffer_rows);
-        let frame_layout = layout_frame_windows(columns, frame_rows, &bottom, editor.render_window_inputs(columns, bottom.buffer_rows));
-        editor.save_window_top_lines(&frame_layout.windows);
+        let (bottom, frame_layout) = frame_stats::measure(&mut stats, frame_stats::Phase::LayoutInputs, || {
+            let bottom = bottom_area_layout(frame_rows, echo, minibuffer);
+            // Splits, balance and windmove must use the real frame size (windows-m4 L7).
+            editor.set_frame_size(columns, bottom.buffer_rows);
+            let frame_layout = layout_frame_windows(columns, frame_rows, &bottom, editor.render_window_inputs(columns, bottom.buffer_rows));
+            editor.save_window_top_lines(&frame_layout.windows);
+            (bottom, frame_layout)
+        });
 
         let mut screen = vec![vec![' '; columns]; frame_rows];
         let mut screen_faces = vec![vec!["default".to_owned(); columns]; frame_rows];
         let mut screen_icons = vec![vec![false; columns]; frame_rows];
-        let visible_highlights = editor.visible_highlights(&frame_layout.windows);
+        let visible_highlights = frame_stats::measure(&mut stats, frame_stats::Phase::Highlights, || editor.visible_highlights(&frame_layout.windows));
+        let rich_text_started = frame_stats::mark(&stats);
         for window in &frame_layout.windows {
             let highlights = visible_highlights.iter().find(|(id, _)| *id == window.id).map(|(_, highlights)| highlights.as_slice()).unwrap_or(&[]);
             for (offset, text) in window.rows.iter().enumerate() {
                 let row = window.edges[1] + offset;
                 if row >= frame_rows { continue; }
                 let decoration = window.dired_decorations.get(offset).and_then(Option::as_ref);
-                let display = dired_display_line(text, decoration, self.nerd_icon_font_size.is_some());
-                for (column, character) in display.chars().enumerate() {
+                let display = dired_display_layout(text, decoration, self.nerd_icon_font_size.is_some(), window.edges[0]);
+                for (column, character) in display.text.chars().enumerate() {
                     if window.edges[0] + column < columns { screen[row][window.edges[0] + column] = character; }
                 }
-                if self.nerd_icon_font_size.is_some() && let Some(decoration) = decoration {
-                    let icon_column = window.edges[0] + decoration.name.start;
-                    if icon_column < columns { screen_icons[row][icon_column] = true; }
-                }
+                if let Some(icon_column) = display.icon_column
+                    && icon_column < columns
+                { screen_icons[row][icon_column] = true; }
                 // The last row is the mode line, not buffer text.  Every other row
                 // requests only this window's visible source line and clips to its columns.
                 if offset + 1 < window.rows.len() {
@@ -819,9 +842,12 @@ impl WindowState {
             }
             if row + 1 < frame_rows { rich_text.push(("\n".into(), face_attrs(self.theme.face("default")))); }
         }
-        self.text.set_size(Some(logical_width - PADDING * 2.0), Some(logical_height));
-        self.text.set_rich_text(rich_text.iter().map(|(text, attrs)| (text.as_str(), attrs.clone())), &text_attrs(), Shaping::Advanced, None);
-        self.text.shape_until_scroll(&mut self.font_system, false);
+        frame_stats::record(&mut stats, frame_stats::Phase::RichText, rich_text_started, rich_text.len());
+        frame_stats::measure(&mut stats, frame_stats::Phase::Shaping, || {
+            self.text.set_size(Some(logical_width - PADDING * 2.0), Some(logical_height));
+            self.text.set_rich_text(rich_text.iter().map(|(text, attrs)| (text.as_str(), attrs.clone())), &text_attrs(), Shaping::Advanced, None);
+            self.text.shape_until_scroll(&mut self.font_system, false);
+        });
 
         let x = |value: f32| value / logical_width * 2.0 - 1.0;
         let y = |value: f32| 1.0 - value / logical_height * 2.0;
@@ -850,14 +876,14 @@ impl WindowState {
         self.region_renderer.update(&self.queue, &vertices);
         self.viewport.update(&self.queue, Resolution { width: self.config.width, height: self.config.height });
         let bounds = TextBounds { left: 0, top: 0, right: self.config.width as i32, bottom: self.config.height as i32 };
-        self.text_renderer.prepare(&self.device, &self.queue, &mut self.font_system, &mut self.atlas, &self.viewport,
+        frame_stats::measure(&mut stats, frame_stats::Phase::Prepare, || self.text_renderer.prepare(&self.device, &self.queue, &mut self.font_system, &mut self.atlas, &self.viewport,
             [TextArea { buffer: &self.text, left: PADDING * scale, top: PADDING * scale, scale, bounds, default_color: glyph_color(self.theme.face("default").foreground), custom_glyphs: &[] }],
-            &mut self.swash_cache).map_err(|error| format!("could not prepare text rendering: {error}"))?;
+            &mut self.swash_cache)).map_err(|error| format!("could not prepare text rendering: {error}"))?;
         let frame = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame) => frame,
-            wgpu::CurrentSurfaceTexture::Suboptimal(_) => { frame_stats::record_discard("suboptimal"); self.surface.configure(&self.device, &self.config); self.window.request_redraw(); return Ok(()); }
-            wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => { self.window.request_redraw(); return Ok(()); }
-            wgpu::CurrentSurfaceTexture::Outdated => { frame_stats::record_discard("outdated"); self.surface.configure(&self.device, &self.config); self.window.request_redraw(); return Ok(()); }
+            wgpu::CurrentSurfaceTexture::Suboptimal(_) => { frame_stats::discard(&mut stats, "suboptimal"); frame_stats::finish(stats); self.surface.configure(&self.device, &self.config); self.window.request_redraw(); return Ok(()); }
+            wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => { frame_stats::finish(stats); self.window.request_redraw(); return Ok(()); }
+            wgpu::CurrentSurfaceTexture::Outdated => { frame_stats::discard(&mut stats, "outdated"); frame_stats::finish(stats); self.surface.configure(&self.device, &self.config); self.window.request_redraw(); return Ok(()); }
             wgpu::CurrentSurfaceTexture::Lost => { self.surface = self.instance.create_surface(self.window.clone()).map_err(|error| format!("could not recreate GPU surface: {error}"))?; self.surface.configure(&self.device, &self.config); self.window.request_redraw(); return Ok(()); }
             wgpu::CurrentSurfaceTexture::Validation => return Err("GPU surface validation failed".to_owned()),
         };
@@ -868,35 +894,69 @@ impl WindowState {
             self.region_renderer.render(&mut pass);
             self.text_renderer.render(&self.atlas, &self.viewport, &mut pass).map_err(|error| format!("could not render text: {error}"))?;
         }
+        let submit_started = frame_stats::mark(&stats);
         self.queue.submit(Some(encoder.finish()));
         self.queue.present(frame);
+        frame_stats::record(&mut stats, frame_stats::Phase::SubmitPresent, submit_started, 0);
         self.atlas.trim();
+        frame_stats::finish(stats);
         Ok(())
     }
 }
 
-/// Opt-in frame statistics (`MY_EMACS_FRAME_STATS=1`): once a second, prints how many redraws ran
-/// and how many surface frames were discarded, to diagnose redraw loops (dired-m7 L16).
+/// Opt-in frame statistics (`MY_EMACS_FRAME_STATS=1`). The disabled path performs no
+/// timing, allocation, locking, or output; it only takes a cached boolean branch.
 mod frame_stats {
-    use std::sync::Mutex;
-    use std::time::Instant;
+    use std::{sync::{Mutex, OnceLock}, time::{Duration, Instant}};
 
-    struct Stats { since: Instant, redraws: u32, discarded: Vec<&'static str> }
+    #[derive(Clone, Copy)]
+    pub(super) enum Phase { LayoutInputs, Highlights, RichText, Shaping, Prepare, SubmitPresent }
+    const PHASES: usize = 6;
+
+    #[derive(Clone, Copy, Default)]
+    struct PhaseStats { total: Duration, maximum: Duration }
+    struct Stats { since: Instant, redraws: u32, phases: [PhaseStats; PHASES], spans: usize, discarded: Vec<&'static str> }
+    pub(super) struct Frame { phases: [PhaseStats; PHASES], spans: usize, discarded: Vec<&'static str> }
     static STATS: Mutex<Option<Stats>> = Mutex::new(None);
+    static ENABLED: OnceLock<bool> = OnceLock::new();
 
-    fn enabled() -> bool { std::env::var_os("MY_EMACS_FRAME_STATS").is_some() }
+    fn enabled() -> bool { *ENABLED.get_or_init(|| std::env::var_os("MY_EMACS_FRAME_STATS").as_deref() == Some(std::ffi::OsStr::new("1"))) }
+    fn index(phase: Phase) -> usize { match phase { Phase::LayoutInputs => 0, Phase::Highlights => 1, Phase::RichText => 2, Phase::Shaping => 3, Phase::Prepare => 4, Phase::SubmitPresent => 5 } }
 
-    fn with(update: impl FnOnce(&mut Stats)) {
-        if !enabled() { return; }
+    pub(super) fn begin() -> Option<Frame> { enabled().then(|| Frame { phases: [PhaseStats::default(); PHASES], spans: 0, discarded: Vec::new() }) }
+    pub(super) fn mark(frame: &Option<Frame>) -> Option<Instant> { frame.as_ref().map(|_| Instant::now()) }
+    pub(super) fn record(frame: &mut Option<Frame>, phase: Phase, started: Option<Instant>, spans: usize) {
+        let (Some(frame), Some(started)) = (frame.as_mut(), started) else { return; };
+        let elapsed = started.elapsed();
+        let phase = &mut frame.phases[index(phase)];
+        phase.total += elapsed;
+        phase.maximum = phase.maximum.max(elapsed);
+        frame.spans += spans;
+    }
+    pub(super) fn measure<T>(frame: &mut Option<Frame>, phase: Phase, work: impl FnOnce() -> T) -> T {
+        let started = mark(frame);
+        let value = work();
+        record(frame, phase, started, 0);
+        value
+    }
+    pub(super) fn discard(frame: &mut Option<Frame>, reason: &'static str) { if let Some(frame) = frame { frame.discarded.push(reason); } }
+
+    pub(super) fn finish(frame: Option<Frame>) {
+        let Some(frame) = frame else { return; };
         let mut guard = STATS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let stats = guard.get_or_insert_with(|| Stats { since: Instant::now(), redraws: 0, discarded: Vec::new() });
-        update(stats);
-        if stats.since.elapsed().as_secs() >= 1 {
-            eprintln!("frame-stats: {} redraws/s, discarded: {:?}", stats.redraws, stats.discarded);
-            *stats = Stats { since: Instant::now(), redraws: 0, discarded: Vec::new() };
+        let stats = guard.get_or_insert_with(|| Stats { since: Instant::now(), redraws: 0, phases: [PhaseStats::default(); PHASES], spans: 0, discarded: Vec::new() });
+        stats.redraws += 1;
+        stats.spans += frame.spans;
+        stats.discarded.extend(frame.discarded);
+        for (total, frame) in stats.phases.iter_mut().zip(frame.phases) {
+            total.total += frame.total;
+            total.maximum = total.maximum.max(frame.maximum);
+        }
+        if stats.since.elapsed() >= Duration::from_secs(1) {
+            let micros = |phase: PhaseStats| (phase.total.as_secs_f64() * 1_000_000.0 / stats.redraws.max(1) as f64, phase.maximum.as_secs_f64() * 1_000_000.0);
+            let [layout, highlights, rich, shaping, prepare, submit] = stats.phases.map(micros);
+            eprintln!("frame-stats: {} redraws/s; layout inputs avg/max {:.1}/{:.1}us; highlights avg/max {:.1}/{:.1}us; rich text ({} spans) avg/max {:.1}/{:.1}us; shaping (set_rich_text + shape) avg/max {:.1}/{:.1}us; text_renderer.prepare avg/max {:.1}/{:.1}us; GPU submit/present avg/max {:.1}/{:.1}us; discarded: {:?}", stats.redraws, layout.0, layout.1, highlights.0, highlights.1, stats.spans, rich.0, rich.1, shaping.0, shaping.1, prepare.0, prepare.1, submit.0, submit.1, stats.discarded);
+            *stats = Stats { since: Instant::now(), redraws: 0, phases: [PhaseStats::default(); PHASES], spans: 0, discarded: Vec::new() };
         }
     }
-
-    pub(super) fn record_redraw() { with(|stats| stats.redraws += 1); }
-    pub(super) fn record_discard(reason: &'static str) { with(|stats| stats.discarded.push(reason)); }
 }

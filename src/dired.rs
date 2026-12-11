@@ -212,6 +212,9 @@ impl Listing {
         line.checked_sub(1).and_then(|index| self.entries.iter().filter(|entry| self.is_visible(entry)).nth(index))
     }
 
+    /// Returns the next time this listing needs its bounded auto-revert metadata probe.
+    pub fn next_auto_revert_deadline(&self) -> Instant { self.last_auto_revert_check + Duration::from_secs(1) }
+
     /// Returns the displayed filename column for a Dired entry line.
     pub fn filename_column(&self, line: usize) -> Option<usize> {
         let entry = self.entry_on_line(line)?;
@@ -227,7 +230,9 @@ impl Listing {
                 else if mode.starts_with('d') { EntryKind::Directory }
                 else if mode.chars().skip(1).any(|permission| matches!(permission, 'x' | 's' | 'S')) { EntryKind::Executable }
                 else { EntryKind::Regular };
-            let name_start = 2 + entry.line[..entry.line.find(&entry.name).unwrap_or(0)].chars().count();
+            // Decorations use the materialized buffer row, not ls's permanent detail
+            // coordinates: hidden details render `  name`, while shown details retain ls.
+            let name_start = 2 + if self.details_shown { entry.line[..entry.line.find(&entry.name).unwrap_or(0)].chars().count() } else { 0 };
             let details = self.details_shown.then(|| {
                 let fields = entry.line.split_whitespace().collect::<Vec<_>>();
                 let offset = |field: &str| 2 + entry.line[..entry.line.find(field).unwrap_or(0)].chars().count();

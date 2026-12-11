@@ -261,9 +261,13 @@ impl Editor {
 
     pub fn process_live_count(&self) -> usize { self.processes.live_count() }
 
-    /// Deadline the GUI should wait for before it polls a debounced search.
+    /// Earliest GUI wakeup for debounced searches and Dired's once-per-second auto-revert probes.
     pub fn next_deadline(&self) -> Option<Instant> {
-        self.state.borrow().ripgrep.as_ref().filter(|search| !search.started).map(|search| search.due)
+        let state = self.state.borrow();
+        state.ripgrep.as_ref().filter(|search| !search.started).map(|search| search.due)
+            .into_iter()
+            .chain(state.dired_listings.values().map(crate::dired::Listing::next_auto_revert_deadline))
+            .min()
     }
 
     /// True once the user asked to quit; the front end should close.

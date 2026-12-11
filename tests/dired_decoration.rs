@@ -44,3 +44,20 @@ fn visible_dired_decorations_classify_entries_and_detail_faces() {
     }
     assert!(theme.face("diredfl-symlink").italic);
 }
+
+#[test]
+fn decoration_name_ranges_match_each_materialized_dired_form() {
+    let directory = tempfile::tempdir().unwrap();
+    std::fs::write(directory.path().join("alpha.txt"), "").unwrap();
+    let mut listing = read_directory(directory.path().to_path_buf(), false).unwrap();
+
+    let hidden = listing.visible_line_decorations().into_iter().flatten()
+        .find(|decoration| decoration.kind == EntryKind::Regular).unwrap();
+    assert_eq!(hidden.name, 2..11, "hidden details line is `  alpha.txt`");
+
+    listing.set_details_shown(true);
+    let shown = listing.visible_line_decorations().into_iter().flatten()
+        .find(|decoration| decoration.kind == EntryKind::Regular).unwrap();
+    assert!(shown.name.start > 2, "shown details retain their ls columns");
+    assert_eq!(shown.name.end - shown.name.start, "alpha.txt".chars().count());
+}

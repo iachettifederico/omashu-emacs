@@ -27,6 +27,12 @@
       "weight": null,
       "slant": null
     },
+    "hl-line": {
+      "foreground": null,
+      "background": "#121212",
+      "weight": null,
+      "slant": null
+    },
     "mode-line": {
       "foreground": "#ffffff",
       "background": "#3f444a",
@@ -77,9 +83,9 @@
     },
     "line-number-current-line": {
       "foreground": "#FFFF00",
-      "background": null,
+      "background": "#121212",
       "weight": "bold",
-      "slant": null
+      "slant": "normal"
     },
     "font-lock-keyword-face": {
       "foreground": "#96CBFE",

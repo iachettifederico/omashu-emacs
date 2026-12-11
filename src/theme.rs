@@ -34,7 +34,7 @@ impl Theme {
     pub fn load() -> Self {
         let json = include_str!("../fixtures/theme.json");
         let names = [
-            "default", "cursor", "region", "highlight", "mode-line", "mode-line-inactive",
+            "default", "cursor", "region", "highlight", "hl-line", "mode-line", "mode-line-inactive",
             "vertical-border", "minibuffer-prompt", "font-lock-keyword-face", "font-lock-string-face",
             "font-lock-doc-face", "font-lock-comment-face", "font-lock-preprocessor-face", "font-lock-function-name-face",
             "font-lock-function-call-face", "font-lock-variable-name-face", "font-lock-variable-use-face",

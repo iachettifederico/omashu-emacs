@@ -1,8 +1,28 @@
 use glyphon::FontSystem;
-use my_emacs::{dired::{EntryKind, LineDecoration}, render::{dired_display_line, glyph_x, glyph_x_with_icon_prefix, measure_cell_width, nerd_icon_advance, nerd_icon_font_size}};
+use my_emacs::{dired::{EntryKind, LineDecoration}, render::{dired_display_layout, dired_display_line, glyph_x, glyph_x_with_icon_prefix, measure_cell_width, nerd_icon_advance, nerd_icon_font_size}};
 
 fn decoration() -> LineDecoration {
     LineDecoration { kind: EntryKind::Regular, mark: ' ', mode: "-rw-r--r--".into(), details: None, name: 2..7 }
+}
+
+#[test]
+fn dired_icon_layout_uses_materialized_name_columns_in_hidden_and_detailed_split_windows() {
+    let hidden = LineDecoration { kind: EntryKind::Regular, mark: ' ', mode: "-rw-r--r--".into(), details: None, name: 2..11 };
+    let detailed = LineDecoration { kind: EntryKind::Regular, mark: ' ', mode: "-rw-r--r--".into(), details: None, name: 33..42 };
+
+    let hidden_layout = dired_display_layout("  alpha.txt", Some(&hidden), true, 0);
+    assert_eq!(hidden_layout.icon_column, Some(2));
+    assert_eq!(hidden_layout.name_column, Some(4));
+    assert_eq!(hidden_layout.text, "  \u{f15c} alpha.txt");
+
+    let detailed_line = "  -rw-r--r-- 1 user group 0 Jan  2 2026 alpha.txt";
+    let detailed_layout = dired_display_layout(detailed_line, Some(&detailed), true, 0);
+    assert_eq!(detailed_layout.icon_column, Some(33));
+    assert_eq!(detailed_layout.name_column, Some(35));
+
+    let split_layout = dired_display_layout("  alpha.txt", Some(&hidden), true, 40);
+    assert_eq!(split_layout.icon_column, Some(42));
+    assert_eq!(split_layout.name_column, Some(44));
 }
 
 #[test]
