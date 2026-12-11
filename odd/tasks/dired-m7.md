@@ -42,7 +42,7 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
 | T3 | S1 | worker + parent main.rs: directory listing | b7b5c4b |
 | T4 | S2, S3 | worker + parent harness fix: navigation, g, auto-revert | ff8b54a |
 | T5 | S4 | worker + parent fixes: marks, operations, safety tests | c6928aa |
-| T6 | S5, S6 | omit mode + H-. + hidden count; dired-narrow | |
+| T6 | S5, S6 | worker: omit toggle, hint API, dired-narrow | 609ed84 |
 | T7 | S7 | diredfl colors + nerd icons | |
 | T8 | S1-S7 | verify: tests, recordings, independent verify (risk 1), user hands-on check | |
 
@@ -99,3 +99,6 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
 - L11: T5 safety tests (c6928aa): symlink delete keeps target; no/C-g leave the tree byte-identical; copy and
   rename into a subdirectory; non-empty directory refused; g re-sorts. Marks survive g (unrecorded;
   documented by a test).
+- L12: T6 (609ed84): all 20 dired recordings replay, 0 skips. H-. toggles omit per buffer; narrow is a literal
+  case-sensitive substring filter (RET keeps, C-g and g restore); Editor::dired_header_hint() gives the
+  display-only suffix " (N hidden — H-. to show)" (renderer draws it in T7).
