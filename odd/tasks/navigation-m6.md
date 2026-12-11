@@ -78,3 +78,12 @@ our completion engine shows them.
   cases replay; the 2 ripgrep cases are skipped explicitly until T5. Parent fix found in review: the git
   listing waited for exit before reading stdout, deadlocking once output exceeds the ~64 KB pipe
   buffer (RED: 3000-file repo "timed out"); now a reader thread + 5 s timeout. 139 passed, 2 ignored.
+- L6: consult oracle (parent, emacs --batch with consult-20260118.744):
+  consult-ripgrep-args "rg --null --line-buffered --color=never --max-columns=1000 --path-separator /
+  --smart-case --no-heading --with-filename --line-number --search-zip"; the builder appends
+  "-P" "-e" <pattern> <dir>. One word -> the word; several words -> "^(?=.*alpha)(?=.*beta)" (all words,
+  any order). Split style perl: the first character is the separator ("#"): "#async#filter" -> async
+  "needle" + local completion filter after the second "#"; grep options go after " -- " inside the async
+  part ("#word -C3"). Input is an Emacs regexp translated to PCRE (consult--regexp-compiler).
+  consult-async-min-input 3, refresh-delay 0.2 s, input-throttle 0.5 s, input-debounce 0.2 s.
+  --null means each output line is "path\0line:text".
