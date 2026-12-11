@@ -50,7 +50,7 @@ Core capabilities the features below implicitly depend on. Build these first.
    - Needs: buffers, point, mark/region, lines/columns, indentation, kill ring,
      region-aware commands that preserve the cursor column.
 
-** TODO Windows, splits and layout history
+** DONE Windows, splits and layout history
    - Evidence: § Windows (winner-mode, windmove, split vertically by default)
    - Needs: multiple windows per frame, splits, directional movement, balance,
      undo/redo of window configurations.
@@ -364,7 +364,7 @@ easier to understand. The current packages work well; ivy/swiper felt simpler.
 
 * Windows and buffers
 
-** TODO Window movement and layout
+** DONE Window movement and layout
    - Source: § Windows (windmove, winner-mode)
    - Keys: =H-<left/right/up/down>= move between windows; =H-w= balance windows;
      winner-mode undo/redo of layouts.

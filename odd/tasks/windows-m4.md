@@ -34,7 +34,7 @@ Porting method: port-from-emacs (recordings in fixtures/, replayed through tests
 | T4 | S2-S4 | worker: windmove, balance-windows, winner, window_layout(columns, lines) | 921bc02 |
 | T5 | S6 | worker + parent test: render windows, mode lines, rectangles | ebd8f36 |
 | T7 | S1, S3 | inline: fixes from hands-on check (L7) | cf600d4 |
-| T6 | S1-S6 | verify: tests, recordings replayed, user hands-on check | |
+| T6 | S1-S6 | verify: 117 tests, 13 window recordings replayed, user hands-on check passed | done |
 
 ## Log
 
@@ -77,3 +77,5 @@ Porting method: port-from-emacs (recordings in fixtures/, replayed through tests
   Also: windmove copied the whole buffer to find point's line/column; now uses Buffer::point().
   The replay test counts cases from the fixture instead of a literal. 117/117 tests, smoke 124.
   Known gap: windmove uses point's buffer line, not its screen line in a scrolled window.
+- L9 (user, 2026-12-11): "now's better", then "fully fixed" — windows, spacing, splits, windmove, winner
+  and mode lines confirmed in the real window. Milestone 4 complete.
