@@ -736,6 +736,7 @@ impl WindowState {
     }
 
     fn redraw(&mut self, editor: &mut Editor, echo: &str, minibuffer: Option<&MinibufferView>) -> Result<(), String> {
+        frame_stats::record_redraw();
         // wgpu surface dimensions are physical pixels; glyph layout remains in logical pixels.
         let scale = self.window.scale_factor() as f32;
         let logical_width = self.config.width as f32 / scale;
@@ -854,8 +855,9 @@ impl WindowState {
             &mut self.swash_cache).map_err(|error| format!("could not prepare text rendering: {error}"))?;
         let frame = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame) => frame,
+            wgpu::CurrentSurfaceTexture::Suboptimal(_) => { frame_stats::record_discard("suboptimal"); self.surface.configure(&self.device, &self.config); self.window.request_redraw(); return Ok(()); }
             wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => { self.window.request_redraw(); return Ok(()); }
-            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Suboptimal(_) => { self.surface.configure(&self.device, &self.config); self.window.request_redraw(); return Ok(()); }
+            wgpu::CurrentSurfaceTexture::Outdated => { frame_stats::record_discard("outdated"); self.surface.configure(&self.device, &self.config); self.window.request_redraw(); return Ok(()); }
             wgpu::CurrentSurfaceTexture::Lost => { self.surface = self.instance.create_surface(self.window.clone()).map_err(|error| format!("could not recreate GPU surface: {error}"))?; self.surface.configure(&self.device, &self.config); self.window.request_redraw(); return Ok(()); }
             wgpu::CurrentSurfaceTexture::Validation => return Err("GPU surface validation failed".to_owned()),
         };
@@ -871,4 +873,30 @@ impl WindowState {
         self.atlas.trim();
         Ok(())
     }
+}
+
+/// Opt-in frame statistics (`MY_EMACS_FRAME_STATS=1`): once a second, prints how many redraws ran
+/// and how many surface frames were discarded, to diagnose redraw loops (dired-m7 L16).
+mod frame_stats {
+    use std::sync::Mutex;
+    use std::time::Instant;
+
+    struct Stats { since: Instant, redraws: u32, discarded: Vec<&'static str> }
+    static STATS: Mutex<Option<Stats>> = Mutex::new(None);
+
+    fn enabled() -> bool { std::env::var_os("MY_EMACS_FRAME_STATS").is_some() }
+
+    fn with(update: impl FnOnce(&mut Stats)) {
+        if !enabled() { return; }
+        let mut guard = STATS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let stats = guard.get_or_insert_with(|| Stats { since: Instant::now(), redraws: 0, discarded: Vec::new() });
+        update(stats);
+        if stats.since.elapsed().as_secs() >= 1 {
+            eprintln!("frame-stats: {} redraws/s, discarded: {:?}", stats.redraws, stats.discarded);
+            *stats = Stats { since: Instant::now(), redraws: 0, discarded: Vec::new() };
+        }
+    }
+
+    pub(super) fn record_redraw() { with(|stats| stats.redraws += 1); }
+    pub(super) fn record_discard(reason: &'static str) { with(|stats| stats.discarded.push(reason)); }
 }
