@@ -41,7 +41,7 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
 | T3a | — | worker: major modes, read-only buffers, mode-local keymaps | 457f6c1 |
 | T3 | S1 | worker + parent main.rs: directory listing | b7b5c4b |
 | T4 | S2, S3 | worker + parent harness fix: navigation, g, auto-revert | ff8b54a |
-| T5 | S4 | marks and file operations (risk item 1: user files) | |
+| T5 | S4 | worker + parent fixes: marks, operations, safety tests | c6928aa |
 | T6 | S5, S6 | omit mode + H-. + hidden count; dired-narrow | |
 | T7 | S7 | diredfl colors + nerd icons | |
 | T8 | S1-S7 | verify: tests, recordings, independent verify (risk 1), user hands-on check | |
@@ -96,3 +96,6 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
   keeps its line number (the line that replaced the deleted one) - the worker chose the next *entry*,
   which can be a file hidden by omit (no line). Non-empty directories are refused (no recursive-delete
   recording). Safety tests pending.
+- L11: T5 safety tests (c6928aa): symlink delete keeps target; no/C-g leave the tree byte-identical; copy and
+  rename into a subdirectory; non-empty directory refused; g re-sorts. Marks survive g (unrecorded;
+  documented by a test).
