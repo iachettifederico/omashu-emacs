@@ -1,0 +1,43 @@
+# Windows and splits — milestone 4
+
+Engine requirement "Windows, splits and layout history" (features.org) plus the user's window
+config (~/.emacs.d/Readme.org § Windows). Builds on main (M1-M3). Branch: feat/windows-m4.
+Porting method: port-from-emacs (recordings in fixtures/, replayed through tests/support/oracle.rs).
+
+## Specs
+
+- S1: Window tree. The frame is split into windows; each window shows a buffer and keeps its own
+  point and scroll position (two windows on the same buffer move independently, like Emacs).
+  Core keys: C-x 2 split-window-below, C-x 3 split-window-right, C-x 0 delete-window,
+  C-x 1 delete-other-windows, C-x o other-window. Edge cases and messages from recordings
+  (e.g. deleting the only window).
+- S2: windmove on the user's keys: "H-<left> windmove-left, H-<right> windmove-right,
+  H-<up> windmove-up, H-<down> windmove-down". Behavior at the frame edge (message) from recordings.
+- S3: "H-w balance-windows": equal sizes as Emacs computes them, from recordings.
+- S4: "(winner-mode 1)": winner-undo / winner-redo on Emacs's default keys C-c <left> / C-c <right>,
+  restoring earlier window layouts; messages from recordings.
+- S5: Split side by side by default: "(setq split-height-threshold nil) (setq split-width-threshold 0)".
+  Commands that show a buffer in another window (C-x 4 b, C-x 4 f) split side by side, as recorded.
+- S6: Rendering: windows drawn with a separator; each window has a mode line (buffer name, modified
+  flag, line number) that marks the selected window; the minibuffer and echo area stay at the frame
+  bottom. Mode line content is a minimal subset of Emacs's default, not a port of it (decided L2).
+
+## Tasks
+
+| ID | Specs | Route | Commit |
+|---|---|---|---|
+| T1 | — | inline: branch, feature document, mirror | |
+| T2 | S1-S5 | record window behavior (layout snapshots) | |
+| T3 | S1, S5 | window tree model, per-window point/scroll, split/delete/other-window, display in other window | |
+| T4 | S2-S4 | windmove, balance-windows, winner undo/redo | |
+| T5 | S6 | render windows, separators, mode lines | |
+| T6 | S1-S6 | verify: tests, recordings replayed, user hands-on check | |
+
+## Log
+
+- L1 (user, 2026-12-11): "yes and also create a gh private repo and push" — to: "Do you want to merge
+  the three branches into main first, then start windows and splits?" Merge and push done (main at
+  32308eb, github.com/iachettifederico/my-emacs, private).
+- L2: Parent scope decisions: a minimal per-window mode line is a prerequisite (the editor has none;
+  windows are unusable without knowing which is selected). Its exact content is a simple subset, not a
+  recorded port of Emacs's mode-line-format; to be refined later with the UI features.
