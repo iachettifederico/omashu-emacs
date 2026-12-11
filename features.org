@@ -44,7 +44,8 @@ Core capabilities the features below implicitly depend on. Build these first.
      to be chosen during engine work (candidates: winit + wgpu with
      cosmic-text/glyphon).
 
-** TODO Text buffers and editing primitives
+** IN-PROGRESS Text buffers and editing primitives
+   - Milestones 1-3: rope buffers, point/mark/region, internal kill ring. Not yet: system clipboard, M-y.
    - Evidence: § Editing, § Global keybindings / Lines, § Formatting buffers
    - Needs: buffers, point, mark/region, lines/columns, indentation, kill ring,
      region-aware commands that preserve the cursor column.
@@ -145,7 +146,7 @@ Core capabilities the features below implicitly depend on. Build these first.
    - Source: § Configurations / Files
    - Does: reopening a file restores the last cursor position.
 
-** TODO Delete selection
+** DONE Delete selection
    - Source: § Editing / Delete selection
    - Does: typing replaces the active region.
 
@@ -157,14 +158,16 @@ Core capabilities the features below implicitly depend on. Build these first.
    - Package: =elec-pair= — § Auto close parenthesis
    - Does: auto-insert matching delimiters, keep them balanced.
 
-** TODO Undo tree
+** IN-PROGRESS Undo tree
+   - Milestone 3: undo/redo with branches (C-/ C-_ C-? M-_). Not yet: persistence to disk,
+     C-x u visualizer, 20-char self-insert amalgamation limit.
    - Package: =undo-tree= — § Undo tree
    - Does: tree-shaped undo/redo, global; history persisted in =~/.emacs.d/undo=
      (kept out of project repos).
 
 * Editing commands
 
-** TODO Move line or region up/down
+** DONE Move line or region up/down
    - Source: =fiachetti/move-line-or-region-up=, =fiachetti/move-line-or-region-down= — § Editing / Line manipulation
    - Does: moves the current line, or the whole region, by one line; keeps the
      column / keeps the region selected.
@@ -177,17 +180,17 @@ Core capabilities the features below implicitly depend on. Build these first.
    - When porting: also record the mirror cases (moving up when the region
      includes a last line without a newline; moving a single line) and check them for the same quirk.
 
-** TODO Duplicate line
+** DONE Duplicate line
    - Source: =fiachetti/duplicate-line= — § Editing / Line manipulation
    - Does: duplicates the line without touching the kill ring; point lands at the
      same column in the copy.
    - Keys: =H-d=.
 
-** TODO Delete, join and sort lines
+** DONE Delete, join and sort lines
    - Source: § Global keybindings / Lines
    - Keys: =H--= delete whole line; =H-j= join with previous line; =H-l= sort lines in region.
 
-** TODO Open line above/below
+** DONE Open line above/below
    - Source: =fiachetti/open-line-above=, =fiachetti/open-line-below= — § Global keybindings / Lines
    - Does: insert an indented new line above/below and move to it.
    - Keys: =C-S-<return>= above; =C-<return>= below.
@@ -480,7 +483,7 @@ I'm using direnv and devenv, so we must take both into configuration
 
 * Global key scheme
 
-** TODO Menu key as Hyper
+** DONE Menu key as Hyper
    - Source: § Global keybindings / Menu key as Hyper
    - Does: translates the Menu+Control+Meta+Super combo (sent by the Wayland/Nomarchy
      Menu-key mapping) into Hyper, for letters, digits, punctuation, arrows and

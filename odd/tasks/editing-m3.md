@@ -43,7 +43,7 @@ Builds on milestone 2 (odd/tasks/minibuffer-m2.md). Branch: feat/editing-m3. Por
 | T9 | S2-S5 | worker: shared fixture replay harness (tests/support/oracle.rs) | 6b9d1c7 |
 | T6 | S4 | worker + parent redesign: undo-tree core | ca58ca0 |
 | T7 | S5 | worker: Ruby buffer API (Editor::Buffer) + line commands in src/ruby/runtime/editing.rb | 1dcd8e6 |
-| T8 | S1-S5 | verify: tests, recordings replayed, user hands-on check | |
+| T8 | S1-S5 | verify: 104 tests, 46 recordings replayed, user hands-on check passed | done |
 
 ## Log
 
@@ -90,3 +90,5 @@ Builds on milestone 2 (odd/tasks/minibuffer-m2.md). Branch: feat/editing-m3. Por
   smoke 124. Host buffer calls return numbers or the touched range only (no whole-buffer copies);
   tests/line_commands_perf.rs pins a Ruby command on a 4 MB buffer. Runtime commands load before
   init.rb, so the user can rebind or redefine them.
+- L8 (user, 2026-12-11): "it works nicely" — Hyper (Menu key), region, kill ring, undo and the line
+  commands confirmed in the real window. Milestone 3 complete.
