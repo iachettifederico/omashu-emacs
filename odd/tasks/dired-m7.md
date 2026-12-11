@@ -180,3 +180,9 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
   we have in dired". Fixed in 7d70a33: current_directory() (Emacs default-directory) prefers the dired
   buffer's directory, so C-x C-f, C-x 4 f, C-x d, H-f project root and H-G ripgrep all start there.
   RED: prompt showed "Find file: ~/code/my-emacs/".
+- L25 (user, 2026-12-11): "wouldn't be a better solution to set the current directory when we open dired?"
+  then "yes, please". Done in deb76f8: Buffer::default_directory (Emacs's buffer-local default-directory) is
+  set when a buffer is created (file: its directory; dired: the directory shown) and inherited by new
+  buffers (C-x b newname, *scratch*, *Messages*); current_directory() just reads it (process cwd only for
+  buffers with none). The process working directory is never changed (shared by all buffers, child
+  processes and parallel tests). 209 passed, 2 ignored.
