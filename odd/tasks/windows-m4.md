@@ -33,6 +33,7 @@ Porting method: port-from-emacs (recordings in fixtures/, replayed through tests
 | T3 | S1, S5 | 2 workers: window tree, commands, windows.json replay | 9fc69db |
 | T4 | S2-S4 | worker: windmove, balance-windows, winner, window_layout(columns, lines) | 921bc02 |
 | T5 | S6 | worker + parent test: render windows, mode lines, rectangles | ebd8f36 |
+| T7 | S1, S3 | inline: fixes from hands-on check (L7) | cf600d4 |
 | T6 | S1-S6 | verify: tests, recordings replayed, user hands-on check | |
 
 ## Log
@@ -61,3 +62,18 @@ Porting method: port-from-emacs (recordings in fixtures/, replayed through tests
   backgrounds, dividers, cursors and the candidate highlight are rectangles (glyph clipping retired).
   The retired clipping tests guarded M2 L15 (highlight bleed); parent added cell_rect + a test so that
   guard still exists. 114/114 tests, smoke 124. Needs the user's eyes: divider/mode-line look.
+- L7 (user, 2026-12-11): "H-w is mostly working, but it's not making all the cols/rows of windows
+  perfectly spaced. I'd like to be able to split the windows more, I could make only 3 splits with a
+  pretty big window (frame)". Hypotheses: (1) balance-windows balances each split 50/50 instead of
+  giving every window in a row/column the same size (nested same-direction splits were never
+  recorded); (2) the minimum-size check for new splits uses the fixed 80x24 recording frame
+  (80 -> 40 -> 20 -> 10 columns = 3 splits) instead of the real frame size. Added T7.
+- L8: T7 (cf600d4), both L7 hypotheses confirmed. (1) Recorded 3 new balance cases (old 10 re-recorded
+  byte-identical): Emacs gives every window of a same-direction combination an equal share (3 columns
+  -> 27/27/26) and counts a nested other-direction split as one (the grid stays 40/40, 12/11, 20/20).
+  balance_node weighted by all leaves (grid right column got 3/4); now axis_weight. RED: the old code
+  failed the recorded grid case. (2) split, balance and windmove used the fixed 80x24 frame; the
+  renderer now reports the real size via Editor::set_frame_size (default 80x24 keeps the replays).
+  Also: windmove copied the whole buffer to find point's line/column; now uses Buffer::point().
+  The replay test counts cases from the fixture instead of a literal. 117/117 tests, smoke 124.
+  Known gap: windmove uses point's buffer line, not its screen line in a scrolled window.
