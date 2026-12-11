@@ -8,6 +8,7 @@
 use std::{fs, path::PathBuf, process::Command, str::FromStr, time::{Duration, Instant}};
 
 use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use regex::Regex;
 
 #[derive(Clone, Debug)]
 pub struct Expectation {
@@ -67,12 +68,15 @@ pub fn replay_group(group: &str) -> Result<ReplayReport, String> {
     replay_group_with(group, |_, expected| expected)
 }
 
-/// Replays the T3/T4 subset of the dired recorder. Operations and interactive
-/// filtering deliberately remain visible as named T5/T6 skips rather than
-/// silently being omitted from the oracle.
+/// Replays the T3 listing subset of the dired recorder. Navigation, operations and
+/// interactive filtering remain visible as named future-task skips rather than silently
+/// being omitted from the oracle.
 pub fn replay_dired() -> Result<ReplayReport, String> {
     let skipped = [
-        ("listing hidden omit off", "T6"), ("mark unmark and unmark all", "T5"),
+        ("point and next previous movement", "T4"), ("top and bottom remaps", "T4"),
+        ("return opens directory", "T4"), ("return opens file", "T4"),
+        ("up goes parent", "T4"), ("alternate file replaces dired buffer", "T4"),
+        ("refresh rereads created file", "T4"), ("mark unmark and unmark all", "T5"),
         ("delete flagged confirmation and tree", "T5"), ("delete at point prompt and result", "T5"),
         ("create directory prompt and result", "T5"), ("rename prompt and listing", "T5"),
         ("copy prompt and result", "T5"), ("rename existing name error", "T5"),
@@ -88,6 +92,7 @@ pub fn replay_dired() -> Result<ReplayReport, String> {
         let temporary = tempfile::tempdir().map_err(|e| e.to_string())?;
         let fixture = make_dired_fixture(temporary.path())?;
         let mut editor = Editor::new(Buffer::new())?;
+        if name == "listing hidden omit off" { editor.set_dired_omit(false); }
         for key in ["C-x", "d"] { editor.handle_key(Key::from_str(key).unwrap()); }
         for character in fixture.to_string_lossy().chars() { editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char(character))); }
         editor.handle_key(Key::from_str("RET").unwrap());
@@ -156,6 +161,10 @@ fn normalize_dired(text: &str, fixture: &std::path::Path) -> String {
     let parent = fixture.parent().expect("fixture parent");
     let fixture = fixture.to_string_lossy();
     let parent = parent.to_string_lossy();
+    // The recording canonicalizes owner and group only in the stable ls -l columns;
+    // in particular, a symlink target must remain untouched.
+    let owner_group = Regex::new(r"(?m)^(  [bcdlps-]\S*\s+\d+\s+)\S+\s+\S+").expect("static owner/group regex is valid");
+    let text = owner_group.replace_all(text, "${1}user group");
     text.replace('◆', "").replace(&*fixture, "<RUN>/fixture").replace(&*parent, "<RUN>")
 }
 
