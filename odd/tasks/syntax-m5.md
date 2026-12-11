@@ -57,3 +57,6 @@ Builds on main (M1-M4). Branch: feat/syntax-m5.
   file the selected file has no contrast" (screenshot: light-blue row, near-white text). Cause: the
   candidate row uses `highlight`'s background (#96CBFE) with the default foreground (#f6f3e8);
   `highlight` pairs it with #1B2229. Fix: use the theme's own ivy-current-match face (recorded).
+- L7: Fixed in a97b44f: recorded ivy-current-match (#2257A0, no foreground -> default #f6f3e8) and ivy
+  match faces into theme.json (other faces unchanged); the selection bar and its text use that face;
+  test asserts the exact colors and WCAG contrast >= 4.5:1 (about 7:1). 129 passed, 1 ignored.
