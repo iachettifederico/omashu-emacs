@@ -47,7 +47,7 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
 | T9 | S1-S7 | worker + parent tests: fixes from independent verify (L14) | 4f10a77 |
 | T10 | S2, S3, S7 | worker + parent recording fix: hands-on fixes (L16) | ac2d7f1 |
 | T11 | S1, S7 | 2 workers: free-space header, per-folder icons, line numbers | 6c45117 |
-| T8 | S1-S7 | verify: tests, recordings, independent verify (risk 1), user hands-on check | |
+| T8 | S1-S7 | verify: 204 tests, 20 dired recordings, independent verify + fixes, user hands-on check passed | done |
 
 ## Log
 
@@ -173,3 +173,6 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
 - L22 (user, 2026-12-11): "when I search for a file and I try to open `.` it should open the directory in
   dired". Fixed in 04a8379: RET on "./" opens dired (ivy finishes with the directory); "../" still moves the
   prompt up. The milestone-2 test asserting "./ stays" encoded the pre-dired assumption and was updated.
+- L23 (user, 2026-12-11): "everything looks good. Once we finish this slice, I'd like to add org, md, json, yaml
+  and .html.erb to the tree sitter languages". Milestone 7 complete (JSON and YAML already highlighted
+  since milestone 5; org, Markdown and .html.erb are the next milestone).
