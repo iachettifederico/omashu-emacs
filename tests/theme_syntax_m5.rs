@@ -49,6 +49,16 @@ fn bundled_theme_uses_recorded_default_colors_and_default_foreground_fallback() 
 }
 
 #[test]
+fn theme_loads_the_recorded_hl_line_face_without_changing_existing_face_colors() {
+    let theme = Theme::load();
+    // Recorded from doom-ir-black with hl-line loaded (dired-m7 L17); an earlier hand-written #1c1f24 was wrong.
+    assert_eq!(theme.face("hl-line").background.unwrap().hex(), "#121212");
+    assert_eq!(theme.face("default").background.unwrap().hex(), "#000000");
+    assert_eq!(theme.face("region").background.unwrap().hex(), "#353535");
+    assert_eq!(theme.face("mode-line").background.unwrap().hex(), "#3f444a");
+}
+
+#[test]
 fn span_builder_clips_highlights_and_resolves_overlap_without_splitting_multibyte_text() {
     let spans = build_line_spans(
         "aébcdef",

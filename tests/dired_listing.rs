@@ -50,6 +50,17 @@ fn find_file_opens_a_directory_in_dired() {
 }
 
 #[test]
+fn dired_next_deadline_wakes_for_an_open_dired_auto_revert_check() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut editor = my_emacs::editor::Editor::new(my_emacs::buffer::Buffer::new()).unwrap();
+    editor.dired(directory.path());
+
+    let deadline = editor.next_deadline().expect("open dired needs an auto-revert wakeup");
+    let until_deadline = deadline.saturating_duration_since(Instant::now());
+    assert!(until_deadline <= Duration::from_secs(1), "dired wakeup must be at most one second away: {until_deadline:?}");
+}
+
+#[test]
 fn dired_auto_revert_rereads_changed_directory_without_moving_point() {
     let directory = tempfile::tempdir().unwrap();
     std::fs::write(directory.path().join("kept.txt"), "kept\n").unwrap();

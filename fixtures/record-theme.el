@@ -19,6 +19,8 @@
 (let ((package-user-dir (expand-file-name ".cache/ivy-elpa")))
   (package-initialize))
 (require 'ivy)
+;; hl-line's face only exists once the library is loaded (the user enables global-hl-line-mode).
+(require 'hl-line)
 (setq doom-themes-enable-bold t
       doom-themes-enable-italic t)
 (load-theme 'doom-ir-black t)
@@ -35,7 +37,7 @@
 (set-face-attribute 'diredfl-write-priv nil :foreground "#fd971f")
 
 (defconst record-theme-faces
-  '(default cursor region highlight mode-line mode-line-inactive vertical-border
+  '(default cursor region highlight hl-line mode-line mode-line-inactive vertical-border
     minibuffer-prompt error warning success line-number line-number-current-line
     font-lock-keyword-face font-lock-string-face font-lock-doc-face
     font-lock-comment-face font-lock-comment-delimiter-face

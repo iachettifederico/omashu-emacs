@@ -111,7 +111,7 @@ The matching fixture must be computed the way an ivy session does:
 ## Theme (`theme.json`)
 
 Resolved colors of the user's theme (doom-ir-black, bold and italic enabled) for the faces the
-editor uses. Record in a 24-bit color terminal frame; batch Emacs has no color display and the
+editor uses, including `hl-line` for global current-line highlighting. Record in a 24-bit color terminal frame; batch Emacs has no color display and the
 theme's display-conditional specs would not apply (almost every color comes out nil):
 
 ```sh
