@@ -27,6 +27,9 @@ struct State {
     echo_message: String,
     last_command_error: Option<String>,
     ruby_commands: Vec<String>,
+    winner_enabled: bool,
+    winner_history: Vec<Windows>,
+    winner_index: usize,
     /// ivy-count-format set from Ruby (`Editor.counter_format = ...`); None = ivy default.
     counter_format: Option<String>,
     should_quit: bool,
@@ -73,6 +76,9 @@ impl Editor {
             echo_message: String::new(),
             last_command_error: None,
             ruby_commands: Vec::new(),
+            winner_enabled: false,
+            winner_history: Vec::new(),
+            winner_index: 0,
             counter_format: None,
             should_quit: false,
             kill_ring: KillRing::new(),
@@ -182,8 +188,22 @@ impl Editor {
         self.state.borrow().buffers.names()
     }
 
-    /// Window edges in the recorded terminal-frame coordinate system.
-    pub fn window_snapshots(&self) -> Vec<WindowSnapshot> { self.state.borrow().windows.snapshots(80, 24) }
+    /// Window edges for an arbitrary terminal frame in columns and lines.
+    /// Split proportions are retained; new splits require 10 columns or 4 lines per child.
+    pub fn window_layout(&self, columns: usize, lines: usize) -> Vec<WindowSnapshot> {
+        self.state.borrow().windows.snapshots(columns, lines)
+    }
+
+    /// Window edges in the recording's 80-column by 24-line frame.
+    pub fn window_snapshots(&self) -> Vec<WindowSnapshot> { self.window_layout(80, 24) }
+
+    /// Enables layout history, corresponding to `(winner-mode 1)` in the fixture.
+    pub fn enable_winner_mode(&mut self) {
+        let mut state = self.state.borrow_mut();
+        state.winner_enabled = true;
+        state.winner_history = vec![state.windows.clone()];
+        state.winner_index = 0;
+    }
 
     /// The built-in M-x command names, before init-defined Ruby commands.
     pub fn builtin_command_names() -> Vec<String> { crate::keys::command_names() }
@@ -361,12 +381,12 @@ impl Editor {
                         if let Some(answer) = answer { self.finish_find_file(directory, &answer); }
                     }
                     MinibufferCallback::FindFileOtherWindow { directory } => {
-                        if let Some(answer) = answer { self.split_window(Axis::Vertical); self.other_window(); self.finish_find_file(directory, &answer); }
+                        if let Some(answer) = answer { let _ = self.split_window(Axis::Vertical); self.other_window(); self.finish_find_file(directory, &answer); }
                     }
                     MinibufferCallback::SwitchBuffer | MinibufferCallback::SwitchBufferOtherWindow => {
                         if let Some(name) = answer {
                             if matches!(callback, MinibufferCallback::SwitchBufferOtherWindow) {
-                                self.split_window(Axis::Vertical);
+                                let _ = self.split_window(Axis::Vertical);
                                 self.other_window();
                             }
                             let mut state = self.state.borrow_mut();
@@ -387,11 +407,18 @@ impl Editor {
             "find-file-other-window" => { self.start_find_file_other_window(self.current_directory()); return; }
             "switch-to-buffer" => { self.start_switch_buffer(); return; }
             "switch-to-buffer-other-window" => { self.start_switch_buffer_other_window(); return; }
-            "split-window-below" => { self.split_window(Axis::Horizontal); return; }
-            "split-window-right" => { self.split_window(Axis::Vertical); return; }
+            "split-window-below" => { if let Err(error) = self.split_window(Axis::Horizontal) { self.command_error(error); } return; }
+            "split-window-right" => { if let Err(error) = self.split_window(Axis::Vertical) { self.command_error(error); } return; }
             "other-window" => { self.other_window(); return; }
+            "windmove-left" => { self.windmove(crate::windows::Direction::Left); return; }
+            "windmove-right" => { self.windmove(crate::windows::Direction::Right); return; }
+            "windmove-up" => { self.windmove(crate::windows::Direction::Up); return; }
+            "windmove-down" => { self.windmove(crate::windows::Direction::Down); return; }
+            "balance-windows" => { self.state.borrow_mut().windows.balance(80, 24); self.record_window_layout(); return; }
+            "winner-undo" => { self.winner_undo(); return; }
+            "winner-redo" => { self.winner_redo(); return; }
             "delete-window" => { if let Err(error) = self.delete_window() { self.command_error(error); } return; }
-            "delete-other-windows" => { self.state.borrow_mut().windows.delete_other_windows(); return; }
+            "delete-other-windows" => { self.state.borrow_mut().windows.delete_other_windows(); self.record_window_layout(); return; }
             _ => {}
         }
         if name == QUIT_COMMAND {
@@ -561,11 +588,14 @@ impl Editor {
         self.start_minibuffer(format!("Switch to buffer (default {default}): "), MinibufferKind::Completion(completion), MinibufferCallback::SwitchBuffer);
     }
 
-    fn split_window(&mut self, axis: Axis) {
+    fn split_window(&mut self, axis: Axis) -> Result<(), String> {
         let mut state = self.state.borrow_mut();
         let point = state.buffers.current().point_char_index();
         state.windows.save_selected_point(point);
-        state.windows.split_selected(axis, 80, 24);
+        state.windows.split_selected(axis, 80, 24)?;
+        drop(state);
+        self.record_window_layout();
+        Ok(())
     }
     fn other_window(&mut self) {
         let mut state = self.state.borrow_mut();
@@ -576,6 +606,73 @@ impl Editor {
         let point = state.windows.selected_point();
         state.buffers.switch_to(&name);
         let _ = state.buffers.current_mut().set_point(point);
+        drop(state);
+        self.record_window_layout();
+    }
+    fn windmove(&mut self, direction: crate::windows::Direction) {
+        let mut state = self.state.borrow_mut();
+        let point = state.buffers.current().point_char_index();
+        let before_point = state.buffers.current().contents().chars().take(point).collect::<String>();
+        let selected_edges = state.windows.snapshots(80, 24).into_iter().find(|window| window.selected).expect("selected window exists").edges;
+        let point_coordinate = match direction {
+            crate::windows::Direction::Left | crate::windows::Direction::Right => selected_edges[1] + before_point.chars().filter(|character| *character == '\n').count(),
+            crate::windows::Direction::Up | crate::windows::Direction::Down => selected_edges[0] + before_point.rsplit('\n').next().map(str::chars).map(Iterator::count).unwrap_or(0),
+        };
+        state.windows.save_selected_point(point);
+        if let Err(error) = state.windows.move_in_direction(direction, 80, 24, point_coordinate) {
+            drop(state);
+            self.command_error(error);
+            return;
+        }
+        let name = state.windows.selected_buffer().to_owned();
+        let point = state.windows.selected_point();
+        state.buffers.switch_to(&name);
+        let _ = state.buffers.current_mut().set_point(point);
+        drop(state);
+        self.record_window_layout();
+    }
+    fn record_window_layout(&mut self) {
+        let mut state = self.state.borrow_mut();
+        if !state.winner_enabled { return; }
+        let next = state.windows.clone();
+        let index = state.winner_index;
+        state.winner_history.truncate(index + 1);
+        state.winner_history.push(next);
+        state.winner_index += 1;
+    }
+    fn restore_winner_layout(&mut self, windows: Windows) {
+        let mut state = self.state.borrow_mut();
+        state.windows = windows;
+        let name = state.windows.selected_buffer().to_owned();
+        let point = state.windows.selected_point();
+        state.buffers.switch_to(&name);
+        let _ = state.buffers.current_mut().set_point(point);
+    }
+    fn winner_undo(&mut self) {
+        let configuration = {
+            let mut state = self.state.borrow_mut();
+            if !state.winner_enabled || state.winner_index == 0 {
+                state.echo_message = "No further window configuration undo information".into();
+                return;
+            }
+            state.winner_index -= 1;
+            state.echo_message = format!("Winner undo ({} / {})", state.winner_index, state.winner_history.len());
+            state.winner_history[state.winner_index].clone()
+        };
+        self.restore_winner_layout(configuration);
+    }
+    fn winner_redo(&mut self) {
+        let configuration = {
+            let mut state = self.state.borrow_mut();
+            if !state.winner_enabled || state.winner_index + 1 >= state.winner_history.len() {
+                state.echo_message = "No further window configuration redo information".into();
+                return;
+            }
+            state.winner_index += 1;
+            state.echo_message = "Winner undid undo".into();
+            state.winner_history[state.winner_index].clone()
+        };
+        self.restore_winner_layout(configuration);
     }
     fn delete_window(&mut self) -> Result<(), String> {
         let mut state = self.state.borrow_mut();
@@ -585,7 +682,10 @@ impl Editor {
         let name = state.windows.selected_buffer().to_owned();
         let point = state.windows.selected_point();
         state.buffers.switch_to(&name);
-        state.buffers.current_mut().set_point(point)
+        state.buffers.current_mut().set_point(point)?;
+        drop(state);
+        self.record_window_layout();
+        Ok(())
     }
     fn command_error(&mut self, error: String) { let mut state = self.state.borrow_mut(); state.echo_message = error.clone(); state.last_command_error = Some(error); }
 }

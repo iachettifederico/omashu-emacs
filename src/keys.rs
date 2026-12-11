@@ -311,6 +311,13 @@ pub fn default_global_keymap() -> Keymap {
         ("C-x 0", "delete-window"),
         ("C-x 1", "delete-other-windows"),
         ("C-x o", "other-window"),
+        ("H-<left>", "windmove-left"),
+        ("H-<right>", "windmove-right"),
+        ("H-<up>", "windmove-up"),
+        ("H-<down>", "windmove-down"),
+        ("H-w", "balance-windows"),
+        ("C-c <left>", "winner-undo"),
+        ("C-c <right>", "winner-redo"),
         ("C-x 4 b", "switch-to-buffer-other-window"),
         ("C-x 4 f", "find-file-other-window"),
     ] {
@@ -327,6 +334,7 @@ pub fn command_names() -> Vec<String> {
         "move-beginning-of-line", "move-end-of-line", "newline", "next-line",
         "previous-line", "save-buffer", "save-buffers-kill-terminal", "switch-to-buffer",
         "split-window-below", "split-window-right", "delete-window", "delete-other-windows", "other-window",
+        "windmove-left", "windmove-right", "windmove-up", "windmove-down", "balance-windows", "winner-undo", "winner-redo",
         "switch-to-buffer-other-window", "find-file-other-window",
         "undo-tree-redo", "undo-tree-undo",
     ].into_iter().map(str::to_owned).collect()
