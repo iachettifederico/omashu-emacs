@@ -89,20 +89,10 @@ pub fn replay_windows() -> Result<ReplayReport, String> {
 }
 
 fn replay_windows_in(cases_source: &str, recorded: &[serde_json::Value]) -> Result<ReplayReport, String> {
-    const T4_CASES: &[&str] = &[
-        "windmove in a two by two layout and at frame edges",
-        "balance windows equalizes uneven splits",
-        "winner undo and redo restore layouts",
-        "winner undo with no history reports a message",
-    ];
     let mut report = ReplayReport { skipped: Vec::new(), replayed: 0, divergences: Vec::new(), mismatches: Vec::new() };
     for form in top_level_case_forms(cases_source) {
         let case_fields = fields(&form);
         let name = string_field(&case_fields, ":name")?;
-        if T4_CASES.contains(&name.as_str()) {
-            report.skipped.push(format!("{name}: T4"));
-            continue;
-        }
         let result = recorded.iter().find(|value| value.get("name").and_then(serde_json::Value::as_str) == Some(&name))
             .ok_or_else(|| format!("{name}: no JSON result"))?;
         let setup = case_fields.iter().find(|(key, _)| key == ":setup").map(|(_, value)| value.as_str()).unwrap_or("");
@@ -145,6 +135,7 @@ fn setup_windows(editor: &mut Editor, setup: &str) -> Result<(), String> {
     if setup.contains("windows-points") { select_buffer(editor, "windows-points")?; }
     else if setup.contains("windows-main") { select_buffer(editor, "windows-main")?; }
     if setup.contains("windows-other") { select_buffer(editor, "windows-other")?; select_buffer(editor, "windows-main")?; }
+    if setup.contains("winner-mode 1") { editor.enable_winner_mode(); }
     if setup.contains("(insert \"main\\n\")") { editor.eval("Editor::Buffer.insert(\"main\\n\")", "windows fixture setup"); }
     if setup.contains("(insert \"one\\ntwo\\nthree\\nfour\\n\")") {
         editor.eval("Editor::Buffer.insert(\"one\\ntwo\\nthree\\nfour\\n\"); Editor::Buffer.goto(0)", "windows fixture setup");

@@ -1,11 +1,13 @@
 //! Frame-level window tree.
 //!
-//! Coordinates use the terminal-frame convention from `fixtures/windows.json`:
-//! the ordinary-window root is `[0, 1, 80, 24]`.  Row zero is the terminal menu
-//! bar, so window edges are compared directly with the recordings.
+//! Coordinates use terminal-frame cells.  The root starts below the menu bar,
+//! at `[0, 1, columns, lines]`.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Axis { Horizontal, Vertical }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Direction { Left, Right, Up, Down }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WindowSnapshot {
@@ -19,13 +21,20 @@ pub struct WindowSnapshot {
 #[derive(Clone)]
 struct Leaf { id: usize, buffer: String, point: usize, top_line: usize }
 #[derive(Clone)]
-enum Node { Leaf(Leaf), Split { axis: Axis, first: usize, left: Box<Node>, right: Box<Node> } }
+enum Node {
+    Leaf(Leaf),
+    // `first / extent` records the split proportion at the time it was made.
+    // Rendering scales it to the requested frame rather than assuming 80x24.
+    Split { axis: Axis, first: usize, extent: usize, left: Box<Node>, right: Box<Node> },
+}
 
-/// A tree of ordinary windows. `first` is the first child's whole-cell extent;
-/// splitting an odd extent gives the extra cell to that first (selected) child.
+#[derive(Clone)]
 pub struct Windows { root: Node, selected: usize, next_id: usize }
 
 impl Windows {
+    pub const MIN_WIDTH: usize = 10;
+    pub const MIN_HEIGHT: usize = 4;
+
     pub fn new(buffer: impl Into<String>, point: usize) -> Self {
         Self { root: Node::Leaf(Leaf { id: 0, buffer: buffer.into(), point, top_line: 0 }), selected: 0, next_id: 1 }
     }
@@ -38,19 +47,43 @@ impl Windows {
         leaf.buffer = buffer.into(); leaf.point = point; leaf.top_line = 0;
     }
 
-    pub fn split_selected(&mut self, axis: Axis, width: usize, height: usize) {
+    pub fn split_selected(&mut self, axis: Axis, width: usize, height: usize) -> Result<(), String> {
         let edges = Self::edges_of(&self.root, self.selected, [0, 1, width, height]).expect("selected leaf exists");
         let extent = match axis { Axis::Vertical => edges[2] - edges[0], Axis::Horizontal => edges[3] - edges[1] };
+        let minimum = match axis { Axis::Vertical => Self::MIN_WIDTH, Axis::Horizontal => Self::MIN_HEIGHT };
+        if extent < minimum * 2 { return Err("Window is too small for splitting".into()); }
         let first = extent.div_ceil(2);
         let id = self.next_id; self.next_id += 1;
         let new_leaf = { let old = self.leaf(self.selected).expect("selected leaf exists"); Leaf { id, buffer: old.buffer.clone(), point: old.point, top_line: old.top_line } };
-        Self::split_leaf(&mut self.root, self.selected, axis, first, &new_leaf);
+        Self::split_leaf(&mut self.root, self.selected, axis, first, extent, &new_leaf);
+        Ok(())
     }
 
     pub fn other_window(&mut self) {
         let ids = self.ids();
         let index = ids.iter().position(|id| *id == self.selected).expect("selected leaf listed");
         self.selected = ids[(index + 1) % ids.len()];
+    }
+
+    /// Selects the neighbour sharing the requested edge at the cursor's
+    /// orthogonal frame coordinate, matching windmove's point-based choice.
+    pub fn move_in_direction(&mut self, direction: Direction, width: usize, height: usize, point_coordinate: usize) -> Result<(), String> {
+        let windows = self.snapshots(width, height);
+        let selected = windows.iter().find(|window| window.selected).expect("selected snapshot exists");
+        let [left, top, right, bottom] = selected.edges;
+        let target = windows.iter().find(|candidate| match direction {
+            Direction::Left => candidate.edges[2] == left && candidate.edges[1] <= point_coordinate && point_coordinate < candidate.edges[3],
+            Direction::Right => candidate.edges[0] == right && candidate.edges[1] <= point_coordinate && point_coordinate < candidate.edges[3],
+            Direction::Up => candidate.edges[3] == top && candidate.edges[0] <= point_coordinate && point_coordinate < candidate.edges[2],
+            Direction::Down => candidate.edges[1] == bottom && candidate.edges[0] <= point_coordinate && point_coordinate < candidate.edges[2],
+        });
+        if let Some(target) = target {
+            self.selected = self.ids().into_iter().zip(self.snapshots(width, height)).find_map(|(id, snapshot)| (snapshot.edges == target.edges).then_some(id)).expect("target leaf exists");
+            Ok(())
+        } else {
+            let name = match direction { Direction::Left => "left", Direction::Right => "right", Direction::Up => "up", Direction::Down => "down" };
+            Err(format!("No window {name} from selected window"))
+        }
     }
 
     pub fn delete_selected(&mut self) -> Result<(), String> {
@@ -65,56 +98,58 @@ impl Windows {
         self.root = Node::Leaf(leaf);
     }
 
+    pub fn balance(&mut self, width: usize, height: usize) { Self::balance_node(&mut self.root, [0, 1, width, height]); }
+
     pub fn snapshots(&self, width: usize, bottom: usize) -> Vec<WindowSnapshot> {
         let mut out = Vec::new();
         Self::collect(&self.root, [0, 1, width, bottom], self.selected, &mut out);
         out
     }
 
+    fn scaled_first(first: usize, extent: usize, actual: usize) -> usize {
+        (first * actual + extent / 2) / extent
+    }
     fn collect(node: &Node, edges: [usize; 4], selected: usize, out: &mut Vec<WindowSnapshot>) {
         match node {
             Node::Leaf(leaf) => out.push(WindowSnapshot { buffer: leaf.buffer.clone(), edges, selected: leaf.id == selected, point: leaf.point + 1, top_line: leaf.top_line }),
-            Node::Split { axis, first, left, right } => {
-                let mut right_edges = edges;
-                match axis { Axis::Vertical => { right_edges[0] += first; let mut left_edges = edges; left_edges[2] = right_edges[0]; Self::collect(left, left_edges, selected, out); }
-                    Axis::Horizontal => { right_edges[1] += first; let mut left_edges = edges; left_edges[3] = right_edges[1]; Self::collect(left, left_edges, selected, out); } }
-                Self::collect(right, right_edges, selected, out);
+            Node::Split { axis, first, extent, left, right } => {
+                let cut = Self::scaled_first(*first, *extent, match axis { Axis::Vertical => edges[2] - edges[0], Axis::Horizontal => edges[3] - edges[1] });
+                let mut second = edges; let mut first_edges = edges;
+                match axis { Axis::Vertical => { second[0] += cut; first_edges[2] = second[0]; } Axis::Horizontal => { second[1] += cut; first_edges[3] = second[1]; } }
+                Self::collect(left, first_edges, selected, out); Self::collect(right, second, selected, out);
             }
         }
     }
-
     fn edges_of(node: &Node, id: usize, edges: [usize; 4]) -> Option<[usize; 4]> { match node {
         Node::Leaf(leaf) => (leaf.id == id).then_some(edges),
-        Node::Split { axis, first, left, right } => {
+        Node::Split { axis, first, extent, left, right } => {
+            let cut = Self::scaled_first(*first, *extent, match axis { Axis::Vertical => edges[2] - edges[0], Axis::Horizontal => edges[3] - edges[1] });
             let mut second = edges; let mut first_edges = edges;
-            match axis { Axis::Vertical => { second[0] += first; first_edges[2] = second[0]; }
-                Axis::Horizontal => { second[1] += first; first_edges[3] = second[1]; } }
+            match axis { Axis::Vertical => { second[0] += cut; first_edges[2] = second[0]; } Axis::Horizontal => { second[1] += cut; first_edges[3] = second[1]; } }
             Self::edges_of(left, id, first_edges).or_else(|| Self::edges_of(right, id, second))
         }
     } }
-
+    fn balance_node(node: &mut Node, edges: [usize; 4]) { if let Node::Split { axis, first, extent, left, right } = node {
+        let actual = match axis { Axis::Vertical => edges[2] - edges[0], Axis::Horizontal => edges[3] - edges[1] };
+        let left_count = Self::leaf_count(left); let total = left_count + Self::leaf_count(right);
+        let cut = (actual * left_count).div_ceil(total);
+        *first = cut; *extent = actual;
+        let mut second = edges; let mut first_edges = edges;
+        match axis { Axis::Vertical => { second[0] += cut; first_edges[2] = second[0]; } Axis::Horizontal => { second[1] += cut; first_edges[3] = second[1]; } }
+        Self::balance_node(left, first_edges); Self::balance_node(right, second);
+    } }
+    fn leaf_count(node: &Node) -> usize { match node { Node::Leaf(_) => 1, Node::Split { left, right, .. } => Self::leaf_count(left) + Self::leaf_count(right) } }
     fn ids(&self) -> Vec<usize> { let mut ids = Vec::new(); Self::collect_ids(&self.root, &mut ids); ids }
     fn collect_ids(node: &Node, ids: &mut Vec<usize>) { match node { Node::Leaf(leaf) => ids.push(leaf.id), Node::Split { left, right, .. } => { Self::collect_ids(left, ids); Self::collect_ids(right, ids); } } }
     fn leaf(&self, id: usize) -> Option<&Leaf> { Self::find(&self.root, id) }
     fn leaf_mut(&mut self, id: usize) -> Option<&mut Leaf> { Self::find_mut(&mut self.root, id) }
     fn find(node: &Node, id: usize) -> Option<&Leaf> { match node { Node::Leaf(leaf) if leaf.id == id => Some(leaf), Node::Leaf(_) => None, Node::Split { left, right, .. } => Self::find(left, id).or_else(|| Self::find(right, id)) } }
     fn find_mut(node: &mut Node, id: usize) -> Option<&mut Leaf> { match node { Node::Leaf(leaf) if leaf.id == id => Some(leaf), Node::Leaf(_) => None, Node::Split { left, right, .. } => Self::find_mut(left, id).or_else(|| Self::find_mut(right, id)) } }
-    fn split_leaf(node: &mut Node, id: usize, axis: Axis, first: usize, new_leaf: &Leaf) -> bool { match node { Node::Leaf(leaf) if leaf.id == id => { let old = leaf.clone(); *node = Node::Split { axis, first, left: Box::new(Node::Leaf(old)), right: Box::new(Node::Leaf(new_leaf.clone())) }; true }, Node::Leaf(_) => false, Node::Split { left, right, .. } => Self::split_leaf(left, id, axis, first, new_leaf) || Self::split_leaf(right, id, axis, first, new_leaf) } }
-    /// Removes `id` and returns the leaf Emacs selects: the adjacent sibling.
-    /// A nested split is collapsed in place, preserving its ancestor's geometry.
-    fn delete_leaf(node: &mut Node, id: usize) -> Option<usize> { match node {
-        Node::Leaf(_) => None,
-        Node::Split { left, right, .. } => {
-            if matches!(left.as_ref(), Node::Leaf(Leaf { id: found, .. }) if *found == id) {
-                let replacement = std::mem::replace(&mut **right, Node::Leaf(Leaf { id: usize::MAX, buffer: String::new(), point: 0, top_line: 0 }));
-                let selected = Self::first_id(&replacement); *node = replacement; return Some(selected);
-            }
-            if matches!(right.as_ref(), Node::Leaf(Leaf { id: found, .. }) if *found == id) {
-                let replacement = std::mem::replace(&mut **left, Node::Leaf(Leaf { id: usize::MAX, buffer: String::new(), point: 0, top_line: 0 }));
-                let selected = Self::first_id(&replacement); *node = replacement; return Some(selected);
-            }
-            Self::delete_leaf(left, id).or_else(|| Self::delete_leaf(right, id))
-        }
-    } }
+    fn split_leaf(node: &mut Node, id: usize, axis: Axis, first: usize, extent: usize, new_leaf: &Leaf) -> bool { match node { Node::Leaf(leaf) if leaf.id == id => { let old = leaf.clone(); *node = Node::Split { axis, first, extent, left: Box::new(Node::Leaf(old)), right: Box::new(Node::Leaf(new_leaf.clone())) }; true }, Node::Leaf(_) => false, Node::Split { left, right, .. } => Self::split_leaf(left, id, axis, first, extent, new_leaf) || Self::split_leaf(right, id, axis, first, extent, new_leaf) } }
+    fn delete_leaf(node: &mut Node, id: usize) -> Option<usize> { match node { Node::Leaf(_) => None, Node::Split { left, right, .. } => {
+        if matches!(left.as_ref(), Node::Leaf(Leaf { id: found, .. }) if *found == id) { let replacement = std::mem::replace(&mut **right, Node::Leaf(Leaf { id: usize::MAX, buffer: String::new(), point: 0, top_line: 0 })); let selected = Self::first_id(&replacement); *node = replacement; return Some(selected); }
+        if matches!(right.as_ref(), Node::Leaf(Leaf { id: found, .. }) if *found == id) { let replacement = std::mem::replace(&mut **left, Node::Leaf(Leaf { id: usize::MAX, buffer: String::new(), point: 0, top_line: 0 })); let selected = Self::first_id(&replacement); *node = replacement; return Some(selected); }
+        Self::delete_leaf(left, id).or_else(|| Self::delete_leaf(right, id))
+    } } }
     fn first_id(node: &Node) -> usize { match node { Node::Leaf(leaf) => leaf.id, Node::Split { left, .. } => Self::first_id(left) } }
 }
