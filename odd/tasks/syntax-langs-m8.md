@@ -27,8 +27,8 @@ Builds on main (M1-M7). Branch: feat/syntax-langs-m8.
 |---|---|---|---|
 | T1 | — | inline: branch, feature document, mirror | |
 | T2 | S3 | inline: record markdown-mode and web-mode faces into theme.json | d7686d9 |
-| T3 | S2, S4 | inline: injection layers in syntax.rs; Markdown | |
-| T4 | S2, S3 | inline: ERB (embedded-template + HTML + Ruby) and per-language face mapping | |
+| T3 | S2, S4 | worker + parent perf fix: injection layers; Markdown | d9f6bfa |
+| T4 | S2, S3 | worker: ERB (embedded-template + HTML + Ruby), per-language faces | d9f6bfa |
 | T5 | S1-S5 | verify: tests, perf, user hands-on check | |
 
 ## Log
@@ -42,3 +42,16 @@ Builds on main (M1-M7). Branch: feat/syntax-langs-m8.
   "Leave org for later".
 - L3: T2 re-recorded fixtures/theme.json with markdown-mode and web-mode loaded: 24 new faces, existing
   faces unchanged. Confirmed in Emacs: .md opens markdown-mode; markdown-fontify-code-blocks-natively is nil.
+- L4: T3/T4 (d9f6bfa). Worker built languages, layers, faces and tests (RED: Language::Markdown/Erb missing).
+  Its perf test was rejected: it used a fenced-code-only Markdown file (no inline text) and moved the
+  shared Ruby perf helper's typing point to end of file, weakening existing benchmarks; prose Markdown
+  at 1 MiB took >120 s for 50 keystrokes (combined inline layer over every paragraph, rebuilt per key).
+  Parent fix: inline Markdown is parsed lazily at highlight time, only for visible inline nodes; helper
+  reverted. Measured: Markdown block reparse is ~15-100 ms per key at 1 MiB (tree-sitter-md's block
+  scanner), ~7 ms at 200 KiB; ERB ~60 ms per key at 200 KiB, ~6 ms at 50 KiB. Bounds set per realistic
+  size like the existing 200 KiB Ruby case: Markdown 200 KiB and ERB 50 KiB, 50 keys < 2 s, 60 visible
+  lines < 20 ms. Suite exit 0, 215 passed, 2 ignored; smoke 124.
+  Faces: headings markdown-header-face-1..6 (extra query patterns carry the level), markers
+  markdown-header-delimiter-face, list/blockquote markers their faces, other markup markdown-markup-face,
+  code blocks markdown-pre-face, code spans markdown-inline-code-face, URLs/links/titles/italic/bold their
+  markdown faces; ERB delimiters web-mode-block-delimiter-face; HTML and Ruby inside ERB unchanged.
