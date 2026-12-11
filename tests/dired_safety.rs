@@ -101,14 +101,14 @@ fn hidden_marks_are_not_operated_on_and_return_when_omit_is_restored() {
     let directory = fixture();
     fs::write(directory.path().join(".hidden"), "hidden\n").unwrap();
     let mut editor = dired(directory.path());
-    press(&mut editor, "H-."); // make .hidden visible
+    press(&mut editor, "."); // make .hidden visible
     // GNU ls places the dot file after ordinary names in this fixture.
     press(&mut editor, "M->");
     press(&mut editor, "d");
-    press(&mut editor, "H-."); // hide the flagged row while it remains marked
+    press(&mut editor, "."); // hide the flagged row while it remains marked
     press(&mut editor, "x");
     assert!(directory.path().join(".hidden").exists(), "hidden flags must not be operated on");
-    press(&mut editor, "H-.");
+    press(&mut editor, ".");
     assert!(editor.buffer().contents().contains("D .hidden"), "omit only hides marks; toggling it back restores them: {}", editor.buffer().contents());
 }
 

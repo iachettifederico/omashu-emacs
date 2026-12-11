@@ -186,3 +186,6 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
   buffers (C-x b newname, *scratch*, *Messages*); current_directory() just reads it (process cwd only for
   buffers with none). The process working directory is never changed (shared by all buffers, child
   processes and parallel tests). 209 passed, 2 ignored.
+- L26 (user, 2026-12-11): "Change the omit mode to use `.` instead of `H-.` and then you can commit".
+  Omit toggles with `.` in dired buffers (mode-local; shadows Emacs's dired-clean-directory there, and `.`
+  still self-inserts elsewhere); the header hint reads "(N hidden — . to show)". Supersedes L2's H-. choice.
