@@ -32,7 +32,7 @@ Porting method: port-from-emacs (recordings in fixtures/, replayed through tests
 | T2 | S1-S5 | worker: window recordings with layout snapshots | 3a2965f |
 | T3 | S1, S5 | 2 workers: window tree, commands, windows.json replay | 9fc69db |
 | T4 | S2-S4 | worker: windmove, balance-windows, winner, window_layout(columns, lines) | 921bc02 |
-| T5 | S6 | render windows, separators, mode lines | |
+| T5 | S6 | worker + parent test: render windows, mode lines, rectangles | ebd8f36 |
 | T6 | S1-S6 | verify: tests, recordings replayed, user hands-on check | |
 
 ## Log
@@ -56,3 +56,8 @@ Porting method: port-from-emacs (recordings in fixtures/, replayed through tests
   Known test risk: the window replay changes the process working directory (one test uses it).
 - L5: T4 (921bc02): 10/10 window recordings replay, 0 skipped; 109/109 tests. Layout stored as ratios;
   Editor::window_layout(columns, lines) for any frame size; new splits refused below 10 columns / 4 lines.
+- L6: T5 (ebd8f36): pure layout_frame_windows + 6 layout tests; mode line " <name>  <**|-->  L<n>";
+  one-column dividers; filled cursor in the selected window, hollow box in the others; mode-line
+  backgrounds, dividers, cursors and the candidate highlight are rectangles (glyph clipping retired).
+  The retired clipping tests guarded M2 L15 (highlight bleed); parent added cell_rect + a test so that
+  guard still exists. 114/114 tests, smoke 124. Needs the user's eyes: divider/mode-line look.
