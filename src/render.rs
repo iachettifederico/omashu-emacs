@@ -33,16 +33,13 @@ use crate::{
 
 const BACKGROUND: wgpu::Color = wgpu::Color::BLACK;
 const FOREGROUND: Color = Color::rgb(210, 210, 210);
-const CURSOR: Color = Color::rgb(245, 245, 245);
-/// Doom ir-black's subdued selection background.
-const SELECTED_CANDIDATE: Color = Color::rgb(63, 63, 63);
 const FONT_SIZE: f32 = 20.0; // 15pt at 96 DPI.
 const LINE_HEIGHT: f32 = 24.0;
 const PADDING: f32 = 12.0;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-struct RectVertex { position: [f32; 2] }
+struct RectVertex { position: [f32; 2], color: [f32; 4] }
 
 struct RectRenderer {
     pipeline: wgpu::RenderPipeline,
@@ -52,10 +49,10 @@ struct RectRenderer {
 
 impl RectRenderer {
     fn new(device: &wgpu::Device, format: TextureFormat) -> Self {
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("region rectangle shader"), source: wgpu::ShaderSource::Wgsl("@vertex fn vs(@location(0) position: vec2<f32>) -> @builtin(position) vec4<f32> { return vec4<f32>(position, 0.0, 1.0); } @fragment fn fs() -> @location(0) vec4<f32> { return vec4<f32>(0.18, 0.25, 0.35, 1.0); }".into()) });
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("region rectangle shader"), source: wgpu::ShaderSource::Wgsl("struct VertexOut { @builtin(position) position: vec4<f32>, @location(0) color: vec4<f32>, } @vertex fn vs(@location(0) position: vec2<f32>, @location(1) color: vec4<f32>) -> VertexOut { var out: VertexOut; out.position = vec4<f32>(position, 0.0, 1.0); out.color = color; return out; } @fragment fn fs(in: VertexOut) -> @location(0) vec4<f32> { return in.color; }".into()) });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("region rectangle layout"), bind_group_layouts: &[], immediate_size: 0 });
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("region rectangles"), layout: Some(&layout), vertex: wgpu::VertexState { module: &shader, entry_point: Some("vs"), compilation_options: Default::default(), buffers: &[Some(wgpu::VertexBufferLayout { array_stride: std::mem::size_of::<RectVertex>() as u64, step_mode: wgpu::VertexStepMode::Vertex, attributes: &[wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x2, offset: 0, shader_location: 0 }] })] },
+            label: Some("region rectangles"), layout: Some(&layout), vertex: wgpu::VertexState { module: &shader, entry_point: Some("vs"), compilation_options: Default::default(), buffers: &[Some(wgpu::VertexBufferLayout { array_stride: std::mem::size_of::<RectVertex>() as u64, step_mode: wgpu::VertexStepMode::Vertex, attributes: &[wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x2, offset: 0, shader_location: 0 }, wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x4, offset: std::mem::size_of::<[f32; 2]>() as u64, shader_location: 1 }] })] },
             fragment: Some(wgpu::FragmentState { module: &shader, entry_point: Some("fs"), compilation_options: Default::default(), targets: &[Some(ColorTargetState { format, blend: None, write_mask: ColorWrites::ALL })] }), primitive: Default::default(), depth_stencil: None, multisample: Default::default(), multiview_mask: None, cache: None,
         });
         let vertices = device.create_buffer(&BufferDescriptor { label: Some("region rectangle vertices"), size: 4096 * std::mem::size_of::<RectVertex>() as u64, usage: BufferUsages::VERTEX | BufferUsages::COPY_DST, mapped_at_creation: false });
@@ -145,26 +142,6 @@ pub fn compose_screen_lines(mut buffer_lines: Vec<String>, buffer_rows: usize, b
     buffer_lines
 }
 
-/// Physical-pixel clip rectangle `(left, top, right, bottom)` for one screen row.
-/// `left` is in logical pixels; `width` limits it to one cell (cursor) or, when `None`,
-/// it extends to the surface edge (candidate highlight). Block glyphs are taller than a
-/// line, so clipping keeps them from bleeding into neighbouring rows.
-pub fn cell_clip_rect(
-    row: usize,
-    left: f32,
-    width: Option<f32>,
-    padding: f32,
-    line_height: f32,
-    scale: f32,
-    surface_width: u32,
-) -> (i32, i32, i32, i32) {
-    let top = ((padding + row as f32 * line_height) * scale).round() as i32;
-    let bottom = ((padding + (row + 1) as f32 * line_height) * scale).round() as i32;
-    let left_px = (left * scale).round() as i32;
-    let right = width.map_or(surface_width as i32, |width| ((left + width) * scale).round() as i32);
-    (left_px, top, right, bottom)
-}
-
 /// Font attributes used for all editor text.
 pub fn text_attrs() -> Attrs<'static> {
     Attrs::new().family(Family::Name("Inconsolata")).weight(Weight::MEDIUM)
@@ -244,6 +221,88 @@ pub struct BottomAreaLayout {
     pub rows: Vec<BottomRow>,
     /// Cursor cell for an active minibuffer, relative to the whole window.
     pub cursor: Option<(usize, usize)>,
+}
+
+/// Front-end-independent input for one leaf of the window tree.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WindowRenderInput {
+    pub id: usize,
+    pub edges: [usize; 4],
+    pub buffer_name: String,
+    pub lines: Vec<String>,
+    pub point: (usize, usize),
+    pub top_line: usize,
+    pub selected: bool,
+    pub modified: bool,
+}
+
+/// Rectangle cursor appearance for a window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CursorStyle { Filled, Hollow }
+
+/// Pure rows and geometry for one rendered window.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WindowRenderLayout {
+    pub id: usize,
+    pub edges: [usize; 4],
+    pub rows: Vec<String>,
+    pub mode_line_row: usize,
+    pub text_columns: usize,
+    pub top_line: usize,
+    pub cursor: Option<(usize, usize, CursorStyle)>,
+    pub selected: bool,
+}
+
+/// Whole-frame pure layout. Divider tuples are `(column, top_row, bottom_row)`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FrameWindowLayout {
+    pub window_rows: usize,
+    pub bottom_start_row: usize,
+    pub bottom_rows: Vec<BottomRow>,
+    pub windows: Vec<WindowRenderLayout>,
+    pub dividers: Vec<(usize, usize, usize)>,
+}
+
+/// Formats the minimal mode line exactly as `" <buffer name>  <** if modified, -- otherwise>  L<line number>"`.
+/// Logical-pixel rectangle `(left, top, right, bottom)` covering screen rows
+/// `rows.start..rows.end` and columns `columns.start..columns.end`. Every cell-based
+/// rectangle (cursor, candidate highlight, mode line) uses it, so a rectangle can never
+/// spill into a neighbouring row (milestone 2, L15).
+pub fn cell_rect(rows: std::ops::Range<usize>, columns: std::ops::Range<usize>, cell_width: f32) -> (f32, f32, f32, f32) {
+    (
+        PADDING + columns.start as f32 * cell_width,
+        PADDING + rows.start as f32 * LINE_HEIGHT,
+        PADDING + columns.end as f32 * cell_width,
+        PADDING + rows.end as f32 * LINE_HEIGHT,
+    )
+}
+
+pub fn mode_line_text(buffer_name: &str, modified: bool, line_number: usize) -> String {
+    format!(" {buffer_name}  {}  L{line_number}", if modified { "**" } else { "--" })
+}
+
+/// Lays out window body rows, one mode line per window, dividers, and the bottom area.
+/// Long text is clipped to its window's usable columns and never wraps into a neighbour.
+pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAreaLayout, inputs: Vec<WindowRenderInput>) -> FrameWindowLayout {
+    let bottom_start_row = frame_rows.saturating_sub(bottom.rows.len());
+    let dividers = inputs.iter().filter_map(|window| {
+        inputs.iter().any(|other| other.edges[0] == window.edges[2] && other.edges[1] < window.edges[3] && window.edges[1] < other.edges[3])
+            .then_some((window.edges[2].saturating_sub(1), window.edges[1], window.edges[3]))
+    }).collect::<Vec<_>>();
+    let windows = inputs.into_iter().map(|input| {
+        let [left, top, right, bottom_edge] = input.edges;
+        let divider = dividers.iter().any(|&(column, divider_top, divider_bottom)| column + 1 == right && divider_top < bottom_edge && top < divider_bottom);
+        let text_columns = (right.saturating_sub(left)).saturating_sub(usize::from(divider)).min(columns.saturating_sub(left));
+        let body_rows = bottom_edge.saturating_sub(top).saturating_sub(1);
+        let top_line = visible_top_line(body_rows, input.lines.len(), input.top_line, input.point.0);
+        let mut rows = input.lines.iter().skip(top_line).take(body_rows).map(|line| line.chars().take(text_columns).collect()).collect::<Vec<String>>();
+        rows.resize(body_rows, String::new());
+        let mode_line_row = top + body_rows;
+        rows.push(mode_line_text(&input.buffer_name, input.modified, input.point.0 + 1).chars().take(text_columns).collect());
+        let cursor = (input.point.0.saturating_sub(top_line) < body_rows).then_some((top + input.point.0.saturating_sub(top_line), input.point.1.min(text_columns.saturating_sub(1)), if input.selected { CursorStyle::Filled } else { CursorStyle::Hollow }));
+        WindowRenderLayout { id: input.id, edges: input.edges, rows, mode_line_row, text_columns, top_line, cursor, selected: input.selected }
+    }).collect();
+    FrameWindowLayout { window_rows: bottom_start_row, bottom_start_row, bottom_rows: bottom.rows.clone(), windows, dividers }
 }
 
 /// Lay out the bottom area while retaining at least one row for the buffer.
@@ -355,11 +414,10 @@ impl ApplicationHandler for EditorApplication {
                 }
             }
             WindowEvent::RedrawRequested => {
-                let buffer = self.editor.buffer();
                 let echo = self.editor.echo_message();
                 let minibuffer = self.editor.minibuffer();
                 if let Some(state) = &mut self.state
-                    && let Err(error) = state.redraw(&buffer, &echo, minibuffer.as_ref())
+                    && let Err(error) = state.redraw(&mut self.editor, &echo, minibuffer.as_ref())
                 {
                     self.failure = Some(error);
                     event_loop.exit();
@@ -446,9 +504,6 @@ struct WindowState {
     atlas: TextAtlas,
     text_renderer: TextRenderer,
     text: TextBuffer,
-    cursor: TextBuffer,
-    selection: TextBuffer,
-    top_line: usize,
     /// Measured advance of one character cell (logical pixels).
     cell_width: f32,
     region_renderer: RectRenderer,
@@ -484,8 +539,6 @@ impl WindowState {
         surface.configure(&device, &config);
         let mut font_system = FontSystem::new();
         let mut text = TextBuffer::new(&mut font_system, Metrics::new(FONT_SIZE, LINE_HEIGHT));
-        let cursor = TextBuffer::new(&mut font_system, Metrics::new(FONT_SIZE, LINE_HEIGHT));
-        let selection = TextBuffer::new(&mut font_system, Metrics::new(FONT_SIZE, LINE_HEIGHT));
         text.set_size(Some(config.width as f32), Some(config.height as f32));
         let cache = Cache::new(&device);
         let viewport = Viewport::new(&device, &cache);
@@ -493,7 +546,7 @@ impl WindowState {
         let text_renderer = TextRenderer::new(&mut atlas, &device, MultisampleState::default(), None);
         let cell_width = measure_cell_width(&mut font_system);
         let region_renderer = RectRenderer::new(&device, format);
-        Ok(Self { instance, device, queue, surface, config, font_system, swash_cache: SwashCache::new(), viewport, atlas, text_renderer, text, cursor, selection, top_line: 0, cell_width, region_renderer, window })
+        Ok(Self { instance, device, queue, surface, config, font_system, swash_cache: SwashCache::new(), viewport, atlas, text_renderer, text, cell_width, region_renderer, window })
     }
 
     fn resize(&mut self, width: u32, height: u32) {
@@ -504,64 +557,63 @@ impl WindowState {
         self.window.request_redraw();
     }
 
-    fn redraw(&mut self, buffer: &Buffer, echo: &str, minibuffer: Option<&MinibufferView>) -> Result<(), String> {
-        // wgpu surface dimensions are physical pixels; glyph layout remains in
-        // logical pixels and TextArea::scale maps it onto the HiDPI surface.
+    fn redraw(&mut self, editor: &mut Editor, echo: &str, minibuffer: Option<&MinibufferView>) -> Result<(), String> {
+        // wgpu surface dimensions are physical pixels; glyph layout remains in logical pixels.
         let scale = self.window.scale_factor() as f32;
         let logical_width = self.config.width as f32 / scale;
         let logical_height = self.config.height as f32 / scale;
-        let window_rows = ((logical_height - PADDING * 2.0) / LINE_HEIGHT).floor().max(1.0) as usize;
-        let layout = bottom_area_layout(window_rows, echo, minibuffer);
-        let line_count = buffer.line_count();
-        let (point_line, point_column) = buffer.point();
-        self.top_line = visible_top_line(layout.buffer_rows, line_count, self.top_line, point_line);
-        let bottom = (self.top_line + layout.buffer_rows).min(line_count);
-        let buffer_lines = (self.top_line..bottom).filter_map(|line| buffer.line_text(line)).collect::<Vec<_>>();
-        let bottom_rows = layout.rows.iter().map(|row| row.text.clone()).collect::<Vec<_>>();
-        let visible_lengths = buffer_lines.iter().map(|line| line.chars().count()).chain(std::iter::repeat(0)).take(layout.buffer_rows).collect::<Vec<_>>();
-        let region_vertices = buffer.region().map(|(start, end)| region_segments(start, end, self.top_line, &visible_lengths)).unwrap_or_default().into_iter().flat_map(|segment| {
-            let left = PADDING + segment.start_col as f32 * self.cell_width;
-            let right = PADDING + segment.end_col as f32 * self.cell_width;
-            let top = PADDING + segment.row as f32 * LINE_HEIGHT;
-            let bottom = top + LINE_HEIGHT;
-            let x = |value: f32| value / logical_width * 2.0 - 1.0;
-            let y = |value: f32| 1.0 - value / logical_height * 2.0;
-            [RectVertex { position: [x(left), y(top)] }, RectVertex { position: [x(right), y(top)] }, RectVertex { position: [x(right), y(bottom)] }, RectVertex { position: [x(left), y(top)] }, RectVertex { position: [x(right), y(bottom)] }, RectVertex { position: [x(left), y(bottom)] }]
-        }).collect::<Vec<_>>();
-        self.region_renderer.update(&self.queue, &region_vertices);
-        let lines = compose_screen_lines(buffer_lines, layout.buffer_rows, &bottom_rows).join("\n");
+        let frame_rows = ((logical_height - PADDING * 2.0) / LINE_HEIGHT).floor().max(1.0) as usize;
+        let columns = ((logical_width - PADDING * 2.0) / self.cell_width).floor().max(1.0) as usize;
+        let bottom = bottom_area_layout(frame_rows, echo, minibuffer);
+        let frame_layout = layout_frame_windows(columns, frame_rows, &bottom, editor.render_window_inputs(columns, bottom.buffer_rows));
+        editor.save_window_top_lines(&frame_layout.windows);
+
+        let mut screen = vec![vec![' '; columns]; frame_rows];
+        for window in &frame_layout.windows {
+            for (offset, text) in window.rows.iter().enumerate() {
+                let row = window.edges[1] + offset;
+                if row < frame_rows { for (column, character) in text.chars().enumerate() { if window.edges[0] + column < columns { screen[row][window.edges[0] + column] = character; } } }
+            }
+        }
+        for (offset, row) in frame_layout.bottom_rows.iter().enumerate() {
+            let target = frame_layout.bottom_start_row + offset;
+            if target < frame_rows { for (column, character) in row.text.chars().enumerate().take(columns) { screen[target][column] = character; } }
+        }
+        let lines = screen.into_iter().map(|row| row.into_iter().collect::<String>()).collect::<Vec<_>>().join("\n");
         let attrs = text_attrs();
         self.text.set_size(Some(logical_width - PADDING * 2.0), Some(logical_height));
         self.text.set_text(&lines, &attrs, Shaping::Advanced, None);
         self.text.shape_until_scroll(&mut self.font_system, false);
 
-        let (row, column) = layout.cursor.unwrap_or_else(|| cursor_cell(self.top_line, point_line, point_column, line_count));
-        let cursor_text = format!("{}█", "\n".repeat(row));
-        self.cursor.set_size(Some(logical_width), Some(logical_height));
-        self.cursor.set_text(&cursor_text, &attrs, Shaping::Advanced, None);
-        self.cursor.shape_until_scroll(&mut self.font_system, false);
-
-        let selected_row = layout.rows.iter().position(|row| row.selected).map(|index| layout.buffer_rows + index);
-        let selection_text = selected_row.map_or_else(String::new, |row| {
-            format!("{}{}", "\n".repeat(row), "█".repeat((logical_width / self.cell_width).ceil() as usize))
-        });
-        self.selection.set_size(Some(logical_width), Some(logical_height));
-        self.selection.set_text(&selection_text, &attrs, Shaping::Advanced, None);
-        self.selection.shape_until_scroll(&mut self.font_system, false);
-
+        let x = |value: f32| value / logical_width * 2.0 - 1.0;
+        let y = |value: f32| 1.0 - value / logical_height * 2.0;
+        let mut vertices = Vec::new();
+        let mut rectangle = |left: f32, top: f32, right: f32, bottom: f32, color: [f32; 4]| {
+            vertices.extend([RectVertex { position: [x(left), y(top)], color }, RectVertex { position: [x(right), y(top)], color }, RectVertex { position: [x(right), y(bottom)], color }, RectVertex { position: [x(left), y(top)], color }, RectVertex { position: [x(right), y(bottom)], color }, RectVertex { position: [x(left), y(bottom)], color }]);
+        };
+        for window in &frame_layout.windows {
+            let top = PADDING + window.mode_line_row as f32 * LINE_HEIGHT;
+            rectangle(PADDING + window.edges[0] as f32 * self.cell_width, top, PADDING + window.edges[2] as f32 * self.cell_width, top + LINE_HEIGHT, if window.selected { [0.20, 0.30, 0.45, 1.0] } else { [0.10, 0.15, 0.22, 1.0] });
+            if let Some((row, column, style)) = window.cursor {
+                let left = PADDING + (window.edges[0] + column) as f32 * self.cell_width;
+                let top = PADDING + row as f32 * LINE_HEIGHT;
+                match style { CursorStyle::Filled => rectangle(left, top, left + self.cell_width, top + LINE_HEIGHT, [0.96, 0.96, 0.96, 1.0]), CursorStyle::Hollow => { let stroke = 2.0; rectangle(left, top, left + self.cell_width, top + stroke, [0.96, 0.96, 0.96, 1.0]); rectangle(left, top + LINE_HEIGHT - stroke, left + self.cell_width, top + LINE_HEIGHT, [0.96, 0.96, 0.96, 1.0]); rectangle(left, top, left + stroke, top + LINE_HEIGHT, [0.96, 0.96, 0.96, 1.0]); rectangle(left + self.cell_width - stroke, top, left + self.cell_width, top + LINE_HEIGHT, [0.96, 0.96, 0.96, 1.0]); } }
+            }
+        }
+        for (column, top, bottom) in &frame_layout.dividers { rectangle(PADDING + *column as f32 * self.cell_width, PADDING + *top as f32 * LINE_HEIGHT, PADDING + (*column + 1) as f32 * self.cell_width, PADDING + *bottom as f32 * LINE_HEIGHT, [0.25, 0.25, 0.25, 1.0]); }
+        for (offset, row) in frame_layout.bottom_rows.iter().enumerate() {
+            if row.selected {
+                let screen_row = frame_layout.bottom_start_row + offset;
+                let (left, top, right, bottom) = cell_rect(screen_row..screen_row + 1, 0..columns, self.cell_width);
+                rectangle(left, top, right, bottom, [0.25, 0.25, 0.25, 1.0]);
+            }
+        }
+        if let Some((row, column)) = bottom.cursor { let left = PADDING + column as f32 * self.cell_width; let top = PADDING + row as f32 * LINE_HEIGHT; rectangle(left, top, left + self.cell_width, top + LINE_HEIGHT, [0.96, 0.96, 0.96, 1.0]); }
+        self.region_renderer.update(&self.queue, &vertices);
         self.viewport.update(&self.queue, Resolution { width: self.config.width, height: self.config.height });
         let bounds = TextBounds { left: 0, top: 0, right: self.config.width as i32, bottom: self.config.height as i32 };
-        let to_bounds = |(left, top, right, bottom): (i32, i32, i32, i32)| TextBounds { left, top, right, bottom };
-        let selection_bounds = selected_row.map_or(TextBounds { left: 0, top: 0, right: 0, bottom: 0 }, |selected| {
-            to_bounds(cell_clip_rect(selected, 0.0, None, PADDING, LINE_HEIGHT, scale, self.config.width))
-        });
-        let cursor_bounds = to_bounds(cell_clip_rect(
-            row, PADDING + column as f32 * self.cell_width, Some(self.cell_width), PADDING, LINE_HEIGHT, scale, self.config.width,
-        ));
         self.text_renderer.prepare(&self.device, &self.queue, &mut self.font_system, &mut self.atlas, &self.viewport,
-            [TextArea { buffer: &self.selection, left: PADDING * scale, top: PADDING * scale, scale, bounds: selection_bounds, default_color: SELECTED_CANDIDATE, custom_glyphs: &[] },
-             TextArea { buffer: &self.text, left: PADDING * scale, top: PADDING * scale, scale, bounds, default_color: FOREGROUND, custom_glyphs: &[] },
-             TextArea { buffer: &self.cursor, left: (PADDING + column as f32 * self.cell_width) * scale, top: PADDING * scale, scale, bounds: cursor_bounds, default_color: CURSOR, custom_glyphs: &[] }],
+            [TextArea { buffer: &self.text, left: PADDING * scale, top: PADDING * scale, scale, bounds, default_color: FOREGROUND, custom_glyphs: &[] }],
             &mut self.swash_cache).map_err(|error| format!("could not prepare text rendering: {error}"))?;
         let frame = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame) => frame,

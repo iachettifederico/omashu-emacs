@@ -41,6 +41,11 @@ impl BufferList {
         &mut self.buffers[0]
     }
 
+    /// Finds an open buffer by its unique display name without changing selection order.
+    pub fn get(&self, name: &str) -> Option<&Buffer> {
+        self.buffers.iter().find(|buffer| buffer.name() == name)
+    }
+
     /// Returns buffer names in most-recently-selected order.
     pub fn names(&self) -> Vec<String> {
         self.buffers.iter().map(|buffer| buffer.name().to_string()).collect()

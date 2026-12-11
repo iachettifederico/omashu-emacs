@@ -16,6 +16,7 @@ use crate::{
     killring::KillRing,
     minibuffer::{InputResult, Minibuffer, MinibufferKind, MinibufferView},
     ruby::Ruby,
+    render::{WindowRenderInput, WindowRenderLayout},
     windows::{Axis, WindowSnapshot, Windows},
 };
 
@@ -196,6 +197,36 @@ impl Editor {
 
     /// Window edges in the recording's 80-column by 24-line frame.
     pub fn window_snapshots(&self) -> Vec<WindowSnapshot> { self.window_layout(80, 24) }
+
+    /// Produces independent buffer and point snapshots for rendering each window.
+    pub fn render_window_inputs(&self, columns: usize, lines: usize) -> Vec<WindowRenderInput> {
+        let state = self.state.borrow();
+        state.windows.snapshots(columns, lines).into_iter().filter_map(|window| {
+            let buffer = state.buffers.get(&window.buffer)?;
+            let point = window.point.saturating_sub(1);
+            let before_point = buffer.substring(0, point).ok()?;
+            let point_line = before_point.chars().filter(|character| *character == '\n').count();
+            let point_column = before_point.rsplit('\n').next().map(str::chars).map(Iterator::count).unwrap_or(0);
+            Some(WindowRenderInput {
+                id: window.id,
+                edges: window.edges,
+                buffer_name: window.buffer,
+                lines: (0..buffer.line_count()).filter_map(|line| buffer.line_text(line)).collect(),
+                point: (point_line, point_column),
+                top_line: window.top_line,
+                selected: window.selected,
+                modified: buffer.is_modified(),
+            })
+        }).collect()
+    }
+
+    /// Retains per-window scrolling calculated by the pure rendering layout.
+    pub fn save_window_top_lines(&mut self, windows: &[WindowRenderLayout]) {
+        let mut state = self.state.borrow_mut();
+        for window in windows {
+            state.windows.set_top_line(window.id, window.top_line);
+        }
+    }
 
     /// Enables layout history, corresponding to `(winner-mode 1)` in the fixture.
     pub fn enable_winner_mode(&mut self) {

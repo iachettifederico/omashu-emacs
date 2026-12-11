@@ -152,22 +152,5 @@ fn screen_never_exceeds_the_buffer_area() {
     assert_eq!(screen, ["0", "1", "2", "3", "echo"]);
 }
 
-// L15 (user screenshot): the candidate highlight bled into the row below it, because the
-// full-block glyph is taller than a line. Highlight and cursor are clipped to their cell.
-#[test]
-fn row_clip_rect_covers_exactly_one_line() {
-    use my_emacs::render::cell_clip_rect;
-    // padding 12, line height 24, scale 2.0, full-width row 3
-    let (left, top, right, bottom) = cell_clip_rect(3, 0.0, None, 12.0, 24.0, 2.0, 800);
-    assert_eq!((left, top, right, bottom), (0, 168, 800, 216));
-    let (_, next_top, _, _) = cell_clip_rect(4, 0.0, None, 12.0, 24.0, 2.0, 800);
-    assert_eq!(next_top, bottom, "consecutive rows touch but never overlap");
-}
-
-#[test]
-fn cursor_clip_rect_covers_exactly_one_cell() {
-    use my_emacs::render::cell_clip_rect;
-    // row 0, column x = 12 + 5 * 10 logical px, one 10 px cell, scale 1.0
-    let rect = cell_clip_rect(0, 62.0, Some(10.0), 12.0, 24.0, 1.0, 800);
-    assert_eq!(rect, (62, 12, 72, 36));
-}
+// L15's glyph clipping workaround is gone: candidate highlights and cursors are now
+// rectangle geometry, so they cannot bleed into a neighbouring text row.
