@@ -35,7 +35,7 @@ our completion engine shows them.
 |---|---|---|---|
 | T1 | — | inline: branch, feature document, mirror | |
 | T2 | S2-S5 | 2 workers: consult recordings (vertico) | b73a5a6 |
-| T3 | S1, S2 | system clipboard + M-y | |
+| T3 | S1, S2 | worker + parent fixes: system clipboard + M-y | e9eae0e |
 | T4 | S3 | project root + H-f | |
 | T5 | S4 | async process engine + ripgrep H-g / H-G | |
 | T6 | S5 | consult-line C-s with preview | |
@@ -64,3 +64,11 @@ our completion engine shows them.
   - consult-line: prompt "Go to line: ", candidates are plain line text starting at point's line and
     wrapping around (initial index 0); moving the selection previews (point moves); RET stays; C-g
     restores the original point.
+- L4: T3 (e9eae0e): arboard 3.7.0 (wayland-data-control) with wl-copy/wl-paste fallback (500 ms timeout);
+  M-y replays both recorded cases; real Wayland round trip passes (ignored test, run by hand).
+  M-y preview not implemented (no minibuffer preview hook yet; T6 adds one for consult-line).
+  Two parent fixes: (1) /home was 100% full - target/ was 26.8 GB of full-debuginfo test binaries, so
+  ld.lld died with Bus errors; cargo clean + [profile.dev] debug = "line-tables-only" -> 3.5 GB after a
+  full rebuild. (2) Editor::new used the real system clipboard, so tests read and wrote the user's
+  clipboard and raced each other (killring_m3 yanked another test's text); Editor::new now uses an
+  in-memory clipboard and main.rs uses Editor::with_system_clipboard. 133 passed, 2 ignored.
