@@ -26,7 +26,7 @@ Builds on main (M1-M7). Branch: feat/syntax-langs-m8.
 | ID | Specs | Route | Commit |
 |---|---|---|---|
 | T1 | — | inline: branch, feature document, mirror | |
-| T2 | S3 | inline: record markdown-mode and web-mode faces into theme.json | RECORD |
+| T2 | S3 | inline: record markdown-mode and web-mode faces into theme.json | d7686d9 |
 | T3 | S2, S4 | inline: injection layers in syntax.rs; Markdown | |
 | T4 | S2, S3 | inline: ERB (embedded-template + HTML + Ruby) and per-language face mapping | |
 | T5 | S1-S5 | verify: tests, perf, user hands-on check | |
