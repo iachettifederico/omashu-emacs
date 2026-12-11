@@ -44,7 +44,7 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
 | T5 | S4 | worker + parent fixes: marks, operations, safety tests | c6928aa |
 | T6 | S5, S6 | worker: omit toggle, hint API, dired-narrow | 609ed84 |
 | T7 | S7 | worker (3 rounds): diredfl colors + nerd icons | 8c22b1a |
-| T9 | S1-S7 | fixes from independent verify (L14) | |
+| T9 | S1-S7 | worker + parent tests: fixes from independent verify (L14) | 4f10a77 |
 | T8 | S1-S7 | verify: tests, recordings, independent verify (risk 1), user hands-on check | |
 
 ## Log
@@ -122,3 +122,10 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
   (8) R/C with several marked files silently do nothing (Emacs prompts for a target directory);
   (9) an existing directory destination should become dir/basename. Test debt - the unchanged-tree
   helper ignores contents; the dired harness still dispatches actions by case name. Added T9.
+- L15: T9 (4f10a77): all 9 code findings fixed; each has a test that FAILS on the pre-fix src (parent ran
+  the new tests with src/ checked out from before the fixes): buffer collision and hidden marks
+  (worker), omit crash ("RefCell already mutably borrowed" at editor.rs:994), batch delete, dangling
+  destination, arrow names, ls "--", multiple marks, directory destination (parent, tests/
+  dired_safety_l14.rs, tests/dired_ls_args.rs). Unchanged-tree helper now compares contents and link
+  targets. Assumed wording "Rename * [N files] to: " / "Copy * [N files] to: " (not recorded).
+  Remaining debt: the dired harness dispatches actions by case name. Full suite green.
