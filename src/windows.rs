@@ -137,14 +137,22 @@ impl Windows {
     } }
     fn balance_node(node: &mut Node, edges: [usize; 4]) { if let Node::Split { axis, first, extent, left, right } = node {
         let actual = match axis { Axis::Vertical => edges[2] - edges[0], Axis::Horizontal => edges[3] - edges[1] };
-        let left_count = Self::leaf_count(left); let total = left_count + Self::leaf_count(right);
+        // Emacs balances each combination: same-direction splits form one row/column of
+        // equal windows, and a nested split in the other direction counts as one window.
+        let left_count = Self::axis_weight(left, *axis); let total = left_count + Self::axis_weight(right, *axis);
         let cut = (actual * left_count).div_ceil(total);
         *first = cut; *extent = actual;
         let mut second = edges; let mut first_edges = edges;
         match axis { Axis::Vertical => { second[0] += cut; first_edges[2] = second[0]; } Axis::Horizontal => { second[1] += cut; first_edges[3] = second[1]; } }
         Self::balance_node(left, first_edges); Self::balance_node(right, second);
     } }
-    fn leaf_count(node: &Node) -> usize { match node { Node::Leaf(_) => 1, Node::Split { left, right, .. } => Self::leaf_count(left) + Self::leaf_count(right) } }
+    /// Number of equal slots `node` takes in a combination along `axis`.
+    fn axis_weight(node: &Node, axis: Axis) -> usize {
+        match node {
+            Node::Split { axis: split_axis, left, right, .. } if *split_axis == axis => Self::axis_weight(left, axis) + Self::axis_weight(right, axis),
+            _ => 1,
+        }
+    }
     fn ids(&self) -> Vec<usize> { let mut ids = Vec::new(); Self::collect_ids(&self.root, &mut ids); ids }
     fn collect_ids(node: &Node, ids: &mut Vec<usize>) { match node { Node::Leaf(leaf) => ids.push(leaf.id), Node::Split { left, right, .. } => { Self::collect_ids(left, ids); Self::collect_ids(right, ids); } } }
     fn leaf(&self, id: usize) -> Option<&Leaf> { Self::find(&self.root, id) }

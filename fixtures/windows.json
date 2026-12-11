@@ -1265,5 +1265,383 @@
         ]
       }
     ]
+  },
+  {
+    "name": "balance three columns split from different windows",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set"
+    ],
+    "command_errors": [],
+    "snapshots": [
+      {
+        "label": "before-balance",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              40,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              1,
+              60,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              60,
+              1,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "after-balance",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              27,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              27,
+              1,
+              54,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              54,
+              1,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "balance four columns split from different windows",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set"
+    ],
+    "command_errors": [],
+    "snapshots": [
+      {
+        "label": "before-balance",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              20,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              20,
+              1,
+              40,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              1,
+              60,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              60,
+              1,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "after-balance",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              20,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              20,
+              1,
+              40,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              1,
+              60,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              60,
+              1,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "balance a grid of columns and rows",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set"
+    ],
+    "command_errors": [],
+    "snapshots": [
+      {
+        "label": "before-balance",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              40,
+              13
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              13,
+              40,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              1,
+              60,
+              13
+            ],
+            "selected": true,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              60,
+              1,
+              80,
+              13
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              13,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "after-balance",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              40,
+              13
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              13,
+              40,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              1,
+              60,
+              13
+            ],
+            "selected": true,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              60,
+              1,
+              80,
+              13
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              13,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      }
+    ]
   }
 ]

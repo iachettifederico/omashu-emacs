@@ -565,6 +565,8 @@ impl WindowState {
         let frame_rows = ((logical_height - PADDING * 2.0) / LINE_HEIGHT).floor().max(1.0) as usize;
         let columns = ((logical_width - PADDING * 2.0) / self.cell_width).floor().max(1.0) as usize;
         let bottom = bottom_area_layout(frame_rows, echo, minibuffer);
+        // Splits, balance and windmove must use the real frame size (windows-m4 L7).
+        editor.set_frame_size(columns, bottom.buffer_rows);
         let frame_layout = layout_frame_windows(columns, frame_rows, &bottom, editor.render_window_inputs(columns, bottom.buffer_rows));
         editor.save_window_top_lines(&frame_layout.windows);
 
