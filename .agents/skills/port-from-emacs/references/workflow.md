@@ -30,6 +30,7 @@ One Lisp list of plists:
 | `:capture-windows` | When non-nil for an interactive case, each named snapshot includes live window state |
 | `:capture-vertico` | When non-nil for an interactive case, snapshot `prompt`, `contents`, property-free `candidates`, `vertico_index`, and `vertico_total` instead of Ivy display state |
 | `:capture-buffer` | When non-nil for an interactive case, each named snapshot includes the edited buffer with `▮` at point |
+| `:capture-selected` | With `:capture-buffer`, snapshot the selected window's buffer at snapshot time rather than the setup buffer |
 | `:capture-final-buffer` | When non-nil, records `final_buffer` (the selected buffer, with `▮` at point) after the command returns |
 | `:keys` | One `kbd` key sequence bound to one command (used if no `:command`) |
 | `:diverge` | Reason the new editor intentionally differs; ignored by the recorder |

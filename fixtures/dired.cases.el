@@ -21,20 +21,20 @@
  (:name "return opens directory"
   :setup ((load (expand-file-name "dired-support.el" (file-name-directory capture-interactive--cases-file))) (dired-record-setup))
   :normalize dired-record-normalize :visible-text t :capture-buffer t
-  :recursive-edit t :start (dired-record-open t) :actions ((:command dired-record-goto-directory) (:keys "RET" :snapshot "directory")))
+  :recursive-edit t :start (dired-record-open t) :actions ((:command dired-record-goto-directory) (:keys "RET" :snapshot "directory")) :capture-selected t)
  (:name "return opens file"
   :setup ((load (expand-file-name "dired-support.el" (file-name-directory capture-interactive--cases-file))) (dired-record-setup))
   :normalize dired-record-normalize :visible-text t :capture-buffer t
-  :recursive-edit t :start (dired-record-open-at-file t) :actions ( (:keys "RET" :snapshot "file")))
+  :recursive-edit t :start (dired-record-open-at-file t) :actions ( (:keys "RET" :snapshot "file")) :capture-selected t)
  (:name "up goes parent"
   :setup ((load (expand-file-name "dired-support.el" (file-name-directory capture-interactive--cases-file))) (dired-record-setup))
   :normalize dired-record-normalize :visible-text t :capture-buffer t
-  :recursive-edit t :start (dired-record-open t) :actions ((:keys "^" :snapshot "parent")))
+  :recursive-edit t :start (dired-record-open t) :actions ((:keys "^" :snapshot "parent")) :capture-selected t)
  (:name "alternate file replaces dired buffer"
   :setup ((load (expand-file-name "dired-support.el" (file-name-directory capture-interactive--cases-file))) (dired-record-setup))
   :normalize dired-record-normalize :visible-text t :capture-buffer t
   :recursive-edit t :start (progn (setq capture-interactive--result (buffer-name)) (dired-record-open t))
-  :actions ((:command dired-record-goto-directory) (:keys "a" :snapshot "alternate")))
+  :actions ((:command dired-record-goto-directory) (:keys "a" :snapshot "alternate")) :capture-selected t)
  (:name "refresh rereads created file"
   :setup ((load (expand-file-name "dired-support.el" (file-name-directory capture-interactive--cases-file))) (dired-record-setup))
   :normalize dired-record-normalize :visible-text t :capture-buffer t
@@ -70,7 +70,7 @@
  (:name "create existing directory error"
   :setup ((load (expand-file-name "dired-support.el" (file-name-directory capture-interactive--cases-file))) (dired-record-setup))
   :normalize dired-record-normalize :visible-text t :capture-buffer t :capture-errors t
-  :recursive-edit t :start (dired-record-open t) :actions ((:keys "+") (:keys "alpha-dir RET" :snapshot "error")))
+  :recursive-edit t :start (dired-record-open t) :actions ((:keys "+") (:keys "alpha-dir RET" :wait 1 :snapshot "error")))
  (:name "dired narrow keeps filter"
   :setup ((load (expand-file-name "dired-support.el" (file-name-directory capture-interactive--cases-file))) (dired-record-setup))
   :normalize dired-record-normalize :visible-text t :capture-buffer t

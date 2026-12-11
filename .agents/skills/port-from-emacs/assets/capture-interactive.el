@@ -23,6 +23,7 @@
 (defvar capture-interactive--stopped nil)
 (defvar capture-interactive--target-buffer nil)
 (defvar capture-interactive--capture-buffer nil)
+(defvar capture-interactive--capture-selected nil)
 (defvar capture-interactive--capture-windows nil)
 (defvar capture-interactive--capture-vertico nil)
 (defvar capture-interactive--capture-final-buffer nil)
@@ -82,10 +83,11 @@
    ((vectorp value) (vconcat (mapcar #'capture-interactive--normalize value)))
    (t value)))
 
-(defun capture-interactive--render-target-buffer ()
-  "Render the recorded editing buffer with point and active mark markers."
-  (when (buffer-live-p capture-interactive--target-buffer)
-    (with-current-buffer capture-interactive--target-buffer
+(defun capture-interactive--render-target-buffer (&optional buffer)
+  "Render BUFFER (or the recorded editing buffer) with point and mark markers."
+  (let ((buffer (or buffer capture-interactive--target-buffer)))
+    (when (buffer-live-p buffer)
+      (with-current-buffer buffer
       (let* ((text (if capture-interactive--visible-text
                        (capture-interactive--visible-buffer-string)
                      (buffer-substring-no-properties (point-min) (point-max))))
@@ -101,7 +103,7 @@
          ((< mk pt) (concat (substring text 0 mk) "◆"
                             (substring text mk pt) "▮" (substring text pt)))
          (t (concat (substring text 0 pt) "▮"
-                    (substring text pt mk) "◆" (substring text mk))))))))
+                    (substring text pt mk) "◆" (substring text mk)))))))))
 
 (defun capture-interactive--string (value)
   (and value (substring-no-properties (format "%s" value))))
@@ -153,7 +155,9 @@
                (ivy_height . ,(and (boundp 'ivy-height) ivy-height))))
            (when capture-interactive--capture-buffer
              `((buffer . ,(capture-interactive--normalize
-                            (capture-interactive--render-target-buffer)))))
+                            (capture-interactive--render-target-buffer
+                             (and capture-interactive--capture-selected
+                                  (window-buffer (selected-window))))))))
            (when capture-interactive--capture-windows
              `((windows . ,(capture-interactive--window-snapshot))))
            )
@@ -213,6 +217,7 @@
          (capture-interactive--messages nil)
          (capture-interactive--stopped nil)
          (capture-interactive--capture-windows nil)
+         (capture-interactive--capture-selected nil)
          (capture-interactive--capture-vertico nil)
          (capture-interactive--capture-final-buffer nil)
          (capture-interactive--visible-text nil)
@@ -252,6 +257,7 @@
               (dolist (form (plist-get case :setup)) (eval form t))
               (setq capture-interactive--target-buffer (current-buffer)
                     capture-interactive--capture-buffer (plist-get case :capture-buffer)
+                    capture-interactive--capture-selected (plist-get case :capture-selected)
                     capture-interactive--capture-windows (plist-get case :capture-windows)
                     capture-interactive--capture-vertico (plist-get case :capture-vertico)
                     capture-interactive--capture-final-buffer (plist-get case :capture-final-buffer)
