@@ -74,3 +74,7 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
   S5). Two runs byte-identical, 20/20 returned, no /home/, user name or "dired-parent" in the JSON;
   ivy-interaction, undo, windows, consult byte-identical to HEAD (consult needed one retry: rg result
   order is asynchronous). Parent view: "  <RUN>:" / "  .." / "  fixture".
+- L7: T3+T4 worker: two rounds built the dired replay (tests/dired_replay.rs, fixture tree with the parent
+  and fixed mtimes; RED: C-x d undefined) but wrote no editor code. Committed the harness (the test is
+  expected to fail until T3/T4 land). Split the rest into narrow tasks: T3a engine (major modes,
+  read-only buffers, mode-local keymaps), T3b listing, T4 navigation.
