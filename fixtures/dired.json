@@ -1,0 +1,989 @@
+[
+  {
+    "name": "listing hidden omit on",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "opened",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt\n  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt",
+          "  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt",
+          "  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt",
+          "  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  ▮◆alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  alpha.txt\n  beta.txt\n  run.sh\n"
+      }
+    ]
+  },
+  {
+    "name": "listing details shown omit on",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Mark set",
+      "Dired-Hide-Details mode disabled in current buffer"
+    ],
+    "snapshots": [
+      {
+        "label": "details",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt\n  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt",
+          "  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt",
+          "  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt",
+          "  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 ▮◆alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt\n  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n"
+      }
+    ]
+  },
+  {
+    "name": "listing hidden omit off",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "opened",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 5 user group 4.0K Jan  2  2026 .\n  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt\n  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt\n  -rw-r--r-- 1 user group    9 Jan  2  2026 #autosave#\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rw-r--r-- 1 user group    4 Jan  2  2026 .dotfile\n  -rw-r--r-- 1 user group    5 Jan  2  2026 .#lock\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 5 user group 4.0K Jan  2  2026 .",
+          "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt",
+          "  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt",
+          "  -rw-r--r-- 1 user group    9 Jan  2  2026 #autosave#",
+          "  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt",
+          "  -rw-r--r-- 1 user group    4 Jan  2  2026 .dotfile",
+          "  -rw-r--r-- 1 user group    5 Jan  2  2026 .#lock",
+          "  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 5 user group 4.0K Jan  2  2026 .",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  .\n  ..\n  ▮◆alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  alpha.txt\n  #autosave#\n  beta.txt\n  .dotfile\n  .#lock\n  run.sh\n"
+      }
+    ]
+  },
+  {
+    "name": "point and next previous movement",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "open",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt\n  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt",
+          "  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt",
+          "  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt",
+          "  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  ▮◆alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  alpha.txt\n  beta.txt\n  run.sh\n"
+      },
+      {
+        "label": "n",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt\n  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt",
+          "  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt",
+          "  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt",
+          "  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  ◆alpha-dir\n  ▮beta-dir\n  empty-dir\n  alpha-link -> \n  alpha.txt\n  beta.txt\n  run.sh\n"
+      },
+      {
+        "label": "p",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt\n  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt",
+          "  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt",
+          "  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt",
+          "  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  ▮◆alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  alpha.txt\n  beta.txt\n  run.sh\n"
+      },
+      {
+        "label": "C-n",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt\n  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt",
+          "  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt",
+          "  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt",
+          "  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  ◆alpha-dir\n  ▮beta-dir\n  empty-dir\n  alpha-link -> \n  alpha.txt\n  beta.txt\n  run.sh\n"
+      },
+      {
+        "label": "C-p",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt\n  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt",
+          "  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt",
+          "  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt",
+          "  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  ▮◆alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  alpha.txt\n  beta.txt\n  run.sh\n"
+      }
+    ]
+  },
+  {
+    "name": "top and bottom remaps",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "bottom",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt\n  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt",
+          "  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt",
+          "  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt",
+          "  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  ◆alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  alpha.txt\n  beta.txt\n  ▮run.sh\n"
+      },
+      {
+        "label": "top",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt\n  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt",
+          "  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt",
+          "  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt",
+          "  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  ▮◆alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  alpha.txt\n  beta.txt\n  run.sh\n"
+      }
+    ]
+  },
+  {
+    "name": "return opens directory",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "directory",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture/alpha-dir:\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 .\n  drwxr-xr-x 5 user group 4.0K Jan  2  2026 ..\n  -rw-r--r-- 1 user group    7 Jan  2  2026 inside.txt\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 .",
+          "  drwxr-xr-x 5 user group 4.0K Jan  2  2026 ..",
+          "  -rw-r--r-- 1 user group    7 Jan  2  2026 inside.txt",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 .",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  ▮◆alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  alpha.txt\n  beta.txt\n  run.sh\n"
+      }
+    ]
+  },
+  {
+    "name": "return opens file",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "file",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "alpha\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  ▮◆alpha.txt\n  beta.txt\n  run.sh\n"
+      }
+    ]
+  },
+  {
+    "name": "up goes parent",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "parent",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <HOME>\n  drwxr-xr-x 4 user group 4.0K Jan  2  2026 .\n  drwxr-xr-x 3 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 5 user group 4.0K Jan  2  2026 dired-fixture\n  lrwxrwxrwx 1 user group   41 Jan  2  2026 user group <HOME>\n  drwxr-xr-x 3 user group 4.0K Jan  2  2026 ivy-files\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 .",
+          "  drwxr-xr-x 3 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 5 user group 4.0K Jan  2  2026 dired-fixture",
+          "  lrwxrwxrwx 1 user group   41 Jan  2  2026 user group <HOME>",
+          "  drwxr-xr-x 3 user group 4.0K Jan  2  2026 ivy-files",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 .",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  ▮◆alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  alpha.txt\n  beta.txt\n  run.sh\n"
+      }
+    ]
+  },
+  {
+    "name": "alternate file replaces dired buffer",
+    "outcome": "returned",
+    "result": "*scratch*",
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "alternate",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture/alpha-dir:\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 .\n  drwxr-xr-x 5 user group 4.0K Jan  2  2026 ..\n  -rw-r--r-- 1 user group    7 Jan  2  2026 inside.txt\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 .",
+          "  drwxr-xr-x 5 user group 4.0K Jan  2  2026 ..",
+          "  -rw-r--r-- 1 user group    7 Jan  2  2026 inside.txt",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 .",
+        "ivy_height": 10,
+        "buffer": null
+      }
+    ]
+  },
+  {
+    "name": "refresh rereads created file",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "refreshed",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt\n  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rw-r--r-- 1 user group    6 Jan  2  2026 fresh.txt\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt",
+          "  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt",
+          "  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt",
+          "  -rw-r--r-- 1 user group    6 Jan  2  2026 fresh.txt",
+          "  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  ▮alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  alpha.txt\n  beta.txt\n  fresh.txt\n  run.sh\n"
+      }
+    ]
+  },
+  {
+    "name": "mark unmark and unmark all",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Mark set",
+      "2 marks removed"
+    ],
+    "snapshots": [
+      {
+        "label": "marked",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt\n* -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt",
+          "* -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt",
+          "  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt",
+          "  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n* alpha.txt\n  ▮beta.txt\n  run.sh\n"
+      },
+      {
+        "label": "unmarked",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt\n* -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt",
+          "* -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt",
+          "  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt",
+          "  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n* alpha.txt\n  beta.txt\n  ▮run.sh\n"
+      },
+      {
+        "label": "all-unmarked",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt\n  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt",
+          "  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt",
+          "  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt",
+          "  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  alpha.txt\n  beta.txt\n  run.sh\n▮"
+      }
+    ]
+  },
+  {
+    "name": "delete flagged confirmation and tree",
+    "outcome": "returned",
+    "result": "#autosave#\n.#lock\n.dotfile\nalpha-dir\nalpha-dir/inside.txt\nalpha-link\nbeta-dir\nbeta.txt\nempty-dir\nfoo~\nrun.sh",
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Mark set",
+      "Deleting...",
+      "Deleting...done"
+    ],
+    "snapshots": [
+      {
+        "label": "confirm",
+        "prompt": "Delete alpha.txt (yes or no) ",
+        "display_prompt": "Delete alpha.txt (yes or no) ",
+        "contents": "",
+        "minibuffer_text": "Delete alpha.txt (yes or no) ",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \nD alpha.txt\n  ▮beta.txt\n  run.sh\n"
+      },
+      {
+        "label": "deleted",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt",
+          "  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt",
+          "  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  ▮beta.txt\n  run.sh\n"
+      }
+    ]
+  },
+  {
+    "name": "delete at point prompt and result",
+    "outcome": "returned",
+    "result": "#autosave#\n.#lock\n.dotfile\nalpha-dir\nalpha-dir/inside.txt\nalpha-link\nbeta-dir\nbeta.txt\nempty-dir\nfoo~\nrun.sh",
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Mark set",
+      "Deleting...",
+      "Deleting...done"
+    ],
+    "snapshots": [
+      {
+        "label": "confirm",
+        "prompt": "Delete alpha.txt (yes or no) ",
+        "display_prompt": "Delete alpha.txt (yes or no) ",
+        "contents": "",
+        "minibuffer_text": "Delete alpha.txt (yes or no) ",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  ▮◆alpha.txt\n  beta.txt\n  run.sh\n"
+      },
+      {
+        "label": "deleted",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt",
+          "  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt",
+          "  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  ▮beta.txt\n  run.sh\n"
+      }
+    ]
+  },
+  {
+    "name": "create directory prompt and result",
+    "outcome": "returned",
+    "result": "#autosave#\n.#lock\n.dotfile\nalpha-dir\nalpha-dir/inside.txt\nalpha-link\nalpha.txt\nbeta-dir\nbeta.txt\nempty-dir\nfoo~\nmade\nrun.sh",
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "prompt",
+        "prompt": "Create directory: ",
+        "display_prompt": "13   Create directory: ~/code/my-emacs/.cache/run/dired/13/.cache/dired-fixture/",
+        "contents": "\n./\n../\nalpha-dir/\nbeta-dir/\nempty-dir/\n#autosave#\n.#lock\n.dotfile\nalpha-link",
+        "minibuffer_text": "13   Create directory: ~/code/my-emacs/.cache/run/dired/13/.cache/dired-fixture/\n./\n../\nalpha-dir/\nbeta-dir/\nempty-dir/\n#autosave#\n.#lock\n.dotfile\nalpha-link",
+        "candidate_lines": [
+          "./",
+          "../",
+          "alpha-dir/",
+          "beta-dir/",
+          "empty-dir/",
+          "#autosave#",
+          ".#lock",
+          ".dotfile",
+          "alpha-link"
+        ],
+        "selected_index": 0,
+        "selected": "./",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  ▮◆alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  alpha.txt\n  beta.txt\n  run.sh\n"
+      },
+      {
+        "label": "created",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 made\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt\n  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 made",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt",
+          "  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt",
+          "  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt",
+          "  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  ▮made\n  alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  alpha.txt\n  beta.txt\n  run.sh\n"
+      }
+    ]
+  },
+  {
+    "name": "rename prompt and listing",
+    "outcome": "returned",
+    "result": "#autosave#\n.#lock\n.dotfile\nalpha-dir\nalpha-dir/inside.txt\nalpha-link\nbeta-dir\nbeta.txt\nempty-dir\nfoo~\nrenamed.txt\nrun.sh",
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Mark set",
+      "Move: 1 of 1",
+      "Move: 1 file done"
+    ],
+    "snapshots": [
+      {
+        "label": "prompt",
+        "prompt": "Rename alpha.txt to: ",
+        "display_prompt": "13   Rename alpha.txt to: ",
+        "contents": "\n./\n../\nalpha-dir/\nbeta-dir/\nempty-dir/\n#autosave#\n.#lock\n.dotfile\nalpha-link",
+        "minibuffer_text": "13   Rename alpha.txt to: \n~/code/my-emacs/.cache/run/dired/14/.cache/dired-fixture/\n\n./\n../\nalpha-dir/\nbeta-dir/\nempty-dir/\n#autosave#\n.#lock\n.dotfile\nalpha-link",
+        "candidate_lines": [
+          "./",
+          "../",
+          "alpha-dir/",
+          "beta-dir/",
+          "empty-dir/",
+          "#autosave#",
+          ".#lock",
+          ".dotfile",
+          "alpha-link"
+        ],
+        "selected_index": 0,
+        "selected": "./",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  ▮◆alpha.txt\n  beta.txt\n  run.sh\n"
+      },
+      {
+        "label": "renamed",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt\n  -rw-r--r-- 1 user group 6 Jan  2  2026 renamed.txt\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt",
+          "  -rw-r--r-- 1 user group 6 Jan  2  2026 renamed.txt",
+          "  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt",
+          "  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  ▮renamed.txt\n  beta.txt\n  run.sh\n"
+      }
+    ]
+  },
+  {
+    "name": "copy prompt and result",
+    "outcome": "returned",
+    "result": "#autosave#\n.#lock\n.dotfile\nalpha-dir\nalpha-dir/inside.txt\nalpha-link\nalpha.txt\nbeta-dir\nbeta.txt\ncopied.txt\nempty-dir\nfoo~\nrun.sh",
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Mark set",
+      "Copy: 1 of 1",
+      "Copy: 1 file done"
+    ],
+    "snapshots": [
+      {
+        "label": "prompt",
+        "prompt": "Copy alpha.txt to: ",
+        "display_prompt": "13   Copy alpha.txt to: ",
+        "contents": "\n./\n../\nalpha-dir/\nbeta-dir/\nempty-dir/\n#autosave#\n.#lock\n.dotfile\nalpha-link",
+        "minibuffer_text": "13   Copy alpha.txt to: \n~/code/my-emacs/.cache/run/dired/15/.cache/dired-fixture/\n\n./\n../\nalpha-dir/\nbeta-dir/\nempty-dir/\n#autosave#\n.#lock\n.dotfile\nalpha-link",
+        "candidate_lines": [
+          "./",
+          "../",
+          "alpha-dir/",
+          "beta-dir/",
+          "empty-dir/",
+          "#autosave#",
+          ".#lock",
+          ".dotfile",
+          "alpha-link"
+        ],
+        "selected_index": 0,
+        "selected": "./",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  ▮◆alpha.txt\n  beta.txt\n  run.sh\n"
+      },
+      {
+        "label": "copied",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt\nC -rw-r--r-- 1 user group 6 Jan  2  2026 copied.txt\n  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt",
+          "C -rw-r--r-- 1 user group 6 Jan  2  2026 copied.txt",
+          "  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt",
+          "  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt",
+          "  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \nC ▮copied.txt\n  alpha.txt\n  beta.txt\n  run.sh\n"
+      }
+    ]
+  },
+  {
+    "name": "rename existing name error",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Mark set",
+      "Overwrite ‘<RUN>/fixture/beta.txt’? [Type yn!q or C-h] n",
+      "Move: ‘<RUN>/fixture/alpha.txt’ to ‘<RUN>/fixture/beta.txt’ failed:\n(file-already-exists File already exists <RUN>/fixture/beta.txt)\n"
+    ],
+    "command_errors": [],
+    "snapshots": [
+      {
+        "label": "overwrite-prompt",
+        "prompt": "Overwrite ‘<RUN>/fixture/beta.txt’? [Type yn!q or C-h] ",
+        "display_prompt": "Overwrite ‘<RUN>/fixture/beta.txt’? [Type yn!q or C-h] ",
+        "contents": "",
+        "minibuffer_text": "Overwrite ‘<RUN>/fixture/beta.txt’? [Type yn!q or C-h] ",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  ▮◆alpha.txt\n  beta.txt\n  run.sh\n"
+      },
+      {
+        "label": "error",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt\n  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt",
+          "  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt",
+          "  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt",
+          "  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  ▮◆alpha.txt\n  beta.txt\n  run.sh\n"
+      }
+    ]
+  },
+  {
+    "name": "create existing directory error",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "command_errors": [
+      "Cannot create directory <RUN>/fixture/alpha-dir: file exists"
+    ],
+    "snapshots": [
+      {
+        "label": "error",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt\n  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt",
+          "  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt",
+          "  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt",
+          "  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  ▮◆alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  alpha.txt\n  beta.txt\n  run.sh\n"
+      }
+    ]
+  },
+  {
+    "name": "dired narrow keeps filter",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "filtered",
+        "prompt": "Filter: ",
+        "display_prompt": "Filter: alpha",
+        "contents": "alpha",
+        "minibuffer_text": "Filter: alpha",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ◆alpha-dir\n  alpha-link -> \n  ▮alpha.txt\n"
+      },
+      {
+        "label": "kept",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt\n  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt",
+          "  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  alpha-dir\n  alpha-link -> \n  ▮alpha.txt\n"
+      }
+    ]
+  },
+  {
+    "name": "dired narrow quit restores listing",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "prompt",
+        "prompt": "Filter: ",
+        "display_prompt": "Filter: ",
+        "contents": "",
+        "minibuffer_text": "Filter: ",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  ▮◆alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  alpha.txt\n  beta.txt\n  run.sh\n"
+      },
+      {
+        "label": "filtered",
+        "prompt": "Filter: ",
+        "display_prompt": "Filter: alpha",
+        "contents": "alpha",
+        "minibuffer_text": "Filter: alpha",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ◆alpha-dir\n  alpha-link -> \n  ▮alpha.txt\n"
+      },
+      {
+        "label": "restored",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt\n  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 user group alpha.txt",
+          "  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt",
+          "  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt",
+          "  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "  drwxr-xr-x 4 user group 4.0K Jan  2  2026 ..",
+        "ivy_height": 10,
+        "buffer": "  <RUN>/fixture:\n  ..\n  ◆alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  ▮alpha.txt\n  beta.txt\n  run.sh\n"
+      }
+    ]
+  }
+]

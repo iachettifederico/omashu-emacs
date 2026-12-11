@@ -13,6 +13,7 @@ Specs that quote them: `odd/tasks/minibuffer-m2.md` (S2-S4, S6, S7).
 | `undo.cases.el` / `.json` | Editing M3 S4 undo-tree command-loop boundaries | `record-interactive.sh` |
 | `windows.cases.el` / `.json` | Windows M4 S1-S5: layouts, navigation, winner, and other-window display | `record-interactive.sh` |
 | `consult.cases.el` / `.json` | Navigation M6 S2-S5: consult-yank-pop, project files, ripgrep, and line search | `record-interactive.sh` (Vertico) |
+| `dired.cases.el` / `.json` | Dired M7 S1-S6: visible listings, navigation, refresh, marks, file operations, omit mode, and dired-narrow | `record-interactive.sh` |
 
 ## Re-recording
 
@@ -34,6 +35,23 @@ emacs --batch -Q -l .agents/skills/port-from-emacs/assets/capture.el fixtures/ki
 Interactive recordings use a fixed 80-column by 24-line terminal frame (`TERM=xterm-256color`)
 set by `record-interactive.sh`. Window snapshots record `window-edges` total edges in terminal
 columns and lines, including decoration space rather than body edges.
+
+## Dired recordings
+
+Dired cases create an isolated tree in each recorder run directory: directories, fixed-size files,
+dot/lock/autosave/backup files, an executable, and a symlink. Fixture files receive the fixed
+`2026-01-02 03:04` mtime. Recorded output replaces the per-run fixture path with `<RUN>/fixture`,
+all other home paths with `<HOME>`, local owner/group names with `user`/`group`, and recorder-time
+parent/symlink timestamps with the fixed date. Dired snapshots opt into `:visible-text t`, so
+`dired-hide-details-mode` invisible detail properties are excluded while the `▮` point marker remains.
+
+### Dired quirks
+
+- The details-visible snapshot includes GNU `ls` layout and normalized owner/group fields; its text is
+  deliberately a recording rather than a hand-written listing expectation.
+- Renaming onto an existing file prompts `Overwrite …? [Type yn!q or C-h]`; answering `n` restores
+  the listing rather than signalling a command-loop error.
+- Creating an existing directory reports `Cannot create directory …: file exists` as a message.
 
 ## Consult recordings
 

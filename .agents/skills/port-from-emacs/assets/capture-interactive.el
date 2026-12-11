@@ -26,7 +26,11 @@
 (defvar capture-interactive--capture-windows nil)
 (defvar capture-interactive--capture-vertico nil)
 (defvar capture-interactive--capture-final-buffer nil)
+(defvar capture-interactive--visible-text nil)
+(defvar capture-interactive--normalizer nil)
 (defvar capture-interactive--action-commands nil)
+(defvar capture-interactive--case nil)
+(defvar capture-interactive--cases-file nil)
 
 (defun capture-interactive--window-snapshot ()
   "Return live non-minibuffer windows ordered from the frame's first window."
@@ -47,13 +51,51 @@
   "Whether ACTIONS needs the dynamically-installed command-loop bridge."
   (cl-some (lambda (action) (plist-get action :command)) actions))
 
+(defun capture-interactive--visible-buffer-string ()
+  "Return the visible portion of the current buffer, without text properties."
+  (let ((result nil))
+    (save-excursion
+      (goto-char (point-min))
+      (while (< (point) (point-max))
+        (unless (invisible-p (point))
+          (push (char-to-string (char-after)) result))
+        (forward-char 1)))
+    (apply #'concat (nreverse result))))
+
+(defun capture-interactive--visible-offset (position)
+  "Return POSITION's offset after invisible text is removed."
+  (save-excursion
+    (let ((count 0))
+      (goto-char (point-min))
+      (while (< (point) position)
+        (unless (invisible-p (point)) (setq count (1+ count)))
+        (forward-char 1))
+      count)))
+
+(defun capture-interactive--normalize (value)
+  "Apply the current case's optional output normalizer to VALUE."
+  (cond
+   ((stringp value) (if capture-interactive--normalizer
+                        (funcall capture-interactive--normalizer value) value))
+   ((consp value) (cons (capture-interactive--normalize (car value))
+                        (capture-interactive--normalize (cdr value))))
+   ((vectorp value) (vconcat (mapcar #'capture-interactive--normalize value)))
+   (t value)))
+
 (defun capture-interactive--render-target-buffer ()
   "Render the recorded editing buffer with point and active mark markers."
   (when (buffer-live-p capture-interactive--target-buffer)
     (with-current-buffer capture-interactive--target-buffer
-      (let ((text (buffer-substring-no-properties (point-min) (point-max)))
-            (pt (1- (point)))
-            (mk (and (region-active-p) (1- (mark)))))
+      (let* ((text (if capture-interactive--visible-text
+                       (capture-interactive--visible-buffer-string)
+                     (buffer-substring-no-properties (point-min) (point-max))))
+             (pt (if capture-interactive--visible-text
+                     (capture-interactive--visible-offset (point))
+                   (1- (point))))
+             (mk (and (region-active-p)
+                      (if capture-interactive--visible-text
+                          (capture-interactive--visible-offset (mark))
+                        (1- (mark))))))
         (cond
          ((null mk) (concat (substring text 0 pt) "▮" (substring text pt)))
          ((< mk pt) (concat (substring text 0 mk) "◆"
@@ -110,7 +152,8 @@
                (selected . ,(and ivy-index (nth ivy-index display-lines)))
                (ivy_height . ,(and (boundp 'ivy-height) ivy-height))))
            (when capture-interactive--capture-buffer
-             `((buffer . ,(capture-interactive--render-target-buffer))))
+             `((buffer . ,(capture-interactive--normalize
+                            (capture-interactive--render-target-buffer)))))
            (when capture-interactive--capture-windows
              `((windows . ,(capture-interactive--window-snapshot))))
            )
@@ -144,7 +187,11 @@
                      (lambda ()
                        (setq capture-interactive--snapshot-labels (list label))
                        (capture-interactive--snapshot))))
-      (setq delay (+ delay 0.18 (or (plist-get action :wait) 0))))))
+      (setq delay (+ delay 0.18 (or (plist-get action :wait) 0))))
+    ;; Some non-minibuffer cases deliberately enter `recursive-edit' so actions
+    ;; are dispatched through the normal command loop.  Leave it after capture.
+    (when (plist-get capture-interactive--case :recursive-edit)
+      (run-at-time delay nil #'capture-interactive--inject (list ?\C-])))))
 
 (defun capture-interactive--stop-kill-emacs (&rest _args)
   (setq capture-interactive--stopped t)
@@ -168,7 +215,10 @@
          (capture-interactive--capture-windows nil)
          (capture-interactive--capture-vertico nil)
          (capture-interactive--capture-final-buffer nil)
+         (capture-interactive--visible-text nil)
+         (capture-interactive--normalizer nil)
          (capture-interactive--action-commands nil)
+         (capture-interactive--case case)
          (outcome "returned")
          (err nil)
          ;; Errors the command loop reports (e.g. undo-tree's "No further undo information")
@@ -204,29 +254,35 @@
                     capture-interactive--capture-buffer (plist-get case :capture-buffer)
                     capture-interactive--capture-windows (plist-get case :capture-windows)
                     capture-interactive--capture-vertico (plist-get case :capture-vertico)
-                    capture-interactive--capture-final-buffer (plist-get case :capture-final-buffer))
+                    capture-interactive--capture-final-buffer (plist-get case :capture-final-buffer)
+                    capture-interactive--visible-text (plist-get case :visible-text)
+                    capture-interactive--normalizer (plist-get case :normalize))
               (capture-interactive--schedule-actions (plist-get case :actions))
               (eval (plist-get case :start) t)
               (when capture-interactive--capture-final-buffer
                 (setq capture-interactive--target-buffer (current-buffer))))
-          (quit (setq outcome "quit"))
+          (quit (setq outcome (if (plist-get case :recursive-edit) "returned" "quit")))
           (capture-interactive-stop (setq outcome "kill-emacs"))
           (error (setq outcome "error" err (error-message-string e))))
       (advice-remove 'message #'capture-interactive--record-message)
       (advice-remove 'kill-emacs #'capture-interactive--stop-kill-emacs))
-    `((name . ,(plist-get case :name))
+    (capture-interactive--normalize
+     `((name . ,(plist-get case :name))
       (outcome . ,outcome)
-      (result . ,(capture-interactive--string capture-interactive--result))
-      (error . ,err)
-      (messages . ,(vconcat (nreverse capture-interactive--messages)))
+      (result . ,(capture-interactive--normalize
+                  (capture-interactive--string capture-interactive--result)))
+      (error . ,(capture-interactive--normalize err))
+      (messages . ,(vconcat (mapcar #'capture-interactive--normalize
+                                    (nreverse capture-interactive--messages))))
       ,@(when capture-interactive--capture-final-buffer
           `((final_buffer . ,(capture-interactive--render-target-buffer))))
       ,@(when (plist-get case :capture-errors)
           `((command_errors . ,(vconcat (nreverse command-errors)))))
-      (snapshots . ,(vconcat (nreverse capture-interactive--snapshots))))))
+      (snapshots . ,(vconcat (nreverse capture-interactive--snapshots)))))))
 
 (defun capture-interactive-main (cases-file out-file &optional case-index)
-  (setq capture-interactive--root default-directory)
+  (setq capture-interactive--root default-directory
+        capture-interactive--cases-file (expand-file-name cases-file))
   (setq package-user-dir (expand-file-name ".cache/ivy-elpa" capture-interactive--root))
   (package-initialize)
   (let* ((cases (with-temp-buffer (insert-file-contents cases-file) (read (current-buffer))))
