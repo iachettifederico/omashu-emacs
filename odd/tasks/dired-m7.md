@@ -39,7 +39,7 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
 | T1 | — | inline: branch, feature document, mirror | |
 | T2 | S1-S6 | 2 worker rounds + parent checks: dired recordings | a995d35 |
 | T3a | — | worker: major modes, read-only buffers, mode-local keymaps | 457f6c1 |
-| T3 | S1, S3 | directory listing | |
+| T3 | S1 | worker + parent main.rs: directory listing | b7b5c4b |
 | T4 | S2 | navigation, a, ^, RET, M-< M-> | |
 | T5 | S4 | marks and file operations (risk item 1: user files) | |
 | T6 | S5, S6 | omit mode + H-. + hidden count; dired-narrow | |
@@ -79,3 +79,8 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
   and fixed mtimes; RED: C-x d undefined) but wrote no editor code. Committed the harness (the test is
   expected to fail until T3/T4 land). Split the rest into narrow tasks: T3a engine (major modes,
   read-only buffers, mode-local keymaps), T3b listing, T4 navigation.
+- L8: T3 listing (b7b5c4b): C-x d; `ls -aBhl --group-directories-first` via reader thread + timeout; two
+  materialized text forms (details hidden / shown) so no hidden columns exist in drawn text and the cursor
+  cannot drift; omit on by default; 3 listing replays GREEN, 17 navigation/operation cases skipped
+  (T4/T5/T6). 10,000-entry directory well under the bound (whole test 0.38 s). Parent: `my-emacs <dir>`
+  opens dired (Editor::dired, main.rs). 169 passed, 2 ignored; smoke 124 for a dir and a file.
