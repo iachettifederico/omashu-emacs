@@ -24,10 +24,16 @@ impl BufferList {
         } else {
             let name = buffer.name().to_string();
             buffer.set_name(name);
+            let directory = buffer.default_directory().map(Path::to_path_buf);
             buffers.push(buffer);
-            buffers.push(named_empty(SCRATCH));
+            let mut scratch = named_empty(SCRATCH);
+            scratch.set_default_directory(directory);
+            buffers.push(scratch);
         }
-        buffers.push(named_empty(MESSAGES));
+        let directory = buffers[0].default_directory().map(Path::to_path_buf);
+        let mut messages = named_empty(MESSAGES);
+        messages.set_default_directory(directory);
+        buffers.push(messages);
         Self { buffers }
     }
 
@@ -82,7 +88,10 @@ impl BufferList {
             return &mut self.buffers[index];
         }
         let name = self.unique_name(name);
-        self.buffers.push(named_empty(&name));
+        let mut buffer = named_empty(&name);
+        // Like Emacs, a new buffer inherits the default-directory of the buffer you were in.
+        buffer.set_default_directory(self.current().default_directory().map(Path::to_path_buf));
+        self.buffers.push(buffer);
         self.buffers.last_mut().expect("buffer was just added")
     }
 
@@ -90,7 +99,9 @@ impl BufferList {
     /// Unlike `get_or_create`, this never returns a same-named existing buffer.
     pub(crate) fn create_unique(&mut self, preferred: &str) -> &mut Buffer {
         let name = self.unique_name(preferred);
-        self.buffers.push(named_empty(&name));
+        let mut buffer = named_empty(&name);
+        buffer.set_default_directory(self.current().default_directory().map(Path::to_path_buf));
+        self.buffers.push(buffer);
         self.buffers.last_mut().expect("buffer was just added")
     }
 

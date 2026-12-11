@@ -28,6 +28,8 @@ pub struct Buffer {
     modified: bool,
     goal_column: Option<usize>,
     undo: UndoHistory,
+    /// Emacs's buffer-local `default-directory`: where commands such as C-x C-f start.
+    default_directory: Option<PathBuf>,
     /// Parser, edited alongside this rope and reparsed at command boundaries.
     syntax: Option<Syntax>,
     /// True while an editor command runs; edits are then collected into `pending_undo`.
@@ -54,6 +56,7 @@ impl Buffer {
             modified: false,
             goal_column: None,
             undo: UndoHistory::new(),
+            default_directory: None,
             syntax: None,
             undo_recording: false,
             pending_undo: Vec::new(),
@@ -62,8 +65,15 @@ impl Buffer {
     }
 
     /// Opens `path`, or creates an empty buffer associated with it when absent.
+    /// The buffer's `default-directory` (None for buffers created outside any directory).
+    pub fn default_directory(&self) -> Option<&Path> { self.default_directory.as_deref() }
+
+    /// Sets the buffer's `default-directory` (dired, inheritance on creation, `M-x cd`).
+    pub fn set_default_directory(&mut self, directory: Option<PathBuf>) { self.default_directory = directory; }
+
     pub fn open(path: impl AsRef<Path>) -> io::Result<Self> {
         let path = path.as_ref().to_path_buf();
+        let default_directory = absolute_parent(&path);
         match fs::read_to_string(&path) {
             Ok(contents) => {
                 let text = Rope::from_str(&contents);
@@ -81,6 +91,7 @@ impl Buffer {
                 modified: false,
                 goal_column: None,
                 undo: UndoHistory::new(),
+                default_directory: default_directory.clone(),
                 undo_recording: false,
                 pending_undo: Vec::new(),
                 pending_undo_point: 0,
@@ -102,6 +113,7 @@ impl Buffer {
                 modified: false,
                 goal_column: None,
                 undo: UndoHistory::new(),
+                default_directory: default_directory.clone(),
                 undo_recording: false,
                 pending_undo: Vec::new(),
                 pending_undo_point: 0,
@@ -611,4 +623,10 @@ fn absolute_path(path: &Path) -> io::Result<PathBuf> {
 fn temporary_path(directory: &Path) -> PathBuf {
     let sequence = TEMPFILE_COUNTER.fetch_add(1, Ordering::Relaxed);
     directory.join(format!(".my-emacs-{}-{sequence}.tmp", std::process::id()))
+}
+
+/// The absolute directory containing `path`: a visited file's `default-directory`.
+fn absolute_parent(path: &Path) -> Option<PathBuf> {
+    let absolute = if path.is_absolute() { path.to_path_buf() } else { std::env::current_dir().ok()?.join(path) };
+    absolute.parent().map(Path::to_path_buf)
 }
