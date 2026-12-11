@@ -362,6 +362,150 @@
       "background": null,
       "weight": "light",
       "slant": null
+    },
+    "markdown-header-face": {
+      "foreground": "#ff6c60",
+      "background": null,
+      "weight": "bold",
+      "slant": null
+    },
+    "markdown-header-face-1": {
+      "foreground": "#ff6c60",
+      "background": null,
+      "weight": "bold",
+      "slant": null
+    },
+    "markdown-header-face-2": {
+      "foreground": "#ff6c60",
+      "background": null,
+      "weight": "bold",
+      "slant": null
+    },
+    "markdown-header-face-3": {
+      "foreground": "#ff6c60",
+      "background": null,
+      "weight": "bold",
+      "slant": null
+    },
+    "markdown-header-face-4": {
+      "foreground": "#ff6c60",
+      "background": null,
+      "weight": "bold",
+      "slant": null
+    },
+    "markdown-header-face-5": {
+      "foreground": "#ff6c60",
+      "background": null,
+      "weight": "bold",
+      "slant": null
+    },
+    "markdown-header-face-6": {
+      "foreground": "#ff6c60",
+      "background": null,
+      "weight": "bold",
+      "slant": null
+    },
+    "markdown-header-delimiter-face": {
+      "foreground": "#ff6c60",
+      "background": null,
+      "weight": "bold",
+      "slant": null
+    },
+    "markdown-header-rule-face": {
+      "foreground": "#5B6268",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "markdown-markup-face": {
+      "foreground": "#5B6268",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "markdown-list-face": {
+      "foreground": "#ff6c60",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "markdown-blockquote-face": {
+      "foreground": "#83898d",
+      "background": null,
+      "weight": null,
+      "slant": "italic"
+    },
+    "markdown-code-face": {
+      "foreground": null,
+      "background": "#2e3138",
+      "weight": null,
+      "slant": null
+    },
+    "markdown-inline-code-face": {
+      "foreground": "#A8FF60",
+      "background": "#2e3138",
+      "weight": null,
+      "slant": null
+    },
+    "markdown-pre-face": {
+      "foreground": "#A8FF60",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "markdown-url-face": {
+      "foreground": "#FF73FD",
+      "background": null,
+      "weight": "normal",
+      "slant": null
+    },
+    "markdown-plain-url-face": {
+      "foreground": "#96CBFE",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "markdown-link-face": {
+      "foreground": "#96CBFE",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "markdown-reference-face": {
+      "foreground": "#83898d",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "markdown-link-title-face": {
+      "foreground": "#5B6268",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "markdown-italic-face": {
+      "foreground": "#a9a1e1",
+      "background": null,
+      "weight": null,
+      "slant": "italic"
+    },
+    "markdown-bold-face": {
+      "foreground": "#E9C062",
+      "background": null,
+      "weight": "bold",
+      "slant": null
+    },
+    "markdown-language-keyword-face": {
+      "foreground": "#FFFFB6",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "web-mode-block-delimiter-face": {
+      "foreground": "#FF73FD",
+      "background": null,
+      "weight": null,
+      "slant": null
     }
   }
 }

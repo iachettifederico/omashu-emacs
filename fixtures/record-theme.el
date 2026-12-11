@@ -21,6 +21,10 @@
 (require 'ivy)
 ;; hl-line's face only exists once the library is loaded (the user enables global-hl-line-mode).
 (require 'hl-line)
+;; markdown-mode and web-mode open .md and .html.erb files in the user's Emacs (milestone 8);
+;; their faces only exist once the libraries are loaded.
+(require 'markdown-mode)
+(require 'web-mode)
 (setq doom-themes-enable-bold t
       doom-themes-enable-italic t)
 (load-theme 'doom-ir-black t)
@@ -55,7 +59,14 @@
     diredfl-dir-name diredfl-file-name diredfl-symlink diredfl-exec-priv
     diredfl-read-priv diredfl-write-priv diredfl-dir-heading
     diredfl-ignored-file-name diredfl-flag-mark diredfl-deletion
-    diredfl-dir-priv diredfl-no-priv diredfl-number diredfl-date-time)
+    diredfl-dir-priv diredfl-no-priv diredfl-number diredfl-date-time
+    markdown-header-face markdown-header-face-1 markdown-header-face-2 markdown-header-face-3
+    markdown-header-face-4 markdown-header-face-5 markdown-header-face-6
+    markdown-header-delimiter-face markdown-header-rule-face markdown-markup-face
+    markdown-list-face markdown-blockquote-face markdown-code-face markdown-inline-code-face
+    markdown-pre-face markdown-url-face markdown-plain-url-face markdown-link-face
+    markdown-reference-face markdown-link-title-face markdown-italic-face markdown-bold-face
+    markdown-language-keyword-face web-mode-block-delimiter-face)
   "Faces the editor maps tree-sitter captures and UI elements to.")
 
 (defun record-theme--value (face attribute)
