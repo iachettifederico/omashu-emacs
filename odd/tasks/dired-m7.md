@@ -44,6 +44,7 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
 | T5 | S4 | worker + parent fixes: marks, operations, safety tests | c6928aa |
 | T6 | S5, S6 | worker: omit toggle, hint API, dired-narrow | 609ed84 |
 | T7 | S7 | worker (3 rounds): diredfl colors + nerd icons | 8c22b1a |
+| T9 | S1-S7 | fixes from independent verify (L14) | |
 | T8 | S1-S7 | verify: tests, recordings, independent verify (risk 1), user hands-on check | |
 
 ## Log
@@ -111,3 +112,13 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
   (RED: drift to 33.8 px instead of 30 px). Header hint drawn display-only. Also removed the unused
   Finished payload in src/process.rs and simplified duplicated test branches (clippy clean apart from
   unused test-harness helpers). 182 passed, 2 ignored.
+- L14: Independent verify (static; isolated copy blocked by the tracked .claude/skills symlinks) found:
+  data loss/crash - (1) opening dired overwrites an existing buffer with the same name (even a modified
+  file buffer); (2) RefCell double borrow when omit hides the entry at point (editor.rs:994); (3) hidden
+  (omitted/narrowed) marked files are acted on (Emacs omit deletes those lines, so their marks do not
+  count); (4) batch delete removes files before a later item is refused; (5) dangling-symlink
+  destinations skip the overwrite question and copy writes through them. Behavior - (6) regular names
+  containing " -> " parsed as symlinks (use the mode string); (7) ls gets the directory without "--";
+  (8) R/C with several marked files silently do nothing (Emacs prompts for a target directory);
+  (9) an existing directory destination should become dir/basename. Test debt - the unchanged-tree
+  helper ignores contents; the dired harness still dispatches actions by case name. Added T9.
