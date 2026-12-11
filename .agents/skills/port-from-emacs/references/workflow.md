@@ -67,7 +67,10 @@ and a per-case timeout (`CASE_TIMEOUT`, default 30 s; a hung case is recorded as
 ```
 
 By default each snapshot records the minibuffer prompt line (with Ivy's counter), contents,
-candidate lines, selected index and `ivy-height`. With `:capture-vertico t`, it instead records
+candidate lines, selected index and `ivy-height`. Recorder snapshot bookkeeping binds
+`deactivate-mark` to nil so timer-driven inspection cannot deactivate an active user region
+between injected keys.
+ With `:capture-vertico t`, it instead records
 the prompt, minibuffer contents, property-free candidates, `vertico--index`, and `vertico--total`;
 this is appropriate for packages whose preview hooks require Vertico. With `:capture-windows t`,
 it also includes `windows`:
