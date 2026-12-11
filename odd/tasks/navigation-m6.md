@@ -36,9 +36,9 @@ our completion engine shows them.
 | T1 | — | inline: branch, feature document, mirror | |
 | T2 | S2-S5 | 2 workers: consult recordings (vertico) | b73a5a6 |
 | T3 | S1, S2 | worker + parent fixes: system clipboard + M-y | e9eae0e |
-| T4 | S3 | project root + H-f | |
+| T4 | S3 | worker + parent fix: project root + H-f | d545dcb |
 | T5 | S4 | async process engine + ripgrep H-g / H-G | |
-| T6 | S5 | consult-line C-s with preview | |
+| T6 | S5 | worker: consult-line C-s with preview | d545dcb |
 | T7 | S1-S5 | verify: tests, recordings replayed, independent verify (risk 4, 5), user hands-on check | |
 
 ## Log
@@ -72,3 +72,9 @@ our completion engine shows them.
   full rebuild. (2) Editor::new used the real system clipboard, so tests read and wrote the user's
   clipboard and raced each other (killring_m3 yanked another test's text); Editor::new now uses an
   in-memory clipboard and main.rs uses Editor::with_system_clipboard. 133 passed, 2 ignored.
+- L5: T4+T6 (d545dcb): project root = nearest .git ancestor; files from `git ls-files -co
+  --exclude-standard` on invocation only; no project -> "No project found" (project.el text, not
+  recorded); consult-line preview via a minibuffer selection-change hook, C-g restores point. 5 consult
+  cases replay; the 2 ripgrep cases are skipped explicitly until T5. Parent fix found in review: the git
+  listing waited for exit before reading stdout, deadlocking once output exceeds the ~64 KB pipe
+  buffer (RED: 3000-file repo "timed out"); now a reader thread + 5 s timeout. 139 passed, 2 ignored.
