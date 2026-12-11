@@ -5,6 +5,7 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 
 [dependencies]
+arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
 ropey = "1.6"
 streaming-iterator = "0.1"
 winit = "0.30"
@@ -28,3 +29,8 @@ cc = "1"
 [dev-dependencies]
 tempfile = "3"
 serde_json = "1"
+
+[profile.dev]
+# Full debug info made target/ grow to 26 GB of test binaries and filled /home (navigation-m6 L4).
+# Line tables keep file:line in backtraces at a fraction of the size.
+debug = "line-tables-only"

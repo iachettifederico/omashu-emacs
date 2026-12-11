@@ -12,6 +12,7 @@ use std::{
 use crate::{
     buffer::Buffer,
     buffers::BufferList,
+    clipboard::{Clipboard, SystemClipboard},
     keys::{default_global_keymap, run_builtin, self_insert, DispatchOutcome, Dispatcher, Key, KeySequence, Keymap},
     killring::KillRing,
     minibuffer::{InputResult, Minibuffer, MinibufferKind, MinibufferView},
@@ -38,6 +39,10 @@ struct State {
     counter_format: Option<String>,
     should_quit: bool,
     kill_ring: KillRing,
+    clipboard: Box<dyn Clipboard>,
+    last_clipboard_text: Option<String>,
+    clipboard_failure_reported: bool,
+    last_yank: Option<YankState>,
     last_command_was_kill: bool,
     last_command_was_self_insert: bool,
     minibuffer: Option<(Minibuffer, MinibufferCallback)>,
@@ -45,6 +50,13 @@ struct State {
 
 type RustMinibufferCallback = dyn FnOnce(&mut Editor, Option<String>);
 type HighlightSpan = (usize, usize, usize, String);
+
+#[derive(Clone, Copy)]
+struct YankState {
+    start: usize,
+    length: usize,
+    ring_index: usize,
+}
 
 enum MinibufferCallback {
     Rust(Box<RustMinibufferCallback>),
@@ -54,6 +66,7 @@ enum MinibufferCallback {
     FindFileOtherWindow { directory: PathBuf },
     SwitchBuffer,
     SwitchBufferOtherWindow,
+    YankPop,
 }
 
 const QUIT_COMMAND: &str = "save-buffers-kill-terminal";
@@ -68,8 +81,20 @@ pub struct Editor {
 }
 
 impl Editor {
-    /// Creates an editor around `buffer` with the standard global key bindings.
+    /// Creates an editor around `buffer` with the standard global key bindings and a
+    /// private in-memory clipboard. Library users and tests never touch the user's
+    /// system clipboard (navigation-m6 L4); the application uses `with_system_clipboard`.
     pub fn new(buffer: Buffer) -> Result<Self, String> {
+        Self::with_clipboard(buffer, Box::new(crate::clipboard::InMemoryClipboard::new()))
+    }
+
+    /// Creates the application's editor, synchronized with the system clipboard (S1).
+    pub fn with_system_clipboard(buffer: Buffer) -> Result<Self, String> {
+        Self::with_clipboard(buffer, Box::new(SystemClipboard::new()))
+    }
+
+    /// Creates an editor with an explicit clipboard, primarily for deterministic tests.
+    pub fn with_clipboard(buffer: Buffer, clipboard: Box<dyn Clipboard>) -> Result<Self, String> {
         let keymap = default_global_keymap();
         let buffers = BufferList::new(buffer);
         let windows = Windows::new(buffers.current().name(), buffers.current().point_char_index());
@@ -88,6 +113,10 @@ impl Editor {
             counter_format: None,
             should_quit: false,
             kill_ring: KillRing::new(),
+            clipboard,
+            last_clipboard_text: None,
+            clipboard_failure_reported: false,
+            last_yank: None,
             last_command_was_kill: false,
             last_command_was_self_insert: false,
             minibuffer: None,
@@ -449,6 +478,12 @@ impl Editor {
                             state.windows.set_selected_buffer(name, point);
                         }
                     }
+                    MinibufferCallback::YankPop => {
+                        if let Some(text) = answer {
+                            let index = self.state.borrow().kill_ring.entries().iter().position(|entry| entry == &text).unwrap_or(0);
+                            self.insert_yank(&text, index);
+                        }
+                    }
                 }
             }
         }
@@ -524,7 +559,12 @@ impl Editor {
 
     /// Runs stateful region and kill-ring commands. `None` means another layer owns the command.
     fn run_editing_command(&mut self, name: &str) -> Option<Result<(), String>> {
+        if name == "consult-yank-pop" {
+            self.consult_yank_pop();
+            return Some(Ok(()));
+        }
         let mut state = self.state.borrow_mut();
+        if name != "yank" { state.last_yank = None; }
         match name {
             "undo-tree-undo" => {
                 let result = state.buffers.current_mut().undo();
@@ -548,13 +588,14 @@ impl Editor {
                 let killed = { let buffer = state.buffers.current_mut(); let killed = buffer.delete_region(); buffer.deactivate_mark(); killed };
                 if let Some(killed) = killed {
                     if state.last_command_was_kill { state.kill_ring.kill_append(&killed); } else { state.kill_ring.kill_new(killed); }
+                    sync_kill_to_clipboard(&mut state);
                     state.last_command_was_kill = true;
                 } else { state.last_command_was_kill = false; }
                 Some(Ok(()))
             }
             "kill-ring-save" => {
                 let text = { let buffer = state.buffers.current_mut(); let text = buffer.region_text(); buffer.deactivate_mark(); text };
-                if let Some(text) = text { state.kill_ring.kill_new(text); }
+                if let Some(text) = text { state.kill_ring.kill_new(text); sync_kill_to_clipboard(&mut state); }
                 state.last_command_was_kill = false; Some(Ok(()))
             }
             "kill-line" => {
@@ -562,6 +603,7 @@ impl Editor {
                 match killed {
                     Ok(killed) => {
                         if state.last_command_was_kill { state.kill_ring.kill_append(&killed); } else { state.kill_ring.kill_new(killed); }
+                        sync_kill_to_clipboard(&mut state);
                         state.last_command_was_kill = true; Some(Ok(()))
                     }
                     Err(error) => { state.last_command_was_kill = false; Some(Err(error)) }
@@ -570,19 +612,66 @@ impl Editor {
             "kill-whole-line" => {
                 let killed = { let buffer = state.buffers.current_mut(); let killed = buffer.kill_whole_line(); buffer.deactivate_mark(); killed };
                 if state.last_command_was_kill { state.kill_ring.kill_append(&killed); } else { state.kill_ring.kill_new(killed); }
+                sync_kill_to_clipboard(&mut state);
                 state.last_command_was_kill = true; Some(Ok(()))
             }
             "yank" => {
+                sync_clipboard_to_kill_ring(&mut state);
                 let text = state.kill_ring.latest().map(str::to_owned);
                 if let Some(text) = text {
+                    let start = state.buffers.current().point_char_index();
+                    let length = text.chars().count();
                     let buffer = state.buffers.current_mut();
                     buffer.set_mark(); buffer.insert_str(&text); buffer.deactivate_mark();
+                    state.last_yank = Some(YankState { start, length, ring_index: 0 });
                     state.echo_message = "Mark set".into();
                 }
                 state.last_command_was_kill = false; Some(Ok(()))
             }
             _ => None,
         }
+    }
+
+    fn consult_yank_pop(&mut self) {
+        let yank = {
+            let mut state = self.state.borrow_mut();
+            sync_clipboard_to_kill_ring(&mut state);
+            state.last_yank
+        };
+        if let Some(yank) = yank {
+            let replacement = {
+                let state = self.state.borrow();
+                if state.kill_ring.is_empty() { None } else {
+                    let index = (yank.ring_index + 1) % state.kill_ring.len();
+                    state.kill_ring.get(index).map(|text| (index, text.to_owned()))
+                }
+            };
+            if let Some((index, text)) = replacement {
+                let mut state = self.state.borrow_mut();
+                let buffer = state.buffers.current_mut();
+                let _ = buffer.delete_range(yank.start, yank.start + yank.length);
+                let _ = buffer.set_point(yank.start);
+                buffer.set_mark();
+                buffer.insert_str(&text);
+                buffer.deactivate_mark();
+                state.last_yank = Some(YankState { start: yank.start, length: text.chars().count(), ring_index: index });
+                state.echo_message = "Mark set".into();
+            }
+            return;
+        }
+        let candidates = self.state.borrow().kill_ring.entries();
+        self.start_minibuffer("Yank from kill-ring: ".into(), MinibufferKind::Completion(crate::completion::Completion::new(candidates)), MinibufferCallback::YankPop);
+    }
+
+    fn insert_yank(&mut self, text: &str, ring_index: usize) {
+        let mut state = self.state.borrow_mut();
+        let start = state.buffers.current().point_char_index();
+        let buffer = state.buffers.current_mut();
+        buffer.set_mark();
+        buffer.insert_str(text);
+        buffer.deactivate_mark();
+        state.last_yank = Some(YankState { start, length: text.chars().count(), ring_index });
+        state.echo_message = "Mark set".into();
     }
 
     fn start_command_prompt(&mut self) {
@@ -750,6 +839,32 @@ impl Editor {
         Ok(())
     }
     fn command_error(&mut self, error: String) { let mut state = self.state.borrow_mut(); state.echo_message = error.clone(); state.last_command_error = Some(error); }
+}
+
+fn report_clipboard_failure(state: &mut State, error: String) {
+    if !state.clipboard_failure_reported {
+        state.echo_message = format!("Clipboard error: {error}");
+        state.clipboard_failure_reported = true;
+    }
+}
+
+fn sync_kill_to_clipboard(state: &mut State) {
+    let Some(text) = state.kill_ring.latest().map(str::to_owned) else { return; };
+    match state.clipboard.set_text(&text) {
+        Ok(()) => state.last_clipboard_text = Some(text),
+        Err(error) => report_clipboard_failure(state, error),
+    }
+}
+
+fn sync_clipboard_to_kill_ring(state: &mut State) {
+    match state.clipboard.get_text() {
+        Ok(text) if state.last_clipboard_text.as_deref() != Some(text.as_str()) => {
+            state.kill_ring.kill_new(text.clone());
+            state.last_clipboard_text = Some(text);
+        }
+        Ok(_) => {}
+        Err(error) => report_clipboard_failure(state, error),
+    }
 }
 
 /// Resolves `.` and `..` lexically (without following symlinks), like Emacs's
