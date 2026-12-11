@@ -40,7 +40,7 @@ our completion engine shows them.
 | T5 | S4 | worker + parent tests: async process engine + ripgrep H-g / H-G | 1b7e21e |
 | T6 | S5 | worker: consult-line C-s with preview | d545dcb |
 | T8 | S1-S5 | worker + parent: fixes from independent verify (L8) | 8d6b413 |
-| T9 | S1-S5 | fixes from hands-on check (L10): region highlight, per-frame buffer copies | |
+| T9 | S1-S5 | worker: region highlight + per-frame copies (L10) | 12eeed7 |
 | T7 | S1-S5 | verify: tests, recordings replayed, independent verify (risk 4, 5), user hands-on check | |
 
 ## Log
@@ -121,3 +121,8 @@ our completion engine shows them.
   (main 32308eb render.rs:522); no test checked that the renderer draws the region. Review of the same
   path found Editor::render_window_inputs copies the whole buffer every frame (substring(0, point) for
   point's line/column and every line of the buffer); speed tests never render, so nothing caught it.
+- L11: T9 (12eeed7): region rectangles (selected window only, clipped, theme `region` #353535) are part of
+  the pure layout; background_rectangles() lists every background rect, and a test requires the region
+  ones, so dropping region drawing again fails. render_window_inputs now passes only visible lines and
+  computes point's line/column from the rope. 200 renders of a 4 MB buffer: old 446 s (debug), new
+  0.26 s debug / 0.01 s release (tests/render_perf_m6.rs). 157 passed, 2 ignored, smoke 124.
