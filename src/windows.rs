@@ -11,6 +11,7 @@ pub enum Direction { Left, Right, Up, Down }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WindowSnapshot {
+    pub id: usize,
     pub buffer: String,
     pub edges: [usize; 4],
     pub selected: bool,
@@ -106,12 +107,17 @@ impl Windows {
         out
     }
 
+    /// Updates one leaf's retained first visible line after front-end layout.
+    pub fn set_top_line(&mut self, id: usize, top_line: usize) {
+        self.leaf_mut(id).expect("window leaf exists").top_line = top_line;
+    }
+
     fn scaled_first(first: usize, extent: usize, actual: usize) -> usize {
         (first * actual + extent / 2) / extent
     }
     fn collect(node: &Node, edges: [usize; 4], selected: usize, out: &mut Vec<WindowSnapshot>) {
         match node {
-            Node::Leaf(leaf) => out.push(WindowSnapshot { buffer: leaf.buffer.clone(), edges, selected: leaf.id == selected, point: leaf.point + 1, top_line: leaf.top_line }),
+            Node::Leaf(leaf) => out.push(WindowSnapshot { id: leaf.id, buffer: leaf.buffer.clone(), edges, selected: leaf.id == selected, point: leaf.point + 1, top_line: leaf.top_line }),
             Node::Split { axis, first, extent, left, right } => {
                 let cut = Self::scaled_first(*first, *extent, match axis { Axis::Vertical => edges[2] - edges[0], Axis::Horizontal => edges[3] - edges[1] });
                 let mut second = edges; let mut first_edges = edges;
