@@ -46,7 +46,7 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
 | T7 | S7 | worker (3 rounds): diredfl colors + nerd icons | 8c22b1a |
 | T9 | S1-S7 | worker + parent tests: fixes from independent verify (L14) | 4f10a77 |
 | T10 | S2, S3, S7 | worker + parent recording fix: hands-on fixes (L16) | ac2d7f1 |
-| T11 | S1, S7 | screenshot parity (L18): free-space header, per-folder icons, line numbers | |
+| T11 | S1, S7 | 2 workers: free-space header, per-folder icons, line numbers | 6c45117 |
 | T8 | S1-S7 | verify: tests, recordings, independent verify (risk 1), user hands-on check | |
 
 ## Log
@@ -164,3 +164,9 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
   ms in debug). Line numbers pending.
 - L20: parent re-verification after the cargo-clean race: suite exit 0, 199 passed, 2 ignored; smoke 124.
   The commits made during the race contained the worker-verified code and are good.
+- L21: T11 line numbers (6c45117): gutter recorded from a terminal Emacs frame with display-line-numbers-mode
+  ((line-number-display-width) after redisplay): number width 2 for 9 and 10 lines, 3 for 99/100, 4 for
+  1000, plus one leading pad and one separating space; width follows the largest visible line number per
+  window. Text, cursor, region, hl-line (text area only), dired icons and syntax spans shift by the gutter;
+  mode line, minibuffer and echo area unchanged; current-line number uses line-number-current-line.
+  Parent ran the suite after the worker's last test fix: exit 0, 203 passed, 2 ignored; smoke 124.
