@@ -34,7 +34,7 @@ our completion engine shows them.
 | ID | Specs | Route | Commit |
 |---|---|---|---|
 | T1 | — | inline: branch, feature document, mirror | |
-| T2 | S2-S5 | record consult and project.el behavior (consult from ~/.emacs.d/elpa, ivy display) | |
+| T2 | S2-S5 | 2 workers: consult recordings (vertico) | b73a5a6 |
 | T3 | S1, S2 | system clipboard + M-y | |
 | T4 | S3 | project root + H-f | |
 | T5 | S4 | async process engine + ripgrep H-g / H-G | |
