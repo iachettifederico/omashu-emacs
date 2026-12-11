@@ -38,7 +38,8 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
 |---|---|---|---|
 | T1 | — | inline: branch, feature document, mirror | |
 | T2 | S1-S6 | 2 worker rounds + parent checks: dired recordings | a995d35 |
-| T3 | S1, S3 | directory listing + mode-local keymaps (engine: major modes) | |
+| T3a | — | worker: major modes, read-only buffers, mode-local keymaps | 457f6c1 |
+| T3 | S1, S3 | directory listing | |
 | T4 | S2 | navigation, a, ^, RET, M-< M-> | |
 | T5 | S4 | marks and file operations (risk item 1: user files) | |
 | T6 | S5, S6 | omit mode + H-. + hidden count; dired-narrow | |
