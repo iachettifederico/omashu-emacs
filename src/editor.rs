@@ -362,14 +362,15 @@ impl Editor {
             let first_line = visible_top_line(body_rows, line_count, window.top_line, point.0);
             let mut lines = (first_line..first_line.saturating_add(body_rows).min(line_count)).filter_map(|line| buffer.line_text(line)).collect::<Vec<_>>();
             let dired_decorations = state.dired_listings.get(buffer.name()).map(|listing| listing.visible_line_decorations().into_iter().skip(first_line).take(lines.len()).collect()).unwrap_or_else(|| vec![None; lines.len()]);
-            // Omit status is display-only: preserve recordings, point, and buffer columns.
+            // Header suffixes are display-only: preserve recordings, point, and buffer columns.
             if first_line == 0 && buffer.mode_name() == "dired-mode"
-                && let Some(hint) = state.dired_listings.get(buffer.name()).and_then(|listing| {
-                    let hidden = listing.hidden_count();
-                    (hidden > 0).then(|| format!(" ({hidden} hidden — H-. to show)"))
-                })
+                && let Some(listing) = state.dired_listings.get(buffer.name())
                 && let Some(header) = lines.first_mut()
-            { header.push_str(&hint); }
+            {
+                if let Some(free) = listing.free_space_hint() { header.push_str(&free); }
+                let hidden = listing.hidden_count();
+                if hidden > 0 { header.push_str(&format!(" ({hidden} hidden — H-. to show)")); }
+            }
             Some(WindowRenderInput {
                 id: window.id,
                 edges: window.edges,
@@ -450,13 +451,15 @@ impl Editor {
     /// The interactive toggle changes only the current listing.
     pub fn set_dired_omit(&mut self, omit: bool) { self.state.borrow_mut().dired_omit = omit; }
 
-    /// Returns the display-only suffix for the current Dired header. Front ends append this
-    /// after drawing the header buffer line; it is deliberately not part of buffer text.
+    /// Returns display-only Dired header suffixes. Free space precedes the hidden-count
+    /// hint, matching Emacs's `dired-free-space = first` after the directory name.
     pub fn dired_header_hint(&self) -> Option<String> {
         let state = self.state.borrow();
         state.dired_listings.get(state.buffers.current().name()).and_then(|listing| {
+            let mut hint = listing.free_space_hint().unwrap_or_default();
             let hidden = listing.hidden_count();
-            (hidden > 0).then(|| format!(" ({hidden} hidden — H-. to show)"))
+            if hidden > 0 { hint.push_str(&format!(" ({hidden} hidden — H-. to show)")); }
+            (!hint.is_empty()).then_some(hint)
         })
     }
 

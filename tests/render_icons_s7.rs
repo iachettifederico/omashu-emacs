@@ -2,13 +2,13 @@ use glyphon::FontSystem;
 use my_emacs::{dired::{EntryKind, LineDecoration}, render::{dired_display_layout, dired_display_line, glyph_x, glyph_x_with_icon_prefix, measure_cell_width, nerd_icon_advance, nerd_icon_font_size}};
 
 fn decoration() -> LineDecoration {
-    LineDecoration { kind: EntryKind::Regular, mark: ' ', mode: "-rw-r--r--".into(), details: None, name: 2..7 }
+    LineDecoration { kind: EntryKind::Regular, icon: my_emacs::icons::DiredIcon::Regular, mark: ' ', mode: "-rw-r--r--".into(), details: None, name: 2..7 }
 }
 
 #[test]
 fn dired_icon_layout_uses_materialized_name_columns_in_hidden_and_detailed_split_windows() {
-    let hidden = LineDecoration { kind: EntryKind::Regular, mark: ' ', mode: "-rw-r--r--".into(), details: None, name: 2..11 };
-    let detailed = LineDecoration { kind: EntryKind::Regular, mark: ' ', mode: "-rw-r--r--".into(), details: None, name: 33..42 };
+    let hidden = LineDecoration { kind: EntryKind::Regular, icon: my_emacs::icons::DiredIcon::Regular, mark: ' ', mode: "-rw-r--r--".into(), details: None, name: 2..11 };
+    let detailed = LineDecoration { kind: EntryKind::Regular, icon: my_emacs::icons::DiredIcon::Regular, mark: ' ', mode: "-rw-r--r--".into(), details: None, name: 33..42 };
 
     let hidden_layout = dired_display_layout("  alpha.txt", Some(&hidden), true, 0);
     assert_eq!(hidden_layout.icon_column, Some(2));

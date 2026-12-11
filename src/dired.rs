@@ -18,6 +18,7 @@ pub struct Entry {
     pub target: Option<String>,
     /// Dired's mark column: space, `*`, `D`, or `C`.
     pub mark: char,
+    icon: crate::icons::DiredIcon,
     line: String,
 }
 
@@ -38,6 +39,8 @@ pub struct DetailColumns {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LineDecoration {
     pub kind: EntryKind,
+    /// Icon kind computed during the listing read, never during rendering.
+    pub icon: crate::icons::DiredIcon,
     pub mark: char,
     pub mode: String,
     pub details: Option<DetailColumns>,
@@ -84,6 +87,8 @@ pub struct Listing {
     details_shown: bool,
     directory_mtime: Option<SystemTime>,
     last_auto_revert_check: Instant,
+    /// Available bytes from Emacs-equivalent `df -Pk`, sampled once per read.
+    free_space: Option<u64>,
 }
 
 const LS_TIMEOUT: Duration = Duration::from_secs(5);
@@ -129,14 +134,51 @@ pub fn read_directory(directory: PathBuf, omit: bool) -> Result<Listing, String>
     let status = child.wait().map_err(|error| format!("could not wait for directory listing: {error}"))?;
     if !status.success() { return Err(format!("could not list {}", directory.display())); }
     let entries = String::from_utf8_lossy(&bytes).lines().filter_map(parse_listing_line).map(|mut entry| {
+        let path = directory.join(&entry.name);
         // `ls` quoting makes its rendered target unsuitable as a parser boundary.  We only
         // need target presence for the materialized arrow, so obtain it from the filesystem.
-        if entry.target.is_some() { entry.target = std::fs::read_link(directory.join(&entry.name)).ok().map(|target| target.display().to_string()); }
+        if entry.target.is_some() { entry.target = std::fs::read_link(&path).ok().map(|target| target.display().to_string()); }
+        let mode = entry.line.chars().next();
+        entry.icon = if mode == Some('d') || (mode == Some('l') && path.is_dir()) {
+            crate::icons::icon_for_directory(&path)
+        } else if mode == Some('l') { crate::icons::DiredIcon::Symlink }
+        else if mode == Some('-') && entry.line.chars().skip(1).any(|permission| matches!(permission, 'x' | 's' | 'S')) { crate::icons::DiredIcon::Executable }
+        else { crate::icons::DiredIcon::Regular };
         entry
     }).collect();
     let directory_mtime = directory_metadata_mtime(&directory);
-    Ok(Listing { directory, entries, omit, narrow_filter: None, details_shown: false, directory_mtime, last_auto_revert_check: Instant::now() })
+    let free_space = free_disk_space(&directory);
+    Ok(Listing { directory, entries, omit, narrow_filter: None, details_shown: false, directory_mtime, last_auto_revert_check: Instant::now(), free_space })
 }
+
+/// Runs `df` in a worker and waits only briefly, matching Emacs's external
+/// free-space probe without making a frame render or an unavailable mount hang.
+fn free_disk_space(directory: &std::path::Path) -> Option<u64> {
+    let directory = directory.to_path_buf();
+    let (sender, receiver) = mpsc::channel();
+    thread::spawn(move || {
+        let result = Command::new("df").args(["-Pk", "--"]).arg(directory).output().ok()
+            .and_then(|output| output.status.success().then_some(output.stdout))
+            .and_then(|output| String::from_utf8(output).ok())
+            .and_then(|output| output.lines().last().and_then(|line| line.split_whitespace().nth(3))?.parse::<u64>().ok())
+            .and_then(|kilobytes| kilobytes.checked_mul(1024));
+        let _ = sender.send(result);
+    });
+    receiver.recv_timeout(Duration::from_millis(250)).ok().flatten()
+}
+
+/// Emacs 31.1 `(file-size-human-readable BYTES 'iec " " "B")`.
+pub fn format_free_space(bytes: u64) -> String {
+    const UNITS: [&str; 5] = ["B", "KiB", "MiB", "GiB", "TiB"];
+    let mut value = bytes as f64;
+    let mut unit = 0;
+    while value >= 1024.0 && unit + 1 < UNITS.len() { value /= 1024.0; unit += 1; }
+    if unit == 0 { return format!("{bytes} B"); }
+    let value = (value * 10.0).round() / 10.0;
+    let number = if value.fract() == 0.0 { format!("{value:.0}") } else { format!("{value:.1}") };
+    format!("{number} {}", UNITS[unit])
+}
+
 
 /// Parses one GNU `ls -l` record. The first mode character, rather than a filename
 /// substring, decides whether the rendered ` -> target` suffix is meaningful.
@@ -152,7 +194,7 @@ pub fn parse_listing_line(line: &str) -> Option<Entry> {
         let (name, target) = if mode.starts_with('l') {
             remainder.split_once(" -> ").map_or((remainder, None), |(name, target)| (name, Some(target.to_owned())))
         } else { (remainder, None) };
-        Entry { name: name.to_owned(), target, mark: ' ', line: line.to_owned() }
+        Entry { name: name.to_owned(), target, mark: ' ', icon: crate::icons::DiredIcon::Regular, line: line.to_owned() }
     })
 }
 
@@ -215,6 +257,9 @@ impl Listing {
     /// Returns the next time this listing needs its bounded auto-revert metadata probe.
     pub fn next_auto_revert_deadline(&self) -> Instant { self.last_auto_revert_check + Duration::from_secs(1) }
 
+    /// Display-only free-space suffix recorded when this listing was read.
+    pub fn free_space_hint(&self) -> Option<String> { self.free_space.map(|bytes| format!(" ({} available)", format_free_space(bytes))) }
+
     /// Returns the displayed filename column for a Dired entry line.
     pub fn filename_column(&self, line: usize) -> Option<usize> {
         let entry = self.entry_on_line(line)?;
@@ -242,7 +287,7 @@ impl Listing {
                 let date_end = offset(fields.get(7).copied().unwrap_or_default()) + fields.get(7).copied().unwrap_or_default().chars().count();
                 DetailColumns { permissions, size: size_start..size_start + fields.get(4).copied().unwrap_or_default().chars().count(), date: date_start..date_end, name: name_start..name_start + entry.name.chars().count() }
             });
-            Some(LineDecoration { kind, mark: entry.mark, mode, details, name: name_start..name_start + entry.name.chars().count() })
+            Some(LineDecoration { kind, icon: entry.icon, mark: entry.mark, mode, details, name: name_start..name_start + entry.name.chars().count() })
         })).collect()
     }
 
