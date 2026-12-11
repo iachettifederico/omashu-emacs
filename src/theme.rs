@@ -42,6 +42,8 @@ impl Theme {
             "font-lock-operator-face", "font-lock-property-name-face", "font-lock-property-use-face",
             "font-lock-punctuation-face", "font-lock-bracket-face", "font-lock-delimiter-face", "font-lock-escape-face",
             "ivy-current-match",
+            "markdown-header-face-1", "markdown-header-face-2", "markdown-header-face-3", "markdown-header-face-4", "markdown-header-face-5", "markdown-header-face-6",
+            "markdown-header-delimiter-face", "markdown-markup-face", "markdown-list-face", "markdown-blockquote-face", "markdown-code-face", "markdown-inline-code-face", "markdown-pre-face", "markdown-url-face", "markdown-plain-url-face", "markdown-link-face", "markdown-reference-face", "markdown-link-title-face", "markdown-italic-face", "markdown-bold-face", "markdown-language-keyword-face", "web-mode-block-delimiter-face",
             "diredfl-dir-name", "diredfl-file-name", "diredfl-symlink", "diredfl-exec-priv",
             "diredfl-read-priv", "diredfl-write-priv", "diredfl-dir-heading", "diredfl-ignored-file-name",
             "diredfl-flag-mark", "diredfl-deletion", "diredfl-dir-priv", "diredfl-no-priv",
@@ -103,8 +105,38 @@ fn parse_color(object: &str, field: &str) -> Option<Rgb> {
     Some(Rgb(u8::from_str_radix(&hex[0..2], 16).ok()?, u8::from_str_radix(&hex[2..4], 16).ok()?, u8::from_str_radix(&hex[4..6], 16).ok()?))
 }
 
-/// Maps a standard Tree-sitter highlight capture to the recorded Emacs face.
+/// Maps a syntax capture to the recorded Emacs face.  Injection layers prefix
+/// captures as `language:capture`; unprefixed captures retain the M5 mapping.
 pub fn capture_face(capture: &str) -> &'static str {
+    match capture.split_once(':') {
+        Some((language, capture)) => capture_face_for_language(language, capture),
+        None => shared_capture_face(capture),
+    }
+}
+
+/// Per-language mapping for captures emitted by injection layers.
+pub fn capture_face_for_language(language: &str, capture: &str) -> &'static str {
+    match language {
+        "markdown" => match capture {
+            "text.title.1" => "markdown-header-face-1", "text.title.2" => "markdown-header-face-2",
+            "text.title.3" => "markdown-header-face-3", "text.title.4" => "markdown-header-face-4",
+            "text.title.5" => "markdown-header-face-5", "text.title.6" => "markdown-header-face-6",
+            name if name.starts_with("heading.marker") => "markdown-header-delimiter-face",
+            "list.marker" => "markdown-list-face", "blockquote.marker" => "markdown-blockquote-face",
+            "text.literal.block" => "markdown-pre-face", "text.literal.inline" => "markdown-inline-code-face",
+            "text.uri" => "markdown-url-face", "text.reference" => "markdown-link-face", "link.title" => "markdown-link-title-face",
+            "text.emphasis" => "markdown-italic-face", "text.strong" => "markdown-bold-face",
+            "string.escape" | "punctuation.special" | "punctuation.delimiter" => "markdown-markup-face",
+            _ => "default",
+        },
+        "erb" => match capture { "keyword" => "web-mode-block-delimiter-face", "comment" => "font-lock-comment-face", _ => "default" },
+        // HTML and Ruby injections deliberately retain the existing shared faces.
+        "html" | "ruby" => shared_capture_face(capture),
+        _ => shared_capture_face(capture),
+    }
+}
+
+fn shared_capture_face(capture: &str) -> &'static str {
     let direct = match capture {
         "comment.documentation" | "comment.doc" => Some("font-lock-doc-face"),
         "function.call" | "function.method.call" | "method.call" => Some("font-lock-function-call-face"),

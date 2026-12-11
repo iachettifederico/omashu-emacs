@@ -17,6 +17,8 @@ pub enum Language {
     Nix,
     Yaml,
     Rust,
+    Markdown,
+    Erb,
 }
 
 /// Returns the language selected by a file's base name or extension.
@@ -27,69 +29,137 @@ pub fn language_for_path(path: &Path) -> Option<Language> {
         name if name.ends_with(".json") => Some(Language::Json),
         name if name.ends_with(".js") || name.ends_with(".jsx") => Some(Language::JavaScript),
         name if name.ends_with(".css") => Some(Language::Css),
+        // Test the compound extension before `.html` so ERB owns template files.
+        name if name.ends_with(".html.erb") => Some(Language::Erb),
         name if name.ends_with(".html") => Some(Language::Html),
         name if name.ends_with(".nix") => Some(Language::Nix),
         name if name.ends_with(".yml") || name.ends_with(".yaml") => Some(Language::Yaml),
         name if name.ends_with(".rs") => Some(Language::Rust),
+        name if name.ends_with(".md") || name.ends_with(".markdown") => Some(Language::Markdown),
         _ => None,
     }
 }
 
-pub(crate) struct Syntax {
+struct Layer {
+    language: Language,
+    tagged: bool,
     parser: Parser,
     tree: Tree,
     query: Query,
+}
+
+impl Layer {
+    fn new(language: Language, text: &Rope, ranges: Option<&[tree_sitter::Range]>, inline_markdown: bool, tagged: bool) -> Self {
+        let grammar = if inline_markdown { tree_sitter_md::INLINE_LANGUAGE.into() } else { grammar(language) };
+        let query = Query::new(&grammar, &highlight_query(language, inline_markdown)).expect("bundled highlight query is valid");
+        let mut parser = Parser::new();
+        parser.set_language(&grammar).expect("grammar ABI matches tree-sitter");
+        if let Some(ranges) = ranges { parser.set_included_ranges(ranges).expect("included ranges are ordered and non-overlapping"); }
+        let tree = parse(&mut parser, text, None);
+        Self { language, tagged, parser, tree, query }
+    }
+
+    fn edit(&mut self, edit: &InputEdit) { self.tree.edit(edit); }
+}
+
+pub(crate) struct Syntax {
+    primary: Layer,
+    secondary: Vec<Layer>,
+    /// Markdown inline grammar, parsed lazily per visible `inline` node at highlight time (M8 S4):
+    /// one combined layer over every paragraph made each keystroke O(document).
+    inline: Option<InlineMarkdown>,
     dirty: bool,
+}
+
+struct InlineMarkdown {
+    parser: std::cell::RefCell<Parser>,
+    query: Query,
+    nodes: Query,
+}
+
+impl InlineMarkdown {
+    fn new() -> Self {
+        let inline_grammar: TsLanguage = tree_sitter_md::INLINE_LANGUAGE.into();
+        let mut parser = Parser::new();
+        parser.set_language(&inline_grammar).expect("grammar ABI matches tree-sitter");
+        let query = Query::new(&inline_grammar, &highlight_query(Language::Markdown, true)).expect("bundled highlight query is valid");
+        let nodes = Query::new(&grammar(Language::Markdown), "(inline) @inline").expect("inline node query is valid");
+        Self { parser: std::cell::RefCell::new(parser), query, nodes }
+    }
 }
 
 impl Syntax {
     pub(crate) fn new(language: Language, text: &Rope) -> Self {
-        let query = Query::new(&grammar(language), highlight_query(language)).expect("bundled highlight query is valid");
-        let language = grammar(language);
-        let mut parser = Parser::new();
-        parser.set_language(&language).expect("grammar ABI matches tree-sitter");
-        let tree = parse(&mut parser, text, None);
-        Self { parser, tree, query, dirty: false }
+        let mut syntax = Self { primary: Layer::new(language, text, None, false, matches!(language, Language::Markdown | Language::Erb)), secondary: Vec::new(), inline: (language == Language::Markdown).then(InlineMarkdown::new), dirty: false };
+        syntax.rebuild_secondary(text);
+        syntax
     }
 
     /// Applies Tree-sitter's coordinate transform before the rope is changed.
     pub(crate) fn insert(&mut self, text: &Rope, at: usize, inserted: &str) {
         let start_byte = text.char_to_byte(at);
         let start_position = point_at(text, at);
-        let new_end_byte = start_byte + inserted.len();
-        let new_end_position = point_after_insert(start_position, inserted);
-        self.tree.edit(&InputEdit {
-            start_byte,
-            old_end_byte: start_byte,
-            new_end_byte,
-            start_position,
-            old_end_position: start_position,
-            new_end_position,
-        });
-        self.dirty = true;
+        self.edit_all(InputEdit { start_byte, old_end_byte: start_byte, new_end_byte: start_byte + inserted.len(), start_position, old_end_position: start_position, new_end_position: point_after_insert(start_position, inserted) });
     }
 
     /// Applies Tree-sitter's coordinate transform before the rope is changed.
     pub(crate) fn delete(&mut self, text: &Rope, start: usize, end: usize) {
         let start_byte = text.char_to_byte(start);
-        let old_end_byte = text.char_to_byte(end);
         let start_position = point_at(text, start);
-        self.tree.edit(&InputEdit {
-            start_byte,
-            old_end_byte,
-            new_end_byte: start_byte,
-            start_position,
-            old_end_position: point_at(text, end),
-            new_end_position: start_position,
-        });
+        self.edit_all(InputEdit { start_byte, old_end_byte: text.char_to_byte(end), new_end_byte: start_byte, start_position, old_end_position: point_at(text, end), new_end_position: start_position });
+    }
+
+    fn edit_all(&mut self, edit: InputEdit) {
+        self.primary.edit(&edit);
+        for layer in &mut self.secondary { layer.edit(&edit); }
         self.dirty = true;
     }
 
-    /// Reparses at an editor-command boundary, using the edited old tree.
+    /// Reparses at an editor-command boundary, using edited old trees in every layer.
     pub(crate) fn reparse(&mut self, text: &Rope) {
         if self.dirty {
-            self.tree = parse(&mut self.parser, text, Some(&self.tree));
+            self.primary.tree = parse(&mut self.primary.parser, text, Some(&self.primary.tree));
+            self.rebuild_secondary(text);
             self.dirty = false;
+        }
+    }
+
+    fn rebuild_secondary(&mut self, text: &Rope) {
+        let requested = match self.primary.language {
+            Language::Erb => vec![(Language::Html, ranges_for(&self.primary.tree, "content")), (Language::Ruby, ranges_for(&self.primary.tree, "code"))],
+            _ => Vec::new(),
+        };
+        let mut old_layers = std::mem::take(&mut self.secondary);
+        self.secondary = requested.into_iter().filter_map(|(language, ranges)| {
+            // Tree-sitter accepts no empty included-range parse as an empty document, but
+            // omitting it avoids work and lets a later edit create the layer normally.
+            if ranges.is_empty() { return None; }
+            if let Some(index) = old_layers.iter().position(|layer| layer.language == language) {
+                let mut layer = old_layers.swap_remove(index);
+                layer.parser.set_included_ranges(&ranges).expect("included ranges are ordered and non-overlapping");
+                layer.tree = parse(&mut layer.parser, text, Some(&layer.tree));
+                Some(layer)
+            } else {
+                Some(Layer::new(language, text, Some(&ranges), language == Language::Markdown, true))
+            }
+        }).collect();
+    }
+
+    /// Parses the inline grammar over each `inline` node intersecting the visible bytes (paragraphs,
+    /// heading text, list item text) and collects its captures: cost follows the screen, not the file.
+    fn inline_captures(&self, inline: &InlineMarkdown, text: &Rope, start_byte: usize, end_byte: usize, order: &mut usize, captures: &mut Vec<Capture>) {
+        let mut cursor = QueryCursor::new();
+        cursor.set_byte_range(start_byte..end_byte);
+        let mut ranges = Vec::new();
+        let mut matches = cursor.matches(&inline.nodes, self.primary.tree.root_node(), |node: tree_sitter::Node| std::iter::once(text.byte_slice(node.byte_range()).to_string()));
+        while let Some(matched) = matches.next() {
+            for capture in matched.captures { ranges.push(capture.node.range()); }
+        }
+        let mut parser = inline.parser.borrow_mut();
+        for range in ranges {
+            if parser.set_included_ranges(&[range]).is_err() { continue; }
+            let tree = parse(&mut parser, text, None);
+            collect_query_captures(&inline.query, &tree, Language::Markdown, true, text, start_byte, end_byte, order, captures);
         }
     }
 
@@ -98,30 +168,64 @@ impl Syntax {
         let end_line = end_line.min(text.len_lines());
         let start_byte = text.char_to_byte(text.line_to_char(start_line));
         let end_byte = if end_line == text.len_lines() { text.len_bytes() } else { text.char_to_byte(text.line_to_char(end_line)) };
-        let mut cursor = QueryCursor::new();
-        cursor.set_byte_range(start_byte..end_byte);
         let mut captures = Vec::new();
-        let mut matches = cursor.captures(&self.query, self.tree.root_node(), |node: tree_sitter::Node| {
-            std::iter::once(text.byte_slice(node.byte_range()).to_string())
-        });
         let mut order = 0;
-        while let Some((matched, capture_index)) = matches.next() {
-            let capture = matched.captures[*capture_index];
-            let node = capture.node;
-            let capture_start = node.start_byte().max(start_byte);
-            let capture_end = node.end_byte().min(end_byte);
-            if capture_start < capture_end {
-                captures.push(Capture {
-                    start: capture_start,
-                    end: capture_end,
-                    name: self.query.capture_names()[capture.index as usize].to_owned(),
-                    pattern: matched.pattern_index,
-                    order,
-                });
-                order += 1;
-            }
+        for layer in std::iter::once(&self.primary).chain(&self.secondary) {
+            collect_captures(layer, text, start_byte, end_byte, &mut order, &mut captures);
         }
+        if let Some(inline) = &self.inline { self.inline_captures(inline, text, start_byte, end_byte, &mut order, &mut captures); }
         spans(text, start_line, end_line, captures)
+    }
+}
+
+fn collect_captures(layer: &Layer, text: &Rope, start_byte: usize, end_byte: usize, order: &mut usize, captures: &mut Vec<Capture>) {
+    collect_query_captures(&layer.query, &layer.tree, layer.language, layer.tagged, text, start_byte, end_byte, order, captures);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn collect_query_captures(query: &Query, tree: &Tree, language: Language, tagged: bool, text: &Rope, start_byte: usize, end_byte: usize, order: &mut usize, captures: &mut Vec<Capture>) {
+    let mut cursor = QueryCursor::new();
+    cursor.set_byte_range(start_byte..end_byte);
+    let mut matches = cursor.captures(query, tree.root_node(), |node: tree_sitter::Node| std::iter::once(text.byte_slice(node.byte_range()).to_string()));
+    while let Some((matched, capture_index)) = matches.next() {
+        let capture = matched.captures[*capture_index];
+        let node = capture.node;
+        let start = node.start_byte().max(start_byte);
+        let end = node.end_byte().min(end_byte);
+        if start < end {
+            let name = query.capture_names()[capture.index as usize];
+            if name == "none" { continue; }
+            let name = if tagged { tagged_capture(language, name) } else { name.to_owned() };
+            captures.push(Capture { start, end, name, pattern: matched.pattern_index, order: *order });
+            *order += 1;
+        }
+    }
+}
+
+fn ranges_for(tree: &Tree, kind: &str) -> Vec<tree_sitter::Range> {
+    let mut cursor = tree.walk();
+    let mut ranges = Vec::new();
+    fn visit(node: tree_sitter::Node, kind: &str, ranges: &mut Vec<tree_sitter::Range>, cursor: &mut tree_sitter::TreeCursor) {
+        if node.kind() == kind { ranges.push(node.range()); return; }
+        if cursor.goto_first_child() {
+            loop {
+                visit(cursor.node(), kind, ranges, cursor);
+                if !cursor.goto_next_sibling() { break; }
+            }
+            cursor.goto_parent();
+        }
+    }
+    visit(tree.root_node(), kind, &mut ranges, &mut cursor);
+    ranges
+}
+
+fn tagged_capture(language: Language, capture: &str) -> String {
+    match language {
+        Language::Markdown => format!("markdown:{capture}"),
+        Language::Erb => format!("erb:{capture}"),
+        Language::Html => format!("html:{capture}"),
+        Language::Ruby => format!("ruby:{capture}"),
+        _ => capture.to_owned(),
     }
 }
 
@@ -204,18 +308,44 @@ fn grammar(language: Language) -> TsLanguage {
         Language::Nix => tree_sitter_nix::LANGUAGE.into(),
         Language::Yaml => tree_sitter_yaml::LANGUAGE.into(),
         Language::Rust => tree_sitter_rust::LANGUAGE.into(),
+        Language::Markdown => tree_sitter_md::LANGUAGE.into(),
+        Language::Erb => tree_sitter_embedded_template::LANGUAGE.into(),
     }
 }
 
-fn highlight_query(language: Language) -> &'static str {
+fn highlight_query(language: Language, inline_markdown: bool) -> String {
     match language {
-        Language::Ruby => tree_sitter_ruby::HIGHLIGHTS_QUERY,
-        Language::Json => tree_sitter_json::HIGHLIGHTS_QUERY,
-        Language::JavaScript => tree_sitter_javascript::HIGHLIGHT_QUERY,
-        Language::Css => tree_sitter_css::HIGHLIGHTS_QUERY,
-        Language::Html => tree_sitter_html::HIGHLIGHTS_QUERY,
-        Language::Nix => tree_sitter_nix::HIGHLIGHTS_QUERY,
-        Language::Yaml => tree_sitter_yaml::HIGHLIGHTS_QUERY,
-        Language::Rust => tree_sitter_rust::HIGHLIGHTS_QUERY,
+        Language::Ruby => tree_sitter_ruby::HIGHLIGHTS_QUERY.to_owned(),
+        Language::Json => tree_sitter_json::HIGHLIGHTS_QUERY.to_owned(),
+        Language::JavaScript => tree_sitter_javascript::HIGHLIGHT_QUERY.to_owned(),
+        Language::Css => tree_sitter_css::HIGHLIGHTS_QUERY.to_owned(),
+        Language::Html => tree_sitter_html::HIGHLIGHTS_QUERY.to_owned(),
+        Language::Nix => tree_sitter_nix::HIGHLIGHTS_QUERY.to_owned(),
+        Language::Yaml => tree_sitter_yaml::HIGHLIGHTS_QUERY.to_owned(),
+        Language::Rust => tree_sitter_rust::HIGHLIGHTS_QUERY.to_owned(),
+        Language::Markdown if inline_markdown => format!("{}\n{}", tree_sitter_md::HIGHLIGHT_QUERY_INLINE, MARKDOWN_INLINE_EXTRA_QUERY),
+        Language::Markdown => format!("{}\n{}", tree_sitter_md::HIGHLIGHT_QUERY_BLOCK, MARKDOWN_BLOCK_EXTRA_QUERY),
+        Language::Erb => tree_sitter_embedded_template::HIGHLIGHTS_QUERY.to_owned(),
     }
 }
+
+const MARKDOWN_INLINE_EXTRA_QUERY: &str = r#"
+(code_span) @text.literal.inline
+"#;
+
+const MARKDOWN_BLOCK_EXTRA_QUERY: &str = r#"
+; The upstream query does not identify a title's heading level, so retain it in
+; the capture name for the theme without inspecting nodes after query execution.
+(atx_heading (atx_h1_marker) @heading.marker.1 (inline) @text.title.1)
+(atx_heading (atx_h2_marker) @heading.marker.2 (inline) @text.title.2)
+(atx_heading (atx_h3_marker) @heading.marker.3 (inline) @text.title.3)
+(atx_heading (atx_h4_marker) @heading.marker.4 (inline) @text.title.4)
+(atx_heading (atx_h5_marker) @heading.marker.5 (inline) @text.title.5)
+(atx_heading (atx_h6_marker) @heading.marker.6 (inline) @text.title.6)
+(setext_heading (paragraph) @text.title.1 (setext_h1_underline) @heading.marker.1)
+(setext_heading (paragraph) @text.title.2 (setext_h2_underline) @heading.marker.2)
+[(list_marker_plus) (list_marker_minus) (list_marker_star) (list_marker_dot) (list_marker_parenthesis)] @list.marker
+(block_quote_marker) @blockquote.marker
+[(fenced_code_block) (indented_code_block)] @text.literal.block
+(link_title) @link.title
+"#;
