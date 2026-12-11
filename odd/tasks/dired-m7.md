@@ -45,6 +45,7 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
 | T6 | S5, S6 | worker: omit toggle, hint API, dired-narrow | 609ed84 |
 | T7 | S7 | worker (3 rounds): diredfl colors + nerd icons | 8c22b1a |
 | T9 | S1-S7 | worker + parent tests: fixes from independent verify (L14) | 4f10a77 |
+| T10 | S2, S3, S7 | fixes from hands-on check (L16): icon position, hl-line, auto-revert wakeups, frame timing | |
 | T8 | S1-S7 | verify: tests, recordings, independent verify (risk 1), user hands-on check | |
 
 ## Log
@@ -129,3 +130,11 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
   dired_safety_l14.rs, tests/dired_ls_args.rs). Unchanged-tree helper now compares contents and link
   targets. Assumed wording "Rename * [N files] to: " / "Copy * [N files] to: " (not recorded).
   Remaining debt: the dired harness dispatches actions by case name. Full suite green.
+- L16 (user, 2026-12-11, hands-on): "it's very slow, the icons are on the right and there's no
+  highlighting on the current file". Parent measurements (release unless noted): dired keypress 7.7 µs,
+  frame layout 16 µs, shaping 40 lines with icons 0.38 ms (4.3 ms debug), 0 redraws while idle
+  (opt-in MY_EMACS_FRAME_STATS=1 counter added) - no redraw loop, cause still unknown. Findings:
+  icons are placed at decoration.name.start, likely in details-shown coordinates; current-line
+  highlight is the user's global-hl-line-mode (features.org Interface tweaks), never implemented;
+  Editor::next_deadline ignores dired auto-revert, so in the real window auto-revert never runs.
+  Added T10.
