@@ -162,3 +162,5 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
   U+F4A9, Documents U+F19F6, .config U+E5FC, git repo U+F0401, symlinked dir U+E0ED, plain U+E6AD),
   classified once per listing read. Dev builds now optimize dependencies (4 MB nested edits: 147 ms -> 39
   ms in debug). Line numbers pending.
+- L20: parent re-verification after the cargo-clean race: suite exit 0, 199 passed, 2 ignored; smoke 124.
+  The commits made during the race contained the worker-verified code and are good.
