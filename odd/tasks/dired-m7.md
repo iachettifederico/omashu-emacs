@@ -46,6 +46,7 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
 | T7 | S7 | worker (3 rounds): diredfl colors + nerd icons | 8c22b1a |
 | T9 | S1-S7 | worker + parent tests: fixes from independent verify (L14) | 4f10a77 |
 | T10 | S2, S3, S7 | worker + parent recording fix: hands-on fixes (L16) | ac2d7f1 |
+| T11 | S1, S7 | screenshot parity (L18): free-space header, per-folder icons, line numbers | |
 | T8 | S1-S7 | verify: tests, recordings, independent verify (risk 1), user hands-on check | |
 
 ## Log
@@ -147,3 +148,11 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
   #121212, and line-number-current-line gains background #121212 (doom-ir-black inherits it when
   hl-line is loaded, as in the user's Emacs). Slowness cause still unknown; asked the user to run with
   frame stats. 196 passed, 2 ignored.
+- L18 (user, 2026-12-11): screenshot of their real Emacs ("emacs feels much much faster and it looks
+  like this"), then, with our release build: "done, feels much faster". Cause of the slowness: debug
+  builds of the rendering dependencies. Parent: [profile.dev.package."*"] opt-level = 2 so cargo run is
+  fast too. Visual gaps from the screenshot: line numbers (global display-line-numbers), the dired
+  header free-space suffix "(20 GiB available)" (dired-free-space = first; display-only, absent from
+  buffer text, so recordings never showed it), per-folder icons (nerd-icons-icon-for-dir by name and
+  kind: code U+F44F, Desktop U+F4A9, Documents U+F19F6, Downloads U+F024D, .config U+E5FC; git repos
+  differ). Added T11.
