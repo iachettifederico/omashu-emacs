@@ -68,16 +68,11 @@ pub fn replay_group(group: &str) -> Result<ReplayReport, String> {
     replay_group_with(group, |_, expected| expected)
 }
 
-/// Replays the T3 listing and T4 navigation subset of the dired recorder. Operations
-/// and interactive filtering remain visible as named future-task skips rather than silently
-/// being omitted from the oracle.
+/// Replays the T3-T5 Dired recordings. Interactive narrowing remains a named
+/// future-task skip rather than being silently omitted from the oracle.
 pub fn replay_dired() -> Result<ReplayReport, String> {
     let skipped = [
-        ("mark unmark and unmark all", "T5"),
-        ("delete flagged confirmation and tree", "T5"), ("delete at point prompt and result", "T5"),
-        ("create directory prompt and result", "T5"), ("rename prompt and listing", "T5"),
-        ("copy prompt and result", "T5"), ("rename existing name error", "T5"),
-        ("create existing directory error", "T5"), ("dired narrow keeps filter", "T6"),
+        ("dired narrow keeps filter", "T6"),
         ("dired narrow quit restores listing", "T6"),
     ];
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures");
@@ -93,7 +88,11 @@ pub fn replay_dired() -> Result<ReplayReport, String> {
         for key in ["C-x", "d"] { editor.handle_key(Key::from_str(key).unwrap()); }
         for character in fixture.to_string_lossy().chars() { editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char(character))); }
         editor.handle_key(Key::from_str("RET").unwrap());
-        if name.contains("opens file") { for _ in 0..4 { editor.handle_key(Key::from_str("n").unwrap()); } }
+        if name.contains("opens file") || matches!(name, "mark unmark and unmark all" | "delete flagged confirmation and tree" | "delete at point prompt and result" | "rename prompt and listing" | "copy prompt and result" | "rename existing name error") {
+            for _ in 0..4 { editor.handle_key(Key::from_str("n").unwrap()); }
+        }
+        // Snapshots are attached to fixture actions rather than case names. A single entry
+        // may contain several key groups when the recorder did not snapshot between them.
         let actions: &[&str] = match name {
             "listing details shown omit on" => &["("],
             "point and next previous movement" => &["n", "p", "C-n", "C-p"],
@@ -103,6 +102,14 @@ pub fn replay_dired() -> Result<ReplayReport, String> {
             "return opens file" => &["RET"],
             "up goes parent" => &["^"],
             "refresh rereads created file" => &["g"],
+            "mark unmark and unmark all" => &["m", "u", "m U"],
+            "delete flagged confirmation and tree" => &["d x", "yes RET"],
+            "delete at point prompt and result" => &["D", "yes RET"],
+            "create directory prompt and result" => &["+", "made RET"],
+            "rename prompt and listing" => &["R", "renamed.txt RET"],
+            "copy prompt and result" => &["C", "copied.txt RET"],
+            "rename existing name error" => &["R beta.txt RET", "n"],
+            "create existing directory error" => &["+ alpha-dir RET"],
             _ => &[],
         };
         if name == "refresh rereads created file" { fs::write(fixture.join("fresh.txt"), "fresh\n").map_err(|e| e.to_string())?; }
@@ -112,8 +119,7 @@ pub fn replay_dired() -> Result<ReplayReport, String> {
         let snapshot_offset = match snapshots.len().checked_sub(actions.len()) {
             Some(0) => 0,
             Some(1) if !actions.is_empty() => {
-                let expected = snapshots[0].get("buffer").and_then(serde_json::Value::as_str).ok_or_else(|| format!("{name}: snapshot has no buffer"))?;
-                compare(&mut report.mismatches, name, "initial buffer", &normalize_dired(expected, &fixture), &normalize_dired(&render(&editor), &fixture));
+                compare_dired_snapshot(&mut report.mismatches, name, "initial", &snapshots[0], &editor, &fixture)?;
                 1
             }
             _ if actions.is_empty() => 0,
@@ -122,12 +128,16 @@ pub fn replay_dired() -> Result<ReplayReport, String> {
         for (index, action) in actions.iter().enumerate() {
             for notation in action.split_whitespace() { feed_fixture_key(&mut editor, notation, name)?; }
             let snapshot = snapshots.get(index + snapshot_offset).ok_or_else(|| format!("{name}: missing snapshot {}", index + snapshot_offset))?;
-            let expected = snapshot.get("buffer").and_then(serde_json::Value::as_str).ok_or_else(|| format!("{name}: snapshot has no buffer"))?;
-            compare(&mut report.mismatches, name, "buffer", &normalize_dired(expected, &fixture), &normalize_dired(&render(&editor), &fixture));
+            compare_dired_snapshot(&mut report.mismatches, name, "snapshot", snapshot, &editor, &fixture)?;
         }
         if actions.is_empty() {
-            let expected = snapshots[0].get("buffer").and_then(serde_json::Value::as_str).ok_or_else(|| format!("{name}: snapshot has no buffer"))?;
-            compare(&mut report.mismatches, name, "buffer", &normalize_dired(expected, &fixture), &normalize_dired(&render(&editor), &fixture));
+            compare_dired_snapshot(&mut report.mismatches, name, "snapshot", &snapshots[0], &editor, &fixture)?;
+        }
+        // Tree captures are newline-delimited recursive paths. Other string results
+        // (for example a selected buffer name) are not filesystem assertions.
+        if let Some(expected_tree) = value.get("result").and_then(serde_json::Value::as_str).filter(|result| result.contains('\n')) {
+            let actual_tree = dired_tree(&fixture)?;
+            compare(&mut report.mismatches, name, "filesystem tree", expected_tree, &actual_tree);
         }
         report.replayed += 1;
     }
@@ -175,6 +185,32 @@ fn normalize_dired(text: &str, fixture: &std::path::Path) -> String {
     let owner_group = Regex::new(r"(?m)^(  [bcdlps-]\S*\s+\d+\s+)\S+\s+\S+").expect("static owner/group regex is valid");
     let text = owner_group.replace_all(text, "${1}user group");
     text.replace('◆', "").replace(&*fixture, "<RUN>/fixture").replace(&*parent, "<RUN>")
+}
+
+fn compare_dired_snapshot(mismatches: &mut Vec<String>, case: &str, label: &str, snapshot: &serde_json::Value, editor: &Editor, fixture: &std::path::Path) -> Result<(), String> {
+    let expected = snapshot.get("buffer").and_then(serde_json::Value::as_str).ok_or_else(|| format!("{case}: snapshot has no buffer"))?;
+    compare(mismatches, case, &format!("{label} buffer"), &normalize_dired(expected, fixture), &normalize_dired(&render(editor), fixture));
+    let expected_prompt = snapshot.get("display_prompt").and_then(serde_json::Value::as_str).unwrap_or_default();
+    let actual_prompt = editor.minibuffer().map(|view| view.display_prompt).unwrap_or_default();
+    compare(mismatches, case, &format!("{label} prompt"), &normalize_dired(expected_prompt, fixture), &normalize_dired(&actual_prompt, fixture));
+    Ok(())
+}
+
+fn dired_tree(root: &std::path::Path) -> Result<String, String> {
+    fn visit(root: &std::path::Path, directory: &std::path::Path, rows: &mut Vec<String>) -> Result<(), String> {
+        let mut entries = fs::read_dir(directory).map_err(|error| error.to_string())?.collect::<Result<Vec<_>, _>>().map_err(|error| error.to_string())?;
+        entries.sort_by_key(|entry| entry.file_name());
+        for entry in entries {
+            let path = entry.path();
+            let relative = path.strip_prefix(root).map_err(|error| error.to_string())?.to_string_lossy().into_owned();
+            rows.push(relative);
+            if fs::symlink_metadata(&path).map_err(|error| error.to_string())?.is_dir() { visit(root, &path, rows)?; }
+        }
+        Ok(())
+    }
+    let mut rows = Vec::new();
+    visit(root, root, &mut rows)?;
+    Ok(rows.join("\n"))
 }
 
 /// Replays the interactive window recordings. `window-edges` in the fixture are
