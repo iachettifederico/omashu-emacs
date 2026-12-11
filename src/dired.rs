@@ -27,6 +27,7 @@ pub struct Listing {
     pub directory: PathBuf,
     pub entries: Vec<Entry>,
     omit: bool,
+    narrow_filter: Option<String>,
     details_shown: bool,
     directory_mtime: Option<SystemTime>,
     last_auto_revert_check: Instant,
@@ -76,7 +77,7 @@ pub fn read_directory(directory: PathBuf, omit: bool) -> Result<Listing, String>
     if !status.success() { return Err(format!("could not list {}", directory.display())); }
     let entries = String::from_utf8_lossy(&bytes).lines().filter_map(parse_listing_line).collect();
     let directory_mtime = directory_metadata_mtime(&directory);
-    Ok(Listing { directory, entries, omit, details_shown: false, directory_mtime, last_auto_revert_check: Instant::now() })
+    Ok(Listing { directory, entries, omit, narrow_filter: None, details_shown: false, directory_mtime, last_auto_revert_check: Instant::now() })
 }
 
 /// Parses one GNU `ls -l` record. The first eight whitespace-delimited fields are metadata;
@@ -102,9 +103,33 @@ impl Listing {
 
     pub fn set_details_shown(&mut self, shown: bool) { self.details_shown = shown; }
 
+    pub fn omit_enabled(&self) -> bool { self.omit }
+
+    pub fn toggle_omit(&mut self) { self.omit = !self.omit; }
+
+    /// The entries hidden by the omit pattern, excluding Dired's structural `.` row.
+    pub fn hidden_count(&self) -> usize {
+        if self.omit { self.entries.iter().filter(|entry| entry.name != "." && omitted(&entry.name)).count() } else { 0 }
+    }
+
+    /// Applies Dired Narrow's default, literal substring filter to visible entries.
+    pub fn set_narrow_filter(&mut self, filter: Option<String>) { self.narrow_filter = filter.filter(|filter| !filter.is_empty()); }
+
+    fn is_visible(&self, entry: &Entry) -> bool {
+        (!self.omit || !omitted(&entry.name))
+            && self.narrow_filter.as_ref().is_none_or(|filter| entry.name.contains(filter))
+    }
+
+    /// Returns the final visible entry, useful when Dired Narrow narrows point with its listing.
+    pub fn last_visible_entry_name(&self) -> Option<String> {
+        self.entries.iter().rfind(|entry| self.is_visible(entry)).map(|entry| entry.name.clone())
+    }
+
     pub fn entry_on_line_mut(&mut self, line: usize) -> Option<&mut Entry> {
         let index = line.checked_sub(1)?;
-        self.entries.iter_mut().filter(|entry| !self.omit || !omitted(&entry.name)).nth(index)
+        let omit = self.omit;
+        let filter = self.narrow_filter.clone();
+        self.entries.iter_mut().filter(|entry| (!omit || !omitted(&entry.name)) && filter.as_ref().is_none_or(|filter| entry.name.contains(filter))).nth(index)
     }
 
     pub fn marked_entries(&self, mark: char) -> Vec<Entry> {
@@ -119,7 +144,7 @@ impl Listing {
 
     /// Returns the entry rendered on `line`, where line zero is the Dired header.
     pub fn entry_on_line(&self, line: usize) -> Option<&Entry> {
-        line.checked_sub(1).and_then(|index| self.entries.iter().filter(|entry| !self.omit || !omitted(&entry.name)).nth(index))
+        line.checked_sub(1).and_then(|index| self.entries.iter().filter(|entry| self.is_visible(entry)).nth(index))
     }
 
     /// Returns the displayed filename column for a Dired entry line.
@@ -146,7 +171,7 @@ impl Listing {
     pub fn to_buffer(&self) -> Result<Buffer, String> {
         let mut text = format!("  {}:\n", self.directory.display());
         let mut point = None;
-        for entry in self.entries.iter().filter(|entry| !self.omit || !omitted(&entry.name)) {
+        for entry in self.entries.iter().filter(|entry| self.is_visible(entry)) {
             let start = text.chars().count();
             if self.details_shown {
                 text.push(entry.mark);
