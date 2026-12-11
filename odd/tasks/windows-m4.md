@@ -29,7 +29,7 @@ Porting method: port-from-emacs (recordings in fixtures/, replayed through tests
 | ID | Specs | Route | Commit |
 |---|---|---|---|
 | T1 | — | inline: branch, feature document, mirror | |
-| T2 | S1-S5 | record window behavior (layout snapshots) | |
+| T2 | S1-S5 | worker: window recordings with layout snapshots | 3a2965f |
 | T3 | S1, S5 | window tree model, per-window point/scroll, split/delete/other-window, display in other window | |
 | T4 | S2-S4 | windmove, balance-windows, winner undo/redo | |
 | T5 | S6 | render windows, separators, mode lines | |
