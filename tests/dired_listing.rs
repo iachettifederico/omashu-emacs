@@ -1,6 +1,6 @@
-use std::{fs, time::{Duration, Instant}};
+use std::{fs, str::FromStr, time::{Duration, Instant}};
 
-use my_emacs::dired::{parse_listing_line, read_directory};
+use my_emacs::{dired::{parse_listing_line, read_directory}, keys::{Key, KeyBase}};
 
 #[test]
 fn parses_names_with_spaces_unicode_and_symlink_targets() {
@@ -33,4 +33,35 @@ fn editor_dired_opens_a_read_only_dired_buffer() {
     assert_eq!(editor.buffer().mode_name(), "dired-mode");
     let text = editor.buffer().contents();
     assert!(text.contains("file.txt"), "{text}");
+}
+
+#[test]
+fn find_file_opens_a_directory_in_dired() {
+    let directory = tempfile::tempdir().unwrap();
+    std::fs::write(directory.path().join("file.txt"), "x").unwrap();
+    let mut editor = my_emacs::editor::Editor::new(my_emacs::buffer::Buffer::new()).unwrap();
+    editor.handle_key(Key::from_str("C-x").unwrap());
+    editor.handle_key(Key::from_str("C-f").unwrap());
+    for character in directory.path().to_string_lossy().chars() { editor.handle_key(Key::named(KeyBase::Char(character))); }
+    editor.handle_key(Key::from_str("RET").unwrap());
+
+    assert_eq!(editor.buffer().mode_name(), "dired-mode");
+    assert!(editor.buffer().contents().contains("file.txt"));
+}
+
+#[test]
+fn dired_auto_revert_rereads_changed_directory_without_moving_point() {
+    let directory = tempfile::tempdir().unwrap();
+    std::fs::write(directory.path().join("kept.txt"), "kept\n").unwrap();
+    let mut editor = my_emacs::editor::Editor::new(my_emacs::buffer::Buffer::new()).unwrap();
+    editor.dired(directory.path());
+    assert!(editor.buffer().line_text(editor.buffer().point().0).unwrap().contains("kept.txt"));
+
+    std::fs::write(directory.path().join("fresh.txt"), "fresh\n").unwrap();
+    assert!(editor.tick(Instant::now() + Duration::from_secs(2)));
+
+    let buffer = editor.buffer();
+    assert!(buffer.contents().contains("fresh.txt"));
+    assert!(buffer.line_text(buffer.point().0).unwrap().contains("kept.txt"));
+    assert!(editor.echo_message().is_empty());
 }
