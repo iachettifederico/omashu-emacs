@@ -124,7 +124,9 @@ Core capabilities the features below implicitly depend on. Build these first.
 
 * Core editing
 
-** TODO Interface tweaks
+** IN-PROGRESS Interface tweaks
+   - Done: line numbers (display-line-numbers), current-line highlight (hl-line). Not yet: matching-paren
+     display, no-bell, y/n prompts everywhere.
    - Source: § Interface tweaks
    - Does: no startup screen, no toolbar/menu bar/scroll bar, y/n prompts,
      no cursor blink, no bell, show matching parens, global line numbers,
@@ -335,13 +337,13 @@ easier to understand. The current packages work well; ivy/swiper felt simpler.
 
 * Files and directories
 
-** TODO Dired
+** DONE Dired
    - Packages: dired, =dired-x=, =diredfl=, =dired-narrow=, =nerd-icons-dired= — § Dired
    - Does: directory listing with dirs first (=-aBhl --group-directories-first=),
      details hidden, colored entries, icons, quiet auto-refresh.
    - Keys: =a= open in same buffer; =/= fuzzy narrow.
 
-** TODO Dired top/bottom
+** DONE Dired top/bottom
    - Source: =fiachetti/dired-top=, =fiachetti/dired-bottom= — § Dired / Jump to top and bottom
    - Does: =M-<= / =M->= jump to first / last real entry (remapped).
 
@@ -533,7 +535,7 @@ This one was dropped because I didn't like how it looked, but I'd like to be abl
 ** DROPPED Auto-newline between electric pairs
    - Source: § Auto close parenthesis (commented out)
 
-** TODO Dired omit mode
+** DONE Dired omit mode
 
 I liked this but I didn't know how to properly use it
 
