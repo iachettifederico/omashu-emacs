@@ -40,6 +40,7 @@ our completion engine shows them.
 | T5 | S4 | worker + parent tests: async process engine + ripgrep H-g / H-G | 1b7e21e |
 | T6 | S5 | worker: consult-line C-s with preview | d545dcb |
 | T8 | S1-S5 | worker + parent: fixes from independent verify (L8) | 8d6b413 |
+| T9 | S1-S5 | fixes from hands-on check (L10): region highlight, per-frame buffer copies | |
 | T7 | S1-S5 | verify: tests, recordings replayed, independent verify (risk 4, 5), user hands-on check | |
 
 ## Log
@@ -115,3 +116,8 @@ our completion engine shows them.
   recording; replaced by a :diverge marker on that case (its vertico state was not captured: index nil
   in every snapshot) and consult_m6 now requires exactly that one divergence. Needs user confirmation
   at the hands-on check. 154 passed, 2 ignored; no leftover rg; target/ 4.1 GB.
+- L10 (user, 2026-12-11, hands-on check): "C-space is not highlighting the selection". Regression from
+  milestone 4: ebd8f36 (per-window rendering) dropped the region_segments call that milestone 3 drew
+  (main 32308eb render.rs:522); no test checked that the renderer draws the region. Review of the same
+  path found Editor::render_window_inputs copies the whole buffer every frame (substring(0, point) for
+  point's line/column and every line of the buffer); speed tests never render, so nothing caught it.
