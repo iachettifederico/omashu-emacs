@@ -29,7 +29,7 @@ Builds on main (M1-M7). Branch: feat/syntax-langs-m8.
 | T2 | S3 | inline: record markdown-mode and web-mode faces into theme.json | d7686d9 |
 | T3 | S2, S4 | worker + parent perf fix: injection layers; Markdown | d9f6bfa |
 | T4 | S2, S3 | worker: ERB (embedded-template + HTML + Ruby), per-language faces | d9f6bfa |
-| T5 | S1-S5 | verify: tests, perf, user hands-on check | |
+| T5 | S1-S5 | verify: independent verify + fix, perf bounds, user hands-on check passed | done |
 
 ## Log
 
@@ -55,3 +55,9 @@ Builds on main (M1-M7). Branch: feat/syntax-langs-m8.
   markdown-header-delimiter-face, list/blockquote markers their faces, other markup markdown-markup-face,
   code blocks markdown-pre-face, code spans markdown-inline-code-face, URLs/links/titles/italic/bold their
   markdown faces; ERB delimiters web-mode-block-delimiter-face; HTML and Ruby inside ERB unchanged.
+- L5: Independent verify (static; isolated copy blocked by tracked .claude/skills symlinks): S1, S2, S4, S5 met;
+  S3 gap: inline link titles ([text](url "title")) matched only by the block query. Fixed in ba2daf6 by
+  moving the pattern to the inline query; verifier probes committed as tests/syntax_m8_verifier.rs (title
+  probe RED before the fix; ERB empty-range/recreation probe passes). Shared face mapping confirmed
+  unchanged for existing languages; Cargo.lock adds only the two MIT grammars. Suite exit 0.
+- L6 (user, 2026-12-11): "the colors look beautifully" (hands-on check of Markdown and ERB colors).
