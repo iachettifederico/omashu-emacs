@@ -23,6 +23,9 @@ use crate::{
 struct State {
     buffers: BufferList,
     windows: Windows,
+    /// Frame size in columns and window-area lines (same units as `window_layout`). Defaults to
+    /// the 80x24 frame the window recordings were made in; the front end reports the real size.
+    frame_size: (usize, usize),
     keymap: Keymap,
     dispatcher: Dispatcher,
     echo_message: String,
@@ -72,6 +75,7 @@ impl Editor {
         let state = Rc::new(RefCell::new(State {
             buffers,
             windows,
+            frame_size: (80, 24),
             dispatcher: Dispatcher::new(keymap.clone()),
             keymap,
             echo_message: String::new(),
@@ -193,6 +197,13 @@ impl Editor {
     /// Split proportions are retained; new splits require 10 columns or 4 lines per child.
     pub fn window_layout(&self, columns: usize, lines: usize) -> Vec<WindowSnapshot> {
         self.state.borrow().windows.snapshots(columns, lines)
+    }
+
+    /// Tells the editor the real frame size (columns, window-area lines, in `window_layout`
+    /// units) so splitting, balancing and windmove use it. The front end calls this on every
+    /// layout; until then the 80x24 recording frame is assumed.
+    pub fn set_frame_size(&mut self, columns: usize, lines: usize) {
+        self.state.borrow_mut().frame_size = (columns.max(1), lines.max(2));
     }
 
     /// Window edges in the recording's 80-column by 24-line frame.
@@ -445,7 +456,12 @@ impl Editor {
             "windmove-right" => { self.windmove(crate::windows::Direction::Right); return; }
             "windmove-up" => { self.windmove(crate::windows::Direction::Up); return; }
             "windmove-down" => { self.windmove(crate::windows::Direction::Down); return; }
-            "balance-windows" => { self.state.borrow_mut().windows.balance(80, 24); self.record_window_layout(); return; }
+            "balance-windows" => {
+                let (columns, lines) = self.state.borrow().frame_size;
+                self.state.borrow_mut().windows.balance(columns, lines);
+                self.record_window_layout();
+                return;
+            }
             "winner-undo" => { self.winner_undo(); return; }
             "winner-redo" => { self.winner_redo(); return; }
             "delete-window" => { if let Err(error) = self.delete_window() { self.command_error(error); } return; }
@@ -623,7 +639,8 @@ impl Editor {
         let mut state = self.state.borrow_mut();
         let point = state.buffers.current().point_char_index();
         state.windows.save_selected_point(point);
-        state.windows.split_selected(axis, 80, 24)?;
+        let (columns, lines) = state.frame_size;
+        state.windows.split_selected(axis, columns, lines)?;
         drop(state);
         self.record_window_layout();
         Ok(())
@@ -643,14 +660,16 @@ impl Editor {
     fn windmove(&mut self, direction: crate::windows::Direction) {
         let mut state = self.state.borrow_mut();
         let point = state.buffers.current().point_char_index();
-        let before_point = state.buffers.current().contents().chars().take(point).collect::<String>();
-        let selected_edges = state.windows.snapshots(80, 24).into_iter().find(|window| window.selected).expect("selected window exists").edges;
+        // Point's line and column come from the rope; never copy the buffer (editing-m3 L6).
+        let (point_line, point_column) = state.buffers.current().point();
+        let (frame_columns, frame_lines) = state.frame_size;
+        let selected_edges = state.windows.snapshots(frame_columns, frame_lines).into_iter().find(|window| window.selected).expect("selected window exists").edges;
         let point_coordinate = match direction {
-            crate::windows::Direction::Left | crate::windows::Direction::Right => selected_edges[1] + before_point.chars().filter(|character| *character == '\n').count(),
-            crate::windows::Direction::Up | crate::windows::Direction::Down => selected_edges[0] + before_point.rsplit('\n').next().map(str::chars).map(Iterator::count).unwrap_or(0),
+            crate::windows::Direction::Left | crate::windows::Direction::Right => selected_edges[1] + point_line,
+            crate::windows::Direction::Up | crate::windows::Direction::Down => selected_edges[0] + point_column,
         };
         state.windows.save_selected_point(point);
-        if let Err(error) = state.windows.move_in_direction(direction, 80, 24, point_coordinate) {
+        if let Err(error) = state.windows.move_in_direction(direction, frame_columns, frame_lines, point_coordinate) {
             drop(state);
             self.command_error(error);
             return;
