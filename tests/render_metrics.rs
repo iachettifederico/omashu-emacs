@@ -2,7 +2,7 @@
 //! User report (L13): "If I hit space several times, the cursor moves faster than the space".
 
 use glyphon::FontSystem;
-use my_emacs::render::{glyph_x, measure_cell_width};
+use my_emacs::{render::{glyph_x, glyph_x_with_face, measure_cell_width}, theme::Theme};
 
 #[test]
 fn cell_width_matches_the_shaped_advance_of_spaces() {
@@ -28,4 +28,15 @@ fn cell_width_matches_letters_too() {
     let cell = measure_cell_width(&mut fonts);
     let actual = glyph_x(&mut fonts, "abc def ghi", 8);
     assert!((actual - 8.0 * cell).abs() < 0.5, "glyph at {actual}px, cursor at {}px", 8.0 * cell);
+}
+
+#[test]
+fn bold_and_italic_spans_preserve_cell_positions() {
+    let mut fonts = FontSystem::new();
+    let theme = Theme::load();
+    let cell = measure_cell_width(&mut fonts);
+    for face in ["font-lock-preprocessor-face", "font-lock-function-call-face"] {
+        let actual = glyph_x_with_face(&mut fonts, "abc def ghi", 8, theme.face(face));
+        assert!((actual - 8.0 * cell).abs() < 0.5, "{face}: glyph at {actual}px, expected {}px", 8.0 * cell);
+    }
 }

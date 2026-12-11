@@ -44,6 +44,7 @@ struct State {
 }
 
 type RustMinibufferCallback = dyn FnOnce(&mut Editor, Option<String>);
+type HighlightSpan = (usize, usize, usize, String);
 
 enum MinibufferCallback {
     Rust(Box<RustMinibufferCallback>),
@@ -232,6 +233,17 @@ impl Editor {
     }
 
     /// Retains per-window scrolling calculated by the pure rendering layout.
+    /// Requests syntax captures only for the body lines visible in each rendered window.
+    pub fn visible_highlights(&self, windows: &[WindowRenderLayout]) -> Vec<(usize, Vec<HighlightSpan>)> {
+        let state = self.state.borrow();
+        windows.iter().filter_map(|layout| {
+            let snapshot = state.windows.snapshots(state.frame_size.0, state.frame_size.1).into_iter().find(|snapshot| snapshot.id == layout.id)?;
+            let buffer = state.buffers.get(&snapshot.buffer)?;
+            let body_rows = layout.rows.len().saturating_sub(1);
+            Some((layout.id, buffer.highlights(layout.top_line, layout.top_line + body_rows)))
+        }).collect()
+    }
+
     pub fn save_window_top_lines(&mut self, windows: &[WindowRenderLayout]) {
         let mut state = self.state.borrow_mut();
         for window in windows {

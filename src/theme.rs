@@ -1,0 +1,117 @@
+//! The recorded `doom-ir-black` face palette used by the renderer.
+//!
+//! Tree-sitter capture names are deliberately mapped here rather than in the
+//! grammar queries.  The table follows the standard capture vocabulary:
+//! `keyword*`, `string*`, `comment*`, `type*`, `punctuation.*` use their
+//! corresponding font-lock faces; documentation comments use doc-face;
+//! definitions use function-name while `.call` uses function-call; variables
+//! are uses except parameters (bindings); HTML tags are function names and
+//! attributes are property names.  A dotted capture retries its first segment,
+//! then uses `default`.
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rgb(pub u8, pub u8, pub u8);
+
+impl Rgb {
+    pub fn hex(self) -> String { format!("#{:02x}{:02x}{:02x}", self.0, self.1, self.2) }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Face {
+    pub foreground: Rgb,
+    pub background: Option<Rgb>,
+    pub bold: bool,
+    pub italic: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct Theme {
+    faces: Vec<(String, Face)>,
+}
+
+impl Theme {
+    /// Loads the fixture into the executable at compile time, never at runtime.
+    pub fn load() -> Self {
+        let json = include_str!("../fixtures/theme.json");
+        let names = [
+            "default", "cursor", "region", "highlight", "mode-line", "mode-line-inactive",
+            "vertical-border", "minibuffer-prompt", "font-lock-keyword-face", "font-lock-string-face",
+            "font-lock-doc-face", "font-lock-comment-face", "font-lock-preprocessor-face", "font-lock-function-name-face",
+            "font-lock-function-call-face", "font-lock-variable-name-face", "font-lock-variable-use-face",
+            "font-lock-type-face", "font-lock-constant-face", "font-lock-builtin-face", "font-lock-number-face",
+            "font-lock-operator-face", "font-lock-property-name-face", "font-lock-property-use-face",
+            "font-lock-punctuation-face", "font-lock-bracket-face", "font-lock-delimiter-face", "font-lock-escape-face",
+        ];
+        let default = parse_face(json, "default", None).expect("theme fixture has default face");
+        let faces = names.into_iter().map(|name| {
+            (name.to_owned(), parse_face(json, name, Some(default.foreground)).expect("theme fixture has listed face"))
+        }).collect();
+        Self { faces }
+    }
+
+    pub fn face(&self, name: &str) -> &Face {
+        self.faces.iter().find(|(face_name, _)| face_name == name)
+            .map(|(_, face)| face)
+            .or_else(|| self.faces.iter().find(|(face_name, _)| face_name == "default").map(|(_, face)| face))
+            .expect("theme always has default face")
+    }
+}
+
+fn parse_face(json: &str, name: &str, fallback_foreground: Option<Rgb>) -> Option<Face> {
+    let key = format!("\"{name}\": {{");
+    let start = json.find(&key)? + key.len();
+    let object = &json[start..json[start..].find("\n    }")? + start];
+    let foreground = parse_color(object, "foreground").or(fallback_foreground)?;
+    Some(Face {
+        foreground,
+        background: parse_color(object, "background"),
+        bold: field_value(object, "weight") == Some("bold"),
+        italic: field_value(object, "slant") == Some("italic"),
+    })
+}
+
+fn field_value<'a>(object: &'a str, field: &str) -> Option<&'a str> {
+    let marker = format!("\"{field}\": ");
+    let value = object[object.find(&marker)? + marker.len()..].trim_start();
+    if value.starts_with("null") { return None; }
+    let value = value.strip_prefix('"')?;
+    value.split('"').next()
+}
+
+fn parse_color(object: &str, field: &str) -> Option<Rgb> {
+    let value = field_value(object, field)?;
+    let hex = value.strip_prefix('#')?;
+    Some(Rgb(u8::from_str_radix(&hex[0..2], 16).ok()?, u8::from_str_radix(&hex[2..4], 16).ok()?, u8::from_str_radix(&hex[4..6], 16).ok()?))
+}
+
+/// Maps a standard Tree-sitter highlight capture to the recorded Emacs face.
+pub fn capture_face(capture: &str) -> &'static str {
+    let direct = match capture {
+        "comment.documentation" | "comment.doc" => Some("font-lock-doc-face"),
+        "function.call" | "function.method.call" | "method.call" => Some("font-lock-function-call-face"),
+        "function" | "function.method" | "method" => Some("font-lock-function-name-face"),
+        "constant" | "constant.builtin" | "boolean" => Some("font-lock-constant-face"),
+        "number" => Some("font-lock-number-face"),
+        "variable.builtin" => Some("font-lock-builtin-face"),
+        "variable.parameter" => Some("font-lock-variable-name-face"),
+        "variable" => Some("font-lock-variable-use-face"),
+        "property" => Some("font-lock-property-use-face"),
+        "operator" => Some("font-lock-operator-face"),
+        "punctuation.bracket" => Some("font-lock-bracket-face"),
+        "punctuation.delimiter" => Some("font-lock-delimiter-face"),
+        "escape" => Some("font-lock-escape-face"),
+        "tag" => Some("font-lock-function-name-face"),
+        "attribute" => Some("font-lock-property-name-face"),
+        _ if capture.starts_with("keyword") => Some("font-lock-keyword-face"),
+        _ if capture.starts_with("string") => Some("font-lock-string-face"),
+        _ if capture.starts_with("comment") => Some("font-lock-comment-face"),
+        _ if capture.starts_with("type") => Some("font-lock-type-face"),
+        _ if capture.starts_with("punctuation") => Some("font-lock-punctuation-face"),
+        _ => None,
+    };
+    direct.or_else(|| capture.split_once('.').and_then(|(prefix, _)| match prefix {
+        "keyword" => Some("font-lock-keyword-face"), "string" => Some("font-lock-string-face"),
+        "comment" => Some("font-lock-comment-face"), "type" => Some("font-lock-type-face"),
+        "punctuation" => Some("font-lock-punctuation-face"), _ => None,
+    })).unwrap_or("default")
+}

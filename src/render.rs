@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use glyphon::{
     Attrs, Buffer as TextBuffer, Cache, Color, Family, FontSystem, Metrics, Resolution, Shaping,
-    SwashCache, TextArea, TextAtlas, TextBounds, TextRenderer, Viewport, Weight,
+    Style, SwashCache, TextArea, TextAtlas, TextBounds, TextRenderer, Viewport, Weight,
 };
 use wgpu::{
     BufferDescriptor, BufferUsages, ColorTargetState, ColorWrites, CompositeAlphaMode, DeviceDescriptor, Instance, InstanceDescriptor, LoadOp, MultisampleState,
@@ -29,10 +29,19 @@ use crate::{
     editor::Editor,
     keys::{Key, KeyBase, Modifiers},
     minibuffer::MinibufferView,
+    theme::{capture_face, Face, Rgb, Theme},
 };
 
-const BACKGROUND: wgpu::Color = wgpu::Color::BLACK;
-const FOREGROUND: Color = Color::rgb(210, 210, 210);
+fn glyph_color(color: Rgb) -> Color { Color::rgb(color.0, color.1, color.2) }
+fn gpu_color(color: Rgb) -> [f32; 4] { [color.0 as f32 / 255.0, color.1 as f32 / 255.0, color.2 as f32 / 255.0, 1.0] }
+fn clear_color(color: Rgb) -> wgpu::Color { wgpu::Color { r: color.0 as f64 / 255.0, g: color.1 as f64 / 255.0, b: color.2 as f64 / 255.0, a: 1.0 } }
+
+fn face_attrs(face: &Face) -> Attrs<'static> {
+    let mut attrs = text_attrs().color(glyph_color(face.foreground));
+    if face.bold { attrs = attrs.weight(Weight::BOLD); }
+    if face.italic { attrs = attrs.style(Style::Italic); }
+    attrs
+}
 const FONT_SIZE: f32 = 20.0; // 15pt at 96 DPI.
 const LINE_HEIGHT: f32 = 24.0;
 const PADDING: f32 = 12.0;
@@ -165,6 +174,45 @@ pub fn measure_cell_width(font_system: &mut FontSystem) -> f32 {
 }
 
 /// Logical x position of the glyph at char `column` when `line` is shaped with the editor font.
+/// A contiguous line segment with its resolved theme face.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StyledRun {
+    pub text: String,
+    pub face: String,
+}
+
+/// Resolves Tree-sitter capture spans into clipped, contiguous character runs.
+/// The innermost span wins; equal-size overlaps use the later input span, matching
+/// the query-overlap rule.  Columns are Unicode scalar columns, never UTF-8 bytes.
+pub fn build_line_spans(line: &str, highlights: &[(usize, usize, String)], columns: std::ops::Range<usize>) -> Vec<StyledRun> {
+    let characters = line.chars().collect::<Vec<_>>();
+    let range = columns.start.min(characters.len())..columns.end.min(characters.len());
+    if range.start >= range.end { return Vec::new(); }
+    let mut result = Vec::<StyledRun>::new();
+    for column in range {
+        let winner = highlights.iter().enumerate()
+            .filter(|(_, (start, end, _))| *start <= column && column < *end)
+            .min_by_key(|(order, (start, end, _))| (end.saturating_sub(*start), usize::MAX - *order));
+        let face = winner.map_or("default", |(_, (_, _, capture))| capture_face(capture));
+        if result.last().is_some_and(|run| run.face == face) {
+            result.last_mut().expect("checked above").text.push(characters[column]);
+        } else {
+            result.push(StyledRun { text: characters[column].to_string(), face: face.to_owned() });
+        }
+    }
+    result
+}
+
+/// Logical x position with one styled run; bold and italic must retain the cell grid.
+pub fn glyph_x_with_face(font_system: &mut FontSystem, line: &str, column: usize, face: &Face) -> f32 {
+    let mut buffer = TextBuffer::new(font_system, Metrics::new(FONT_SIZE, LINE_HEIGHT));
+    buffer.set_size(None, None);
+    buffer.set_rich_text(std::iter::once((line, face_attrs(face))), &text_attrs(), Shaping::Advanced, None);
+    buffer.shape_until_scroll(font_system, false);
+    let byte = line.char_indices().nth(column).map_or(line.len(), |(index, _)| index);
+    buffer.layout_runs().next().and_then(|run| run.glyphs.iter().find(|glyph| glyph.start == byte).map(|glyph| glyph.x)).unwrap_or(0.0)
+}
+
 pub fn glyph_x(font_system: &mut FontSystem, line: &str, column: usize) -> f32 {
     let mut buffer = TextBuffer::new(font_system, Metrics::new(FONT_SIZE, LINE_HEIGHT));
     buffer.set_size(None, None);
@@ -507,6 +555,7 @@ struct WindowState {
     /// Measured advance of one character cell (logical pixels).
     cell_width: f32,
     region_renderer: RectRenderer,
+    theme: Theme,
     // Drop this after the surface; wgpu requires that ordering on some platforms.
     window: Arc<Window>,
 }
@@ -546,7 +595,7 @@ impl WindowState {
         let text_renderer = TextRenderer::new(&mut atlas, &device, MultisampleState::default(), None);
         let cell_width = measure_cell_width(&mut font_system);
         let region_renderer = RectRenderer::new(&device, format);
-        Ok(Self { instance, device, queue, surface, config, font_system, swash_cache: SwashCache::new(), viewport, atlas, text_renderer, text, cell_width, region_renderer, window })
+        Ok(Self { instance, device, queue, surface, config, font_system, swash_cache: SwashCache::new(), viewport, atlas, text_renderer, text, cell_width, region_renderer, theme: Theme::load(), window })
     }
 
     fn resize(&mut self, width: u32, height: u32) {
@@ -571,20 +620,56 @@ impl WindowState {
         editor.save_window_top_lines(&frame_layout.windows);
 
         let mut screen = vec![vec![' '; columns]; frame_rows];
+        let mut screen_faces = vec![vec!["default".to_owned(); columns]; frame_rows];
+        let visible_highlights = editor.visible_highlights(&frame_layout.windows);
         for window in &frame_layout.windows {
+            let highlights = visible_highlights.iter().find(|(id, _)| *id == window.id).map(|(_, highlights)| highlights.as_slice()).unwrap_or(&[]);
             for (offset, text) in window.rows.iter().enumerate() {
                 let row = window.edges[1] + offset;
-                if row < frame_rows { for (column, character) in text.chars().enumerate() { if window.edges[0] + column < columns { screen[row][window.edges[0] + column] = character; } } }
+                if row >= frame_rows { continue; }
+                for (column, character) in text.chars().enumerate() {
+                    if window.edges[0] + column < columns { screen[row][window.edges[0] + column] = character; }
+                }
+                // The last row is the mode line, not buffer text.  Every other row
+                // requests only this window's visible source line and clips to its columns.
+                if offset + 1 < window.rows.len() {
+                    let source_line = window.top_line + offset;
+                    let line_highlights = highlights.iter().filter(|(line, _, _, _)| *line == source_line)
+                        .map(|(_, start, end, capture)| (*start, *end, capture.clone())).collect::<Vec<_>>();
+                    let runs = build_line_spans(text, &line_highlights, 0..window.text_columns);
+                    let mut column = 0;
+                    for run in runs {
+                        for _ in run.text.chars() {
+                            if window.edges[0] + column < columns { screen_faces[row][window.edges[0] + column] = run.face.clone(); }
+                            column += 1;
+                        }
+                    }
+                }
             }
         }
         for (offset, row) in frame_layout.bottom_rows.iter().enumerate() {
             let target = frame_layout.bottom_start_row + offset;
-            if target < frame_rows { for (column, character) in row.text.chars().enumerate().take(columns) { screen[target][column] = character; } }
+            if target < frame_rows {
+                for (column, character) in row.text.chars().enumerate().take(columns) { screen[target][column] = character; }
+                if minibuffer.is_some() && offset == 0 {
+                    for face in screen_faces[target].iter_mut().take(row.text.chars().count().min(columns)) { *face = "minibuffer-prompt".into(); }
+                }
+            }
         }
-        let lines = screen.into_iter().map(|row| row.into_iter().collect::<String>()).collect::<Vec<_>>().join("\n");
-        let attrs = text_attrs();
+        let mut rich_text = Vec::<(String, Attrs<'static>)>::new();
+        for (row, faces) in screen_faces.iter().enumerate() {
+            for (character, face) in screen[row].iter().zip(faces) {
+                let attrs = face_attrs(self.theme.face(face));
+                if rich_text.last().is_some_and(|(_, previous)| *previous == attrs) {
+                    rich_text.last_mut().expect("checked above").0.push(*character);
+                } else {
+                    rich_text.push((character.to_string(), attrs));
+                }
+            }
+            if row + 1 < frame_rows { rich_text.push(("\n".into(), face_attrs(self.theme.face("default")))); }
+        }
         self.text.set_size(Some(logical_width - PADDING * 2.0), Some(logical_height));
-        self.text.set_text(&lines, &attrs, Shaping::Advanced, None);
+        self.text.set_rich_text(rich_text.iter().map(|(text, attrs)| (text.as_str(), attrs.clone())), &text_attrs(), Shaping::Advanced, None);
         self.text.shape_until_scroll(&mut self.font_system, false);
 
         let x = |value: f32| value / logical_width * 2.0 - 1.0;
@@ -595,27 +680,27 @@ impl WindowState {
         };
         for window in &frame_layout.windows {
             let top = PADDING + window.mode_line_row as f32 * LINE_HEIGHT;
-            rectangle(PADDING + window.edges[0] as f32 * self.cell_width, top, PADDING + window.edges[2] as f32 * self.cell_width, top + LINE_HEIGHT, if window.selected { [0.20, 0.30, 0.45, 1.0] } else { [0.10, 0.15, 0.22, 1.0] });
+            rectangle(PADDING + window.edges[0] as f32 * self.cell_width, top, PADDING + window.edges[2] as f32 * self.cell_width, top + LINE_HEIGHT, gpu_color(self.theme.face(if window.selected { "mode-line" } else { "mode-line-inactive" }).background.unwrap_or(self.theme.face("default").background.expect("default has background"))));
             if let Some((row, column, style)) = window.cursor {
                 let left = PADDING + (window.edges[0] + column) as f32 * self.cell_width;
                 let top = PADDING + row as f32 * LINE_HEIGHT;
-                match style { CursorStyle::Filled => rectangle(left, top, left + self.cell_width, top + LINE_HEIGHT, [0.96, 0.96, 0.96, 1.0]), CursorStyle::Hollow => { let stroke = 2.0; rectangle(left, top, left + self.cell_width, top + stroke, [0.96, 0.96, 0.96, 1.0]); rectangle(left, top + LINE_HEIGHT - stroke, left + self.cell_width, top + LINE_HEIGHT, [0.96, 0.96, 0.96, 1.0]); rectangle(left, top, left + stroke, top + LINE_HEIGHT, [0.96, 0.96, 0.96, 1.0]); rectangle(left + self.cell_width - stroke, top, left + self.cell_width, top + LINE_HEIGHT, [0.96, 0.96, 0.96, 1.0]); } }
+                match style { CursorStyle::Filled => rectangle(left, top, left + self.cell_width, top + LINE_HEIGHT, gpu_color(self.theme.face("cursor").background.unwrap_or(self.theme.face("cursor").foreground))), CursorStyle::Hollow => { let stroke = 2.0; let color = gpu_color(self.theme.face("cursor").background.unwrap_or(self.theme.face("cursor").foreground)); rectangle(left, top, left + self.cell_width, top + stroke, color); rectangle(left, top + LINE_HEIGHT - stroke, left + self.cell_width, top + LINE_HEIGHT, color); rectangle(left, top, left + stroke, top + LINE_HEIGHT, color); rectangle(left + self.cell_width - stroke, top, left + self.cell_width, top + LINE_HEIGHT, color); } }
             }
         }
-        for (column, top, bottom) in &frame_layout.dividers { rectangle(PADDING + *column as f32 * self.cell_width, PADDING + *top as f32 * LINE_HEIGHT, PADDING + (*column + 1) as f32 * self.cell_width, PADDING + *bottom as f32 * LINE_HEIGHT, [0.25, 0.25, 0.25, 1.0]); }
+        for (column, top, bottom) in &frame_layout.dividers { rectangle(PADDING + *column as f32 * self.cell_width, PADDING + *top as f32 * LINE_HEIGHT, PADDING + (*column + 1) as f32 * self.cell_width, PADDING + *bottom as f32 * LINE_HEIGHT, gpu_color(self.theme.face("vertical-border").background.unwrap_or(self.theme.face("vertical-border").foreground))); }
         for (offset, row) in frame_layout.bottom_rows.iter().enumerate() {
             if row.selected {
                 let screen_row = frame_layout.bottom_start_row + offset;
                 let (left, top, right, bottom) = cell_rect(screen_row..screen_row + 1, 0..columns, self.cell_width);
-                rectangle(left, top, right, bottom, [0.25, 0.25, 0.25, 1.0]);
+                rectangle(left, top, right, bottom, gpu_color(self.theme.face("highlight").background.unwrap_or(self.theme.face("region").background.expect("region has background"))));
             }
         }
-        if let Some((row, column)) = bottom.cursor { let left = PADDING + column as f32 * self.cell_width; let top = PADDING + row as f32 * LINE_HEIGHT; rectangle(left, top, left + self.cell_width, top + LINE_HEIGHT, [0.96, 0.96, 0.96, 1.0]); }
+        if let Some((row, column)) = bottom.cursor { let left = PADDING + column as f32 * self.cell_width; let top = PADDING + row as f32 * LINE_HEIGHT; rectangle(left, top, left + self.cell_width, top + LINE_HEIGHT, gpu_color(self.theme.face("cursor").background.unwrap_or(self.theme.face("cursor").foreground))); }
         self.region_renderer.update(&self.queue, &vertices);
         self.viewport.update(&self.queue, Resolution { width: self.config.width, height: self.config.height });
         let bounds = TextBounds { left: 0, top: 0, right: self.config.width as i32, bottom: self.config.height as i32 };
         self.text_renderer.prepare(&self.device, &self.queue, &mut self.font_system, &mut self.atlas, &self.viewport,
-            [TextArea { buffer: &self.text, left: PADDING * scale, top: PADDING * scale, scale, bounds, default_color: FOREGROUND, custom_glyphs: &[] }],
+            [TextArea { buffer: &self.text, left: PADDING * scale, top: PADDING * scale, scale, bounds, default_color: glyph_color(self.theme.face("default").foreground), custom_glyphs: &[] }],
             &mut self.swash_cache).map_err(|error| format!("could not prepare text rendering: {error}"))?;
         let frame = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame) => frame,
@@ -627,7 +712,7 @@ impl WindowState {
         let view = frame.texture.create_view(&TextureViewDescriptor::default());
         let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("my-emacs render") });
         {
-            let mut pass = encoder.begin_render_pass(&RenderPassDescriptor { label: Some("my-emacs text"), color_attachments: &[Some(RenderPassColorAttachment { view: &view, depth_slice: None, resolve_target: None, ops: Operations { load: LoadOp::Clear(BACKGROUND), store: wgpu::StoreOp::Store } })], depth_stencil_attachment: None, timestamp_writes: None, occlusion_query_set: None, multiview_mask: None });
+            let mut pass = encoder.begin_render_pass(&RenderPassDescriptor { label: Some("my-emacs text"), color_attachments: &[Some(RenderPassColorAttachment { view: &view, depth_slice: None, resolve_target: None, ops: Operations { load: LoadOp::Clear(clear_color(self.theme.face("default").background.expect("default has background"))), store: wgpu::StoreOp::Store } })], depth_stencil_attachment: None, timestamp_writes: None, occlusion_query_set: None, multiview_mask: None });
             self.region_renderer.render(&mut pass);
             self.text_renderer.render(&self.atlas, &self.viewport, &mut pass).map_err(|error| format!("could not render text: {error}"))?;
         }
