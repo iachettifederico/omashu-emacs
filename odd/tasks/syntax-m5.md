@@ -29,7 +29,7 @@ Builds on main (M1-M4). Branch: feat/syntax-m5.
 | T2 | S3 | inline: theme.json from a true-color frame | d330b2d |
 | T3 | S1, S2, S4 | worker + parent perf diagnosis: syntax module | 54e4fd1 |
 | T4 | S3, S5 | worker: theme mapping + colored rendering | 77c4fb6 |
-| T5 | S1-S5 | verify: tests, perf, user hands-on check | |
+| T5 | S1-S5 | verify: 129 tests, perf, user hands-on check passed | done |
 
 ## Log
 
@@ -60,3 +60,5 @@ Builds on main (M1-M4). Branch: feat/syntax-m5.
 - L7: Fixed in a97b44f: recorded ivy-current-match (#2257A0, no foreground -> default #f6f3e8) and ivy
   match faces into theme.json (other faces unchanged); the selection bar and its text use that face;
   test asserts the exact colors and WCAG contrast >= 4.5:1 (about 7:1). 129 passed, 1 ignored.
+- L8 (user, 2026-12-11): "it works" (highlighting) and, after L7, "yep, now's better". Milestone 5 complete.
+  Follow-ups offered, not started: ivy matched-character faces (recorded), background parsing.

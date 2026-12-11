@@ -95,7 +95,7 @@ Core capabilities the features below implicitly depend on. Build these first.
    - Needs: project root discovery, project-scoped file finding and search.
    - Note: no TRAMP/remote editing configured.
 
-** TODO Tree-sitter parsing
+** DONE Tree-sitter parsing
    - Evidence: § Tree-sitter support
    - Needs: tree-sitter grammars, syntax highlighting (font-lock level 4),
      structural navigation (also used by expand-region).
@@ -252,7 +252,7 @@ Core capabilities the features below implicitly depend on. Build these first.
    - Source: § Appearance / Font
    - Does: Inconsolata Medium, size 15; icons use FiraCode Nerd Font Mono.
 
-** TODO Theme
+** DONE Theme
    - Package: =doom-themes= — § Appearance / Theme
    - Does: =doom-ir-black= theme with bold and italic enabled.
 
@@ -443,7 +443,7 @@ scratch buffer should be ruby so we can add on-the-fly configurations/tests
 
 * Languages and IDE
 
-** TODO Tree-sitter modes
+** DONE Tree-sitter modes
    - Source: § Tree-sitter support
    - Does: Ruby, JSON, JavaScript, CSS, HTML, Nix, YAML (and Rust, added 2026-12-11) use tree-sitter modes
      when grammars exist; font-lock level 4.
