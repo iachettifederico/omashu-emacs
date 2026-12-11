@@ -110,6 +110,9 @@
 
 (defun capture-interactive--snapshot ()
   "Record state at a marker injected after an interactive key sequence."
+  ;; Timer bookkeeping runs between user commands.  Never let its buffer reads
+  ;; request command-loop mark deactivation before the next injected key.
+  (let ((deactivate-mark nil))
   (let* ((label (or (pop capture-interactive--snapshot-labels) "snapshot"))
          ;; Keep Ivy's legacy inactive-minibuffer snapshots byte-for-byte stable.
          ;; Vertico's no-prompt yank-pop snapshots instead need null minibuffer state.
@@ -161,7 +164,7 @@
            (when capture-interactive--capture-windows
              `((windows . ,(capture-interactive--window-snapshot))))
            )
-          capture-interactive--snapshots)))
+          capture-interactive--snapshots))))
 
 (defun capture-interactive--marker-command ()
   (interactive)
