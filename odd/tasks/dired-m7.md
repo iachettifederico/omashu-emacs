@@ -45,7 +45,7 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
 | T6 | S5, S6 | worker: omit toggle, hint API, dired-narrow | 609ed84 |
 | T7 | S7 | worker (3 rounds): diredfl colors + nerd icons | 8c22b1a |
 | T9 | S1-S7 | worker + parent tests: fixes from independent verify (L14) | 4f10a77 |
-| T10 | S2, S3, S7 | fixes from hands-on check (L16): icon position, hl-line, auto-revert wakeups, frame timing | |
+| T10 | S2, S3, S7 | worker + parent recording fix: hands-on fixes (L16) | ac2d7f1 |
 | T8 | S1-S7 | verify: tests, recordings, independent verify (risk 1), user hands-on check | |
 
 ## Log
@@ -138,3 +138,12 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
   highlight is the user's global-hl-line-mode (features.org Interface tweaks), never implemented;
   Editor::next_deadline ignores dired auto-revert, so in the real window auto-revert never runs.
   Added T10.
+- L17: T10 (ac2d7f1): icons were placed using details-shown coordinates (hidden view now uses the
+  materialized name range: icon at column 2, name at 4; tested with details and a split window);
+  selected-window current-line rectangle (global-hl-line-mode); next_deadline includes dired
+  auto-revert; MY_EMACS_FRAME_STATS=1 prints per-phase averages/maxima. Parent fix: the worker
+  hand-wrote hl-line "#1c1f24" into theme.json (the recorder never produced hl-line: the face only
+  exists once the hl-line library is loaded). Recorder now loads hl-line; the real recording is
+  #121212, and line-number-current-line gains background #121212 (doom-ir-black inherits it when
+  hl-line is loaded, as in the user's Emacs). Slowness cause still unknown; asked the user to run with
+  frame stats. 196 passed, 2 ignored.
