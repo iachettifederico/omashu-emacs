@@ -14,6 +14,7 @@ Specs that quote them: `odd/tasks/minibuffer-m2.md` (S2-S4, S6, S7).
 | `windows.cases.el` / `.json` | Windows M4 S1-S5: layouts, navigation, winner, and other-window display | `record-interactive.sh` |
 | `consult.cases.el` / `.json` | Navigation M6 S2-S5: consult-yank-pop, project files, ripgrep, and line search | `record-interactive.sh` (Vertico) |
 | `dired.cases.el` / `.json` | Dired M7 S1-S6: visible listings, navigation, refresh, marks, file operations, omit mode, and dired-narrow | `record-interactive.sh` |
+| `electric-pairs.cases.el` / `.json` | Editing essentials M9 S1: electric delimiters, region wrapping, balance preservation, and newline behavior | `capture.el` |
 
 ## Re-recording
 
@@ -30,6 +31,7 @@ CASE_TIMEOUT=90 .agents/skills/port-from-emacs/assets/record-interactive.sh fixt
 # batch command and kill-ring recordings
 emacs --batch -Q -l .agents/skills/port-from-emacs/assets/capture.el fixtures/line-commands.cases.el fixtures/line-commands.json
 emacs --batch -Q -l .agents/skills/port-from-emacs/assets/capture.el fixtures/kill-ring.cases.el fixtures/kill-ring.json
+emacs --batch -Q -l .agents/skills/port-from-emacs/assets/capture.el fixtures/electric-pairs.cases.el fixtures/electric-pairs.json
 ```
 
 Interactive recordings use a fixed 80-column by 24-line terminal frame (`TERM=xterm-256color`)

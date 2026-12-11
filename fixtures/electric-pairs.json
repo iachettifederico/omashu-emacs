@@ -1,0 +1,290 @@
+[
+  {
+    "name": "fundamental opener paren empty",
+    "before": "▮",
+    "after": "(▮)",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "fundamental opener bracket empty",
+    "before": "▮",
+    "after": "[▮]",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "fundamental opener brace empty",
+    "before": "▮",
+    "after": "{▮}",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "fundamental opener double quote empty",
+    "before": "▮",
+    "after": "\"▮\"",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "fundamental opener apostrophe empty",
+    "before": "▮",
+    "after": "'▮",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "fundamental opener backtick empty",
+    "before": "▮",
+    "after": "`▮",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "fundamental opener before word",
+    "before": "▮word",
+    "after": "(▮)word",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "fundamental opener after word",
+    "before": "word▮",
+    "after": "word(▮)",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "fundamental opener before closer",
+    "before": "▮)",
+    "after": "(▮)",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "fundamental closer skips auto closer",
+    "before": "(▮)",
+    "after": "()▮",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "fundamental del empty pair",
+    "before": "(▮)",
+    "after": "▮",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "fundamental wraps active region",
+    "before": "◆word▮",
+    "after": "(▮word)",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "fundamental preserve opener before unbalanced closer",
+    "before": "▮)",
+    "after": "(▮)",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "fundamental close unbalanced opener",
+    "before": "(▮",
+    "after": "()▮",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "fundamental apostrophe inside word",
+    "before": "it▮s",
+    "after": "it'▮s",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "fundamental quote inside string",
+    "before": "\"it▮s\"",
+    "after": "\"it\"▮\"s\"",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "fundamental return between braces",
+    "before": "{▮}",
+    "after": "{\n▮\n}",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "text opener paren empty",
+    "before": "▮",
+    "after": "(▮)",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "ruby opener apostrophe empty",
+    "before": "▮",
+    "after": "'▮'",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "ruby opener backtick empty",
+    "before": "▮",
+    "after": "`▮`",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "ruby apostrophe inside word",
+    "before": "it▮s",
+    "after": "it'▮'s",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "ruby quote inside string",
+    "before": "\"it▮s\"",
+    "after": "\"it\"▮\"s\"",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "json opener double quote empty",
+    "before": "▮",
+    "after": "\"▮\"",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "json opener apostrophe empty",
+    "before": "▮",
+    "after": "'▮'",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "json opener backtick empty",
+    "before": "▮",
+    "after": "`▮`",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "json quote inside string",
+    "before": "\"it▮s\"",
+    "after": "\"it\"▮\"s\"",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "json return between braces",
+    "before": "{▮}",
+    "after": "{\n    ▮\n}",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "ruby opener before multiline balanced closer",
+    "before": "foo(\n  bar▮)",
+    "after": "foo(\n  bar(▮))",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "ruby closer before multiline balanced closer",
+    "before": "foo(\n  bar▮)",
+    "after": "foo(\n  bar)▮",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "ruby closer with multiline unclosed opener",
+    "before": "foo(\n  bar▮\n",
+    "after": "foo(\n  bar)▮\n",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "fundamental opener before distant unbalanced closer",
+    "before": "a▮\nb\nc)",
+    "after": "a(▮\nb\nc)",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "ruby opener before distant unbalanced closer",
+    "before": "a▮\nb\nc)",
+    "after": "a(▮\nb\nc)",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "ruby opener ignores previous string paren",
+    "before": "x = \"(\"\nfoo(▮)",
+    "after": "x = \"(\"\nfoo((▮))",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "ruby closer ignores previous string paren",
+    "before": "x = \"(\"\nfoo(▮)",
+    "after": "x = \"(\"\nfoo()▮",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "ruby opener ignores previous comment paren",
+    "before": "# (\nfoo(▮)",
+    "after": "# (\nfoo((▮))",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "ruby closer ignores previous comment paren",
+    "before": "# (\nfoo(▮)",
+    "after": "# (\nfoo()▮",
+    "kill": null,
+    "messages": [],
+    "error": null
+  }
+]

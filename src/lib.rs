@@ -4,6 +4,7 @@
 pub mod buffer; // M1 T3
 pub mod clipboard; // M6 T3: system clipboard integration
 pub mod dired; // M7 T3: directory listing
+pub mod electric; // M9 S1: recorded electric pairs
 pub mod buffers; // M2 T3: buffer list
 pub mod completion; // M2 T5: ivy-style completion engine
 pub mod editor; // T6

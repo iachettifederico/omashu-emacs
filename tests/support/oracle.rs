@@ -340,6 +340,9 @@ pub fn replay_group_with(
     if group == "undo" {
         return replay_undo_cases(&cases_source, &results_source);
     }
+    if group == "electric-pairs-undo" {
+        return replay_electric_pair_undo_cases(&cases_source, &results_source);
+    }
     if group == "consult" {
         return replay_consult_cases(&cases_source, &results_source);
     }
@@ -357,6 +360,7 @@ pub fn replay_group_with(
 
         let case = Case { name: definition.name.clone() };
         let mut editor = editor_from_markers(&definition.before)?;
+        if let Some(mode) = definition.mode.as_deref() { editor.set_current_mode_name(mode); }
         apply_setup(&mut editor, definition.setup.as_deref())?;
         run_action(&mut editor, &definition.action)?;
         report.replayed += 1;
@@ -423,6 +427,40 @@ fn replay_undo_cases(cases_source: &str, results_source: &str) -> Result<ReplayR
             .ok_or_else(|| format!("{name}: no command_errors"))?.iter().map(|value| value.as_str()
                 .map(str::to_owned).ok_or_else(|| format!("{name}: non-string command error"))).collect::<Result<_, _>>()?;
         if errors != expected_errors { report.mismatches.push(format!("{name}: command_errors: expected {expected_errors:?}, got {errors:?}")); }
+        report.replayed += 1;
+    }
+    Ok(report)
+}
+
+/// Replays interactive electric-pair undo cases through the same command-boundary path.
+fn replay_electric_pair_undo_cases(cases_source: &str, results_source: &str) -> Result<ReplayReport, String> {
+    let results: Vec<serde_json::Value> = serde_json::from_str(results_source).map_err(|error| format!("cannot parse electric-pairs-undo.json: {error}"))?;
+    let mut report = ReplayReport { skipped: Vec::new(), replayed: 0, divergences: Vec::new(), mismatches: Vec::new() };
+    for form in top_level_case_forms(cases_source) {
+        let case_fields = fields(&form);
+        let name = string_field(&case_fields, ":name")?;
+        let setup = case_fields.iter().find(|(key, _)| key == ":setup").map(|(_, value)| value.as_str()).unwrap_or_default();
+        let recorded = results.iter().find(|result| result.get("name").and_then(serde_json::Value::as_str) == Some(&name)).ok_or_else(|| format!("{name}: no JSON result"))?;
+        let mut buffer = Buffer::new();
+        if setup.contains("(insert \"word\")") { buffer.insert_str("word"); }
+        else if setup.contains("(insert \"()\")") { buffer.insert_str("()"); buffer.set_point(1)?; }
+        else if setup.contains("(insert \"{}\")") { buffer.insert_str("{}"); buffer.set_point(1)?; }
+        if setup.contains("set-mark") { buffer.set_mark_at(0)?; buffer.set_point(buffer.size())?; }
+        if setup.contains("ruby-mode") { buffer.set_mode_name("ruby-mode"); }
+        if setup.contains("js-json-mode") { buffer.set_mode_name("js-json-mode"); }
+        let mut editor = Editor::new(buffer)?;
+        let actions = case_fields.iter().find(|(key, _)| key == ":actions").ok_or_else(|| format!("{name}: no :actions"))?.1.as_str();
+        for action in top_level_case_forms(actions) {
+            let action_fields = fields(&action);
+            let keys = parse_lisp_string(action_fields.iter().find(|(key, _)| key == ":keys").ok_or_else(|| format!("{name}: action has no keys"))?.1.trim())?;
+            for notation in keys.split_whitespace() { feed_fixture_key(&mut editor, notation, &name)?; }
+            if let Some((_, label)) = action_fields.iter().find(|(key, _)| key == ":snapshot") {
+                let label = parse_lisp_string(label)?;
+                let expected = recorded.get("snapshots").and_then(serde_json::Value::as_array).and_then(|snapshots| snapshots.iter().find(|snapshot| snapshot.get("label").and_then(serde_json::Value::as_str) == Some(&label)))
+                    .and_then(|snapshot| snapshot.get("buffer")).and_then(serde_json::Value::as_str).ok_or_else(|| format!("{name}: no snapshot {label}"))?;
+                compare(&mut report.mismatches, &name, &label, expected, &render(&editor));
+            }
+        }
         report.replayed += 1;
     }
     Ok(report)
@@ -606,6 +644,7 @@ fn parse_results(source: &str, group: &str) -> Result<Vec<RecordedResult>, Strin
 struct Definition {
     name: String,
     before: String,
+    mode: Option<String>,
     setup: Option<String>,
     diverge: Option<String>,
     action: Action,
@@ -622,6 +661,8 @@ fn parse_cases(source: &str) -> Result<Vec<Definition>, String> {
         let fields = fields(&form);
         let name = string_field(&fields, ":name")?;
         let before = string_field(&fields, ":before")?;
+        let mode = fields.iter().find(|(key, _)| key == ":mode")
+            .map(|(_, value)| value.split_whitespace().next().unwrap_or_default().to_owned());
         let setup = fields.iter().find(|(key, _)| key == ":setup").map(|(_, value)| value.trim().to_owned());
         let diverge = fields.iter().find(|(key, _)| key == ":diverge")
             .map(|(_, value)| parse_lisp_string(value)).transpose()?;
@@ -643,7 +684,7 @@ fn parse_cases(source: &str) -> Result<Vec<Definition>, String> {
                 Action::Command(command.split_whitespace().next().unwrap_or_default().to_owned())
             }
         };
-        Ok(Definition { name, before, setup, diverge, action })
+        Ok(Definition { name, before, mode, setup, diverge, action })
     }).collect()
 }
 
@@ -727,6 +768,7 @@ fn parse_lisp_string(value: &str) -> Result<String, String> {
 fn setup_is_supported(setup: Option<&str>) -> bool {
     setup.is_none_or(|setup| {
         setup.contains("delete-selection-mode")
+            || setup.contains("electric-pair-mode")
             || setup.contains("kill-new")
             || (setup.contains("kill-line 1") && setup.contains("last-command 'kill-region"))
     })
