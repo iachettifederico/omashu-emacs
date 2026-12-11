@@ -35,7 +35,7 @@ impl Theme {
         let json = include_str!("../fixtures/theme.json");
         let names = [
             "default", "cursor", "region", "highlight", "hl-line", "mode-line", "mode-line-inactive",
-            "vertical-border", "minibuffer-prompt", "font-lock-keyword-face", "font-lock-string-face",
+            "vertical-border", "minibuffer-prompt", "line-number", "line-number-current-line", "font-lock-keyword-face", "font-lock-string-face",
             "font-lock-doc-face", "font-lock-comment-face", "font-lock-preprocessor-face", "font-lock-function-name-face",
             "font-lock-function-call-face", "font-lock-variable-name-face", "font-lock-variable-use-face",
             "font-lock-type-face", "font-lock-constant-face", "font-lock-builtin-face", "font-lock-number-face",

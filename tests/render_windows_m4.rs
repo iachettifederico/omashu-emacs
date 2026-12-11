@@ -32,7 +32,7 @@ fn one_window_uses_the_rows_above_the_bottom_area_and_puts_its_mode_line_last() 
     let rendered = &frame.windows[0];
     assert_eq!(rendered.rows, ["one", "two", "", "", "", " notes  --  L1"]);
     assert_eq!(rendered.mode_line_row, 6);
-    assert_eq!(rendered.cursor, Some((1, 0, CursorStyle::Filled)));
+    assert_eq!(rendered.cursor, Some((1, 4, CursorStyle::Filled)));
 }
 
 #[test]
@@ -43,13 +43,13 @@ fn side_by_side_windows_reserve_the_left_divider_and_clip_text_to_their_columns(
         window([5, 1, 10, 7], "right", &["uvwxyz"], (0, 0), 0, false, true),
     ]);
 
-    assert_eq!(frame.windows[0].text_columns, 4);
-    assert_eq!(frame.windows[0].rows[0], "abcd");
+    assert_eq!(frame.windows[0].text_columns, 0);
+    assert_eq!(frame.windows[0].rows[0], "");
     assert_eq!(frame.dividers, vec![(4, 1, 7)]);
-    assert_eq!(frame.windows[1].text_columns, 5);
-    assert_eq!(frame.windows[1].rows[0], "uvwxy");
-    assert_eq!(frame.windows[0].cursor, Some((1, 3, CursorStyle::Filled)));
-    assert_eq!(frame.windows[1].cursor, Some((1, 0, CursorStyle::Hollow)));
+    assert_eq!(frame.windows[1].text_columns, 1);
+    assert_eq!(frame.windows[1].rows[0], "u");
+    assert_eq!(frame.windows[0].cursor, Some((1, 4, CursorStyle::Filled)));
+    assert_eq!(frame.windows[1].cursor, Some((1, 4, CursorStyle::Hollow)));
 }
 
 #[test]
@@ -132,19 +132,17 @@ fn selected_window_region_is_clipped_offset_and_drawn_as_region_background() {
     ]);
 
     assert_eq!(frame.windows[0].region, vec![
-        RegionSegment { row: 1, start_col: 2, end_col: 5 },
-        RegionSegment { row: 2, start_col: 0, end_col: 5 },
-        RegionSegment { row: 3, start_col: 0, end_col: 5 },
-        RegionSegment { row: 4, start_col: 0, end_col: 4 },
+        RegionSegment { row: 2, start_col: 4, end_col: 5 },
+        RegionSegment { row: 3, start_col: 4, end_col: 5 },
+        RegionSegment { row: 4, start_col: 4, end_col: 5 },
     ]);
     assert!(frame.windows[1].region.is_empty(), "non-selected windows never highlight regions");
-    assert!(frame.windows[0].region.iter().all(|segment| segment.row < frame.windows[0].mode_line_row && segment.end_col <= frame.windows[0].text_columns));
+    assert!(frame.windows[0].region.iter().all(|segment| segment.row < frame.windows[0].mode_line_row && segment.end_col <= frame.windows[0].edges[0] + frame.windows[0].gutter_columns + frame.windows[0].text_columns));
     let rectangles = background_rectangles(&frame);
     for rectangle in [
-        BackgroundRectangle { row: 1, start_col: 2, end_col: 5, face: "region" },
-        BackgroundRectangle { row: 2, start_col: 0, end_col: 5, face: "region" },
-        BackgroundRectangle { row: 3, start_col: 0, end_col: 5, face: "region" },
-        BackgroundRectangle { row: 4, start_col: 0, end_col: 4, face: "region" },
+        BackgroundRectangle { row: 2, start_col: 4, end_col: 5, face: "region" },
+        BackgroundRectangle { row: 3, start_col: 4, end_col: 5, face: "region" },
+        BackgroundRectangle { row: 4, start_col: 4, end_col: 5, face: "region" },
     ] {
         assert!(rectangles.contains(&rectangle), "redraw backgrounds must contain {rectangle:?}");
     }
@@ -161,8 +159,8 @@ fn right_window_region_uses_its_left_edge_and_stays_in_its_text_columns() {
         },
     ]);
     assert_eq!(frame.windows[1].region, vec![
-        RegionSegment { row: 0, start_col: 6, end_col: 12 },
-        RegionSegment { row: 1, start_col: 6, end_col: 10 },
+        RegionSegment { row: 0, start_col: 10, end_col: 12 },
+        RegionSegment { row: 1, start_col: 10, end_col: 12 },
     ]);
 }
 

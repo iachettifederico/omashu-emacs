@@ -198,6 +198,21 @@ pub fn glyph_x_with_icon_prefix(font_system: &mut FontSystem, icon: char, line: 
     buffer.layout_runs().next().and_then(|run| run.glyphs.iter().find(|glyph| glyph.start == byte).map(|glyph| glyph.x)).unwrap_or(0.0)
 }
 
+/// Number columns Emacs reserves for the largest absolute line number visible in a
+/// window.  `line-number-display-width` reports this value; its two padding columns
+/// are represented separately by [`line_number_gutter_columns`].
+pub fn line_number_display_width(largest_visible_line: usize) -> usize {
+    // With `display-line-numbers-width` nil, Emacs measures the next displayed
+    // number: 9 and 10 use 2, 99 and 100 use 3, and 1000 uses 4.
+    largest_visible_line.saturating_add(1).max(10).ilog10() as usize + 1
+}
+
+/// Total left-margin width used by absolute display-line-numbers: one leading
+/// padding cell, the right-aligned number, and one separating text from the body.
+pub fn line_number_gutter_columns(largest_visible_line: usize) -> usize {
+    line_number_display_width(largest_visible_line) + 2
+}
+
 pub fn measure_cell_width(font_system: &mut FontSystem) -> f32 {
     const SAMPLE: &str = "0123456789";
     let mut buffer = TextBuffer::new(font_system, Metrics::new(FONT_SIZE, LINE_HEIGHT));
@@ -363,10 +378,23 @@ pub enum CursorStyle { Filled, Hollow }
 
 /// Pure rows and geometry for one rendered window.
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineNumberLayout {
+    /// Includes Emacs's leading and trailing padding cells.
+    pub text: String,
+    pub face: &'static str,
+}
+
+/// Pure rows and geometry for one rendered window.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WindowRenderLayout {
     pub id: usize,
     pub edges: [usize; 4],
+    /// Buffer body text only; it never includes the display-only number gutter.
     pub rows: Vec<String>,
+    /// Display-only line numbers for body rows; the mode-line has no entry.
+    pub line_numbers: Vec<Option<LineNumberLayout>>,
+    /// Total number-gutter cells at the left of body rows.
+    pub gutter_columns: usize,
     /// Viewport-aligned Dired metadata retained for the final rich-text pass.
     pub dired_decorations: Vec<Option<crate::dired::LineDecoration>>,
     pub mode_line_row: usize,
@@ -418,11 +446,15 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
     let windows = inputs.into_iter().map(|input| {
         let [left, top, right, bottom_edge] = input.edges;
         let divider = dividers.iter().any(|&(column, divider_top, divider_bottom)| column + 1 == right && divider_top < bottom_edge && top < divider_bottom);
-        let text_columns = (right.saturating_sub(left)).saturating_sub(usize::from(divider)).min(columns.saturating_sub(left));
+        let window_columns = (right.saturating_sub(left)).saturating_sub(usize::from(divider)).min(columns.saturating_sub(left));
         let body_rows = bottom_edge.saturating_sub(top).saturating_sub(1);
         let top_line = input.first_line;
-        let mut rows = input.lines.iter().take(body_rows).enumerate().map(|(offset, line)| {
-            let _decoration = input.dired_decorations.get(offset).and_then(Option::as_ref);
+        // Emacs recalculates this from the largest number currently displayed in this
+        // window (rather than from the buffer's total line count).
+        let last_visible_line = top_line.saturating_add(body_rows).min(input.line_count).max(1);
+        let gutter_columns = line_number_gutter_columns(last_visible_line);
+        let text_columns = window_columns.saturating_sub(gutter_columns);
+        let mut rows = input.lines.iter().take(body_rows).map(|line| {
             // Icons are injected only in WindowState after its font probe; layout stays in
             // buffer coordinates so point, columns, and recordings remain unchanged.
             line.chars().take(text_columns).collect()
@@ -430,14 +462,23 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
         let visible_lengths = rows.iter().map(|line| line.chars().count()).chain(std::iter::repeat(0)).take(body_rows).collect::<Vec<_>>();
         let region = input.selected.then_some(input.region).flatten().map(|(start, end)| region_segments(start, end, top_line, &visible_lengths)).unwrap_or_default().into_iter().map(|segment| RegionSegment {
             row: top + segment.row,
-            start_col: left + segment.start_col,
-            end_col: left + segment.end_col,
+            start_col: left + gutter_columns + segment.start_col,
+            end_col: left + gutter_columns + segment.end_col,
         }).collect();
+        let number_width = line_number_display_width(last_visible_line);
+        let line_numbers = (0..body_rows).map(|offset| {
+            let line = top_line + offset;
+            (line < input.line_count).then(|| LineNumberLayout {
+                text: format!(" {:>number_width$} ", line + 1),
+                face: if line == input.point.0 { "line-number-current-line" } else { "line-number" },
+            })
+        }).collect::<Vec<_>>();
         rows.resize(body_rows, String::new());
         let mode_line_row = top + body_rows;
-        rows.push(mode_line_text(&input.buffer_name, input.modified, input.point.0 + 1).chars().take(text_columns).collect());
-        let cursor = (input.point.0.saturating_sub(top_line) < body_rows).then_some((top + input.point.0.saturating_sub(top_line), input.point.1.min(text_columns.saturating_sub(1)), if input.selected { CursorStyle::Filled } else { CursorStyle::Hollow }));
-        WindowRenderLayout { id: input.id, edges: input.edges, rows, dired_decorations: input.dired_decorations, mode_line_row, text_columns, top_line, cursor, region, selected: input.selected }
+        // The mode line spans the entire window, including the left margin.
+        rows.push(mode_line_text(&input.buffer_name, input.modified, input.point.0 + 1).chars().take(window_columns).collect());
+        let cursor = (input.point.0.saturating_sub(top_line) < body_rows).then_some((top + input.point.0.saturating_sub(top_line), gutter_columns + input.point.1.min(text_columns.saturating_sub(1)), if input.selected { CursorStyle::Filled } else { CursorStyle::Hollow }));
+        WindowRenderLayout { id: input.id, edges: input.edges, rows, line_numbers, gutter_columns, dired_decorations: input.dired_decorations, mode_line_row, text_columns, top_line, cursor, region, selected: input.selected }
     }).collect();
     FrameWindowLayout { columns, window_rows: bottom_start_row, bottom_start_row, bottom_rows: bottom.rows.clone(), windows, dividers }
 }
@@ -455,9 +496,10 @@ pub struct BackgroundRectangle {
 /// Region rectangles are emitted first so cursors remain visible above a selection.
 pub fn background_rectangles(frame: &FrameWindowLayout) -> Vec<BackgroundRectangle> {
     // global-hl-line is visible only in the selected window (the Emacs default
-    // global-hl-line-sticky-flag is nil) and must be below region/text paint.
+    // global-hl-line-sticky-flag is nil) and must be below region/text paint.  The
+    // line-number margin has its own current-line face, so hl-line starts at text.
     let mut rectangles = frame.windows.iter().filter_map(|window| window.selected.then_some(window.cursor).flatten().map(|(row, _, _)| BackgroundRectangle {
-        row, start_col: window.edges[0], end_col: window.edges[2], face: "hl-line",
+        row, start_col: window.edges[0] + window.gutter_columns, end_col: window.edges[0] + window.gutter_columns + window.text_columns, face: "hl-line",
     })).collect::<Vec<_>>();
     rectangles.extend(frame.windows.iter().flat_map(|window| window.region.iter().map(|segment| BackgroundRectangle {
         row: segment.row, start_col: segment.start_col, end_col: segment.end_col, face: "region",
@@ -776,17 +818,27 @@ impl WindowState {
             for (offset, text) in window.rows.iter().enumerate() {
                 let row = window.edges[1] + offset;
                 if row >= frame_rows { continue; }
-                let decoration = window.dired_decorations.get(offset).and_then(Option::as_ref);
-                let display = dired_display_layout(text, decoration, self.nerd_icon_font_size.is_some(), window.edges[0]);
+                let body_row = offset + 1 < window.rows.len();
+                let text_left = window.edges[0] + if body_row { window.gutter_columns } else { 0 };
+                if body_row && let Some(number) = window.line_numbers.get(offset).and_then(Option::as_ref) {
+                    for (column, character) in number.text.chars().enumerate() {
+                        if window.edges[0] + column < columns {
+                            screen[row][window.edges[0] + column] = character;
+                            screen_faces[row][window.edges[0] + column] = number.face.into();
+                        }
+                    }
+                }
+                let decoration = body_row.then(|| window.dired_decorations.get(offset).and_then(Option::as_ref)).flatten();
+                let display = dired_display_layout(text, decoration, self.nerd_icon_font_size.is_some(), text_left);
                 for (column, character) in display.text.chars().enumerate() {
-                    if window.edges[0] + column < columns { screen[row][window.edges[0] + column] = character; }
+                    if text_left + column < columns { screen[row][text_left + column] = character; }
                 }
                 if let Some(icon_column) = display.icon_column
                     && icon_column < columns
                 { screen_icons[row][icon_column] = true; }
                 // The last row is the mode line, not buffer text.  Every other row
                 // requests only this window's visible source line and clips to its columns.
-                if offset + 1 < window.rows.len() {
+                if body_row {
                     let source_line = window.top_line + offset;
                     let line_highlights = highlights.iter().filter(|(line, _, _, _)| *line == source_line)
                         .map(|(_, start, end, capture)| (*start, *end, capture.clone())).collect::<Vec<_>>();
@@ -794,16 +846,16 @@ impl WindowState {
                     let mut column = 0;
                     for run in runs {
                         for _ in run.text.chars() {
-                            if window.edges[0] + column < columns { screen_faces[row][window.edges[0] + column] = run.face.clone(); }
+                            if text_left + column < columns { screen_faces[row][text_left + column] = run.face.clone(); }
                             column += 1;
                         }
                     }
-                    if let Some(decoration) = window.dired_decorations.get(offset).and_then(Option::as_ref) {
+                    if let Some(decoration) = decoration {
                         for (range, face) in crate::dired::face_ranges(decoration) {
                             // The icon and its following space are display-only cells before the name.
                             let shift = usize::from(self.nerd_icon_font_size.is_some() && range.start >= decoration.name.start) * 2;
                             for column in range.start + shift..range.end + shift {
-                                if window.edges[0] + column < columns { screen_faces[row][window.edges[0] + column] = face.into(); }
+                                if text_left + column < columns { screen_faces[row][text_left + column] = face.into(); }
                             }
                         }
                     }

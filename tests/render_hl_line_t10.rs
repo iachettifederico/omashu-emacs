@@ -5,6 +5,8 @@ fn window(id: usize, edges: [usize; 4], selected: bool, cursor: Option<(usize, u
         id,
         edges,
         rows: vec!["file".into(), " mode  --  L1".into()],
+        line_numbers: vec![None],
+        gutter_columns: 0,
         dired_decorations: vec![None],
         mode_line_row: edges[3] - 1,
         text_columns: edges[2] - edges[0],
