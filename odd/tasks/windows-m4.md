@@ -31,7 +31,7 @@ Porting method: port-from-emacs (recordings in fixtures/, replayed through tests
 | T1 | — | inline: branch, feature document, mirror | |
 | T2 | S1-S5 | worker: window recordings with layout snapshots | 3a2965f |
 | T3 | S1, S5 | 2 workers: window tree, commands, windows.json replay | 9fc69db |
-| T4 | S2-S4 | windmove, balance-windows, winner undo/redo | |
+| T4 | S2-S4 | worker: windmove, balance-windows, winner, window_layout(columns, lines) | 921bc02 |
 | T5 | S6 | render windows, separators, mode lines | |
 | T6 | S1-S6 | verify: tests, recordings replayed, user hands-on check | |
 
@@ -54,3 +54,5 @@ Porting method: port-from-emacs (recordings in fixtures/, replayed through tests
   6 window cases replay exactly; 4 skipped with reason "T4". The M-x counter test now computes the
   command count from Editor::builtin_command_names() instead of a literal. 107/107 tests.
   Known test risk: the window replay changes the process working directory (one test uses it).
+- L5: T4 (921bc02): 10/10 window recordings replay, 0 skipped; 109/109 tests. Layout stored as ratios;
+  Editor::window_layout(columns, lines) for any frame size; new splits refused below 10 columns / 4 lines.
