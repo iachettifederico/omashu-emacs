@@ -236,6 +236,42 @@
       "background": null,
       "weight": null,
       "slant": null
+    },
+    "ivy-current-match": {
+      "foreground": null,
+      "background": "#2257A0",
+      "weight": "normal",
+      "slant": null
+    },
+    "ivy-minibuffer-match-face-1": {
+      "foreground": "#595e63",
+      "background": null,
+      "weight": "light",
+      "slant": null
+    },
+    "ivy-minibuffer-match-face-2": {
+      "foreground": "#FF73FD",
+      "background": "#1c1f24",
+      "weight": "semi-bold",
+      "slant": null
+    },
+    "ivy-minibuffer-match-face-3": {
+      "foreground": "#A8FF60",
+      "background": "#1c1f24",
+      "weight": "semi-bold",
+      "slant": null
+    },
+    "ivy-minibuffer-match-face-4": {
+      "foreground": "#FFFFB6",
+      "background": "#1c1f24",
+      "weight": "semi-bold",
+      "slant": null
+    },
+    "ivy-confirm-face": {
+      "foreground": "#A8FF60",
+      "background": null,
+      "weight": null,
+      "slant": null
     }
   }
 }

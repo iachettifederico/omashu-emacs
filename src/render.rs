@@ -654,6 +654,10 @@ impl WindowState {
                 if minibuffer.is_some() && offset == 0 {
                     for face in screen_faces[target].iter_mut().take(row.text.chars().count().min(columns)) { *face = "minibuffer-prompt".into(); }
                 }
+                if row.selected {
+                    // Text on the selection bar uses the bar's face so it keeps its contrast.
+                    for face in screen_faces[target].iter_mut().take(columns) { *face = "ivy-current-match".into(); }
+                }
             }
         }
         let mut rich_text = Vec::<(String, Attrs<'static>)>::new();
@@ -692,7 +696,7 @@ impl WindowState {
             if row.selected {
                 let screen_row = frame_layout.bottom_start_row + offset;
                 let (left, top, right, bottom) = cell_rect(screen_row..screen_row + 1, 0..columns, self.cell_width);
-                rectangle(left, top, right, bottom, gpu_color(self.theme.face("highlight").background.unwrap_or(self.theme.face("region").background.expect("region has background"))));
+                rectangle(left, top, right, bottom, gpu_color(self.theme.candidate_selection().0));
             }
         }
         if let Some((row, column)) = bottom.cursor { let left = PADDING + column as f32 * self.cell_width; let top = PADDING + row as f32 * LINE_HEIGHT; rectangle(left, top, left + self.cell_width, top + LINE_HEIGHT, gpu_color(self.theme.face("cursor").background.unwrap_or(self.theme.face("cursor").foreground))); }
