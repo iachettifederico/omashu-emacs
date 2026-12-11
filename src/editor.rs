@@ -1542,7 +1542,10 @@ impl Editor {
 
     fn finish_find_file(&mut self, directory: PathBuf, answer: &str) {
         let path = directory.join(answer);
-        if answer.ends_with('/') {
+        if answer == "./" {
+            // ivy finishes with the directory itself, which find-file opens in dired (dired-m7 L22).
+            self.open_dired(normalize_directory(&directory));
+        } else if answer.ends_with('/') {
             // Completion uses directory suffixes to continue the existing minibuffer flow.
             self.start_find_file(normalize_directory(&path));
         } else if path.is_dir() {
