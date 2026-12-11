@@ -331,6 +331,8 @@ fn highlight_query(language: Language, inline_markdown: bool) -> String {
 
 const MARKDOWN_INLINE_EXTRA_QUERY: &str = r#"
 (code_span) @text.literal.inline
+; Inline link titles ([text](url "title")) live in the inline tree, so the block query cannot match them.
+(link_title) @link.title
 "#;
 
 const MARKDOWN_BLOCK_EXTRA_QUERY: &str = r#"
