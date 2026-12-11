@@ -165,11 +165,26 @@ fn find_file_resolves_dot_and_dotdot_like_emacs() {
     let up = editor.minibuffer().unwrap().display_prompt;
     assert!(up.ends_with(&format!("Find file: {}/", directory.path().display())), "../ goes to the parent: {up}");
 
+    // dired-m7 L22 (user): "when I search for a file and I try to open `.` it should open the
+    // directory in dired" - ivy finishes with the directory, which find-file opens in dired.
     type_text(&mut editor, "./");
     press(&mut editor, "RET");
-    let same = editor.minibuffer().unwrap().display_prompt;
-    assert!(same.ends_with(&format!("Find file: {}/", directory.path().display())), "./ stays: {same}");
-    assert!(!same.contains("/./") && !same.contains("/../"), "{same}");
+    assert!(editor.minibuffer().is_none(), "./ finishes the prompt");
+    assert_eq!(editor.buffer().mode_name(), "dired-mode");
+    assert!(editor.buffer().contents().contains("dir"), "{}", editor.buffer().contents());
+    assert!(!editor.buffer().contents().contains("/./") && !editor.buffer().contents().contains("/../"));
+}
+
+#[test]
+fn find_file_dot_is_the_initial_selection_and_opens_dired() {
+    let directory = tempdir().unwrap();
+    let file = directory.path().join("file.txt");
+    fs::write(&file, "x").unwrap();
+    let mut editor = file_editor(&file);
+    press(&mut editor, "C-x C-f");
+    press(&mut editor, "RET"); // "./" is the first candidate, selected initially
+    assert_eq!(editor.buffer().mode_name(), "dired-mode");
+    assert!(editor.buffer().contents().contains("file.txt"));
 }
 
 #[test]
