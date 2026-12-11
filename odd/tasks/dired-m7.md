@@ -60,3 +60,10 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
   dired replay ignores ◆ in dired snapshots (documented normalization, not a weakened check).
 - L4: T2 (a995d35): after the recorder changes (:visible-text, :normalize) ivy-interaction, undo, windows,
   consult, line-commands and kill-ring re-record byte-identical to HEAD.
+- L5: T3 worker stopped: the `^` recording listed the recorder's own run directory (environment-dependent).
+  Parent moved the fixture into its own parent (.cache/dired-parent/fixture) and replaced a today-only
+  date normalization ("Dec 11 HH:MM") with any recent-format date. The re-recording then exposed four
+  recorder defects: (1) the owner/group regex corrupts symlink lines with details shown
+  ("alpha-link -> alpha.txt" became "user group alpha.txt"); (2) snapshots read the buffer current at
+  setup, not the selected window's buffer after `^`/RET/`a`; (3) two runs differ (line 656);
+  (4) 4 lines still contain /home/, the user name or "dired-parent". Sent to a recorder-fix worker.
