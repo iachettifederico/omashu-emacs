@@ -1,0 +1,241 @@
+{
+  "theme": "doom-ir-black",
+  "emacs": "31.1",
+  "display_colors": 16777216,
+  "faces": {
+    "default": {
+      "foreground": "#f6f3e8",
+      "background": "#000000",
+      "weight": "normal",
+      "slant": "normal"
+    },
+    "cursor": {
+      "foreground": null,
+      "background": "#96CBFE",
+      "weight": null,
+      "slant": null
+    },
+    "region": {
+      "foreground": null,
+      "background": "#353535",
+      "weight": null,
+      "slant": null
+    },
+    "highlight": {
+      "foreground": "#1B2229",
+      "background": "#96CBFE",
+      "weight": null,
+      "slant": null
+    },
+    "mode-line": {
+      "foreground": "#ffffff",
+      "background": "#3f444a",
+      "weight": null,
+      "slant": null
+    },
+    "mode-line-inactive": {
+      "foreground": "#5B6268",
+      "background": "#23272e",
+      "weight": null,
+      "slant": null
+    },
+    "vertical-border": {
+      "foreground": "#5B6268",
+      "background": "#5B6268",
+      "weight": null,
+      "slant": null
+    },
+    "minibuffer-prompt": {
+      "foreground": "#96CBFE",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "error": {
+      "foreground": "#ff6c60",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "warning": {
+      "foreground": "#FFFFB6",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "success": {
+      "foreground": "#A8FF60",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "line-number": {
+      "foreground": "#5B6268",
+      "background": "#000000",
+      "weight": "normal",
+      "slant": "normal"
+    },
+    "line-number-current-line": {
+      "foreground": "#FFFF00",
+      "background": null,
+      "weight": "bold",
+      "slant": null
+    },
+    "font-lock-keyword-face": {
+      "foreground": "#96CBFE",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "font-lock-string-face": {
+      "foreground": "#A8FF60",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "font-lock-doc-face": {
+      "foreground": "#83898d",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "font-lock-comment-face": {
+      "foreground": "#5B6268",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "font-lock-comment-delimiter-face": {
+      "foreground": "#5B6268",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "font-lock-function-name-face": {
+      "foreground": "#FFD2A7",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "font-lock-function-call-face": {
+      "foreground": "#fcdbba",
+      "background": null,
+      "weight": null,
+      "slant": "italic"
+    },
+    "font-lock-variable-name-face": {
+      "foreground": "#ffabfd",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "font-lock-variable-use-face": {
+      "foreground": "#facff2",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "font-lock-type-face": {
+      "foreground": "#FFFFB6",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "font-lock-constant-face": {
+      "foreground": "#99CC99",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "font-lock-builtin-face": {
+      "foreground": "#FF73FD",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "font-lock-preprocessor-face": {
+      "foreground": "#ffffff",
+      "background": null,
+      "weight": "bold",
+      "slant": null
+    },
+    "font-lock-number-face": {
+      "foreground": "#FF73FD",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "font-lock-operator-face": {
+      "foreground": "#ffffff",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "font-lock-property-name-face": {
+      "foreground": "#bcdbf5",
+      "background": null,
+      "weight": "bold",
+      "slant": null
+    },
+    "font-lock-property-use-face": {
+      "foreground": "#bcdbf5",
+      "background": null,
+      "weight": "regular",
+      "slant": null
+    },
+    "font-lock-punctuation-face": {
+      "foreground": "#f8f5ed",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "font-lock-bracket-face": {
+      "foreground": "#f8f5ed",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "font-lock-delimiter-face": {
+      "foreground": "#f8f5ed",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "font-lock-escape-face": {
+      "foreground": "#ffffff",
+      "background": null,
+      "weight": "bold",
+      "slant": null
+    },
+    "font-lock-regexp-grouping-backslash": {
+      "foreground": "#ffffff",
+      "background": null,
+      "weight": "bold",
+      "slant": null
+    },
+    "font-lock-regexp-grouping-construct": {
+      "foreground": "#ffffff",
+      "background": null,
+      "weight": "bold",
+      "slant": null
+    },
+    "font-lock-negation-char-face": {
+      "foreground": "#ffffff",
+      "background": null,
+      "weight": "bold",
+      "slant": null
+    },
+    "font-lock-warning-face": {
+      "foreground": "#FFFFB6",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "font-lock-misc-punctuation-face": {
+      "foreground": "#f8f5ed",
+      "background": null,
+      "weight": null,
+      "slant": null
+    }
+  }
+}

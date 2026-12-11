@@ -60,3 +60,16 @@ The matching fixture must be computed the way an ivy session does:
 - Find-file prompts contain the per-case run directory (`.cache/run/ivy-interaction/<n>/`); tests
   must compare the prompt relative to that directory.
 - `M-x` candidates depend on Emacs's command list; only the prompt shape (`"3261 M-x "`) is meaningful.
+
+## Theme (`theme.json`)
+
+Resolved colors of the user's theme (doom-ir-black, bold and italic enabled) for the faces the
+editor uses. Record in a 24-bit color terminal frame; batch Emacs has no color display and the
+theme's display-conditional specs would not apply (almost every color comes out nil):
+
+```sh
+script -qec "TERM=xterm-direct COLORTERM=truecolor emacs -nw -Q -l fixtures/record-theme.el" /dev/null
+```
+
+The recorder refuses to write unless `display-color-cells` is 16777216 (doom themes pick
+different colors on 256-color displays); `display_colors` in the JSON records it.
