@@ -41,7 +41,7 @@ our completion engine shows them.
 | T6 | S5 | worker: consult-line C-s with preview | d545dcb |
 | T8 | S1-S5 | worker + parent: fixes from independent verify (L8) | 8d6b413 |
 | T9 | S1-S5 | worker: region highlight + per-frame copies (L10) | 12eeed7 |
-| T7 | S1-S5 | verify: tests, recordings replayed, independent verify (risk 4, 5), user hands-on check | |
+| T7 | S1-S5 | verify: 159 tests, 7 consult recordings, independent verify + fixes, user hands-on check passed | done |
 
 ## Log
 
@@ -126,3 +126,5 @@ our completion engine shows them.
   ones, so dropping region drawing again fails. render_window_inputs now passes only visible lines and
   computes point's line/column from the rope. 200 renders of a 4 MB buffer: old 446 s (debug), new
   0.26 s debug / 0.01 s release (tests/render_perf_m6.rs). 157 passed, 2 ignored, smoke 124.
+- L12 (user, 2026-12-11): "it works" — after the region fix, answering the check that also asked about
+  the M-y preview; recorded as acceptance of the M-y preview :diverge (L9). Milestone 6 complete.
