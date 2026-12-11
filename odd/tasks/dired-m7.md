@@ -170,3 +170,6 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
   window. Text, cursor, region, hl-line (text area only), dired icons and syntax spans shift by the gutter;
   mode line, minibuffer and echo area unchanged; current-line number uses line-number-current-line.
   Parent ran the suite after the worker's last test fix: exit 0, 203 passed, 2 ignored; smoke 124.
+- L22 (user, 2026-12-11): "when I search for a file and I try to open `.` it should open the directory in
+  dired". Fixed in 04a8379: RET on "./" opens dired (ivy finishes with the directory); "../" still moves the
+  prompt up. The milestone-2 test asserting "./ stays" encoded the pre-dired assumption and was updated.
