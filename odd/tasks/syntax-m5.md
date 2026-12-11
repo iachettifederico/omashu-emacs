@@ -27,7 +27,7 @@ Builds on main (M1-M4). Branch: feat/syntax-m5.
 |---|---|---|---|
 | T1 | — | inline: branch, feature document, mirror | |
 | T2 | S3 | inline: theme.json from a true-color frame | d330b2d |
-| T3 | S1, S2, S4 | syntax module: grammars, language detection, incremental parse, highlight spans for a line range | |
+| T3 | S1, S2, S4 | worker + parent perf diagnosis: syntax module | 54e4fd1 |
 | T4 | S3, S5 | theme mapping + colored rendering | |
 | T5 | S1-S5 | verify: tests, perf, user hands-on check | |
 
@@ -42,3 +42,11 @@ Builds on main (M1-M4). Branch: feat/syntax-m5.
   Guard verified: with COLORTERM unset and TERM=xterm-256color the recorder refuses to write.
   Key colors: default #f6f3e8 on #000000, keyword #96CBFE, string #A8FF60, comment #5B6268,
   function-name #FFD2A7, type #FFFFB6, cursor #96CBFE, region #353535.
+- L4: T3 (54e4fd1). Crates: tree-sitter 0.25.10, -ruby 0.23.1, -json 0.24.8, -javascript 0.25.0,
+  -css 0.25.0, -html 0.23.2, -nix 0.3.0, -yaml 0.7.2, -rust 0.24.2, streaming-iterator 0.1.9.
+  Edits reach the tree at the same two primitives as undo; reparse once per command with the old tree;
+  rope-chunk callback (no copies). Overlap rule: innermost span wins, ties go to the later pattern.
+  Perf (parent-measured, release): cost grows with the number of top-level nodes. Nested 4 MB Ruby
+  0.17 ms/edit; 200 KB top-level classes ~1.2 ms/edit; 60 visible lines highlighted in 0.44 ms.
+  Known limitation: huge flat files (4 MB of top-level comments) ~80 ms/edit, kept as an #[ignore]
+  benchmark; fix = background parsing (concurrency, its own task). 123 tests, 1 ignored.
