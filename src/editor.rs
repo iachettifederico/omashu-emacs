@@ -983,17 +983,24 @@ impl Editor {
         };
         if let Some(listing) = listing {
             self.show_dired_listing(listing);
-            if let Some(selected) = selected
-                && self.state.borrow().dired_listings.get(&name).is_some_and(|listing| listing.entries.iter().any(|entry| entry.name == selected))
-                && self.state.borrow().dired_listings.get(&name).is_some_and(|listing| (1..self.state.borrow().buffers.current().line_count()).any(|line| listing.entry_on_line(line).is_some_and(|entry| entry.name == selected)))
-            {
-                self.move_dired_to_entry(&selected);
-            } else {
-                let last = self.state.borrow().buffers.current().line_count().saturating_sub(1);
+            let selected_visible = selected.as_ref().is_some_and(|selected| {
+                let state = self.state.borrow();
+                state.dired_listings.get(&name).is_some_and(|listing| {
+                    (1..state.buffers.current().line_count()).any(|line| listing.entry_on_line(line).is_some_and(|entry| &entry.name == selected))
+                })
+            });
+            if selected_visible { self.move_dired_to_entry(selected.as_deref().expect("checked above")); }
+            else {
+                // Re-materializing can hide the selected row. Keep its line when possible,
+                // otherwise use the closest final visible row; borrow State only once here.
+                let mut state = self.state.borrow_mut();
+                let last = state.buffers.current().line_count().saturating_sub(1);
                 if last > 0 {
-                    self.state.borrow_mut().buffers.current_mut().forward_line(line.min(last) as isize - self.state.borrow().buffers.current().point().0 as isize);
-                    self.dired_move_to_filename();
+                    let point_line = state.buffers.current().point().0;
+                    state.buffers.current_mut().forward_line(line.min(last) as isize - point_line as isize);
                 }
+                drop(state);
+                self.dired_move_to_filename();
             }
         }
     }
@@ -1135,7 +1142,7 @@ impl Editor {
         let state = self.state.borrow();
         let name = state.buffers.current().name();
         let Some(listing) = state.dired_listings.get(name) else { return Vec::new(); };
-        let marked = listing.marked_entries(mark);
+        let marked = listing.visible_marked_entries(mark);
         let entries = if marked.is_empty() && include_point {
             listing.entry_on_line(state.buffers.current().point().0).cloned().into_iter().collect()
         } else { marked };
@@ -1161,18 +1168,27 @@ impl Editor {
     }
 
     fn delete_dired_paths(&mut self, paths: Vec<PathBuf>) {
-        self.state.borrow_mut().echo_message = "Deleting...".into();
+        // Refusal is atomic: validate every target before deleting any target. A real I/O error
+        // after validation can still race, so report precisely what completed in that case.
         for path in &paths {
             let metadata = match fs::symlink_metadata(path) { Ok(metadata) => metadata, Err(error) => { self.command_error(error.to_string()); return; } };
+            if metadata.is_dir() && !metadata.file_type().is_symlink() {
+                match fs::read_dir(path).map(|mut entries| entries.next().is_none()) {
+                    Ok(true) => {}
+                    Ok(false) => { self.command_error(format!("Refusing to delete non-empty directory {} without recursive-deletion confirmation", path.display())); return; }
+                    Err(error) => { self.command_error(error.to_string()); return; }
+                }
+            }
+        }
+        self.state.borrow_mut().echo_message = "Deleting...".into();
+        let mut deleted = Vec::new();
+        for path in &paths {
+            let metadata = match fs::symlink_metadata(path) { Ok(metadata) => metadata, Err(error) => { self.command_error(format!("Deleted {} before failure: {error}", deleted.iter().map(|path: &PathBuf| path.display().to_string()).collect::<Vec<_>>().join(", "))); return; } };
             let result = if metadata.file_type().is_symlink() || metadata.is_file() { fs::remove_file(path) }
-                else if metadata.is_dir() {
-                    match fs::read_dir(path).map(|mut entries| entries.next().is_none()) {
-                        Ok(true) => fs::remove_dir(path),
-                        Ok(false) => { self.command_error(format!("Refusing to delete non-empty directory {} without recursive-deletion confirmation", path.display())); return; }
-                        Err(error) => Err(error),
-                    }
-                } else { Err(io::Error::other("unsupported file type")) };
-            if let Err(error) = result { self.command_error(error.to_string()); return; }
+                else if metadata.is_dir() { fs::remove_dir(path) }
+                else { Err(io::Error::other("unsupported file type")) };
+            if let Err(error) = result { self.command_error(format!("Deleted {} before failure: {error}", deleted.iter().map(|path: &PathBuf| path.display().to_string()).collect::<Vec<_>>().join(", "))); return; }
+            deleted.push(path.clone());
         }
         // Dired removes deleted lines in place; point keeps its line number, which now holds the
         // line that replaced the first deleted one (dired-m7 L10). Using the next *entry* is wrong:
@@ -1223,22 +1239,34 @@ impl Editor {
 
     fn dired_copy_or_rename(&mut self, rename: bool) {
         let paths = self.dired_paths_for_mark('*', true);
-        if paths.len() != 1 { return; }
-        let source = paths[0].clone();
+        if paths.is_empty() { return; }
         let directory = self.dired_directory();
         let verb = if rename { "Rename" } else { "Copy" };
-        let source_name = source.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+        let prompt = if paths.len() == 1 {
+            format!("{verb} {} to: ", paths[0].file_name().map(|name| name.to_string_lossy()).unwrap_or_default())
+        } else { format!("{verb} * [{} files] to: ", paths.len()) };
         let completion = crate::completion::Completion::new(dired_file_candidates(&directory));
-        self.start_minibuffer(format!("{verb} {source_name} to: "), MinibufferKind::Completion(completion), MinibufferCallback::Rust(Box::new(move |editor, answer| {
+        self.start_minibuffer(prompt, MinibufferKind::Completion(completion), MinibufferCallback::Rust(Box::new(move |editor, answer| {
             let Some(answer) = answer.filter(|answer| !answer.is_empty()) else { return; };
             let destination = dired_destination(&directory, &answer);
-            if destination.exists() {
-                let prompt = format!("Overwrite ‘{}’? [Type yn!q or C-h] ", destination.display());
+            if paths.len() > 1 && !destination.is_dir() {
+                editor.command_error(format!("Target {} is not a directory", destination.display()));
+                return;
+            }
+            // Existing directories receive basename(s), as in Dired. symlink_metadata makes a
+            // dangling destination link an overwrite candidate rather than a safe new pathname.
+            let targets = paths.iter().map(|source| if destination.is_dir() { destination.join(source.file_name().unwrap_or_default()) } else { destination.clone() }).collect::<Vec<_>>();
+            let existing = targets.iter().find(|target| fs::symlink_metadata(target).is_ok()).cloned();
+            let transfer = move |editor: &mut Editor| {
+                for (source, target) in paths.iter().zip(&targets) { editor.dired_transfer(source, target, rename); }
+            };
+            if let Some(existing) = existing {
+                let prompt = format!("Overwrite ‘{}’? [Type yn!q or C-h] ", existing.display());
                 editor.start_minibuffer(prompt, MinibufferKind::YesOrNoWords, MinibufferCallback::Rust(Box::new(move |editor, overwrite| {
-                    if overwrite.as_deref() == Some("yes") { editor.dired_transfer(&source, &destination, rename); }
-                    else if overwrite.as_deref() == Some("no") { editor.command_error(format!("Move: ‘{}’ to ‘{}’ failed:\n(file-already-exists File already exists {})\n", source.display(), destination.display(), destination.display())); }
+                    if overwrite.as_deref() == Some("yes") { transfer(editor); }
+                    else if overwrite.as_deref() == Some("no") { editor.command_error(format!("Move: destination ‘{}’ already exists", existing.display())); }
                 })));
-            } else { editor.dired_transfer(&source, &destination, rename); }
+            } else { transfer(editor); }
         })));
     }
 
@@ -1325,8 +1353,15 @@ impl Editor {
             Err(error) => { self.command_error(error); return; }
         };
         let mut state = self.state.borrow_mut();
-        let selected_name = {
-            let slot = state.buffers.get_or_create(&preferred_name);
+        // Directory identity, not a display name collision, determines Dired reuse.
+        let existing = state.dired_listings.iter().find_map(|(name, existing)|
+            (existing.directory == listing.directory).then(|| name.clone()));
+        let selected_name = if let Some(name) = existing {
+            buffer.set_name(name.clone());
+            if let Some(slot) = state.buffers.get_mut(&name) { *slot = buffer; }
+            name
+        } else {
+            let slot = state.buffers.create_unique(&preferred_name);
             let name = slot.name().to_owned();
             buffer.set_name(name.clone());
             *slot = buffer;

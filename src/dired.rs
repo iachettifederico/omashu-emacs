@@ -95,7 +95,7 @@ const LS_TIMEOUT: Duration = Duration::from_secs(5);
 /// that is killed for exceeding it.
 pub fn read_directory(directory: PathBuf, omit: bool) -> Result<Listing, String> {
     let mut child = Command::new("ls")
-        .args(["-aBhl", "--group-directories-first"])
+        .args(["-aBhl", "--group-directories-first", "--"])
         .arg(&directory)
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -128,23 +128,30 @@ pub fn read_directory(directory: PathBuf, omit: bool) -> Result<Listing, String>
     };
     let status = child.wait().map_err(|error| format!("could not wait for directory listing: {error}"))?;
     if !status.success() { return Err(format!("could not list {}", directory.display())); }
-    let entries = String::from_utf8_lossy(&bytes).lines().filter_map(parse_listing_line).collect();
+    let entries = String::from_utf8_lossy(&bytes).lines().filter_map(parse_listing_line).map(|mut entry| {
+        // `ls` quoting makes its rendered target unsuitable as a parser boundary.  We only
+        // need target presence for the materialized arrow, so obtain it from the filesystem.
+        if entry.target.is_some() { entry.target = std::fs::read_link(directory.join(&entry.name)).ok().map(|target| target.display().to_string()); }
+        entry
+    }).collect();
     let directory_mtime = directory_metadata_mtime(&directory);
     Ok(Listing { directory, entries, omit, narrow_filter: None, details_shown: false, directory_mtime, last_auto_revert_check: Instant::now() })
 }
 
-/// Parses one GNU `ls -l` record. The first eight whitespace-delimited fields are metadata;
-/// the untouched remainder is the file name, so names can contain spaces and Unicode. Symlink
-/// targets are split only on the delimiter emitted by `ls` (`" -> "`).
+/// Parses one GNU `ls -l` record. The first mode character, rather than a filename
+/// substring, decides whether the rendered ` -> target` suffix is meaningful.
 pub fn parse_listing_line(line: &str) -> Option<Entry> {
     if line.starts_with("total ") { return None; }
+    let mode = line.split_whitespace().next()?;
     let mut remainder = line;
     for _ in 0..8 {
         let end = remainder.find(char::is_whitespace)?;
         remainder = remainder[end..].trim_start_matches(char::is_whitespace);
     }
     (!remainder.is_empty()).then(|| {
-        let (name, target) = remainder.split_once(" -> ").map_or((remainder, None), |(name, target)| (name, Some(target.to_owned())));
+        let (name, target) = if mode.starts_with('l') {
+            remainder.split_once(" -> ").map_or((remainder, None), |(name, target)| (name, Some(target.to_owned())))
+        } else { (remainder, None) };
         Entry { name: name.to_owned(), target, mark: ' ', line: line.to_owned() }
     })
 }
@@ -187,6 +194,11 @@ impl Listing {
 
     pub fn marked_entries(&self, mark: char) -> Vec<Entry> {
         self.entries.iter().filter(|entry| entry.mark == mark).cloned().collect()
+    }
+
+    /// Marks on omitted or narrowed rows are retained, but operations see only rows Dired shows.
+    pub fn visible_marked_entries(&self, mark: char) -> Vec<Entry> {
+        self.entries.iter().filter(|entry| entry.mark == mark && self.is_visible(entry)).cloned().collect()
     }
 
     pub fn clear_marks(&mut self) -> usize {
