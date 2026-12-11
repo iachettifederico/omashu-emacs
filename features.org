@@ -84,13 +84,14 @@ Core capabilities the features below implicitly depend on. Build these first.
    - Needs: theming, font family/size changes at runtime, line numbers,
      current-line highlight, paren matching, icons, word wrap, child-frame popups.
 
-** TODO Async processes and external tools
+** IN-PROGRESS Async processes and external tools
+   - Milestone 6: async process engine (ripgrep), git listing, Wayland clipboard. Not yet: LSP, direnv, rspec.
    - Evidence: consult (ripgrep), magit (git), eglot (LSP), envrc (direnv),
      rspec-mode (compilation), ob-mermaid (=mmdc=)
    - Needs: spawn processes, stream output into buffers, JSON-RPC for LSP,
      per-project environment variables.
 
-** TODO Project detection
+** DONE Project detection
    - Evidence: § Global keybindings / Finding files, § Search and replace, § Ruby LSP
    - Needs: project root discovery, project-scoped file finding and search.
    - Note: no TRAMP/remote editing configured.
@@ -268,18 +269,20 @@ Core capabilities the features below implicitly depend on. Build these first.
 
 * Navigation and search
 
-** TODO Consult commands
+** IN-PROGRESS Consult commands
+   - Milestone 6: C-s consult-line, M-y consult-yank-pop. Not yet: C-x b consult-buffer, C-x 4 b
+     consult-buffer-other-window, C-c f consult-find, C-c r consult-ripgrep, C-c m consult-imenu.
    - Package: =consult= — § Completion UI / Consult
    - Keys: =C-s= search lines in buffer; =C-x b= switch buffer; =C-x 4 b= switch
      buffer in other window; =M-y= yank from kill ring; =C-c f= find file
      recursively; =C-c r= ripgrep; =C-c m= imenu (jump to symbol).
 
-** TODO Project / directory ripgrep
+** DONE Project / directory ripgrep
    - Source: =fiachetti/consult-ripgrep-project=, =fiachetti/consult-ripgrep-dir=
      — § Search and replace / Consult ripgrep
    - Keys: =H-g= search project root; =H-G= search current directory.
 
-** TODO Project file finder
+** DONE Project file finder
    - Source: § Global keybindings / Finding files
    - Keys: =H-f= =project-find-file=.
 
