@@ -37,7 +37,7 @@ our completion engine shows them.
 | T2 | S2-S5 | 2 workers: consult recordings (vertico) | b73a5a6 |
 | T3 | S1, S2 | worker + parent fixes: system clipboard + M-y | e9eae0e |
 | T4 | S3 | worker + parent fix: project root + H-f | d545dcb |
-| T5 | S4 | async process engine + ripgrep H-g / H-G | |
+| T5 | S4 | worker + parent tests: async process engine + ripgrep H-g / H-G | 1b7e21e |
 | T6 | S5 | worker: consult-line C-s with preview | d545dcb |
 | T7 | S1-S5 | verify: tests, recordings replayed, independent verify (risk 4, 5), user hands-on check | |
 
@@ -87,3 +87,11 @@ our completion engine shows them.
   part ("#word -C3"). Input is an Emacs regexp translated to PCRE (consult--regexp-compiler).
   consult-async-min-input 3, refresh-delay 0.2 s, input-throttle 0.5 s, input-debounce 0.2 s.
   --null means each output line is "path\0line:text".
+- L7: T5 (1b7e21e): ProcessManager (reader thread per child -> channel; winit EventLoopProxy wakes the
+  UI; generations drop stale output; new search kills the previous rg; C-g/RET/drop kill and reap).
+  consult args, perl split ("#async#filter"), PCRE lookaheads for several words, min input 3,
+  debounce 0.2 s (input-throttle 0.5 s not modeled); limited Emacs-regexp translation (literal,
+  ".", ".*", "\(", "\)", "\|"). All 7 consult recordings replay, 0 skips. Parent added the two
+  missing tests: dropping the manager kills and reaps a running child (passed as is) and rg missing
+  from PATH (RED: generic message) -> Emacs wording "Searching for program: No such file or directory, rg".
+  No leftover rg processes after the suite. 147 passed, 2 ignored; target/ 4.0 GB.
