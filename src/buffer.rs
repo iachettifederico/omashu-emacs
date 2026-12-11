@@ -317,12 +317,12 @@ impl Buffer {
     }
 
     /// Returns mark coordinates, if a mark exists.
-    pub fn mark(&self) -> Option<(usize, usize)> { self.mark.map(|mark| self.position(mark)) }
+    pub fn mark(&self) -> Option<(usize, usize)> { self.mark.and_then(|mark| self.position(mark).ok()) }
 
     /// Returns the active region in sorted `(start, end)` coordinates.
     pub fn region(&self) -> Option<((usize, usize), (usize, usize))> {
         let mark = self.mark?;
-        self.active_region.then(|| (self.position(mark.min(self.point)), self.position(mark.max(self.point))))
+        self.active_region.then(|| (self.position(mark.min(self.point)).expect("mark and point are valid"), self.position(mark.max(self.point)).expect("mark and point are valid")))
     }
 
     /// Deactivates the region without removing the mark.
@@ -477,9 +477,12 @@ impl Buffer {
         self.undo_recording = recording;
     }
 
-    fn position(&self, offset: usize) -> (usize, usize) {
+    /// Converts a character offset to zero-based `(line, column)` coordinates.
+    /// Ropey resolves both operations logarithmically without copying the prefix.
+    pub fn position(&self, offset: usize) -> Result<(usize, usize), String> {
+        if offset > self.text.len_chars() { return Err(format!("position {offset} is beyond buffer end")); }
         let line = self.text.char_to_line(offset);
-        (line, offset - self.text.line_to_char(line))
+        Ok((line, offset - self.text.line_to_char(line)))
     }
 
     fn adjust_mark_for_insert(&mut self, at: usize, length: usize) {
