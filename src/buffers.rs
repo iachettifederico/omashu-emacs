@@ -86,6 +86,14 @@ impl BufferList {
         self.buffers.last_mut().expect("buffer was just added")
     }
 
+    /// Creates a new empty buffer with a display name unique among all buffers.
+    /// Unlike `get_or_create`, this never returns a same-named existing buffer.
+    pub(crate) fn create_unique(&mut self, preferred: &str) -> &mut Buffer {
+        let name = self.unique_name(preferred);
+        self.buffers.push(named_empty(&name));
+        self.buffers.last_mut().expect("buffer was just added")
+    }
+
     /// Selects an already-open file buffer, or opens and selects a new one.
     pub fn find_file(&mut self, path: impl AsRef<Path>) -> io::Result<&mut Buffer> {
         let path = path.as_ref();

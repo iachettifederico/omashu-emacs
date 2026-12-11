@@ -26,7 +26,8 @@ fn tree(root: &Path) -> String {
             let metadata = fs::symlink_metadata(&path).unwrap();
             let relative = path.strip_prefix(root).unwrap().to_string_lossy();
             let target = if metadata.file_type().is_symlink() { format!(" -> {}", fs::read_link(&path).unwrap().display()) } else { String::new() };
-            rows.push(format!("{relative} {}{target}", metadata.len()));
+            let contents = if metadata.is_file() { format!(" = {:?}", fs::read(&path).unwrap()) } else { String::new() };
+            rows.push(format!("{relative} {}{target}{contents}", metadata.len()));
             if metadata.is_dir() { visit(root, &path, rows); }
         }
     }
@@ -74,6 +75,41 @@ fn nonempty_directory_deletion_is_refused_without_changes() {
     press(&mut editor, "D"); type_text(&mut editor, "yes"); press(&mut editor, "RET");
     assert_eq!(editor.echo_message(), format!("Refusing to delete non-empty directory {} without recursive-deletion confirmation", directory.path().join("nonempty").display()));
     assert_eq!(tree(directory.path()), before);
+}
+
+#[test]
+fn opening_dired_does_not_replace_a_modified_same_named_file_buffer() {
+    let temporary = tempfile::tempdir().unwrap();
+    let directory = temporary.path().join("listing");
+    fs::create_dir(&directory).unwrap();
+    let file = temporary.path().join("elsewhere").join("listing");
+    fs::create_dir(file.parent().unwrap()).unwrap();
+    fs::write(&file, "kept").unwrap();
+    let mut editor = Editor::new(Buffer::new()).unwrap();
+    editor.find_file(&file).unwrap();
+    type_text(&mut editor, "!");
+    editor.dired(&directory);
+    assert_eq!(editor.buffer().mode_name(), "dired-mode");
+    assert!(editor.buffer_names().contains(&"listing<2>".to_owned()));
+    assert!(editor.switch_to_buffer("listing"));
+    assert_eq!(editor.buffer().contents(), "!kept");
+    assert!(editor.buffer().is_modified());
+}
+
+#[test]
+fn hidden_marks_are_not_operated_on_and_return_when_omit_is_restored() {
+    let directory = fixture();
+    fs::write(directory.path().join(".hidden"), "hidden\n").unwrap();
+    let mut editor = dired(directory.path());
+    press(&mut editor, "H-."); // make .hidden visible
+    // GNU ls places the dot file after ordinary names in this fixture.
+    press(&mut editor, "M->");
+    press(&mut editor, "d");
+    press(&mut editor, "H-."); // hide the flagged row while it remains marked
+    press(&mut editor, "x");
+    assert!(directory.path().join(".hidden").exists(), "hidden flags must not be operated on");
+    press(&mut editor, "H-.");
+    assert!(editor.buffer().contents().contains("D .hidden"), "omit only hides marks; toggling it back restores them: {}", editor.buffer().contents());
 }
 
 #[test]
