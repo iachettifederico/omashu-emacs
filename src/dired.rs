@@ -16,6 +16,8 @@ use crate::buffer::Buffer;
 pub struct Entry {
     pub name: String,
     pub target: Option<String>,
+    /// Dired's mark column: space, `*`, `D`, or `C`.
+    pub mark: char,
     line: String,
 }
 
@@ -89,7 +91,7 @@ pub fn parse_listing_line(line: &str) -> Option<Entry> {
     }
     (!remainder.is_empty()).then(|| {
         let (name, target) = remainder.split_once(" -> ").map_or((remainder, None), |(name, target)| (name, Some(target.to_owned())));
-        Entry { name: name.to_owned(), target, line: line.to_owned() }
+        Entry { name: name.to_owned(), target, mark: ' ', line: line.to_owned() }
     })
 }
 
@@ -99,6 +101,21 @@ impl Listing {
     pub fn details_shown(&self) -> bool { self.details_shown }
 
     pub fn set_details_shown(&mut self, shown: bool) { self.details_shown = shown; }
+
+    pub fn entry_on_line_mut(&mut self, line: usize) -> Option<&mut Entry> {
+        let index = line.checked_sub(1)?;
+        self.entries.iter_mut().filter(|entry| !self.omit || !omitted(&entry.name)).nth(index)
+    }
+
+    pub fn marked_entries(&self, mark: char) -> Vec<Entry> {
+        self.entries.iter().filter(|entry| entry.mark == mark).cloned().collect()
+    }
+
+    pub fn clear_marks(&mut self) -> usize {
+        let count = self.entries.iter().filter(|entry| entry.mark != ' ').count();
+        for entry in &mut self.entries { entry.mark = ' '; }
+        count
+    }
 
     /// Returns the entry rendered on `line`, where line zero is the Dired header.
     pub fn entry_on_line(&self, line: usize) -> Option<&Entry> {
@@ -132,10 +149,12 @@ impl Listing {
         for entry in self.entries.iter().filter(|entry| !self.omit || !omitted(&entry.name)) {
             let start = text.chars().count();
             if self.details_shown {
-                text.push_str("  ");
+                text.push(entry.mark);
+                text.push(' ');
                 text.push_str(&entry.line);
             } else {
-                text.push_str("  ");
+                text.push(entry.mark);
+                text.push(' ');
                 text.push_str(&entry.name);
                 if entry.target.is_some() { text.push_str(" -> "); }
             }

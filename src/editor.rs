@@ -663,6 +663,15 @@ impl Editor {
             "dired-find-file" => { self.dired_find_file(false); return; }
             "dired-find-alternate-file" => { self.dired_find_file(true); return; }
             "dired-up-directory" => { self.dired_up_directory(); return; }
+            "dired-mark" => { self.dired_mark('*'); return; }
+            "dired-unmark" => { self.dired_unmark(); return; }
+            "dired-unmark-all-marks" => { self.dired_unmark_all(); return; }
+            "dired-flag-file-deletion" => { self.dired_mark('D'); return; }
+            "dired-do-flagged-delete" => { self.dired_delete_flagged(); return; }
+            "dired-do-delete" => { self.dired_delete_at_point(); return; }
+            "dired-create-directory" => { self.dired_create_directory(); return; }
+            "dired-do-rename" => { self.dired_rename(); return; }
+            "dired-do-copy" => { self.dired_copy(); return; }
             "revert-buffer" => { let name = self.state.borrow().buffers.current().name().to_owned(); self.refresh_dired_listing(&name, true); return; }
             "project-find-file" => { self.start_project_find_file(); return; }
             "fiachetti/consult-ripgrep-project" => { self.start_consult_ripgrep_project(); return; }
@@ -912,6 +921,10 @@ impl Editor {
             ("C-n", "dired-next-line"), ("C-p", "dired-previous-line"), ("M-<", "fiachetti/dired-top"),
             ("M->", "fiachetti/dired-bottom"), ("RET", "dired-find-file"), ("^", "dired-up-directory"),
             ("a", "dired-find-alternate-file"), ("g", "revert-buffer"),
+            ("m", "dired-mark"), ("u", "dired-unmark"), ("U", "dired-unmark-all-marks"),
+            ("d", "dired-flag-file-deletion"), ("x", "dired-do-flagged-delete"),
+            ("D", "dired-do-delete"), ("+", "dired-create-directory"),
+            ("R", "dired-do-rename"), ("C", "dired-do-copy"),
         ] { self.bind_in_mode("dired-mode", keys, command).expect("static Dired key binding is valid"); }
         let omit = self.state.borrow().dired_omit;
         match crate::dired::read_directory(directory, omit) {
@@ -994,21 +1007,231 @@ impl Editor {
                 let buffer = state.buffers.current_mut();
                 buffer.forward_line(line as isize - buffer.point().0 as isize);
                 buffer.move_to_column(column);
+                // The selected window keeps its own point (windows-m4); keep it in sync, or the
+                // window restores its stale point over this move (dired-m7 L10).
+                let point = buffer.point_char_index();
+                state.windows.save_selected_point(point);
             }
         }
     }
 
+    fn dired_mark(&mut self, mark: char) {
+        let (name, line) = { let state = self.state.borrow(); (state.buffers.current().name().to_owned(), state.buffers.current().point().0) };
+        let changed = {
+            let mut state = self.state.borrow_mut();
+            state.dired_listings.get_mut(&name).and_then(|listing| listing.entry_on_line_mut(line)).map(|entry| entry.mark = mark).is_some()
+        };
+        if changed { self.refresh_dired_listing(&name, true); self.dired_move_line(1); }
+    }
+
+    fn dired_unmark(&mut self) {
+        let (name, line) = { let state = self.state.borrow(); (state.buffers.current().name().to_owned(), state.buffers.current().point().0) };
+        let changed = {
+            let mut state = self.state.borrow_mut();
+            state.dired_listings.get_mut(&name).and_then(|listing| listing.entry_on_line_mut(line)).map(|entry| entry.mark = ' ').is_some()
+        };
+        if changed { self.refresh_dired_listing(&name, true); self.dired_move_line(1); }
+    }
+
+    fn dired_unmark_all(&mut self) {
+        let name = self.state.borrow().buffers.current().name().to_owned();
+        let count = self.state.borrow_mut().dired_listings.get_mut(&name).map(crate::dired::Listing::clear_marks).unwrap_or(0);
+        self.refresh_dired_listing(&name, true);
+        let end = self.state.borrow().buffers.current().size();
+        let _ = self.state.borrow_mut().buffers.current_mut().set_point(end);
+        self.state.borrow_mut().echo_message = format!("{count} marks removed");
+    }
+
+    fn dired_paths_for_mark(&self, mark: char, include_point: bool) -> Vec<PathBuf> {
+        let state = self.state.borrow();
+        let name = state.buffers.current().name();
+        let Some(listing) = state.dired_listings.get(name) else { return Vec::new(); };
+        let marked = listing.marked_entries(mark);
+        let entries = if marked.is_empty() && include_point {
+            listing.entry_on_line(state.buffers.current().point().0).cloned().into_iter().collect()
+        } else { marked };
+        entries.into_iter().filter(|entry| entry.name != "." && entry.name != "..").map(|entry| listing.directory.join(entry.name)).collect()
+    }
+
+    fn dired_delete_flagged(&mut self) {
+        let paths = self.dired_paths_for_mark('D', false);
+        if paths.is_empty() { return; }
+        let names = paths.iter().filter_map(|path| path.file_name()).map(|name| name.to_string_lossy()).collect::<Vec<_>>().join(" ");
+        self.start_minibuffer(format!("Delete {names} (yes or no) "), MinibufferKind::YesOrNoWords, MinibufferCallback::Rust(Box::new(move |editor, answer| {
+            if answer.as_deref() == Some("yes") { editor.delete_dired_paths(paths); }
+        })));
+    }
+
+    fn dired_delete_at_point(&mut self) {
+        let paths = self.dired_paths_for_mark('*', true);
+        if paths.is_empty() { return; }
+        let names = paths.iter().filter_map(|path| path.file_name()).map(|name| name.to_string_lossy()).collect::<Vec<_>>().join(" ");
+        self.start_minibuffer(format!("Delete {names} (yes or no) "), MinibufferKind::YesOrNoWords, MinibufferCallback::Rust(Box::new(move |editor, answer| {
+            if answer.as_deref() == Some("yes") { editor.delete_dired_paths(paths); }
+        })));
+    }
+
+    fn delete_dired_paths(&mut self, paths: Vec<PathBuf>) {
+        self.state.borrow_mut().echo_message = "Deleting...".into();
+        for path in &paths {
+            let metadata = match fs::symlink_metadata(path) { Ok(metadata) => metadata, Err(error) => { self.command_error(error.to_string()); return; } };
+            let result = if metadata.file_type().is_symlink() || metadata.is_file() { fs::remove_file(path) }
+                else if metadata.is_dir() {
+                    match fs::read_dir(path).and_then(|mut entries| Ok(entries.next().is_none())) {
+                        Ok(true) => fs::remove_dir(path),
+                        Ok(false) => { self.command_error(format!("Refusing to delete non-empty directory {} without recursive-deletion confirmation", path.display())); return; }
+                        Err(error) => Err(error),
+                    }
+                } else { Err(io::Error::other("unsupported file type")) };
+            if let Err(error) = result { self.command_error(error.to_string()); return; }
+        }
+        // Dired removes deleted lines in place; point keeps its line number, which now holds the
+        // line that replaced the first deleted one (dired-m7 L10). Using the next *entry* is wrong:
+        // entries include files hidden by omit mode, which have no line.
+        let (listing, first_deleted_line) = {
+            let mut state = self.state.borrow_mut();
+            let name = state.buffers.current().name().to_owned();
+            let line_count = state.buffers.current().line_count();
+            let listing = state.dired_listings.get_mut(&name).expect("current dired listing");
+            let first_deleted_line = (1..line_count).find(|line| listing.entry_on_line(*line).is_some_and(|entry| {
+                paths.iter().any(|path| path.file_name().and_then(|file| file.to_str()) == Some(entry.name.as_str()))
+            }));
+            listing.entries.retain(|entry| !paths.iter().any(|path| path.file_name().and_then(|file| file.to_str()).is_some_and(|file| file == entry.name)));
+            (listing.clone(), first_deleted_line)
+        };
+        self.show_dired_listing(listing);
+        if let Some(line) = first_deleted_line {
+            let target = {
+                let state = self.state.borrow();
+                let name = state.buffers.current().name().to_owned();
+                let last = state.buffers.current().line_count().saturating_sub(1);
+                state.dired_listings.get(&name).and_then(|listing| {
+                    (line..=last).chain((1..line).rev()).find_map(|candidate| listing.entry_on_line(candidate).map(|entry| entry.name.clone()))
+                })
+            };
+            if let Some(entry) = target { self.move_dired_to_entry(&entry); }
+        }
+        self.state.borrow_mut().echo_message = "Deleting...done".into();
+    }
+
+    fn dired_create_directory(&mut self) {
+        let directory = self.dired_directory();
+        let anchor = self.dired_entry_at_point().map(|(_, entry)| entry.name);
+        let completion = crate::completion::Completion::new(dired_file_candidates(&directory));
+        self.start_minibuffer("Create directory: ".into(), MinibufferKind::Completion(completion), MinibufferCallback::Rust(Box::new(move |editor, answer| {
+            let Some(answer) = answer.filter(|answer| !answer.is_empty()) else { return; };
+            let path = dired_destination(&directory, &answer);
+            match fs::create_dir(&path) {
+                Ok(()) => { editor.dired_insert_created_entry(&path, anchor.as_deref()); editor.move_dired_to_entry(&answer); },
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => editor.command_error(format!("Cannot create directory {}: file exists", path.display())),
+                Err(error) => editor.command_error(format!("Cannot create directory {}: {error}", path.display())),
+            }
+        })));
+    }
+
+    fn dired_rename(&mut self) { self.dired_copy_or_rename(true); }
+    fn dired_copy(&mut self) { self.dired_copy_or_rename(false); }
+
+    fn dired_copy_or_rename(&mut self, rename: bool) {
+        let paths = self.dired_paths_for_mark('*', true);
+        if paths.len() != 1 { return; }
+        let source = paths[0].clone();
+        let directory = self.dired_directory();
+        let verb = if rename { "Rename" } else { "Copy" };
+        let source_name = source.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+        let completion = crate::completion::Completion::new(dired_file_candidates(&directory));
+        self.start_minibuffer(format!("{verb} {source_name} to: "), MinibufferKind::Completion(completion), MinibufferCallback::Rust(Box::new(move |editor, answer| {
+            let Some(answer) = answer.filter(|answer| !answer.is_empty()) else { return; };
+            let destination = dired_destination(&directory, &answer);
+            if destination.exists() {
+                let prompt = format!("Overwrite ‘{}’? [Type yn!q or C-h] ", destination.display());
+                editor.start_minibuffer(prompt, MinibufferKind::YesOrNoWords, MinibufferCallback::Rust(Box::new(move |editor, overwrite| {
+                    if overwrite.as_deref() == Some("yes") { editor.dired_transfer(&source, &destination, rename); }
+                    else if overwrite.as_deref() == Some("no") { editor.command_error(format!("Move: ‘{}’ to ‘{}’ failed:\n(file-already-exists File already exists {})\n", source.display(), destination.display(), destination.display())); }
+                })));
+            } else { editor.dired_transfer(&source, &destination, rename); }
+        })));
+    }
+
+    fn dired_transfer(&mut self, source: &Path, destination: &Path, rename: bool) {
+        let result = if rename { fs::rename(source, destination) } else { fs::copy(source, destination).map(|_| ()) };
+        if let Err(error) = result { self.command_error(error.to_string()); return; }
+        let Some(source_name) = source.file_name().and_then(|name| name.to_str()) else { return; };
+        let Some(destination_name) = destination.file_name().and_then(|name| name.to_str()) else { return; };
+        // Emacs updates the affected lines rather than re-running ls: rename replaces the
+        // old row and copy inserts a `C` row immediately before its source row.
+        self.dired_replace_or_insert_entry(source_name, destination_name, rename);
+        self.move_dired_to_entry(destination_name);
+        self.state.borrow_mut().echo_message = if rename { "Move: 1 file done" } else { "Copy: 1 file done" }.into();
+    }
+
+    fn dired_directory(&self) -> PathBuf {
+        let state = self.state.borrow();
+        state.dired_listings.get(state.buffers.current().name()).map(|listing| listing.directory.clone()).unwrap_or_default()
+    }
+
+    fn refresh_current_dired(&mut self) {
+        let name = self.state.borrow().buffers.current().name().to_owned();
+        self.refresh_dired_listing(&name, true);
+    }
+
+    fn dired_insert_created_entry(&mut self, path: &Path, before: Option<&str>) {
+        let directory = self.dired_directory();
+        let Ok(fresh) = crate::dired::read_directory(directory, self.state.borrow().dired_omit) else { return; };
+        let Some(entry) = fresh.entries.into_iter().find(|entry| path.file_name().and_then(|name| name.to_str()).is_some_and(|name| name == entry.name)) else { return; };
+        let listing = {
+            let mut state = self.state.borrow_mut();
+            let current = state.buffers.current().name().to_owned();
+            let listing = state.dired_listings.get_mut(&current).expect("current dired listing");
+            let index = before.and_then(|before| listing.entries.iter().position(|item| item.name == before)).unwrap_or(listing.entries.len());
+            listing.entries.insert(index, entry);
+            listing.clone()
+        };
+        self.show_dired_listing(listing);
+    }
+
+    fn dired_replace_or_insert_entry(&mut self, source: &str, destination: &str, rename: bool) {
+        let directory = self.dired_directory();
+        let Ok(fresh) = crate::dired::read_directory(directory, self.state.borrow().dired_omit) else { return; };
+        let Some(mut entry) = fresh.entries.into_iter().find(|entry| entry.name == destination) else { return; };
+        if !rename { entry.mark = 'C'; }
+        let listing = {
+            let mut state = self.state.borrow_mut();
+            let current = state.buffers.current().name().to_owned();
+            let listing = state.dired_listings.get_mut(&current).expect("current dired listing");
+            let index = listing.entries.iter().position(|item| item.name == source).unwrap_or(listing.entries.len());
+            if rename { listing.entries[index] = entry; } else { listing.entries.insert(index, entry); }
+            listing.clone()
+        };
+        self.show_dired_listing(listing);
+    }
+
+    fn dired_move_entry_before(&mut self, entry_name: &str, before: &str) {
+        let listing = {
+            let mut state = self.state.borrow_mut();
+            let current = state.buffers.current().name().to_owned();
+            let listing = state.dired_listings.get_mut(&current).expect("current dired listing");
+            let Some(index) = listing.entries.iter().position(|entry| entry.name == entry_name) else { return; };
+            let entry = listing.entries.remove(index);
+            let index = listing.entries.iter().position(|item| item.name == before).unwrap_or(listing.entries.len());
+            listing.entries.insert(index, entry);
+            listing.clone()
+        };
+        self.show_dired_listing(listing);
+    }
+
     fn refresh_dired_listing(&mut self, name: &str, select: bool) {
-        let (directory, details, point_entry) = {
+        let (directory, details, point_entry, marks) = {
             let state = self.state.borrow();
             let Some(listing) = state.dired_listings.get(name) else { return; };
             let point_entry = (state.buffers.current().name() == name).then(|| state.buffers.current().point().0)
                 .and_then(|line| listing.entry_on_line(line).map(|entry| entry.name.clone()));
-            (listing.directory.clone(), listing.details_shown(), point_entry)
+            (listing.directory.clone(), listing.details_shown(), point_entry, listing.entries.iter().map(|entry| (entry.name.clone(), entry.mark)).collect::<HashMap<_, _>>())
         };
         let omit = self.state.borrow().dired_omit;
         let Ok(mut listing) = crate::dired::read_directory(directory, omit) else { return; };
         listing.set_details_shown(details);
+        for entry in &mut listing.entries { if let Some(mark) = marks.get(&entry.name) { entry.mark = *mark; } }
         if select { self.show_dired_listing(listing); } else {
             let buffer = match listing.to_buffer() { Ok(buffer) => buffer, Err(_) => return };
             let mut state = self.state.borrow_mut();
@@ -1333,6 +1556,30 @@ impl Editor {
         Ok(())
     }
     fn command_error(&mut self, error: String) { let mut state = self.state.borrow_mut(); state.echo_message = error.clone(); state.last_command_error = Some(error); }
+}
+
+/// Resolves a Dired operation destination relative to its listing directory unless
+/// the user supplied an absolute path. This lexical join does not follow a symlink.
+fn dired_destination(directory: &Path, typed: &str) -> PathBuf {
+    let path = Path::new(typed);
+    if path.is_absolute() { path.to_path_buf() } else { directory.join(path) }
+}
+
+/// File-name completion candidates used by Dired file operations.
+fn dired_file_candidates(directory: &Path) -> Vec<String> {
+    let mut candidates = vec!["./".to_owned(), "../".to_owned()];
+    let Ok(entries) = fs::read_dir(directory) else { return candidates; };
+    let mut directories = Vec::new();
+    let mut files = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if entry.path().is_dir() { directories.push(format!("{name}/")); } else { files.push(name); }
+    }
+    directories.sort();
+    files.sort();
+    candidates.extend(directories);
+    candidates.extend(files);
+    candidates
 }
 
 fn report_clipboard_failure(state: &mut State, error: String) {

@@ -10,6 +10,9 @@ pub enum MinibufferKind {
     Completion(Completion),
     /// A `y` or `n` question.
     YesOrNo,
+    /// A yes-or-no question which accepts the words `yes` and `no` after RET.
+    /// Dired uses this to match Emacs's `yes-or-no-p` prompts.
+    YesOrNoWords,
 }
 
 /// One visible completion row for front ends.
@@ -76,6 +79,12 @@ impl Minibuffer {
                 point_column: 0,
                 candidates: Vec::new(),
             },
+            MinibufferKind::YesOrNoWords => MinibufferView {
+                display_prompt: format!("{}{}", self.prompt, self.input),
+                input_start_column: self.prompt.chars().count(),
+                point_column: self.point,
+                candidates: Vec::new(),
+            },
             MinibufferKind::String => MinibufferView {
                 display_prompt: format!("{}{}", self.prompt, self.input),
                 input_start_column: self.prompt.chars().count(),
@@ -113,6 +122,18 @@ impl Minibuffer {
                 Key { modifiers, base: KeyBase::Char('y') } if modifiers == Modifiers::default() => InputResult::Finish(Some("y".into())),
                 Key { modifiers, base: KeyBase::Char('n') } if modifiers == Modifiers::default() => InputResult::Finish(Some("n".into())),
                 _ => InputResult::Message("Please answer y or n".into()),
+            };
+        }
+        if matches!(self.kind, MinibufferKind::YesOrNoWords)
+            && key == Key::named(KeyBase::Char('n'))
+            && self.input.is_empty()
+        {
+            return InputResult::Finish(Some("no".into()));
+        }
+        if matches!(self.kind, MinibufferKind::YesOrNoWords) && key == Key::named(KeyBase::Return) {
+            return match self.input.as_str() {
+                "yes" | "no" => InputResult::Finish(Some(self.input.clone())),
+                _ => InputResult::Message("Please answer yes or no".into()),
             };
         }
         match key {
