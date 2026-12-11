@@ -39,6 +39,7 @@ our completion engine shows them.
 | T4 | S3 | worker + parent fix: project root + H-f | d545dcb |
 | T5 | S4 | worker + parent tests: async process engine + ripgrep H-g / H-G | 1b7e21e |
 | T6 | S5 | worker: consult-line C-s with preview | d545dcb |
+| T8 | S1-S5 | fixes from independent verify (L8) | |
 | T7 | S1-S5 | verify: tests, recordings replayed, independent verify (risk 4, 5), user hands-on check | |
 
 ## Log
@@ -95,3 +96,11 @@ our completion engine shows them.
   missing tests: dropping the manager kills and reaps a running child (passed as is) and rg missing
   from PATH (RED: generic message) -> Emacs wording "Searching for program: No such file or directory, rg".
   No leftover rg processes after the suite. 147 passed, 2 ignored; target/ 4.0 GB.
+- L8: Independent verify (static only: isolated copy rejects the tracked .claude/skills symlinks) found:
+  (1) debounce deadline expiry is not handled in render.rs, so a search may not start until the next
+  event; (2) generations restart per search session, so queued old output can match a reopened search;
+  (3) drain() calls blocking child.wait() after stdout EOF (UI waits on a child that closed stdout);
+  (4) wl-paste fallback waits before reading (pipe deadlock again) and wl-copy writes stdin before any
+  timeout; (5) consult-line preview picks the first identical line, not the selected one; (6) M-y
+  picker preview missing; (7) S3 prompt only partially asserted, S4 initial "#" not asserted;
+  (8) arboard reads have no application timeout. Sent to a fix worker (T8), reproduction first.
