@@ -30,7 +30,7 @@ Porting method: port-from-emacs (recordings in fixtures/, replayed through tests
 |---|---|---|---|
 | T1 | — | inline: branch, feature document, mirror | |
 | T2 | S1-S5 | worker: window recordings with layout snapshots | 3a2965f |
-| T3 | S1, S5 | window tree model, per-window point/scroll, split/delete/other-window, display in other window | |
+| T3 | S1, S5 | 2 workers: window tree, commands, windows.json replay | 9fc69db |
 | T4 | S2-S4 | windmove, balance-windows, winner undo/redo | |
 | T5 | S6 | render windows, separators, mode lines | |
 | T6 | S1-S6 | verify: tests, recordings replayed, user hands-on check | |
@@ -49,3 +49,8 @@ Porting method: port-from-emacs (recordings in fixtures/, replayed through tests
   the recorder change) are therefore the spec as recorded. Exact strings: "Attempt to delete minibuffer
   or sole ordinary window", "No window up from selected window", "Winner undo (1 / 3)",
   "Winner undid undo", "No further window configuration undo information".
+- L4: T3 (9fc69db) took three worker rounds: two partials skipped the fixture replay; a narrow
+  "replay first" relaunch built it and it exposed a real bug (12/12 instead of Emacs's 12/11 split).
+  6 window cases replay exactly; 4 skipped with reason "T4". The M-x counter test now computes the
+  command count from Editor::builtin_command_names() instead of a literal. 107/107 tests.
+  Known test risk: the window replay changes the process working directory (one test uses it).
