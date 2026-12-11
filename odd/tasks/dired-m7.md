@@ -1,0 +1,51 @@
+# Dired — milestone 7
+
+The user's dired setup (~/.emacs.d/Readme.org § Dired) plus Emacs's standard browsing and file
+operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-from-emacs.
+
+## Specs
+
+- S1: Listing exactly as the config makes it: "(setq dired-listing-switches "-aBhl
+  --group-directories-first")" (directories first, no backup files), "(add-hook 'dired-mode-hook
+  #'dired-hide-details-mode)" (details hidden by default; `(` toggles them), header line with the
+  directory. Opened by C-x C-f on a directory, C-x d, or RET on a directory. Exact visible text from
+  recordings (owner/group and dates normalized in fixtures).
+- S2: Navigation: RET opens the file or directory at point, `^` goes up, "(put
+  'dired-find-alternate-file 'disabled nil)" (`a` opens in the same buffer, replacing the dired
+  buffer), the user's `fiachetti/dired-top` / `fiachetti/dired-bottom` on M-< / M-> ("Jump to first
+  real file" / "Jump to last file"), `n`/`p` and C-n/C-p move by line, point stays on file names.
+- S3: Refresh: `g` re-reads the directory; "auto-revert-mode" in dired buffers with
+  "auto-revert-verbose nil" (changes on disk appear without a message).
+- S4: Marks and operations (user decision L2, "Browse + file operations"): `m` mark, `u` unmark,
+  `U` unmark all, `d` flag for deletion, `x` delete flagged, `D` delete marked or at point, `+` create
+  directory, `R` rename/move, `C` copy — prompts, confirmations ("yes or no" where Emacs asks) and
+  messages exactly as recorded. Operations act on marked files, else the file at point.
+- S5: Omit mode ON by default (user: "on by default, with one obvious toggle key"), pattern
+  "(setq dired-omit-files "^\\.?#\\|^\\.$\\|^\\.[^\\.]")" (hides #autosave#/.#lock files, `.` and
+  dotfiles, keeps `..`), "(setq dired-omit-verbose nil)"; toggled with H-. in dired buffers (user
+  decision L2; shadows the global H-. mc/mark-next-like-this only in dired). A header hint shows how
+  many entries are hidden (user request in features.org; not an Emacs feature, decided by the user).
+- S6: `/` dired-narrow: "(use-package dired-narrow :bind (:map dired-mode-map ("/" . dired-narrow)))":
+  type to filter the listing live; RET keeps the filter, C-g restores; behavior from recordings.
+- S7: Look: diredfl colors with the user's overrides ("diredfl-dir-name" #66d9ef normal,
+  "diredfl-file-name" #f8f8f2, "diredfl-symlink" #fd971f italic, "diredfl-exec-priv" #a6e22e,
+  "diredfl-read-priv" #f92672, "diredfl-write-priv" #fd971f) and nerd-icons before names
+  ("nerd-icons-dired-mode"; icon font FiraCode Nerd Font Mono per § Appearance / Nerd icons).
+
+## Tasks
+
+| ID | Specs | Route | Commit |
+|---|---|---|---|
+| T1 | — | inline: branch, feature document, mirror | |
+| T2 | S1-S6 | record dired behavior (visible text, prompts, messages) | |
+| T3 | S1, S3 | directory listing + mode-local keymaps (engine: major modes) | |
+| T4 | S2 | navigation, a, ^, RET, M-< M-> | |
+| T5 | S4 | marks and file operations (risk item 1: user files) | |
+| T6 | S5, S6 | omit mode + H-. + hidden count; dired-narrow | |
+| T7 | S7 | diredfl colors + nerd icons | |
+| T8 | S1-S7 | verify: tests, recordings, independent verify (risk 1), user hands-on check | |
+
+## Log
+
+- L1 (user, 2026-12-11): "yes" — to "Do you want dired next?".
+- L2 (user): scope "Browse + file operations (Recommended)"; omit toggle "H-.".
