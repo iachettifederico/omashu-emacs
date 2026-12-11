@@ -41,12 +41,27 @@ impl Theme {
             "font-lock-type-face", "font-lock-constant-face", "font-lock-builtin-face", "font-lock-number-face",
             "font-lock-operator-face", "font-lock-property-name-face", "font-lock-property-use-face",
             "font-lock-punctuation-face", "font-lock-bracket-face", "font-lock-delimiter-face", "font-lock-escape-face",
+            "ivy-current-match",
         ];
         let default = parse_face(json, "default", None).expect("theme fixture has default face");
         let faces = names.into_iter().map(|name| {
             (name.to_owned(), parse_face(json, name, Some(default.foreground)).expect("theme fixture has listed face"))
         }).collect();
         Self { faces }
+    }
+
+    /// Background and text color of the selected minibuffer candidate: the theme's
+    /// `ivy-current-match` (the user's completion is ivy-style), falling back to `highlight`
+    /// with its own foreground so the text always contrasts with the bar (syntax-m5 L6).
+    pub fn candidate_selection(&self) -> (Rgb, Rgb) {
+        let ivy = self.face("ivy-current-match");
+        match ivy.background {
+            Some(background) => (background, ivy.foreground),
+            None => {
+                let highlight = self.face("highlight");
+                (highlight.background.unwrap_or(ivy.foreground), highlight.foreground)
+            }
+        }
     }
 
     pub fn face(&self, name: &str) -> &Face {

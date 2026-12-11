@@ -14,6 +14,11 @@
 (setq package-user-dir (expand-file-name "~/.emacs.d/elpa"))
 (package-initialize)
 (require 'doom-themes)
+;; ivy's faces only exist once ivy is loaded; the user's minibuffer is ivy-style
+;; (odd/tasks/minibuffer-m2.md), so record the theme's ivy faces too.
+(let ((package-user-dir (expand-file-name ".cache/ivy-elpa")))
+  (package-initialize))
+(require 'ivy)
 (setq doom-themes-enable-bold t
       doom-themes-enable-italic t)
 (load-theme 'doom-ir-black t)
@@ -31,7 +36,9 @@
     font-lock-punctuation-face font-lock-bracket-face font-lock-delimiter-face
     font-lock-escape-face font-lock-regexp-grouping-backslash
     font-lock-regexp-grouping-construct font-lock-negation-char-face
-    font-lock-warning-face font-lock-misc-punctuation-face)
+    font-lock-warning-face font-lock-misc-punctuation-face
+    ivy-current-match ivy-minibuffer-match-face-1 ivy-minibuffer-match-face-2
+    ivy-minibuffer-match-face-3 ivy-minibuffer-match-face-4 ivy-confirm-face)
   "Faces the editor maps tree-sitter captures and UI elements to.")
 
 (defun record-theme--value (face attribute)

@@ -53,3 +53,7 @@ Builds on main (M1-M4). Branch: feat/syntax-m5.
 - L5: T4 (77c4fb6): capture->face table in src/theme.rs; UI colors from theme.json (default, cursor,
   mode lines, vertical-border, minibuffer-prompt, candidate = highlight); highlights requested only for
   visible window lines; bold/italic keep the cell grid (test). 128 passed, 1 ignored, smoke 124.
+- L6 (user, 2026-12-11): "it works. What I'd like to change is in the minibuffer when I'm selecting the
+  file the selected file has no contrast" (screenshot: light-blue row, near-white text). Cause: the
+  candidate row uses `highlight`'s background (#96CBFE) with the default foreground (#f6f3e8);
+  `highlight` pairs it with #1B2229. Fix: use the theme's own ivy-current-match face (recorded).
