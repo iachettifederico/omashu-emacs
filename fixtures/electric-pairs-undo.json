@@ -1,0 +1,331 @@
+[
+  {
+    "name": "fundamental undo pair insertion",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set",
+      "Undo"
+    ],
+    "snapshots": [
+      {
+        "label": "after-pair",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "()",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "(▮)"
+      },
+      {
+        "label": "after-undo",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "▮"
+      }
+    ]
+  },
+  {
+    "name": "ruby undo pair insertion",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set",
+      "Undo"
+    ],
+    "snapshots": [
+      {
+        "label": "after-pair",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "()",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "(▮)"
+      },
+      {
+        "label": "after-undo",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "▮"
+      }
+    ]
+  },
+  {
+    "name": "fundamental undo word and pair insertion",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set",
+      "Undo"
+    ],
+    "snapshots": [
+      {
+        "label": "after-pair",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "foo()",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "foo(▮)"
+      },
+      {
+        "label": "after-undo",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "▮"
+      }
+    ]
+  },
+  {
+    "name": "ruby undo word and pair insertion",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set",
+      "Undo"
+    ],
+    "snapshots": [
+      {
+        "label": "after-pair",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "foo()",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "foo(▮)"
+      },
+      {
+        "label": "after-undo",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "▮"
+      }
+    ]
+  },
+  {
+    "name": "fundamental undo region wrap",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set",
+      "Mark deactivated",
+      "Undo"
+    ],
+    "snapshots": [
+      {
+        "label": "after-wrap",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "word()",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "word(▮)"
+      },
+      {
+        "label": "after-undo",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "word",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "word▮"
+      }
+    ]
+  },
+  {
+    "name": "ruby undo region wrap",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set",
+      "Mark deactivated",
+      "Undo"
+    ],
+    "snapshots": [
+      {
+        "label": "after-wrap",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "word()",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "word(▮)"
+      },
+      {
+        "label": "after-undo",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "word",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "word▮"
+      }
+    ]
+  },
+  {
+    "name": "fundamental undo empty pair deletion",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set",
+      "Undo"
+    ],
+    "snapshots": [
+      {
+        "label": "after-delete",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "▮"
+      },
+      {
+        "label": "after-undo",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "()",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "(▮)"
+      }
+    ]
+  },
+  {
+    "name": "ruby undo empty pair deletion",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set",
+      "Undo"
+    ],
+    "snapshots": [
+      {
+        "label": "after-delete",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "▮"
+      },
+      {
+        "label": "after-undo",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "()",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "(▮)"
+      }
+    ]
+  },
+  {
+    "name": "json undo brace newline",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set",
+      "Undo"
+    ],
+    "snapshots": [
+      {
+        "label": "after-newline",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "{\n    \n}",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "    ",
+          "}"
+        ],
+        "selected_index": 0,
+        "selected": "    ",
+        "ivy_height": 10,
+        "buffer": "{\n    ▮\n}"
+      },
+      {
+        "label": "after-undo",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "{}",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "{▮}"
+      }
+    ]
+  }
+]

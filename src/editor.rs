@@ -16,7 +16,7 @@ use crate::{
     buffer::Buffer,
     buffers::BufferList,
     clipboard::{Clipboard, SystemClipboard},
-    keys::{default_global_keymap, run_builtin, self_insert, DispatchOutcome, Dispatcher, Key, KeySequence, Keymap},
+    keys::{default_global_keymap, run_builtin, DispatchOutcome, Dispatcher, Key, KeySequence, Keymap},
     killring::KillRing,
     minibuffer::{InputResult, Minibuffer, MinibufferKind, MinibufferView},
     ruby::Ruby,
@@ -185,8 +185,7 @@ impl Editor {
                 let amalgamate = self.state.borrow().last_command_was_self_insert;
                 self.record_edit(amalgamate, |editor| {
                     let mut state = editor.state.borrow_mut();
-                    state.buffers.current_mut().delete_region();
-                    self_insert(character, state.buffers.current_mut());
+                    crate::electric::self_insert(state.buffers.current_mut(), character);
                     state.buffers.current_mut().deactivate_mark();
                     state.last_command_was_kill = false;
                 });
@@ -317,6 +316,11 @@ impl Editor {
     /// Sets whether the current buffer rejects text modifications.
     pub fn set_current_buffer_read_only(&mut self, read_only: bool) {
         self.state.borrow_mut().buffers.current_mut().set_read_only(read_only);
+    }
+
+    /// Sets the current buffer's major mode, primarily for fixture replay and embedding.
+    pub fn set_current_mode_name(&mut self, mode_name: impl Into<String>) {
+        self.state.borrow_mut().buffers.current_mut().set_mode_name(mode_name);
     }
 
     /// Borrows the internal (non-system) kill ring.
@@ -751,7 +755,13 @@ impl Editor {
         let builtin = {
             let mut state = self.state.borrow_mut();
             let deleting = matches!(name, "delete-backward-char" | "delete-forward-char") && state.buffers.current().region().is_some();
+            let electric_handled = !deleting && match name {
+                "delete-backward-char" => crate::electric::delete_backward(state.buffers.current_mut()),
+                "newline" => crate::electric::newline_between_pairs(state.buffers.current_mut()),
+                _ => false,
+            };
             let result = if deleting { state.buffers.current_mut().delete_region(); Some(Ok(None)) }
+                else if electric_handled { Some(Ok(None)) }
                 else { run_builtin(name, state.buffers.current_mut()) };
             if result.is_some() {
                 if matches!(name, "newline" | "delete-backward-char" | "delete-forward-char") { state.buffers.current_mut().deactivate_mark(); }

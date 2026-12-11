@@ -40,6 +40,22 @@ pub fn language_for_path(path: &Path) -> Option<Language> {
     }
 }
 
+/// The Emacs major-mode name corresponding to the file extension selection.
+pub fn mode_name_for_path(path: &Path) -> Option<&'static str> {
+    Some(match language_for_path(path)? {
+        Language::Ruby => "ruby-mode",
+        Language::Json => "js-json-mode",
+        Language::JavaScript => "js-mode",
+        Language::Css => "css-mode",
+        Language::Html => "html-mode",
+        Language::Nix => "nix-mode",
+        Language::Yaml => "yaml-mode",
+        Language::Rust => "rust-mode",
+        Language::Markdown => "markdown-mode",
+        Language::Erb => "web-mode",
+    })
+}
+
 struct Layer {
     language: Language,
     tagged: bool,

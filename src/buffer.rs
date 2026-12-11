@@ -9,7 +9,7 @@ use std::{
 
 use ropey::Rope;
 
-use crate::{syntax::{language_for_path, Syntax}, undo::{Change, UndoHistory}};
+use crate::{syntax::{language_for_path, mode_name_for_path, Syntax}, undo::{Change, UndoHistory}};
 
 static TEMPFILE_COUNTER: AtomicUsize = AtomicUsize::new(0);
 
@@ -79,7 +79,7 @@ impl Buffer {
                 let text = Rope::from_str(&contents);
                 Ok(Self {
                 name: file_name(&path),
-                mode_name: "fundamental-mode".into(),
+                mode_name: mode_name_for_path(&path).unwrap_or("fundamental-mode").into(),
                 read_only: false,
                 rejected_edit: false,
                 syntax: language_for_path(&path).map(|language| Syntax::new(language, &text)),
@@ -101,7 +101,7 @@ impl Buffer {
                 let text = Rope::new();
                 Ok(Self {
                 name: file_name(&path),
-                mode_name: "fundamental-mode".into(),
+                mode_name: mode_name_for_path(&path).unwrap_or("fundamental-mode").into(),
                 read_only: false,
                 rejected_edit: false,
                 syntax: language_for_path(&path).map(|language| Syntax::new(language, &text)),
@@ -287,6 +287,11 @@ impl Buffer {
 
     /// Returns the complete buffer contents.
     pub fn contents(&self) -> String { self.text.chars().collect() }
+
+    /// Returns one character without materializing the surrounding rope text.
+    pub fn char_at(&self, index: usize) -> Option<char> {
+        (index < self.text.len_chars()).then(|| self.text.char(index))
+    }
 
     /// Returns standard Tree-sitter capture spans for `[start_line, end_line)`.
     /// Columns are rope character columns. Overlaps use the innermost capture, then
