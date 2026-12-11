@@ -1077,7 +1077,7 @@ impl Editor {
             let metadata = match fs::symlink_metadata(path) { Ok(metadata) => metadata, Err(error) => { self.command_error(error.to_string()); return; } };
             let result = if metadata.file_type().is_symlink() || metadata.is_file() { fs::remove_file(path) }
                 else if metadata.is_dir() {
-                    match fs::read_dir(path).and_then(|mut entries| Ok(entries.next().is_none())) {
+                    match fs::read_dir(path).map(|mut entries| entries.next().is_none()) {
                         Ok(true) => fs::remove_dir(path),
                         Ok(false) => { self.command_error(format!("Refusing to delete non-empty directory {} without recursive-deletion confirmation", path.display())); return; }
                         Err(error) => Err(error),
@@ -1170,11 +1170,6 @@ impl Editor {
         state.dired_listings.get(state.buffers.current().name()).map(|listing| listing.directory.clone()).unwrap_or_default()
     }
 
-    fn refresh_current_dired(&mut self) {
-        let name = self.state.borrow().buffers.current().name().to_owned();
-        self.refresh_dired_listing(&name, true);
-    }
-
     fn dired_insert_created_entry(&mut self, path: &Path, before: Option<&str>) {
         let directory = self.dired_directory();
         let Ok(fresh) = crate::dired::read_directory(directory, self.state.borrow().dired_omit) else { return; };
@@ -1201,20 +1196,6 @@ impl Editor {
             let listing = state.dired_listings.get_mut(&current).expect("current dired listing");
             let index = listing.entries.iter().position(|item| item.name == source).unwrap_or(listing.entries.len());
             if rename { listing.entries[index] = entry; } else { listing.entries.insert(index, entry); }
-            listing.clone()
-        };
-        self.show_dired_listing(listing);
-    }
-
-    fn dired_move_entry_before(&mut self, entry_name: &str, before: &str) {
-        let listing = {
-            let mut state = self.state.borrow_mut();
-            let current = state.buffers.current().name().to_owned();
-            let listing = state.dired_listings.get_mut(&current).expect("current dired listing");
-            let Some(index) = listing.entries.iter().position(|entry| entry.name == entry_name) else { return; };
-            let entry = listing.entries.remove(index);
-            let index = listing.entries.iter().position(|item| item.name == before).unwrap_or(listing.entries.len());
-            listing.entries.insert(index, entry);
             listing.clone()
         };
         self.show_dired_listing(listing);
