@@ -89,3 +89,10 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
   aligned one case's snapshots by name (snapshot_offset for "point and next previous movement");
   replaced by a data-driven rule (one extra snapshot = initial state, compared before any key; other
   count mismatches are errors), which also checks the initial listing. 171 passed, 2 ignored.
+- L10: T5 operations (4cc562c): all 8 operation recordings replay (prompts, messages, errors, filesystem
+  trees). Emacs edits the listing in place (rename keeps the line, copy inserts near point, delete
+  removes the line; only g re-sorts). Parent fixes: (1) move_dired_to_entry now updates the selected
+  window's point (windows keep their own point; the stale one was restored); (2) after delete, point
+  keeps its line number (the line that replaced the deleted one) - the worker chose the next *entry*,
+  which can be a file hidden by omit (no line). Non-empty directories are refused (no recursive-delete
+  recording). Safety tests pending.
