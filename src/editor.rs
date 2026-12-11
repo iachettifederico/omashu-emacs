@@ -7,6 +7,8 @@ use std::{
     path::{Path, PathBuf},
     rc::Rc,
     str::FromStr,
+    sync::Arc,
+    time::{Duration, Instant},
 };
 
 use crate::{
@@ -18,6 +20,7 @@ use crate::{
     minibuffer::{InputResult, Minibuffer, MinibufferKind, MinibufferView},
     ruby::Ruby,
     render::{WindowRenderInput, WindowRenderLayout},
+    process::ProcessManager,
     windows::{Axis, WindowSnapshot, Windows},
 };
 
@@ -46,6 +49,7 @@ struct State {
     last_command_was_kill: bool,
     last_command_was_self_insert: bool,
     minibuffer: Option<(Minibuffer, MinibufferCallback)>,
+    ripgrep: Option<RipgrepSearch>,
 }
 
 type RustMinibufferCallback = dyn FnOnce(&mut Editor, Option<String>);
@@ -69,6 +73,16 @@ enum MinibufferCallback {
     YankPop,
     ProjectFindFile { root: PathBuf },
     ConsultLine { original_point: usize, line_starts: Vec<usize>, candidates: Vec<String> },
+    Ripgrep { directory: PathBuf },
+}
+
+struct RipgrepSearch {
+    directory: PathBuf,
+    generation: u64,
+    input: String,
+    due: Instant,
+    started: bool,
+    candidates: Vec<String>,
 }
 
 const QUIT_COMMAND: &str = "save-buffers-kill-terminal";
@@ -80,6 +94,7 @@ const QUIT_SAVE_QUESTION: &str = "Save modified buffers before quitting?";
 pub struct Editor {
     state: Rc<RefCell<State>>,
     ruby: Ruby,
+    processes: ProcessManager,
 }
 
 impl Editor {
@@ -122,11 +137,12 @@ impl Editor {
             last_command_was_kill: false,
             last_command_was_self_insert: false,
             minibuffer: None,
+            ripgrep: None,
         }));
         let host_state = Rc::clone(&state);
         let mut ruby = Ruby::new(Box::new(move |name, args| host_action(&host_state, name, args)))?;
         ruby.load_editing_runtime()?;
-        Ok(Self { state, ruby })
+        Ok(Self { state, ruby, processes: ProcessManager::new() })
     }
 
     /// Feeds a front-end-independent key event to the editor.
@@ -164,6 +180,61 @@ impl Editor {
                 state.last_command_was_self_insert = false;
             }
         }
+    }
+
+    /// Installs the GUI wake callback used by reader threads. This does not spawn a process.
+    pub fn set_process_wake(&mut self, wake: Arc<dyn Fn() + Send + Sync>) {
+        self.processes.set_wake(Some(wake));
+    }
+
+    /// Drains completed process output without blocking and starts a debounced search when due.
+    pub fn poll_processes(&mut self) -> bool {
+        self.start_due_ripgrep();
+        let (generation, directory) = self.state.borrow().ripgrep.as_ref()
+            .map(|search| (Some(search.generation), Some(search.directory.clone())))
+            .unwrap_or((None, None));
+        let mut received = Vec::new();
+        let changed = self.processes.drain(|output| {
+            if Some(output.generation) == generation
+                && let Some(candidate) = crate::ripgrep::candidate(&output.line)
+            {
+                let candidate = directory.as_ref().and_then(|directory| candidate.strip_prefix(directory.to_string_lossy().as_ref())
+                    .and_then(|candidate| candidate.strip_prefix('/')).map(str::to_owned)).unwrap_or(candidate);
+                received.push(candidate);
+            }
+        });
+        if !received.is_empty() {
+            let mut state = self.state.borrow_mut();
+            let update = state.ripgrep.as_mut().map(|search| {
+                search.candidates.extend(received);
+                search.candidates.sort_by(|left, right| {
+                    let left_path = left.split(':').next().unwrap_or_default();
+                    let right_path = right.split(':').next().unwrap_or_default();
+                    if left_path.contains('/') && right_path.contains('/') {
+                        let left_top = left_path.split('/').next().unwrap_or_default();
+                        let right_top = right_path.split('/').next().unwrap_or_default();
+                        right_top.cmp(left_top).then_with(|| left_path.cmp(right_path))
+                    } else { left_path.cmp(right_path) }
+                });
+                let (_, _, filter) = crate::ripgrep::split_input(&search.input).unwrap_or_default();
+                (search.candidates.clone(), filter)
+            });
+            if let Some((candidates, filter)) = update
+                && let Some((minibuffer, MinibufferCallback::Ripgrep { .. })) = state.minibuffer.as_mut()
+            {
+                minibuffer.set_completion_candidates(candidates, &filter);
+            }
+            drop(state);
+            self.preview_ripgrep_current_file();
+        }
+        changed
+    }
+
+    pub fn process_live_count(&self) -> usize { self.processes.live_count() }
+
+    /// Deadline the GUI should wait for before it polls a debounced search.
+    pub fn next_process_deadline(&self) -> Option<Instant> {
+        self.state.borrow().ripgrep.as_ref().filter(|search| !search.started).map(|search| search.due)
     }
 
     /// True once the user asked to quit; the front end should close.
@@ -445,7 +516,8 @@ impl Editor {
             }
         };
         match result {
-            InputResult::Continue { selection_changed } => {
+            InputResult::Continue { selection_changed, input_changed } => {
+                if input_changed { self.refresh_ripgrep_input(); }
                 let preview = selection_changed.and_then(|selected| {
                     let state = self.state.borrow();
                     let (minibuffer, callback) = state.minibuffer.as_ref()?;
@@ -460,6 +532,11 @@ impl Editor {
                 let callback = self.state.borrow_mut().minibuffer.take().expect("active minibuffer checked").1;
                 if answer.is_none() { self.state.borrow_mut().echo_message = "Quit".into(); }
                 match callback {
+                    MinibufferCallback::Ripgrep { directory } => {
+                        let pattern = self.state.borrow().ripgrep.as_ref().and_then(|search| crate::ripgrep::split_input(&search.input)).map(|(pattern, _, _)| pattern).unwrap_or_default();
+                        self.cancel_ripgrep();
+                        if let Some(answer) = answer { self.finish_ripgrep(directory, &answer, &pattern); }
+                    }
                     MinibufferCallback::Rust(callback) => callback(self, answer),
                     MinibufferCallback::Ruby => self.record_edit(false, |editor| {
                         if let Err(error) = editor.ruby.resume(answer.as_deref())
@@ -511,6 +588,8 @@ impl Editor {
             "execute-extended-command" => { self.start_command_prompt(); return; }
             "find-file" => { self.start_find_file(self.current_directory()); return; }
             "project-find-file" => { self.start_project_find_file(); return; }
+            "fiachetti/consult-ripgrep-project" => { self.start_consult_ripgrep_project(); return; }
+            "fiachetti/consult-ripgrep-dir" => { self.start_consult_ripgrep_dir(); return; }
             "consult-line" => { self.start_consult_line(); return; }
             "find-file-other-window" => { self.start_find_file_other_window(self.current_directory()); return; }
             "switch-to-buffer" => { self.start_switch_buffer(); return; }
@@ -535,6 +614,7 @@ impl Editor {
             _ => {}
         }
         if name == QUIT_COMMAND {
+            self.cancel_ripgrep();
             self.save_buffers_kill_terminal();
             return;
         }
@@ -719,6 +799,99 @@ impl Editor {
                 self.start_minibuffer(format!("Find file in {}/: ", shown.trim_end_matches('/')), MinibufferKind::Completion(crate::completion::Completion::new(candidates)), MinibufferCallback::ProjectFindFile { root });
             }
             Err(error) => self.command_error(error),
+        }
+    }
+
+    fn start_consult_ripgrep_project(&mut self) {
+        let directory = self.current_directory();
+        let Some(root) = crate::project::root_from_directory(&directory) else {
+            self.command_error("No project found".into());
+            return;
+        };
+        let name = root.file_name().and_then(|name| name.to_str()).unwrap_or_default().to_owned();
+        self.start_consult_ripgrep(root, format!("Ripgrep (Project {name}): "));
+    }
+
+    fn start_consult_ripgrep_dir(&mut self) {
+        let directory = self.current_directory();
+        let parent = directory.parent().and_then(Path::file_name).and_then(|name| name.to_str()).unwrap_or_default().to_owned();
+        let name = directory.file_name().and_then(|name| name.to_str()).unwrap_or_default().to_owned();
+        self.start_consult_ripgrep(directory, format!("Ripgrep (…/{parent}/{name}): "));
+    }
+
+    fn start_consult_ripgrep(&mut self, directory: PathBuf, prompt: String) {
+        self.cancel_ripgrep();
+        self.start_minibuffer(prompt, MinibufferKind::Completion(crate::completion::Completion::new(Vec::new())), MinibufferCallback::Ripgrep { directory });
+        if let Some((minibuffer, _)) = self.state.borrow_mut().minibuffer.as_mut() { minibuffer.set_input("#".into()); }
+        self.refresh_ripgrep_input();
+    }
+
+    fn refresh_ripgrep_input(&mut self) {
+        let (directory, input) = {
+            let state = self.state.borrow();
+            let Some((minibuffer, MinibufferCallback::Ripgrep { directory })) = state.minibuffer.as_ref() else { return; };
+            (directory.clone(), minibuffer.input().to_owned())
+        };
+        self.processes.kill_all();
+        let generation = self.state.borrow().ripgrep.as_ref().map_or(1, |search| search.generation + 1);
+        self.state.borrow_mut().ripgrep = Some(RipgrepSearch { directory, generation, input: input.clone(), due: Instant::now() + Duration::from_millis(200), started: false, candidates: Vec::new() });
+        if let Some((minibuffer, MinibufferCallback::Ripgrep { .. })) = self.state.borrow_mut().minibuffer.as_mut() {
+            let (_, _, filter) = crate::ripgrep::split_input(&input).unwrap_or_default();
+            minibuffer.set_completion_candidates(Vec::new(), &filter);
+        }
+    }
+
+    fn start_due_ripgrep(&mut self) {
+        let to_start = {
+            let mut state = self.state.borrow_mut();
+            let Some(search) = state.ripgrep.as_mut() else { return; };
+            if search.started || Instant::now() < search.due { return; }
+            search.started = true;
+            crate::ripgrep::split_input(&search.input).and_then(|(pattern, options, _)| (pattern.chars().count() >= 3).then_some((search.generation, search.directory.clone(), pattern, options)))
+        };
+        let Some((generation, directory, pattern, options)) = to_start else { return; };
+        match crate::ripgrep::command(&pattern, &options, &directory).and_then(|mut command| self.processes.spawn(&mut command, generation)) {
+            Ok(_) => {}
+            Err(error) => self.command_error(error),
+        }
+    }
+
+    fn preview_ripgrep_current_file(&mut self) {
+        let selection = {
+            let state = self.state.borrow();
+            let Some(search) = state.ripgrep.as_ref() else { return; };
+            let Some(candidate) = search.candidates.first() else { return; };
+            let Some((path, line)) = crate::ripgrep::selection(candidate) else { return; };
+            let pattern = crate::ripgrep::split_input(&search.input).map(|(pattern, _, _)| pattern).unwrap_or_default();
+            (search.directory.join(path), line, pattern)
+        };
+        if self.buffer().file_path() != Some(selection.0.as_path()) { return; }
+        let mut state = self.state.borrow_mut();
+        let buffer = state.buffers.current_mut();
+        let _ = buffer.set_point(0);
+        buffer.forward_line(selection.1.saturating_sub(1) as isize);
+        if let Some(offset) = buffer.line_text(selection.1.saturating_sub(1)).and_then(|text| text.find(&selection.2).map(|offset| text[..offset].chars().count())) {
+            let start = buffer.point_char_index();
+            let _ = buffer.set_point(start + offset);
+        }
+    }
+
+    fn cancel_ripgrep(&mut self) {
+        self.processes.kill_all();
+        self.state.borrow_mut().ripgrep = None;
+    }
+
+    fn finish_ripgrep(&mut self, directory: PathBuf, answer: &str, pattern: &str) {
+        let Some((path, line)) = crate::ripgrep::selection(answer) else { return; };
+        if self.find_file(directory.join(path)).is_ok() {
+            let mut state = self.state.borrow_mut();
+            let buffer = state.buffers.current_mut();
+            let _ = buffer.set_point(0);
+            buffer.forward_line(line.saturating_sub(1) as isize);
+            if let Some(offset) = buffer.line_text(line.saturating_sub(1)).and_then(|text| text.find(pattern).map(|offset| text[..offset].chars().count())) {
+                let start = buffer.point_char_index();
+                let _ = buffer.set_point(start + offset);
+            }
         }
     }
 

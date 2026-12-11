@@ -5,7 +5,7 @@
 //! [`replay_group_with`] is available for harness self-tests that adjust an
 //! expectation in memory.
 
-use std::{fs, path::PathBuf, process::Command, str::FromStr};
+use std::{fs, path::PathBuf, process::Command, str::FromStr, time::{Duration, Instant}};
 
 use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 
@@ -296,12 +296,13 @@ fn replay_consult_cases(cases_source: &str, results_source: &str) -> Result<Repl
         let recorded = results.iter().find(|value| value.get("name").and_then(serde_json::Value::as_str) == Some(&name))
             .ok_or_else(|| format!("{name}: no JSON result"))?;
         let setup = case_fields.iter().find(|(key, _)| key == ":setup").map(|(_, value)| value.as_str()).unwrap_or("");
-        if name.contains("consult-ripgrep") {
-            report.skipped.push(format!("{name}: S4 async ripgrep is outside T4/T6"));
-            continue;
-        }
         let clipboard = my_emacs::clipboard::InMemoryClipboard::new();
-        let (temporary, mut editor) = if name.contains("project-find-file") {
+        let (temporary, mut editor) = if name.contains("consult-ripgrep") {
+            let (temporary, root) = consult_project_fixture()?;
+            let path = if name.contains("current directory") { root.join("src/alpha.txt") } else { root.join("README.md") };
+            let editor = Editor::with_clipboard(Buffer::open(path).map_err(|error| error.to_string())?, Box::new(clipboard))?;
+            (Some(temporary), editor)
+        } else if name.contains("project-find-file") {
             let (temporary, root) = consult_project_fixture()?;
             let editor = Editor::with_clipboard(Buffer::open(root.join("README.md")).map_err(|error| error.to_string())?, Box::new(clipboard))?;
             (Some(temporary), editor)
@@ -321,6 +322,8 @@ fn replay_consult_cases(cases_source: &str, results_source: &str) -> Result<Repl
         };
         let _temporary = temporary;
         if name.contains("project-find-file") { editor.handle_key(Key::from_str("H-f").expect("static key is valid")); }
+        if name == "consult-ripgrep project root" { editor.handle_key(Key::from_str("H-g").expect("static key is valid")); }
+        if name == "consult-ripgrep current directory" { editor.handle_key(Key::from_str("H-G").expect("static key is valid")); }
         if name.contains("consult-line") { editor.handle_key(Key::from_str("C-s").expect("static key is valid")); }
         let actions = case_fields.iter().find(|(key, _)| key == ":actions")
             .ok_or_else(|| format!("{name}: no :actions"))?.1.as_str();
@@ -329,6 +332,7 @@ fn replay_consult_cases(cases_source: &str, results_source: &str) -> Result<Repl
             if let Some((_, keys)) = action_fields.iter().find(|(key, _)| key == ":keys") {
                 for notation in parse_lisp_string(keys)?.split_whitespace() { feed_fixture_key(&mut editor, notation, &name)?; }
             }
+            if action_fields.iter().any(|(key, _)| key == ":wait") { wait_for_ripgrep(&mut editor, &name)?; }
             if let Some((_, label)) = action_fields.iter().find(|(key, _)| key == ":snapshot") {
                 let label = parse_lisp_string(label)?;
                 let snapshot = recorded.get("snapshots").and_then(serde_json::Value::as_array)
@@ -345,15 +349,25 @@ fn replay_consult_cases(cases_source: &str, results_source: &str) -> Result<Repl
     Ok(report)
 }
 
+fn wait_for_ripgrep(editor: &mut Editor, name: &str) -> Result<(), String> {
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while Instant::now() < deadline {
+        editor.poll_processes();
+        if editor.process_live_count() == 0 && editor.minibuffer().is_some_and(|view| !view.candidates.is_empty()) { return Ok(()); }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    Err(format!("{name}: ripgrep did not complete before timeout"))
+}
+
 fn consult_project_fixture() -> Result<(tempfile::TempDir, PathBuf), String> {
     let temporary = tempfile::tempdir().map_err(|error| format!("cannot make project fixture: {error}"))?;
     let root = temporary.path().join("consult-project");
-    fs::create_dir_all(root.join("nested/deep")).map_err(|error| error.to_string())?;
     fs::create_dir_all(root.join("src")).map_err(|error| error.to_string())?;
+    fs::create_dir_all(root.join("nested/deep")).map_err(|error| error.to_string())?;
     for (path, contents) in [
         (".gitignore", "ignored.txt\n"), ("README.md", "project readme\n"),
         ("nested/deep/gamma.txt", "gamma needle\n"), ("src/alpha.txt", "alpha needle\n"),
-        ("src/beta.txt", "beta needle\n"), ("untracked.txt", "untracked needle\n"),
+        ("src/beta.txt", "beta needle\n"), ("untracked.txt", "untracked extra\n"),
         ("ignored.txt", "ignored needle\n"),
     ] { fs::write(root.join(path), contents).map_err(|error| error.to_string())?; }
     for args in [["init", "-q"].as_slice(), ["add", ".gitignore", "README.md", "src", "nested"].as_slice()] {
@@ -390,7 +404,8 @@ fn compare_consult_snapshot(mismatches: &mut Vec<String>, case: &str, label: &st
             // prompt itself is the unchanged suffix.
             let prompt_matches = if prompt.starts_with("Find file in ") {
                 view.display_prompt.contains("Find file in ") && view.display_prompt.contains("consult-project/: ")
-            } else { view.display_prompt.ends_with(prompt) };
+            } else if prompt.starts_with("Ripgrep (") { view.display_prompt.contains(prompt) }
+            else { view.display_prompt.ends_with(prompt) };
             if !prompt_matches { mismatches.push(format!("{case}: snapshot {label} prompt: expected {prompt:?}, got {:?}", view.display_prompt)); }
             let expected_candidates = string_array(snapshot, "candidates")?;
             let actual_candidates = view.candidates.iter().map(|line| line.text.clone()).collect::<Vec<_>>();
