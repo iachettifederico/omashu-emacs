@@ -1,0 +1,39 @@
+# Syntax highlighting — milestone 5
+
+Engine requirement "Tree-sitter parsing" and feature "Tree-sitter modes" (features.org), plus Rust.
+Builds on main (M1-M4). Branch: feat/syntax-m5.
+
+## Specs
+
+- S1: Languages. The user's config (§ Tree-sitter support) remaps Ruby, JSON, JavaScript, CSS, HTML,
+  Nix and YAML to tree-sitter modes with `treesit-font-lock-level 4`; the user asked: "Add Rust to
+  the list of languages please". Language chosen by file name: Ruby (.rb, Gemfile, Rakefile, .gemspec,
+  .rake), JSON (.json), JavaScript (.js, .jsx — config: "JS and JSX select js-ts-mode"), CSS (.css),
+  HTML (.html), Nix (.nix), YAML (.yml, .yaml), Rust (.rs). Other files stay unhighlighted.
+- S2: Highlighting decides colors with each grammar's standard tree-sitter highlight queries
+  (decided "Standard tree-sitter queries", L2), not Emacs's font-lock rules.
+- S3: Colors come from the user's theme, `doom-ir-black` with bold and italic enabled (§ Appearance /
+  Theme), recorded from real Emacs (face foreground, background, weight, slant of the font-lock faces
+  and default) into a fixture, and mapped from tree-sitter capture names to those faces.
+- S4: Incremental: edits update the syntax tree incrementally (tree-sitter edit + reparse) and only
+  visible lines are highlighted per frame. Typing in a 4 MB Ruby file stays fast (same bound style
+  as tests/undo_perf.rs).
+- S5: Rendering draws colored spans (and bold/italic when the theme says so) without breaking the
+  cell grid, cursor, region, windows or minibuffer (milestone 2 L13-L15 and milestone 4 rules).
+
+## Tasks
+
+| ID | Specs | Route | Commit |
+|---|---|---|---|
+| T1 | — | inline: branch, feature document, mirror | |
+| T2 | S3 | record doom-ir-black face colors from Emacs into fixtures/theme.json | |
+| T3 | S1, S2, S4 | syntax module: grammars, language detection, incremental parse, highlight spans for a line range | |
+| T4 | S3, S5 | theme mapping + colored rendering | |
+| T5 | S1-S5 | verify: tests, perf, user hands-on check | |
+
+## Log
+
+- L1 (user, 2026-12-11): "syntax higlyghting is a good next step. Add Rust to the list of languages please".
+- L2: Finding: the user's Emacs has no tree-sitter grammars installed (treesit-language-available-p
+  is nil for all eight languages), so their *-ts-mode remaps fall back to the regex modes. User chose
+  "Standard tree-sitter queries (Recommended)" over porting Emacs's *-ts-mode rules or the regex modes.
