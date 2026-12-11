@@ -99,8 +99,10 @@ impl BufferList {
     }
 
     /// Closes the undo group of every buffer; buffers the command did not edit get none.
-    pub(crate) fn finish_undo_groups(&mut self, amalgamate: bool) {
-        for buffer in &mut self.buffers { buffer.finish_undo_group(amalgamate); }
+    pub(crate) fn finish_undo_groups(&mut self, amalgamate: bool) -> Option<String> {
+        self.buffers.iter_mut()
+            .filter_map(|buffer| buffer.finish_undo_group(amalgamate).then(|| buffer.name().to_owned()))
+            .next()
     }
 
     /// Whether any file-backed buffer has unsaved edits.

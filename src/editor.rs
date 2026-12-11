@@ -2,6 +2,7 @@
 
 use std::{
     cell::{Ref, RefCell, RefMut},
+    collections::HashMap,
     fs,
     io,
     path::{Path, PathBuf},
@@ -31,6 +32,7 @@ struct State {
     /// the 80x24 frame the window recordings were made in; the front end reports the real size.
     frame_size: (usize, usize),
     keymap: Keymap,
+    mode_keymaps: HashMap<String, Keymap>,
     dispatcher: Dispatcher,
     echo_message: String,
     last_command_error: Option<String>,
@@ -124,6 +126,7 @@ impl Editor {
             frame_size: (80, 24),
             dispatcher: Dispatcher::new(keymap.clone()),
             keymap,
+            mode_keymaps: HashMap::new(),
             echo_message: String::new(),
             last_command_error: None,
             ruby_commands: Vec::new(),
@@ -161,7 +164,10 @@ impl Editor {
             let mut state = self.state.borrow_mut();
             state.echo_message.clear();
             state.last_command_error = None;
-            state.dispatcher.feed(key)
+            let mode_keymap = state.mode_keymaps.get(state.buffers.current().mode_name()).cloned();
+            let global_keymap = state.keymap.clone();
+            let keymaps: Vec<&Keymap> = mode_keymap.iter().chain(std::iter::once(&global_keymap)).collect();
+            state.dispatcher.feed_keymaps(&keymaps, key)
         };
         match outcome {
             DispatchOutcome::Run(name) => {
@@ -289,6 +295,11 @@ impl Editor {
         Ref::map(self.state.borrow(), |state| state.buffers.current())
     }
 
+    /// Sets whether the current buffer rejects text modifications.
+    pub fn set_current_buffer_read_only(&mut self, read_only: bool) {
+        self.state.borrow_mut().buffers.current_mut().set_read_only(read_only);
+    }
+
     /// Borrows the internal (non-system) kill ring.
     pub fn kill_ring(&self) -> Ref<'_, KillRing> {
         Ref::map(self.state.borrow(), |state| &state.kill_ring)
@@ -398,6 +409,14 @@ impl Editor {
         Ok(())
     }
 
+    /// Binds `keys` to `command` in the keymap for `mode`. The mode-local map
+    /// is searched before the global map only while a buffer using that mode is current.
+    pub fn bind_in_mode(&mut self, mode: impl Into<String>, keys: &str, command: impl Into<String>) -> Result<(), String> {
+        let sequence = KeySequence::from_str(keys)?;
+        self.state.borrow_mut().mode_keymaps.entry(mode.into()).or_default().bind(sequence, command);
+        Ok(())
+    }
+
     /// Returns the current echo-area message.
     pub fn echo_message(&self) -> String {
         self.state.borrow().echo_message.clone()
@@ -477,7 +496,10 @@ impl Editor {
     fn record_edit(&mut self, amalgamate: bool, action: impl FnOnce(&mut Self)) {
         self.state.borrow_mut().buffers.begin_undo_groups();
         action(self);
-        self.state.borrow_mut().buffers.finish_undo_groups(amalgamate);
+        let rejected = self.state.borrow_mut().buffers.finish_undo_groups(amalgamate);
+        if let Some(name) = rejected {
+            self.state.borrow_mut().echo_message = format!("Buffer is read-only: #<buffer {name}>");
+        }
     }
 
     fn start_minibuffer(&mut self, prompt: String, kind: MinibufferKind, callback: MinibufferCallback) {
@@ -681,6 +703,15 @@ impl Editor {
 
     /// Runs stateful region and kill-ring commands. `None` means another layer owns the command.
     fn run_editing_command(&mut self, name: &str) -> Option<Result<(), String>> {
+        if matches!(name, "consult-yank-pop" | "yank" | "kill-region" | "kill-line" | "kill-whole-line" | "undo-tree-undo" | "undo-tree-redo")
+            && self.state.borrow().buffers.current().is_read_only()
+        {
+            let name = self.state.borrow().buffers.current().name().to_owned();
+            let mut state = self.state.borrow_mut();
+            state.echo_message = format!("Buffer is read-only: #<buffer {name}>");
+            state.last_command_was_kill = false;
+            return Some(Ok(()));
+        }
         if name == "consult-yank-pop" {
             self.consult_yank_pop();
             return Some(Ok(()));
@@ -1266,6 +1297,11 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
             let mut state = state.borrow_mut();
             state.keymap.bind(sequence, command);
             state.dispatcher = Dispatcher::new(state.keymap.clone());
+            Ok(None)
+        }
+        ("bind_in_mode", [mode, keys, command]) => {
+            let sequence = KeySequence::from_str(keys)?;
+            state.borrow_mut().mode_keymaps.entry(mode.clone()).or_default().bind(sequence, command);
             Ok(None)
         }
         ("message", [message]) => {
