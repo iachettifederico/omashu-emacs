@@ -11,6 +11,7 @@ Specs that quote them: `odd/tasks/minibuffer-m2.md` (S2-S4, S6, S7).
 | `line-commands.cases.el` / `.json` | Editing M3 S5: user line commands, whole-line kill, join, and sort | `capture.el` |
 | `kill-ring.cases.el` / `.json` | Editing M3 S3 and S2 delete-selection behavior | `capture.el` |
 | `undo.cases.el` / `.json` | Editing M3 S4 undo-tree command-loop boundaries | `record-interactive.sh` |
+| `windows.cases.el` / `.json` | Windows M4 S1-S5: layouts, navigation, winner, and other-window display | `record-interactive.sh` |
 
 ## Re-recording
 
@@ -21,11 +22,16 @@ emacs --batch -Q --eval '(progn (setq package-user-dir (expand-file-name ".cache
 # interactive cases: one fresh terminal Emacs per case
 .agents/skills/port-from-emacs/assets/record-interactive.sh fixtures/ivy-interaction.cases.el fixtures/ivy-interaction.json
 .agents/skills/port-from-emacs/assets/record-interactive.sh fixtures/undo.cases.el fixtures/undo.json
+.agents/skills/port-from-emacs/assets/record-interactive.sh fixtures/windows.cases.el fixtures/windows.json
 
 # batch command and kill-ring recordings
 emacs --batch -Q -l .agents/skills/port-from-emacs/assets/capture.el fixtures/line-commands.cases.el fixtures/line-commands.json
 emacs --batch -Q -l .agents/skills/port-from-emacs/assets/capture.el fixtures/kill-ring.cases.el fixtures/kill-ring.json
 ```
+
+Interactive recordings use a fixed 80-column by 24-line terminal frame (`TERM=xterm-256color`)
+set by `record-interactive.sh`. Window snapshots record `window-edges` total edges in terminal
+columns and lines, including decoration space rather than body edges.
 
 The matching fixture must be computed the way an ivy session does:
 `(ivy--re-filter (ivy--regex-plus input) candidates)` with `case-fold-search` bound to
@@ -41,6 +47,10 @@ The matching fixture must be computed the way an ivy session does:
 - At the beginning of undo-tree history `C-/` signals "No further undo information"; redo with
   nothing to redo (e.g. after typing on a new branch) signals "No further redo information".
   These are command-loop errors, recorded in `command_errors` (cases set `:capture-errors t`).
+- In the Windows recording, `C-x 4 b` and `C-x 4 f` split right from one window with the configured
+  thresholds, but from an already split frame each command adds another right-side window rather
+  than reusing the visible other window. `C-x 0` on the sole window reports an error; winner's
+  empty-history result is a message rather than a command-loop error.
 
 ## Known gaps
 
