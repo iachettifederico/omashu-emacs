@@ -1,6 +1,6 @@
 use my_emacs::{
     minibuffer::{CandidateLine, MinibufferView},
-    render::{bottom_area_layout, layout_frame_windows, CursorStyle, WindowRenderInput},
+    render::{background_rectangles, bottom_area_layout, layout_frame_windows, BackgroundRectangle, CursorStyle, RegionSegment, WindowRenderInput},
 };
 
 fn window(
@@ -10,9 +10,11 @@ fn window(
         id: edges[0] + edges[1] * 100,
         edges,
         buffer_name: buffer_name.into(),
+        first_line: top_line,
+        line_count: lines.len(),
         lines: lines.iter().map(|line| (*line).into()).collect(),
         point,
-        top_line,
+        region: None,
         selected,
         modified,
     }
@@ -78,8 +80,8 @@ fn each_window_scrolls_its_same_buffer_view_independently() {
     let lines = (0..20).map(|line| format!("line-{line}")).collect::<Vec<_>>();
     let bottom = bottom_area_layout(12, "", None);
     let frame = layout_frame_windows(20, 12, &bottom, vec![
-        WindowRenderInput { id: 1, edges: [0, 1, 20, 6], buffer_name: "same".into(), lines: lines.clone(), point: (10, 0), top_line: 0, selected: true, modified: false },
-        WindowRenderInput { id: 2, edges: [0, 6, 20, 11], buffer_name: "same".into(), lines, point: (1, 0), top_line: 0, selected: false, modified: false },
+        WindowRenderInput { id: 1, edges: [0, 1, 20, 6], buffer_name: "same".into(), first_line: 8, line_count: 20, lines: lines[8..12].to_vec(), point: (10, 0), region: None, selected: true, modified: false },
+        WindowRenderInput { id: 2, edges: [0, 6, 20, 11], buffer_name: "same".into(), first_line: 0, line_count: 20, lines: lines[..4].to_vec(), point: (1, 0), region: None, selected: false, modified: false },
     ]);
     assert_eq!(frame.windows[0].top_line, 8);
     assert_eq!(frame.windows[1].top_line, 0);
@@ -108,4 +110,63 @@ fn cell_rect_covers_exactly_its_rows() {
     assert_eq!(two_bottom - two_top, 2.0 * (bottom - top));
     let (left, _, right, _) = cell_rect(0..1, 5..6, 10.0);
     assert_eq!(right - left, 10.0, "one cell wide");
+}
+
+#[test]
+fn selected_window_region_is_clipped_offset_and_drawn_as_region_background() {
+    let bottom = bottom_area_layout(8, "", None);
+    let frame = layout_frame_windows(12, 8, &bottom, vec![
+        WindowRenderInput {
+            id: 1, edges: [0, 1, 6, 7], buffer_name: "left".into(), first_line: 0, line_count: 4,
+            lines: vec!["aaaaaa".into(), "bbbbbb".into(), "cccccc".into(), "dddddd".into()],
+            point: (0, 0), region: Some(((0, 2), (3, 4))), selected: true, modified: false,
+        },
+        WindowRenderInput {
+            id: 2, edges: [6, 1, 12, 7], buffer_name: "right".into(), first_line: 1, line_count: 4,
+            lines: vec!["bbbbbb".into(), "cccccc".into(), "dddddd".into()],
+            point: (1, 0), region: Some(((0, 2), (3, 4))), selected: false, modified: false,
+        },
+    ]);
+
+    assert_eq!(frame.windows[0].region, vec![
+        RegionSegment { row: 1, start_col: 2, end_col: 5 },
+        RegionSegment { row: 2, start_col: 0, end_col: 5 },
+        RegionSegment { row: 3, start_col: 0, end_col: 5 },
+        RegionSegment { row: 4, start_col: 0, end_col: 4 },
+    ]);
+    assert!(frame.windows[1].region.is_empty(), "non-selected windows never highlight regions");
+    assert!(frame.windows[0].region.iter().all(|segment| segment.row < frame.windows[0].mode_line_row && segment.end_col <= frame.windows[0].text_columns));
+    let rectangles = background_rectangles(&frame);
+    for rectangle in [
+        BackgroundRectangle { row: 1, start_col: 2, end_col: 5, face: "region" },
+        BackgroundRectangle { row: 2, start_col: 0, end_col: 5, face: "region" },
+        BackgroundRectangle { row: 3, start_col: 0, end_col: 5, face: "region" },
+        BackgroundRectangle { row: 4, start_col: 0, end_col: 4, face: "region" },
+    ] {
+        assert!(rectangles.contains(&rectangle), "redraw backgrounds must contain {rectangle:?}");
+    }
+}
+
+#[test]
+fn right_window_region_uses_its_left_edge_and_stays_in_its_text_columns() {
+    let bottom = bottom_area_layout(5, "", None);
+    let frame = layout_frame_windows(12, 5, &bottom, vec![
+        window([0, 0, 6, 4], "left", &["aaaa"], (0, 0), 0, false, false),
+        WindowRenderInput {
+            id: 2, edges: [6, 0, 12, 4], buffer_name: "right".into(), first_line: 1, line_count: 3,
+            lines: vec!["bbbbbb".into(), "cccccc".into()], point: (1, 0), region: Some(((0, 2), (2, 4))), selected: true, modified: false,
+        },
+    ]);
+    assert_eq!(frame.windows[1].region, vec![
+        RegionSegment { row: 0, start_col: 6, end_col: 12 },
+        RegionSegment { row: 1, start_col: 6, end_col: 10 },
+    ]);
+}
+
+#[test]
+fn absent_region_has_no_region_background_rectangles() {
+    let bottom = bottom_area_layout(4, "", None);
+    let frame = layout_frame_windows(10, 4, &bottom, vec![window([0, 0, 10, 3], "x", &["line"], (0, 0), 0, true, false)]);
+    assert!(frame.windows[0].region.is_empty());
+    assert!(background_rectangles(&frame).iter().all(|rectangle| rectangle.face != "region"));
 }

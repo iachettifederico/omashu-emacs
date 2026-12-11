@@ -280,9 +280,15 @@ pub struct WindowRenderInput {
     pub id: usize,
     pub edges: [usize; 4],
     pub buffer_name: String,
+    /// First source line in `lines`; scrolling is resolved by the editor.
+    pub first_line: usize,
+    /// Total source lines, retained for layout consumers without copying them.
+    pub line_count: usize,
+    /// Only the source lines visible in this window's body.
     pub lines: Vec<String>,
     pub point: (usize, usize),
-    pub top_line: usize,
+    /// Active region coordinates, supplied only for the selected window.
+    pub region: Option<((usize, usize), (usize, usize))>,
     pub selected: bool,
     pub modified: bool,
 }
@@ -301,12 +307,15 @@ pub struct WindowRenderLayout {
     pub text_columns: usize,
     pub top_line: usize,
     pub cursor: Option<(usize, usize, CursorStyle)>,
+    /// Region rectangles in frame cell coordinates, clipped to this window body.
+    pub region: Vec<RegionSegment>,
     pub selected: bool,
 }
 
 /// Whole-frame pure layout. Divider tuples are `(column, top_row, bottom_row)`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FrameWindowLayout {
+    pub columns: usize,
     pub window_rows: usize,
     pub bottom_start_row: usize,
     pub bottom_rows: Vec<BottomRow>,
@@ -345,15 +354,49 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
         let divider = dividers.iter().any(|&(column, divider_top, divider_bottom)| column + 1 == right && divider_top < bottom_edge && top < divider_bottom);
         let text_columns = (right.saturating_sub(left)).saturating_sub(usize::from(divider)).min(columns.saturating_sub(left));
         let body_rows = bottom_edge.saturating_sub(top).saturating_sub(1);
-        let top_line = visible_top_line(body_rows, input.lines.len(), input.top_line, input.point.0);
-        let mut rows = input.lines.iter().skip(top_line).take(body_rows).map(|line| line.chars().take(text_columns).collect()).collect::<Vec<String>>();
+        let top_line = input.first_line;
+        let mut rows = input.lines.iter().take(body_rows).map(|line| line.chars().take(text_columns).collect()).collect::<Vec<String>>();
+        let visible_lengths = rows.iter().map(|line| line.chars().count()).chain(std::iter::repeat(0)).take(body_rows).collect::<Vec<_>>();
+        let region = input.selected.then_some(input.region).flatten().map(|(start, end)| region_segments(start, end, top_line, &visible_lengths)).unwrap_or_default().into_iter().map(|segment| RegionSegment {
+            row: top + segment.row,
+            start_col: left + segment.start_col,
+            end_col: left + segment.end_col,
+        }).collect();
         rows.resize(body_rows, String::new());
         let mode_line_row = top + body_rows;
         rows.push(mode_line_text(&input.buffer_name, input.modified, input.point.0 + 1).chars().take(text_columns).collect());
         let cursor = (input.point.0.saturating_sub(top_line) < body_rows).then_some((top + input.point.0.saturating_sub(top_line), input.point.1.min(text_columns.saturating_sub(1)), if input.selected { CursorStyle::Filled } else { CursorStyle::Hollow }));
-        WindowRenderLayout { id: input.id, edges: input.edges, rows, mode_line_row, text_columns, top_line, cursor, selected: input.selected }
+        WindowRenderLayout { id: input.id, edges: input.edges, rows, mode_line_row, text_columns, top_line, cursor, region, selected: input.selected }
     }).collect();
-    FrameWindowLayout { window_rows: bottom_start_row, bottom_start_row, bottom_rows: bottom.rows.clone(), windows, dividers }
+    FrameWindowLayout { columns, window_rows: bottom_start_row, bottom_start_row, bottom_rows: bottom.rows.clone(), windows, dividers }
+}
+
+/// One cell-aligned background rectangle emitted by the pure frame layout.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BackgroundRectangle {
+    pub row: usize,
+    pub start_col: usize,
+    pub end_col: usize,
+    pub face: &'static str,
+}
+
+/// Converts a frame layout into every background rectangle, in paint order.
+/// Region rectangles are emitted first so cursors remain visible above a selection.
+pub fn background_rectangles(frame: &FrameWindowLayout) -> Vec<BackgroundRectangle> {
+    let mut rectangles = frame.windows.iter().flat_map(|window| window.region.iter().map(|segment| BackgroundRectangle {
+        row: segment.row, start_col: segment.start_col, end_col: segment.end_col, face: "region",
+    })).collect::<Vec<_>>();
+    for window in &frame.windows {
+        rectangles.push(BackgroundRectangle { row: window.mode_line_row, start_col: window.edges[0], end_col: window.edges[2], face: if window.selected { "mode-line" } else { "mode-line-inactive" } });
+        if let Some((row, column, style)) = window.cursor {
+            rectangles.push(BackgroundRectangle { row, start_col: window.edges[0] + column, end_col: window.edges[0] + column + 1, face: if style == CursorStyle::Filled { "cursor" } else { "cursor-hollow" } });
+        }
+    }
+    for (column, top, bottom) in &frame.dividers {
+        rectangles.extend((*top..*bottom).map(|row| BackgroundRectangle { row, start_col: *column, end_col: *column + 1, face: "vertical-border" }));
+    }
+    rectangles.extend(frame.bottom_rows.iter().enumerate().filter(|(_, row)| row.selected).map(|(offset, _)| BackgroundRectangle { row: frame.bottom_start_row + offset, start_col: 0, end_col: frame.columns, face: "ivy-current-match" }));
+    rectangles
 }
 
 /// Lay out the bottom area while retaining at least one row for the buffer.
@@ -703,21 +746,21 @@ impl WindowState {
         let mut rectangle = |left: f32, top: f32, right: f32, bottom: f32, color: [f32; 4]| {
             vertices.extend([RectVertex { position: [x(left), y(top)], color }, RectVertex { position: [x(right), y(top)], color }, RectVertex { position: [x(right), y(bottom)], color }, RectVertex { position: [x(left), y(top)], color }, RectVertex { position: [x(right), y(bottom)], color }, RectVertex { position: [x(left), y(bottom)], color }]);
         };
-        for window in &frame_layout.windows {
-            let top = PADDING + window.mode_line_row as f32 * LINE_HEIGHT;
-            rectangle(PADDING + window.edges[0] as f32 * self.cell_width, top, PADDING + window.edges[2] as f32 * self.cell_width, top + LINE_HEIGHT, gpu_color(self.theme.face(if window.selected { "mode-line" } else { "mode-line-inactive" }).background.unwrap_or(self.theme.face("default").background.expect("default has background"))));
-            if let Some((row, column, style)) = window.cursor {
-                let left = PADDING + (window.edges[0] + column) as f32 * self.cell_width;
-                let top = PADDING + row as f32 * LINE_HEIGHT;
-                match style { CursorStyle::Filled => rectangle(left, top, left + self.cell_width, top + LINE_HEIGHT, gpu_color(self.theme.face("cursor").background.unwrap_or(self.theme.face("cursor").foreground))), CursorStyle::Hollow => { let stroke = 2.0; let color = gpu_color(self.theme.face("cursor").background.unwrap_or(self.theme.face("cursor").foreground)); rectangle(left, top, left + self.cell_width, top + stroke, color); rectangle(left, top + LINE_HEIGHT - stroke, left + self.cell_width, top + LINE_HEIGHT, color); rectangle(left, top, left + stroke, top + LINE_HEIGHT, color); rectangle(left + self.cell_width - stroke, top, left + self.cell_width, top + LINE_HEIGHT, color); } }
-            }
-        }
-        for (column, top, bottom) in &frame_layout.dividers { rectangle(PADDING + *column as f32 * self.cell_width, PADDING + *top as f32 * LINE_HEIGHT, PADDING + (*column + 1) as f32 * self.cell_width, PADDING + *bottom as f32 * LINE_HEIGHT, gpu_color(self.theme.face("vertical-border").background.unwrap_or(self.theme.face("vertical-border").foreground))); }
-        for (offset, row) in frame_layout.bottom_rows.iter().enumerate() {
-            if row.selected {
-                let screen_row = frame_layout.bottom_start_row + offset;
-                let (left, top, right, bottom) = cell_rect(screen_row..screen_row + 1, 0..columns, self.cell_width);
-                rectangle(left, top, right, bottom, gpu_color(self.theme.candidate_selection().0));
+        for background in background_rectangles(&frame_layout) {
+            let left = PADDING + background.start_col as f32 * self.cell_width;
+            let top = PADDING + background.row as f32 * LINE_HEIGHT;
+            let right = PADDING + background.end_col as f32 * self.cell_width;
+            match background.face {
+                "cursor-hollow" => {
+                    let stroke = 2.0;
+                    let color = gpu_color(self.theme.face("cursor").background.unwrap_or(self.theme.face("cursor").foreground));
+                    rectangle(left, top, right, top + stroke, color);
+                    rectangle(left, top + LINE_HEIGHT - stroke, right, top + LINE_HEIGHT, color);
+                    rectangle(left, top, left + stroke, top + LINE_HEIGHT, color);
+                    rectangle(right - stroke, top, right, top + LINE_HEIGHT, color);
+                }
+                "ivy-current-match" => rectangle(left, top, right, top + LINE_HEIGHT, gpu_color(self.theme.candidate_selection().0)),
+                face => rectangle(left, top, right, top + LINE_HEIGHT, gpu_color(self.theme.face(face).background.unwrap_or(self.theme.face(face).foreground))),
             }
         }
         if let Some((row, column)) = bottom.cursor { let left = PADDING + column as f32 * self.cell_width; let top = PADDING + row as f32 * LINE_HEIGHT; rectangle(left, top, left + self.cell_width, top + LINE_HEIGHT, gpu_color(self.theme.face("cursor").background.unwrap_or(self.theme.face("cursor").foreground))); }
