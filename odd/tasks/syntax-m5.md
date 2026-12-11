@@ -26,7 +26,7 @@ Builds on main (M1-M4). Branch: feat/syntax-m5.
 | ID | Specs | Route | Commit |
 |---|---|---|---|
 | T1 | — | inline: branch, feature document, mirror | |
-| T2 | S3 | record doom-ir-black face colors from Emacs into fixtures/theme.json | |
+| T2 | S3 | inline: theme.json from a true-color frame | d330b2d |
 | T3 | S1, S2, S4 | syntax module: grammars, language detection, incremental parse, highlight spans for a line range | |
 | T4 | S3, S5 | theme mapping + colored rendering | |
 | T5 | S1-S5 | verify: tests, perf, user hands-on check | |
