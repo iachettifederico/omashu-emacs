@@ -34,26 +34,26 @@ fn omit_toggle_is_buffer_local_preserves_visible_file_and_reports_hidden_entries
     let mut editor = dired(directory.path());
     assert!(!editor.buffer().contents().contains(".hidden"));
     let hint = editor.dired_header_hint().unwrap();
-    assert!(hint.ends_with(" (2 hidden — H-. to show)"), "{hint}");
+    assert!(hint.ends_with(" (2 hidden — . to show)"), "{hint}");
 
     press(&mut editor, "n");
     let selected = editor.buffer().line_text(editor.buffer().point().0).unwrap().to_owned();
-    press(&mut editor, "H-.");
+    press(&mut editor, ".");
     assert!(editor.buffer().contents().contains(".hidden"));
     assert_eq!(editor.buffer().line_text(editor.buffer().point().0), Some(selected.clone()));
     assert!(editor.dired_header_hint().is_some(), "free-space remains display-only when omit is off");
 
-    press(&mut editor, "H-.");
+    press(&mut editor, ".");
     assert!(!editor.buffer().contents().contains(".hidden"));
     assert_eq!(editor.buffer().line_text(editor.buffer().point().0), Some(selected));
 
-    press(&mut editor, "H-.");
+    press(&mut editor, ".");
     let unomitted_name = editor.buffer().name().to_owned();
     let other = fixture();
     editor.dired(other.path());
     assert!(!editor.buffer().contents().contains(".hidden"), "new Dired buffers keep omit enabled");
     assert!(editor.switch_to_buffer(&unomitted_name));
-    assert!(editor.buffer().contents().contains(".hidden"), "H-. is local to its Dired buffer");
+    assert!(editor.buffer().contents().contains(".hidden"), ". is local to its Dired buffer");
 }
 
 #[test]
@@ -85,4 +85,12 @@ fn narrow_filters_by_plain_substring_keeps_or_quits_and_refresh_restores_everyth
     assert_eq!(editor.buffer().contents().lines().count(), 1);
     press(&mut editor, "C-g");
     assert!(editor.buffer().contents().contains("beta.txt"));
+}
+
+// dired-m7 L26 (user): "Change the omit mode to use `.` instead of `H-.`" - `.` is bound only in dired.
+#[test]
+fn dot_toggles_omit_only_in_dired_and_still_types_elsewhere() {
+    let mut editor = my_emacs::editor::Editor::new(my_emacs::buffer::Buffer::new()).unwrap();
+    editor.handle_key(my_emacs::keys::Key::named(my_emacs::keys::KeyBase::Char('.')));
+    assert_eq!(editor.buffer().contents(), ".", "outside dired `.` self-inserts");
 }

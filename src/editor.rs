@@ -369,7 +369,7 @@ impl Editor {
             {
                 if let Some(free) = listing.free_space_hint() { header.push_str(&free); }
                 let hidden = listing.hidden_count();
-                if hidden > 0 { header.push_str(&format!(" ({hidden} hidden — H-. to show)")); }
+                if hidden > 0 { header.push_str(&format!(" ({hidden} hidden — . to show)")); }
             }
             Some(WindowRenderInput {
                 id: window.id,
@@ -458,7 +458,7 @@ impl Editor {
         state.dired_listings.get(state.buffers.current().name()).and_then(|listing| {
             let mut hint = listing.free_space_hint().unwrap_or_default();
             let hidden = listing.hidden_count();
-            if hidden > 0 { hint.push_str(&format!(" ({hidden} hidden — H-. to show)")); }
+            if hidden > 0 { hint.push_str(&format!(" ({hidden} hidden — . to show)")); }
             (!hint.is_empty()).then_some(hint)
         })
     }
@@ -956,7 +956,7 @@ impl Editor {
 
     fn open_dired(&mut self, directory: PathBuf) {
         for (keys, command) in [
-            ("(", "dired-toggle-details"), ("H-.", "dired-omit-mode"), ("/", "dired-narrow"),
+            ("(", "dired-toggle-details"), (".", "dired-omit-mode"), ("/", "dired-narrow"),
             ("n", "dired-next-line"), ("p", "dired-previous-line"),
             ("C-n", "dired-next-line"), ("C-p", "dired-previous-line"), ("M-<", "fiachetti/dired-top"),
             ("M->", "fiachetti/dired-bottom"), ("RET", "dired-find-file"), ("^", "dired-up-directory"),

@@ -31,7 +31,7 @@ fn free_space_and_hidden_hints_are_display_only_in_emacs_header_order() {
 
     let hint = editor.dired_header_hint().expect("free-space header hint");
     assert!(hint.starts_with(" ("), "{hint}");
-    assert!(hint.contains(" available) (1 hidden — H-. to show)"), "{hint}");
+    assert!(hint.contains(" available) (1 hidden — . to show)"), "{hint}");
     assert!(!editor.buffer().contents().contains("available"));
 }
 

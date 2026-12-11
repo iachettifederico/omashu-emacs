@@ -16,12 +16,12 @@ fn omit_can_hide_current_entry() {
     fs::write(root.path().join(".hidden"), "").unwrap();
     fs::write(root.path().join("visible.txt"), "").unwrap();
     let mut editor = dired(root.path());
-    press(&mut editor, "H-.");
+    press(&mut editor, ".");
     press(&mut editor, "M->"); // visible.txt (last entry)
     press(&mut editor, "p"); // .hidden: point on the entry omit is about to hide
     assert!(editor.buffer().contents().contains(".hidden"), "omit off shows the dotfile");
     assert_eq!(editor.buffer().line_text(editor.buffer().point().0).unwrap().trim(), ".hidden");
-    press(&mut editor, "H-.");
+    press(&mut editor, ".");
     assert!(!editor.buffer().contents().contains(".hidden"));
 }
 
