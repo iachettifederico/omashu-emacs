@@ -1,0 +1,66 @@
+;;; record-theme.el --- Record the user's theme faces as the color oracle -*- lexical-binding: t; -*-
+
+;; Usage (from the repository root):
+;;   script -qec "TERM=xterm-direct COLORTERM=truecolor emacs -nw -Q -l fixtures/record-theme.el" /dev/null
+;; It must run in a 24-bit color terminal frame: batch Emacs has no color display, so
+;; the theme's display-conditional face specs would not apply (most colors come out nil).
+;; Writes fixtures/theme.json: for each face, the resolved foreground, background,
+;; weight and slant (inheritance followed), as the user's Emacs shows them with
+;; doom-ir-black and bold/italic enabled (~/.emacs.d/Readme.org, § Appearance / Theme).
+
+(require 'json)
+(require 'package)
+
+(setq package-user-dir (expand-file-name "~/.emacs.d/elpa"))
+(package-initialize)
+(require 'doom-themes)
+(setq doom-themes-enable-bold t
+      doom-themes-enable-italic t)
+(load-theme 'doom-ir-black t)
+
+(defconst record-theme-faces
+  '(default cursor region highlight mode-line mode-line-inactive vertical-border
+    minibuffer-prompt error warning success line-number line-number-current-line
+    font-lock-keyword-face font-lock-string-face font-lock-doc-face
+    font-lock-comment-face font-lock-comment-delimiter-face
+    font-lock-function-name-face font-lock-function-call-face
+    font-lock-variable-name-face font-lock-variable-use-face
+    font-lock-type-face font-lock-constant-face font-lock-builtin-face
+    font-lock-preprocessor-face font-lock-number-face font-lock-operator-face
+    font-lock-property-name-face font-lock-property-use-face
+    font-lock-punctuation-face font-lock-bracket-face font-lock-delimiter-face
+    font-lock-escape-face font-lock-regexp-grouping-backslash
+    font-lock-regexp-grouping-construct font-lock-negation-char-face
+    font-lock-warning-face font-lock-misc-punctuation-face)
+  "Faces the editor maps tree-sitter captures and UI elements to.")
+
+(defun record-theme--value (face attribute)
+  (let ((value (face-attribute face attribute nil t)))
+    (if (or (eq value 'unspecified) (null value)) nil (format "%s" value))))
+
+;; Doom themes choose different colors on 256-color displays; only record true color.
+(unless (>= (display-color-cells) 16777216)
+  (error "record-theme: need a 24-bit color frame, got %s colors" (display-color-cells)))
+
+(let ((json-encoding-pretty-print t)
+      (faces nil))
+  (dolist (face record-theme-faces)
+    (when (facep face)
+      (push (cons face
+                  `((foreground . ,(record-theme--value face :foreground))
+                    (background . ,(record-theme--value face :background))
+                    (weight . ,(record-theme--value face :weight))
+                    (slant . ,(record-theme--value face :slant))))
+            faces)))
+  (with-temp-file "fixtures/theme.json"
+    (insert (json-encode `((theme . "doom-ir-black")
+                           (emacs . ,emacs-version)
+                           (display_colors . ,(display-color-cells))
+                           (faces . ,(nreverse faces))))
+            "\n"))
+  (message "record-theme: wrote %d faces" (length record-theme-faces)))
+
+(unless noninteractive
+  (kill-emacs 0))
+
+;;; record-theme.el ends here

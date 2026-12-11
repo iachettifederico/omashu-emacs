@@ -37,3 +37,8 @@ Builds on main (M1-M4). Branch: feat/syntax-m5.
 - L2: Finding: the user's Emacs has no tree-sitter grammars installed (treesit-language-available-p
   is nil for all eight languages), so their *-ts-mode remaps fall back to the regex modes. User chose
   "Standard tree-sitter queries (Recommended)" over porting Emacs's *-ts-mode rules or the regex modes.
+- L3: T2 recorded fixtures/theme.json (37 faces). First attempt in batch was wrong (no color display:
+  colors nil, default "unspecified-fg"); recorded in a 24-bit terminal frame instead, deterministic.
+  Guard verified: with COLORTERM unset and TERM=xterm-256color the recorder refuses to write.
+  Key colors: default #f6f3e8 on #000000, keyword #96CBFE, string #A8FF60, comment #5B6268,
+  function-name #FFD2A7, type #FFFFB6, cursor #96CBFE, region #353535.
