@@ -40,10 +40,15 @@ columns and lines, including decoration space rather than body edges.
 
 Dired cases create an isolated tree in each recorder run directory: directories, fixed-size files,
 dot/lock/autosave/backup files, an executable, and a symlink. Fixture files receive the fixed
-`2026-01-02 03:04` mtime. Recorded output replaces the per-run fixture path with `<RUN>/fixture`,
-all other home paths with `<HOME>`, local owner/group names with `user`/`group`, and recorder-time
-parent/symlink timestamps with the fixed date. Dired snapshots opt into `:visible-text t`, so
-`dired-hide-details-mode` invisible detail properties are excluded while the `▮` point marker remains.
+`2026-01-02 03:04` mtime. Recorded output replaces the per-run parent with `<RUN>` and its fixture
+with `<RUN>/fixture` (including home-abbreviated minibuffer paths); unrelated home paths become
+`<HOME>`. Only the owner and group columns of anchored `ls -l` entries are normalized to
+`user`/`group`, preserving file names and symlink ` -> target` text. Recent timestamps from files
+created during a case are normalized to the fixed date. Dired snapshots opt into `:visible-text t`,
+so `dired-hide-details-mode` invisible detail properties are excluded while the `▮` point marker
+remains. Cases that change buffers additionally use `:capture-selected t` with `:capture-buffer`
+to render the selected window's buffer at the instant of each snapshot; existing cases retain the
+setup-buffer behavior unless they opt in.
 
 ### Dired quirks
 

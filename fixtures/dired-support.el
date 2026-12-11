@@ -32,20 +32,30 @@
 
 (defun dired-record-normalize (value)
   (when value
-    (let ((text (format "%s" value)))
+    (let* ((text (format "%s" value))
+           (parent (directory-file-name
+                    (file-name-directory (directory-file-name dired-record-root))))
+           (short-root (abbreviate-file-name dired-record-root))
+           (short-parent (abbreviate-file-name parent)))
+      ;; Prompts abbreviate paths below $HOME while dired headers use absolute
+      ;; paths; normalize both before the generic home-path replacement.
       (setq text (replace-regexp-in-string (regexp-quote dired-record-root) "<RUN>/fixture" text t t))
-      ;; The parent that `^` lists (longer path replaced first, above).
-      (setq text (replace-regexp-in-string
-                  (regexp-quote (directory-file-name (file-name-directory (directory-file-name dired-record-root))))
-                  "<RUN>" text t t))
+      (setq text (replace-regexp-in-string (regexp-quote short-root) "<RUN>/fixture" text t t))
+      ;; The parent that `^` lists (the fixture replacement above is longer).
+      (setq text (replace-regexp-in-string (regexp-quote parent) "<RUN>" text t t))
+      (setq text (replace-regexp-in-string (regexp-quote short-parent) "<RUN>" text t t))
       (setq text (replace-regexp-in-string "/home/[^[:space:]\\\"’]+" "<HOME>" text))
       ;; Files created during a case carry today's date in ls's recent format ("Mon DD HH:MM");
       ;; match any day so recordings do not change from one day to the next (dired-m7 L5).
       (setq text (replace-regexp-in-string
                   "\\(Jan\\|Feb\\|Mar\\|Apr\\|May\\|Jun\\|Jul\\|Aug\\|Sep\\|Oct\\|Nov\\|Dec\\) [ 0-9][0-9] [0-9][0-9]:[0-9][0-9]"
                   "Jan  2  2026" text))
-      ;; GNU ls formats the local account names, which are deliberately not oracle data.
-      (setq text (replace-regexp-in-string "\\( [0-9]+ \\)[^ ]+ \\([^ ]+ \\)" "\\1user group " text))
+      ;; Normalize only the owner/group columns in an ls -l entry.  Anchoring
+      ;; at dired's two-character mark column and the mode/link-count fields
+      ;; leaves file names and symlink ` -> target' text untouched.
+      (setq text (replace-regexp-in-string
+                  "^\\(. \\)\\([-dlcbps][rwxSTst-]\\{9\\}[.+@]?\\)[ \\t]+\\([0-9]+\\)[ \\t]+[^ \\t\\n]+[ \\t]+[^ \\t\\n]+"
+                  "\\1\\2 \\3 user group" text))
       text)))
 
 (defun dired-record-setup ()
@@ -70,15 +80,17 @@
   (dired-record-make-tree))
 
 (defun dired-record-open (&optional omit)
+  ;; S5: omit mode on by default in EVERY dired buffer, so enable it from the mode hook
+  ;; (buffers opened by RET, ^ or a get it too); each case runs in a fresh Emacs.
+  (when omit (add-hook (quote dired-mode-hook) (function dired-omit-mode)))
   (dired dired-record-root)
   (setq capture-interactive--target-buffer (current-buffer))
-  (when omit (dired-omit-mode 1))
   (recursive-edit))
 
 (defun dired-record-open-at-file (&optional omit)
+  (when omit (add-hook (quote dired-mode-hook) (function dired-omit-mode)))
   (dired dired-record-root)
   (setq capture-interactive--target-buffer (current-buffer))
-  (when omit (dired-omit-mode 1))
   (dired-record-goto "alpha.txt")
   (recursive-edit))
 
