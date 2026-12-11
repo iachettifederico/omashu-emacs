@@ -19,7 +19,7 @@ use winit::{
     application::ApplicationHandler,
     dpi::LogicalSize,
     event::{ElementState, KeyEvent, WindowEvent},
-    event_loop::{ActiveEventLoop, EventLoop},
+    event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy},
     keyboard::{Key as WinitKey, ModifiersState, NamedKey},
     window::{Window, WindowId},
 };
@@ -99,9 +99,12 @@ impl Frontend for DesktopFrontend {
 }
 
 /// Starts the desktop front end.
+#[derive(Clone, Copy)]
+enum ProcessWake { Output }
+
 pub fn run_window(editor: Editor, title: String) -> Result<(), String> {
-    let event_loop = EventLoop::new().map_err(|error| format!("could not create event loop: {error}"))?;
-    let mut app = EditorApplication::new(editor, title);
+    let event_loop = EventLoop::<ProcessWake>::with_user_event().build().map_err(|error| format!("could not create event loop: {error}"))?;
+    let mut app = EditorApplication::new(editor, title, event_loop.create_proxy());
     event_loop
         .run_app(&mut app)
         .map_err(|error| format!("window event loop failed: {error}"))?;
@@ -397,7 +400,9 @@ struct EditorApplication {
 }
 
 impl EditorApplication {
-    fn new(editor: Editor, title: String) -> Self {
+    fn new(mut editor: Editor, title: String, process_proxy: EventLoopProxy<ProcessWake>) -> Self {
+        let wake_proxy = process_proxy.clone();
+        editor.set_process_wake(Arc::new(move || { let _ = wake_proxy.send_event(ProcessWake::Output); }));
         Self { editor, modifiers: ModifiersState::default(), title, state: None, failure: None }
     }
 
@@ -415,7 +420,7 @@ impl EditorApplication {
     }
 }
 
-impl ApplicationHandler for EditorApplication {
+impl ApplicationHandler<ProcessWake> for EditorApplication {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.state.is_some() || self.failure.is_some() {
             return;
@@ -451,6 +456,17 @@ impl ApplicationHandler for EditorApplication {
         }
     }
 
+    fn user_event(&mut self, _event_loop: &ActiveEventLoop, _event: ProcessWake) {
+        self.editor.poll_processes();
+        if let Some(state) = &self.state { state.window.request_redraw(); }
+    }
+
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        if let Some(deadline) = self.editor.next_process_deadline() {
+            event_loop.set_control_flow(ControlFlow::WaitUntil(deadline));
+        } else { event_loop.set_control_flow(ControlFlow::Wait); }
+    }
+
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
@@ -462,6 +478,7 @@ impl ApplicationHandler for EditorApplication {
                 }
             }
             WindowEvent::RedrawRequested => {
+                self.editor.poll_processes();
                 let echo = self.editor.echo_message();
                 let minibuffer = self.editor.minibuffer();
                 if let Some(state) = &mut self.state

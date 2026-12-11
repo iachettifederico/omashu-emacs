@@ -34,7 +34,7 @@ pub struct MinibufferView {
 pub enum InputResult {
     /// Input remains active. Completion reports its selection after navigation,
     /// allowing callers to attach non-owning preview hooks.
-    Continue { selection_changed: Option<String> },
+    Continue { selection_changed: Option<String>, input_changed: bool },
     Finish(Option<String>),
     Message(String),
 }
@@ -87,6 +87,13 @@ impl Minibuffer {
 
     pub fn is_empty(&self) -> bool { self.input.is_empty() }
 
+    /// Replaces the editable input and synchronizes completion state.
+    pub fn set_input(&mut self, input: String) {
+        self.point = input.chars().count();
+        self.input = input;
+        self.sync_completion();
+    }
+
     /// Returns the selected completion value for a selection-change preview.
     pub fn selected_completion(&self) -> Option<String> {
         self.completion().and_then(|completion| completion.matches().get(completion.selected_index()).cloned())
@@ -94,6 +101,7 @@ impl Minibuffer {
 
     pub fn handle_key(&mut self, key: Key) -> InputResult {
         let selection_before = self.selected_completion();
+        let input_before = self.input.clone();
         if is_ctrl(&key, 'g') {
             return InputResult::Finish(None);
         }
@@ -144,7 +152,10 @@ impl Minibuffer {
             _ => {}
         }
         let selection_after = self.selected_completion();
-        InputResult::Continue { selection_changed: (selection_before != selection_after).then_some(selection_after).flatten() }
+        InputResult::Continue {
+            selection_changed: (selection_before != selection_after).then_some(selection_after).flatten(),
+            input_changed: input_before != self.input,
+        }
     }
 
     fn sync_completion(&mut self) {
@@ -155,6 +166,15 @@ impl Minibuffer {
     }
 
     /// The completion state, when this minibuffer completes.
+    /// Replaces asynchronous candidates and applies a separate local completion filter.
+    pub fn set_completion_candidates(&mut self, candidates: Vec<String>, filter: &str) {
+        if let Some(completion) = self.completion_mut() {
+            completion.set_candidates_with_filter(candidates, filter);
+        }
+    }
+
+    pub fn input(&self) -> &str { &self.input }
+
     pub fn completion(&self) -> Option<&Completion> {
         match &self.kind { MinibufferKind::Completion(completion) => Some(completion), _ => None }
     }

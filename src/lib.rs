@@ -11,6 +11,8 @@ pub mod killring; // M3 T5: internal kill ring
 pub mod minibuffer; // M2 T4: modal input
 pub mod render; // T5
 pub mod project; // M6 T4: Git project discovery
+pub mod process; // M6 T5: asynchronous external processes
+pub mod ripgrep; // M6 T5: Consult-compatible ripgrep command construction
 pub mod ruby; // T2
 pub mod syntax; // M5 T3: incremental Tree-sitter parsing and query highlights
 pub mod theme; // M5 T4: recorded Emacs theme and capture mapping

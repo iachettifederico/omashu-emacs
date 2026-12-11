@@ -7,6 +7,10 @@ use regex::{Regex, RegexBuilder};
 pub struct Completion {
     candidates: Vec<String>,
     input: String,
+    /// Input used to match candidates; normally identical to `input`, but Consult
+    /// ripgrep keeps its `#async#filter` syntax visible while locally filtering by
+    /// only the final filter portion.
+    matcher_input: String,
     matches: Vec<String>,
     selected_index: usize,
     counter_format: String,
@@ -25,6 +29,7 @@ impl Completion {
         let mut completion = Self {
             candidates,
             input: String::new(),
+            matcher_input: String::new(),
             matches: Vec::new(),
             selected_index: 0,
             counter_format: "%-4d ".to_owned(),
@@ -37,13 +42,23 @@ impl Completion {
     /// Replace the query and reset selection to Ivy's first candidate.
     pub fn set_input(&mut self, input: impl Into<String>) {
         self.input = input.into();
+        self.matcher_input.clone_from(&self.input);
         self.refilter();
         self.selected_index = 0;
+    }
+
+    /// Replaces candidates while retaining the visible input and applying `filter`.
+    pub fn set_candidates_with_filter(&mut self, candidates: Vec<String>, filter: impl Into<String>) {
+        self.candidates = candidates;
+        self.matcher_input = filter.into();
+        self.refilter();
+        self.selected_index = self.clamp_index(0);
     }
 
     /// Append text to the query.
     pub fn insert(&mut self, text: &str) {
         self.input.push_str(text);
+        self.matcher_input.clone_from(&self.input);
         self.refilter();
         self.selected_index = 0;
     }
@@ -51,6 +66,7 @@ impl Completion {
     /// Delete the final Unicode character from the query.
     pub fn delete(&mut self) {
         self.input.pop();
+        self.matcher_input.clone_from(&self.input);
         self.refilter();
         self.selected_index = 0;
     }
@@ -121,7 +137,7 @@ impl Completion {
     }
 
     fn refilter(&mut self) {
-        self.matches = ivy_matches(&self.candidates, &self.input);
+        self.matches = ivy_matches(&self.candidates, &self.matcher_input);
     }
 
     fn clamp_index(&self, index: usize) -> usize {
