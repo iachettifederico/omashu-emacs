@@ -43,7 +43,7 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
 | T4 | S2, S3 | worker + parent harness fix: navigation, g, auto-revert | ff8b54a |
 | T5 | S4 | worker + parent fixes: marks, operations, safety tests | c6928aa |
 | T6 | S5, S6 | worker: omit toggle, hint API, dired-narrow | 609ed84 |
-| T7 | S7 | diredfl colors + nerd icons | |
+| T7 | S7 | worker (3 rounds): diredfl colors + nerd icons | 8c22b1a |
 | T8 | S1-S7 | verify: tests, recordings, independent verify (risk 1), user hands-on check | |
 
 ## Log
@@ -102,3 +102,12 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
 - L12: T6 (609ed84): all 20 dired recordings replay, 0 skips. H-. toggles omit per buffer; narrow is a literal
   case-sensitive substring filter (RET keeps, C-g and g restore); Editor::dired_header_hint() gives the
   display-only suffix " (N hidden — H-. to show)" (renderer draws it in T7).
+- L13: T7 (8c22b1a): 14 diredfl faces recorded in the true-color frame with the user's overrides (theme diff
+  limited to new entries); line-part classification via a read-only per-line decoration API (viewport
+  only); icon mapping from nerd-icons in Emacs (dir U+E6AD, .txt U+F15C, .rb U+EB48, .rs U+E7A8, .sh
+  U+E795, fallback U+F016). Parent caught that the worker suppressed icons whenever the Nerd font's
+  advance differed from the cell — always the case here (12.3 px vs 10 px), so the user would never have
+  seen icons; now icon spans use a scaled per-span font size (16.25 px) so each icon is exactly one cell
+  (RED: drift to 33.8 px instead of 30 px). Header hint drawn display-only. Also removed the unused
+  Finished payload in src/process.rs and simplified duplicated test branches (clippy clean apart from
+  unused test-harness helpers). 182 passed, 2 ignored.
