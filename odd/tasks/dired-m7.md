@@ -156,3 +156,9 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
   buffer text, so recordings never showed it), per-folder icons (nerd-icons-icon-for-dir by name and
   kind: code U+F44F, Desktop U+F4A9, Documents U+F19F6, Downloads U+F024D, .config U+E5FC; git repos
   differ). Added T11.
+- L19: T11 part 1 (9c4346d): free space via df -Pk (bounded 250 ms, once per listing read), Emacs format
+  (file-size-human-readable BYTES (quote iec) " " "B") -> "20 GiB"; header order: free space, then the
+  hidden-count hint. Folder icons from nerd-icons-dir-icon-alist (Downloads U+F024D, code U+F44F, Desktop
+  U+F4A9, Documents U+F19F6, .config U+E5FC, git repo U+F0401, symlinked dir U+E0ED, plain U+E6AD),
+  classified once per listing read. Dev builds now optimize dependencies (4 MB nested edits: 147 ms -> 39
+  ms in debug). Line numbers pending.
