@@ -1,6 +1,6 @@
 use my_emacs::{
     render::{build_line_spans, StyledRun},
-    theme::{capture_face, Theme},
+    theme::{capture_face, capture_face_for_language, Theme},
 };
 
 #[test]
@@ -36,6 +36,28 @@ fn capture_names_map_to_documented_emacs_faces_and_fall_back_by_prefix() {
     }
     assert_eq!(capture_face("type.unknown"), "font-lock-type-face");
     assert_eq!(capture_face("unknown.capture"), "default");
+}
+
+#[test]
+fn markdown_and_erb_captures_use_their_recorded_mode_faces() {
+    let theme = Theme::load();
+    for (capture, face) in [
+        ("markdown:text.title.1", "markdown-header-face-1"),
+        ("markdown:text.title.2", "markdown-header-face-2"),
+        ("markdown:heading.marker.1", "markdown-header-delimiter-face"),
+        ("markdown:list.marker", "markdown-list-face"),
+        ("markdown:text.strong", "markdown-bold-face"),
+        ("markdown:text.emphasis", "markdown-italic-face"),
+        ("markdown:text.literal.inline", "markdown-inline-code-face"),
+        ("markdown:text.literal.block", "markdown-pre-face"),
+        ("markdown:text.uri", "markdown-url-face"),
+        ("erb:keyword", "web-mode-block-delimiter-face"),
+    ] {
+        assert_eq!(capture_face(capture), face, "{capture}");
+        assert_eq!(theme.face(capture_face(capture)).foreground, theme.face(face).foreground);
+    }
+    assert_eq!(capture_face_for_language("html", "tag"), capture_face("tag"));
+    assert_eq!(capture_face_for_language("ruby", "keyword"), capture_face("keyword"));
 }
 
 #[test]

@@ -11,11 +11,35 @@ fn ruby_editor(source: &str) -> Editor {
     Editor::new(ruby_buffer(source)).unwrap()
 }
 
-fn fresh_highlights(text: &str) -> Vec<(usize, usize, usize, String)> {
+fn fresh_highlights_named(name: &str, text: &str) -> Vec<(usize, usize, usize, String)> {
     let directory = tempfile::tempdir().unwrap();
-    let path = directory.path().join("fresh.rb");
+    let path = directory.path().join(name);
     std::fs::write(&path, text).unwrap();
     Buffer::open(&path).unwrap().highlights(0, usize::MAX)
+}
+
+fn fresh_highlights(text: &str) -> Vec<(usize, usize, usize, String)> {
+    fresh_highlights_named("fresh.rb", text)
+}
+
+#[test]
+fn markdown_incremental_emphasis_matches_a_fresh_parse_after_insert_and_delete() {
+    let mut buffer = {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("notes.md");
+        std::fs::write(&path, "word\n").unwrap();
+        Buffer::open(&path).unwrap()
+    };
+    buffer.set_point(0).unwrap();
+    buffer.insert_str("**");
+    buffer.set_point(6).unwrap();
+    buffer.insert_str("**");
+    let emphasized = buffer.contents();
+    assert_eq!(buffer.highlights(0, usize::MAX), fresh_highlights_named("fresh.md", &emphasized));
+    buffer.delete_range(4, 6).unwrap();
+    buffer.delete_range(0, 2).unwrap();
+    let plain = buffer.contents();
+    assert_eq!(buffer.highlights(0, usize::MAX), fresh_highlights_named("fresh.md", &plain));
 }
 
 #[test]
