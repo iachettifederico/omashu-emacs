@@ -12,6 +12,18 @@ impl KillRing {
     /// Returns the most recently killed or copied text.
     pub fn latest(&self) -> Option<&str> { self.entries.first().map(String::as_str) }
 
+    /// Returns an entry by newest-first position, for yank-pop cycling.
+    pub fn get(&self, index: usize) -> Option<&str> { self.entries.get(index).map(String::as_str) }
+
+    /// Number of entries currently available for yanking.
+    pub fn len(&self) -> usize { self.entries.len() }
+
+    /// True when the ring contains no entries.
+    pub fn is_empty(&self) -> bool { self.entries.is_empty() }
+
+    /// A newest-first snapshot for completion candidates.
+    pub fn entries(&self) -> Vec<String> { self.entries.clone() }
+
     /// Starts a new kill-ring entry.
     pub fn kill_new(&mut self, text: impl Into<String>) {
         self.entries.insert(0, text.into());

@@ -15,7 +15,7 @@ fn main() -> ExitCode {
 fn run() -> Result<(), String> {
     let (path, init) = parse_args(env::args().skip(1))?;
     let buffer = Buffer::open(&path).map_err(|error| format!("could not open {}: {error}", path.display()))?;
-    let mut editor = Editor::new(buffer)?;
+    let mut editor = Editor::with_system_clipboard(buffer)?;
     match init {
         Some(path) => editor.load_init(path),
         None => {

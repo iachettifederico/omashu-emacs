@@ -296,6 +296,7 @@ pub fn default_global_keymap() -> Keymap {
         ("M-w", "kill-ring-save"),
         ("C-k", "kill-line"),
         ("C-y", "yank"),
+        ("M-y", "consult-yank-pop"),
         ("C-/", "undo-tree-undo"),
         ("C-_", "undo-tree-undo"),
         ("C-?", "undo-tree-redo"),
@@ -329,7 +330,7 @@ pub fn default_global_keymap() -> Keymap {
 /// Built-in and editor-level command names offered by `M-x`.
 pub fn command_names() -> Vec<String> {
     [
-        "backward-char", "delete-backward-char", "delete-forward-char",
+        "backward-char", "consult-yank-pop", "delete-backward-char", "delete-forward-char",
         "execute-extended-command", "find-file", "forward-char", "keyboard-quit",
         "move-beginning-of-line", "move-end-of-line", "newline", "next-line",
         "previous-line", "save-buffer", "save-buffers-kill-terminal", "switch-to-buffer",

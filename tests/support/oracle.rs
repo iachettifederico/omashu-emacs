@@ -196,6 +196,9 @@ pub fn replay_group_with(
     if group == "undo" {
         return replay_undo_cases(&cases_source, &results_source);
     }
+    if group == "consult" {
+        return replay_consult_cases(&cases_source, &results_source);
+    }
     let cases = parse_cases(&cases_source)?;
     let results = parse_results(&results_source, group)?;
 
@@ -279,6 +282,83 @@ fn replay_undo_cases(cases_source: &str, results_source: &str) -> Result<ReplayR
         report.replayed += 1;
     }
     Ok(report)
+}
+
+/// Replays the recorded consult-yank-pop interactions. Unlike ordinary capture
+/// fixtures these cases contain action snapshots, including Vertico state.
+fn replay_consult_cases(cases_source: &str, results_source: &str) -> Result<ReplayReport, String> {
+    let results: Vec<serde_json::Value> = serde_json::from_str(results_source)
+        .map_err(|error| format!("cannot parse consult.json: {error}"))?;
+    let mut report = ReplayReport { skipped: Vec::new(), replayed: 0, divergences: Vec::new(), mismatches: Vec::new() };
+    for form in top_level_case_forms(cases_source).into_iter().take(2) {
+        let case_fields = fields(&form);
+        let name = string_field(&case_fields, ":name")?;
+        let recorded = results.iter().find(|value| value.get("name").and_then(serde_json::Value::as_str) == Some(&name))
+            .ok_or_else(|| format!("{name}: no JSON result"))?;
+        let setup = case_fields.iter().find(|(key, _)| key == ":setup").map(|(_, value)| value.as_str()).unwrap_or("");
+        let clipboard = my_emacs::clipboard::InMemoryClipboard::new();
+        let mut editor = Editor::with_clipboard(Buffer::new(), Box::new(clipboard))?;
+        // The recorder enters recursive-edit with the mark active at point.
+        editor.handle_key(Key::from_str("C-SPC").expect("static key is valid"));
+        // kill_new inserts at the front, while fixture setup lists newest first.
+        for entry in consult_kill_ring_entries(setup)?.into_iter().rev() { editor.kill_ring_mut().kill_new(entry); }
+        let actions = case_fields.iter().find(|(key, _)| key == ":actions")
+            .ok_or_else(|| format!("{name}: no :actions"))?.1.as_str();
+        for action in top_level_case_forms(actions) {
+            let action_fields = fields(&action);
+            if let Some((_, keys)) = action_fields.iter().find(|(key, _)| key == ":keys") {
+                for notation in parse_lisp_string(keys)?.split_whitespace() { feed_fixture_key(&mut editor, notation, &name)?; }
+            }
+            if let Some((_, label)) = action_fields.iter().find(|(key, _)| key == ":snapshot") {
+                let label = parse_lisp_string(label)?;
+                let snapshot = recorded.get("snapshots").and_then(serde_json::Value::as_array)
+                    .and_then(|snapshots| snapshots.iter().find(|value| value.get("label").and_then(serde_json::Value::as_str) == Some(&label)))
+                    .ok_or_else(|| format!("{name}: no JSON snapshot {label}"))?;
+                compare_consult_snapshot(&mut report.mismatches, &name, &label, snapshot, &editor)?;
+            }
+        }
+        let expected = recorded.get("final_buffer").and_then(serde_json::Value::as_str)
+            .ok_or_else(|| format!("{name}: no final_buffer"))?;
+        compare(&mut report.mismatches, &name, "final_buffer", expected, &render(&editor));
+        report.replayed += 1;
+    }
+    Ok(report)
+}
+
+fn consult_kill_ring_entries(setup: &str) -> Result<Vec<String>, String> {
+    let tail = setup.split("setq kill-ring '").nth(1).ok_or_else(|| "consult setup has no kill-ring".to_owned())?;
+    let list = tail.split("kill-ring-yank-pointer").next().unwrap_or(tail);
+    let mut entries = Vec::new();
+    let mut rest = list;
+    while let Some(index) = rest.find('"') {
+        let value = parse_lisp_string(&rest[index..])?;
+        let consumed = rest[index + 1..].find('"').ok_or_else(|| "unterminated consult kill".to_owned())? + 2;
+        entries.push(value);
+        rest = &rest[index + consumed..];
+    }
+    Ok(entries)
+}
+
+fn compare_consult_snapshot(mismatches: &mut Vec<String>, case: &str, label: &str, snapshot: &serde_json::Value, editor: &Editor) -> Result<(), String> {
+    let expected_buffer = snapshot.get("buffer").and_then(serde_json::Value::as_str).ok_or_else(|| format!("{case}: {label}: no buffer"))?;
+    compare(mismatches, case, &format!("snapshot {label} buffer"), expected_buffer, &render(editor));
+    let expected_prompt = snapshot.get("prompt").and_then(serde_json::Value::as_str);
+    match (expected_prompt, editor.minibuffer()) {
+        (None, None) => {}
+        (Some(prompt), Some(view)) => {
+            // The editor's ivy renderer adds its count prefix; the recorded consult
+            // prompt itself is the unchanged suffix.
+            if !view.display_prompt.ends_with(prompt) { mismatches.push(format!("{case}: snapshot {label} prompt: expected {prompt:?}, got {:?}", view.display_prompt)); }
+            let expected_candidates = string_array(snapshot, "candidates")?;
+            let actual_candidates = view.candidates.iter().map(|line| line.text.clone()).collect::<Vec<_>>();
+            if expected_candidates != actual_candidates { mismatches.push(format!("{case}: snapshot {label} candidates: expected {expected_candidates:?}, got {actual_candidates:?}")); }
+            let expected_index = snapshot.get("vertico_index").and_then(serde_json::Value::as_i64).ok_or_else(|| format!("{case}: {label}: no vertico_index"))?;
+            let actual_index = view.candidates.iter().position(|line| line.selected).map(|index| index as i64).unwrap_or(-1);
+            if expected_index != actual_index { mismatches.push(format!("{case}: snapshot {label} index: expected {expected_index}, got {actual_index}")); }
+        }
+        (expected, actual) => mismatches.push(format!("{case}: snapshot {label} minibuffer: expected prompt {expected:?}, got {actual:?}")),
+    }
+    Ok(())
 }
 
 struct RecordedResult {
