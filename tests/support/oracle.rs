@@ -67,6 +67,129 @@ pub fn replay_group(group: &str) -> Result<ReplayReport, String> {
     replay_group_with(group, |_, expected| expected)
 }
 
+/// Replays the interactive window recordings. `window-edges` in the fixture are
+/// total terminal cells, so `Editor::window_snapshots` uses the matching
+/// `[left, top, right, bottom]` frame coordinates `[0, 1, 80, 24]`.
+pub fn replay_windows() -> Result<ReplayReport, String> {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures");
+    let cases_source = fs::read_to_string(root.join("windows.cases.el"))
+        .map_err(|error| format!("cannot read windows.cases.el: {error}"))?;
+    let recorded: Vec<serde_json::Value> = serde_json::from_str(&fs::read_to_string(root.join("windows.json"))
+        .map_err(|error| format!("cannot read windows.json: {error}"))?)
+        .map_err(|error| format!("cannot parse windows.json: {error}"))?;
+    let temporary = tempfile::tempdir().map_err(|error| format!("cannot make fixture directory: {error}"))?;
+    let files = temporary.path().join(".cache/ivy-files");
+    fs::create_dir_all(&files).map_err(|error| format!("cannot make fixture files: {error}"))?;
+    fs::write(files.join("alpha.txt"), "alpha\n").map_err(|error| format!("cannot write alpha fixture: {error}"))?;
+    let previous_directory = std::env::current_dir().map_err(|error| format!("cannot get current directory: {error}"))?;
+    std::env::set_current_dir(temporary.path()).map_err(|error| format!("cannot enter fixture directory: {error}"))?;
+    let result = replay_windows_in(&cases_source, &recorded);
+    std::env::set_current_dir(previous_directory).map_err(|error| format!("cannot restore current directory: {error}"))?;
+    result
+}
+
+fn replay_windows_in(cases_source: &str, recorded: &[serde_json::Value]) -> Result<ReplayReport, String> {
+    const T4_CASES: &[&str] = &[
+        "windmove in a two by two layout and at frame edges",
+        "balance windows equalizes uneven splits",
+        "winner undo and redo restore layouts",
+        "winner undo with no history reports a message",
+    ];
+    let mut report = ReplayReport { skipped: Vec::new(), replayed: 0, divergences: Vec::new(), mismatches: Vec::new() };
+    for form in top_level_case_forms(cases_source) {
+        let case_fields = fields(&form);
+        let name = string_field(&case_fields, ":name")?;
+        if T4_CASES.contains(&name.as_str()) {
+            report.skipped.push(format!("{name}: T4"));
+            continue;
+        }
+        let result = recorded.iter().find(|value| value.get("name").and_then(serde_json::Value::as_str) == Some(&name))
+            .ok_or_else(|| format!("{name}: no JSON result"))?;
+        let setup = case_fields.iter().find(|(key, _)| key == ":setup").map(|(_, value)| value.as_str()).unwrap_or("");
+        let actions = case_fields.iter().find(|(key, _)| key == ":actions")
+            .ok_or_else(|| format!("{name}: no :actions"))?.1.as_str();
+        let mut editor = Editor::new(Buffer::new())?;
+        setup_windows(&mut editor, setup)?;
+        let mut errors = Vec::new();
+        for action in top_level_case_forms(actions) {
+            let action_fields = fields(&action);
+            if let Some((_, keys)) = action_fields.iter().find(|(key, _)| key == ":keys") {
+                for notation in parse_lisp_string(keys)?.split_whitespace() {
+                    feed_fixture_key(&mut editor, notation, &name)?;
+                }
+            } else if let Some((_, command)) = action_fields.iter().find(|(key, _)| key == ":command") {
+                if let Err(error) = editor.run_command_by_name(command.split_whitespace().next().unwrap_or_default()) { errors.push(error); }
+            } else { return Err(format!("{name}: action has neither :keys nor :command")); }
+            if let Some(error) = editor.last_command_error()
+                && errors.last() != Some(&error)
+            {
+                errors.push(error);
+            }
+            if let Some((_, label)) = action_fields.iter().find(|(key, _)| key == ":snapshot") {
+                let label = parse_lisp_string(label)?;
+                let snapshot = result.get("snapshots").and_then(serde_json::Value::as_array)
+                    .and_then(|snapshots| snapshots.iter().find(|snapshot| snapshot.get("label").and_then(serde_json::Value::as_str) == Some(&label)))
+                    .ok_or_else(|| format!("{name}: no JSON snapshot {label}"))?;
+                compare_windows(&mut report.mismatches, &name, &label, snapshot, &editor)?;
+            }
+        }
+        let expected_errors = string_array(result, "command_errors")?;
+        if errors != expected_errors { report.mismatches.push(format!("{name}: command_errors: expected {expected_errors:?}, got {errors:?}")); }
+        report.replayed += 1;
+    }
+    Ok(report)
+}
+
+fn setup_windows(editor: &mut Editor, setup: &str) -> Result<(), String> {
+    let _ = editor.run_command_by_name("delete-other-windows");
+    if setup.contains("windows-points") { select_buffer(editor, "windows-points")?; }
+    else if setup.contains("windows-main") { select_buffer(editor, "windows-main")?; }
+    if setup.contains("windows-other") { select_buffer(editor, "windows-other")?; select_buffer(editor, "windows-main")?; }
+    if setup.contains("(insert \"main\\n\")") { editor.eval("Editor::Buffer.insert(\"main\\n\")", "windows fixture setup"); }
+    if setup.contains("(insert \"one\\ntwo\\nthree\\nfour\\n\")") {
+        editor.eval("Editor::Buffer.insert(\"one\\ntwo\\nthree\\nfour\\n\"); Editor::Buffer.goto(0)", "windows fixture setup");
+    }
+    Ok(())
+}
+
+fn feed_fixture_key(editor: &mut Editor, notation: &str, case: &str) -> Result<(), String> {
+    let named = matches!(notation, "RET" | "DEL" | "TAB" | "ESC" | "<left>" | "<right>" | "<up>" | "<down>");
+    let modified = matches!(notation.as_bytes().get(1), Some(b'-')) && matches!(notation.as_bytes().first(), Some(b'C' | b'M' | b'S' | b's' | b'H'));
+    if notation.chars().count() == 1 || named || modified {
+        editor.handle_key(Key::from_str(notation).map_err(|error| format!("{case}: invalid key {notation}: {error}"))?);
+    } else {
+        for character in notation.chars() { editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char(character))); }
+    }
+    Ok(())
+}
+
+fn select_buffer(editor: &mut Editor, name: &str) -> Result<(), String> {
+    editor.run_command_by_name("switch-to-buffer")?;
+    for character in name.chars() { editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char(character))); }
+    editor.handle_key(Key::from_str("RET").expect("static return key is valid"));
+    Ok(())
+}
+
+fn string_array(value: &serde_json::Value, field: &str) -> Result<Vec<String>, String> {
+    value.get(field).and_then(serde_json::Value::as_array).ok_or_else(|| format!("windows.json: no {field}"))?
+        .iter().map(|value| value.as_str().map(str::to_owned).ok_or_else(|| format!("windows.json: non-string {field}"))).collect()
+}
+
+fn compare_windows(mismatches: &mut Vec<String>, case: &str, label: &str, snapshot: &serde_json::Value, editor: &Editor) -> Result<(), String> {
+    let expected = snapshot.get("windows").and_then(serde_json::Value::as_array)
+        .ok_or_else(|| format!("{case}: snapshot {label} has no windows"))?;
+    let actual = editor.window_snapshots();
+    let expected_rows = expected.iter().map(|window| {
+        Ok((window.get("buffer").and_then(serde_json::Value::as_str).ok_or_else(|| format!("{case}: {label}: window has no buffer"))?.to_owned(),
+            serde_json::from_value::<[usize; 4]>(window.get("edges").cloned().ok_or_else(|| format!("{case}: {label}: window has no edges"))?).map_err(|error| error.to_string())?,
+            window.get("selected").and_then(serde_json::Value::as_bool).ok_or_else(|| format!("{case}: {label}: window has no selected"))?,
+            window.get("point").and_then(serde_json::Value::as_u64).ok_or_else(|| format!("{case}: {label}: window has no point"))? as usize))
+    }).collect::<Result<Vec<_>, String>>()?;
+    let actual_rows = actual.iter().map(|window| (window.buffer.clone(), window.edges, window.selected, window.point)).collect::<Vec<_>>();
+    if expected_rows != actual_rows { mismatches.push(format!("{case}: snapshot {label}: windows\n  expected: {expected_rows:#?}\n  actual:   {actual_rows:#?}")); }
+    Ok(())
+}
+
 /// Replays a fixture group after allowing a caller to replace each in-memory expectation.
 ///
 /// This is intentionally useful for testing the oracle itself without mutating recordings.

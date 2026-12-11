@@ -15,7 +15,8 @@ fn mx_runs_builtin_and_ruby_commands() {
     assert_eq!(editor.echo_message(), "");
     press(&mut editor, "M-x");
     let view = editor.minibuffer().unwrap();
-    assert_eq!(view.display_prompt, "18   M-x ");
+    let count = Editor::builtin_command_names().len() + 1; // test-defined ruby_command
+    assert_eq!(view.display_prompt, format!("{count}   M-x "));
     type_text(&mut editor, "ruby_command");
     assert_eq!(editor.minibuffer().unwrap().candidates[0].text, "ruby_command");
     press(&mut editor, "RET");
