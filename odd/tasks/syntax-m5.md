@@ -28,7 +28,7 @@ Builds on main (M1-M4). Branch: feat/syntax-m5.
 | T1 | — | inline: branch, feature document, mirror | |
 | T2 | S3 | inline: theme.json from a true-color frame | d330b2d |
 | T3 | S1, S2, S4 | worker + parent perf diagnosis: syntax module | 54e4fd1 |
-| T4 | S3, S5 | theme mapping + colored rendering | |
+| T4 | S3, S5 | worker: theme mapping + colored rendering | 77c4fb6 |
 | T5 | S1-S5 | verify: tests, perf, user hands-on check | |
 
 ## Log
@@ -50,3 +50,6 @@ Builds on main (M1-M4). Branch: feat/syntax-m5.
   0.17 ms/edit; 200 KB top-level classes ~1.2 ms/edit; 60 visible lines highlighted in 0.44 ms.
   Known limitation: huge flat files (4 MB of top-level comments) ~80 ms/edit, kept as an #[ignore]
   benchmark; fix = background parsing (concurrency, its own task). 123 tests, 1 ignored.
+- L5: T4 (77c4fb6): capture->face table in src/theme.rs; UI colors from theme.json (default, cursor,
+  mode lines, vertical-border, minibuffer-prompt, candidate = highlight); highlights requested only for
+  visible window lines; bold/italic keep the cell grid (test). 128 passed, 1 ignored, smoke 124.
