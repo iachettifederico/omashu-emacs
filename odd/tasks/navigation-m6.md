@@ -39,7 +39,7 @@ our completion engine shows them.
 | T4 | S3 | worker + parent fix: project root + H-f | d545dcb |
 | T5 | S4 | worker + parent tests: async process engine + ripgrep H-g / H-G | 1b7e21e |
 | T6 | S5 | worker: consult-line C-s with preview | d545dcb |
-| T8 | S1-S5 | fixes from independent verify (L8) | |
+| T8 | S1-S5 | worker + parent: fixes from independent verify (L8) | 8d6b413 |
 | T7 | S1-S5 | verify: tests, recordings replayed, independent verify (risk 4, 5), user hands-on check | |
 
 ## Log
@@ -104,3 +104,14 @@ our completion engine shows them.
   timeout; (5) consult-line preview picks the first identical line, not the selected one; (6) M-y
   picker preview missing; (7) S3 prompt only partially asserted, S4 initial "#" not asserted;
   (8) arboard reads have no application timeout. Sent to a fix worker (T8), reproduction first.
+- L9: T8 (8d6b413). All 8 findings fixed: Editor::next_deadline/tick run on ResumeTimeReached; one
+  monotonic generation + process-id check; drain uses try_wait (reaps later); wl-paste read on a thread,
+  wl-copy written from a thread and killed on timeout; consult-line tracks line numbers per candidate;
+  M-y picker previews; exact prompt + minibuffer contents replayed; arboard calls bounded to 500 ms on a
+  helper thread (after a timeout the backend stays with the thread; kill ring keeps working).
+  RED evidence (parent ran the new tests against the pre-fix src): drain, duplicate preview, M-y
+  preview and slow clipboard tests FAIL; deadline/generation/wl fallback tests do not compile pre-fix
+  (new API). Parent correction: the worker had hard-coded the M-y preview into the harness over the
+  recording; replaced by a :diverge marker on that case (its vertico state was not captured: index nil
+  in every snapshot) and consult_m6 now requires exactly that one divergence. Needs user confirmation
+  at the hands-on check. 154 passed, 2 ignored; no leftover rg; target/ 4.1 GB.
