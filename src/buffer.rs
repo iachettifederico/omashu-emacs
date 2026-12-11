@@ -9,7 +9,7 @@ use std::{
 
 use ropey::Rope;
 
-use crate::undo::{Change, UndoHistory};
+use crate::{syntax::{language_for_path, Syntax}, undo::{Change, UndoHistory}};
 
 static TEMPFILE_COUNTER: AtomicUsize = AtomicUsize::new(0);
 
@@ -25,6 +25,8 @@ pub struct Buffer {
     modified: bool,
     goal_column: Option<usize>,
     undo: UndoHistory,
+    /// Parser, edited alongside this rope and reparsed at command boundaries.
+    syntax: Option<Syntax>,
     /// True while an editor command runs; edits are then collected into `pending_undo`.
     undo_recording: bool,
     /// Changes made by the running command, in order (one undo group when it finishes).
@@ -46,6 +48,7 @@ impl Buffer {
             modified: false,
             goal_column: None,
             undo: UndoHistory::new(),
+            syntax: None,
             undo_recording: false,
             pending_undo: Vec::new(),
             pending_undo_point: 0,
@@ -56,9 +59,12 @@ impl Buffer {
     pub fn open(path: impl AsRef<Path>) -> io::Result<Self> {
         let path = path.as_ref().to_path_buf();
         match fs::read_to_string(&path) {
-            Ok(contents) => Ok(Self {
+            Ok(contents) => {
+                let text = Rope::from_str(&contents);
+                Ok(Self {
                 name: file_name(&path),
-                text: Rope::from_str(&contents),
+                syntax: language_for_path(&path).map(|language| Syntax::new(language, &text)),
+                text,
                 path: Some(path),
                 point: 0,
                 mark: None,
@@ -69,10 +75,14 @@ impl Buffer {
                 undo_recording: false,
                 pending_undo: Vec::new(),
                 pending_undo_point: 0,
-            }),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Self {
+            })
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                let text = Rope::new();
+                Ok(Self {
                 name: file_name(&path),
-                text: Rope::new(),
+                syntax: language_for_path(&path).map(|language| Syntax::new(language, &text)),
+                text,
                 path: Some(path),
                 point: 0,
                 mark: None,
@@ -83,7 +93,8 @@ impl Buffer {
                 undo_recording: false,
                 pending_undo: Vec::new(),
                 pending_undo_point: 0,
-            }),
+            })
+            }
             Err(error) => Err(error),
         }
     }
@@ -111,7 +122,9 @@ impl Buffer {
         let length = value.chars().count();
         self.note_undo(Change::Insert { at: self.point, text: value.to_owned() });
         self.adjust_mark_for_insert(self.point, length);
+        if let Some(syntax) = &mut self.syntax { syntax.insert(&self.text, self.point, value); }
         self.text.insert(self.point, value);
+        if !self.undo_recording { self.reparse_syntax(); }
         self.point += length;
         self.modified = true;
     }
@@ -235,6 +248,13 @@ impl Buffer {
 
     /// Returns the complete buffer contents.
     pub fn contents(&self) -> String { self.text.chars().collect() }
+
+    /// Returns standard Tree-sitter capture spans for `[start_line, end_line)`.
+    /// Columns are rope character columns. Overlaps use the innermost capture, then
+    /// the last query pattern/capture when spans have equal specificity.
+    pub fn highlights(&self, start_line: usize, end_line: usize) -> Vec<(usize, usize, usize, String)> {
+        self.syntax.as_ref().map_or_else(Vec::new, |syntax| syntax.highlights(&self.text, start_line, end_line))
+    }
 
     /// Returns the number of characters in the buffer without materializing it.
     pub fn size(&self) -> usize { self.text.len_chars() }
@@ -368,6 +388,7 @@ impl Buffer {
             let changes = std::mem::take(&mut self.pending_undo);
             self.undo.record(changes, self.pending_undo_point, amalgamate);
         }
+        self.reparse_syntax();
     }
 
     fn note_undo(&mut self, change: Change) {
@@ -443,7 +464,9 @@ impl Buffer {
         match (change, inverse) {
             (Change::Insert { at, text }, false) | (Change::Delete { at, text }, true) => {
                 self.adjust_mark_for_insert(*at, text.chars().count());
+                if let Some(syntax) = &mut self.syntax { syntax.insert(&self.text, *at, text); }
                 self.text.insert(*at, text);
+                self.reparse_syntax();
             }
             (Change::Delete { at, text }, false) | (Change::Insert { at, text }, true) => {
                 self.remove_chars(*at..*at + text.chars().count());
@@ -474,8 +497,14 @@ impl Buffer {
             if *mark >= range.end { *mark -= length; }
             else if *mark >= start { *mark = start; }
         }
+        if let Some(syntax) = &mut self.syntax { syntax.delete(&self.text, start, range.end); }
         self.text.remove(range);
+        if !self.undo_recording { self.reparse_syntax(); }
         self.modified = true;
+    }
+
+    fn reparse_syntax(&mut self) {
+        if let Some(syntax) = &mut self.syntax { syntax.reparse(&self.text); }
     }
 
     fn reset_goal_column(&mut self) {
