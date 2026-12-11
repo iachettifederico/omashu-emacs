@@ -32,7 +32,9 @@ pub struct MinibufferView {
 
 /// Result of processing an input key.
 pub enum InputResult {
-    Continue,
+    /// Input remains active. Completion reports its selection after navigation,
+    /// allowing callers to attach non-owning preview hooks.
+    Continue { selection_changed: Option<String> },
     Finish(Option<String>),
     Message(String),
 }
@@ -85,7 +87,13 @@ impl Minibuffer {
 
     pub fn is_empty(&self) -> bool { self.input.is_empty() }
 
+    /// Returns the selected completion value for a selection-change preview.
+    pub fn selected_completion(&self) -> Option<String> {
+        self.completion().and_then(|completion| completion.matches().get(completion.selected_index()).cloned())
+    }
+
     pub fn handle_key(&mut self, key: Key) -> InputResult {
+        let selection_before = self.selected_completion();
         if is_ctrl(&key, 'g') {
             return InputResult::Finish(None);
         }
@@ -135,7 +143,8 @@ impl Minibuffer {
             }
             _ => {}
         }
-        InputResult::Continue
+        let selection_after = self.selected_completion();
+        InputResult::Continue { selection_changed: (selection_before != selection_after).then_some(selection_after).flatten() }
     }
 
     fn sync_completion(&mut self) {

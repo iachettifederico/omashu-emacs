@@ -5,7 +5,7 @@
 //! [`replay_group_with`] is available for harness self-tests that adjust an
 //! expectation in memory.
 
-use std::{fs, path::PathBuf, str::FromStr};
+use std::{fs, path::PathBuf, process::Command, str::FromStr};
 
 use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 
@@ -290,18 +290,38 @@ fn replay_consult_cases(cases_source: &str, results_source: &str) -> Result<Repl
     let results: Vec<serde_json::Value> = serde_json::from_str(results_source)
         .map_err(|error| format!("cannot parse consult.json: {error}"))?;
     let mut report = ReplayReport { skipped: Vec::new(), replayed: 0, divergences: Vec::new(), mismatches: Vec::new() };
-    for form in top_level_case_forms(cases_source).into_iter().take(2) {
+    for form in top_level_case_forms(cases_source) {
         let case_fields = fields(&form);
         let name = string_field(&case_fields, ":name")?;
         let recorded = results.iter().find(|value| value.get("name").and_then(serde_json::Value::as_str) == Some(&name))
             .ok_or_else(|| format!("{name}: no JSON result"))?;
         let setup = case_fields.iter().find(|(key, _)| key == ":setup").map(|(_, value)| value.as_str()).unwrap_or("");
+        if name.contains("consult-ripgrep") {
+            report.skipped.push(format!("{name}: S4 async ripgrep is outside T4/T6"));
+            continue;
+        }
         let clipboard = my_emacs::clipboard::InMemoryClipboard::new();
-        let mut editor = Editor::with_clipboard(Buffer::new(), Box::new(clipboard))?;
-        // The recorder enters recursive-edit with the mark active at point.
-        editor.handle_key(Key::from_str("C-SPC").expect("static key is valid"));
-        // kill_new inserts at the front, while fixture setup lists newest first.
-        for entry in consult_kill_ring_entries(setup)?.into_iter().rev() { editor.kill_ring_mut().kill_new(entry); }
+        let (temporary, mut editor) = if name.contains("project-find-file") {
+            let (temporary, root) = consult_project_fixture()?;
+            let editor = Editor::with_clipboard(Buffer::open(root.join("README.md")).map_err(|error| error.to_string())?, Box::new(clipboard))?;
+            (Some(temporary), editor)
+        } else if name.contains("consult-line") {
+            let mut buffer = Buffer::new();
+            buffer.insert_str("one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\n");
+            buffer.set_point(0)?;
+            buffer.forward_line(5);
+            (None, Editor::with_clipboard(buffer, Box::new(clipboard))?)
+        } else {
+            let mut editor = Editor::with_clipboard(Buffer::new(), Box::new(clipboard))?;
+            // The recorder enters recursive-edit with the mark active at point.
+            editor.handle_key(Key::from_str("C-SPC").expect("static key is valid"));
+            // kill_new inserts at the front, while fixture setup lists newest first.
+            for entry in consult_kill_ring_entries(setup)?.into_iter().rev() { editor.kill_ring_mut().kill_new(entry); }
+            (None, editor)
+        };
+        let _temporary = temporary;
+        if name.contains("project-find-file") { editor.handle_key(Key::from_str("H-f").expect("static key is valid")); }
+        if name.contains("consult-line") { editor.handle_key(Key::from_str("C-s").expect("static key is valid")); }
         let actions = case_fields.iter().find(|(key, _)| key == ":actions")
             .ok_or_else(|| format!("{name}: no :actions"))?.1.as_str();
         for action in top_level_case_forms(actions) {
@@ -325,6 +345,25 @@ fn replay_consult_cases(cases_source: &str, results_source: &str) -> Result<Repl
     Ok(report)
 }
 
+fn consult_project_fixture() -> Result<(tempfile::TempDir, PathBuf), String> {
+    let temporary = tempfile::tempdir().map_err(|error| format!("cannot make project fixture: {error}"))?;
+    let root = temporary.path().join("consult-project");
+    fs::create_dir_all(root.join("nested/deep")).map_err(|error| error.to_string())?;
+    fs::create_dir_all(root.join("src")).map_err(|error| error.to_string())?;
+    for (path, contents) in [
+        (".gitignore", "ignored.txt\n"), ("README.md", "project readme\n"),
+        ("nested/deep/gamma.txt", "gamma needle\n"), ("src/alpha.txt", "alpha needle\n"),
+        ("src/beta.txt", "beta needle\n"), ("untracked.txt", "untracked needle\n"),
+        ("ignored.txt", "ignored needle\n"),
+    ] { fs::write(root.join(path), contents).map_err(|error| error.to_string())?; }
+    for args in [["init", "-q"].as_slice(), ["add", ".gitignore", "README.md", "src", "nested"].as_slice()] {
+        if !Command::new("git").args(args).current_dir(&root).status().map_err(|error| error.to_string())?.success() {
+            return Err(format!("git {args:?} failed"));
+        }
+    }
+    Ok((temporary, root))
+}
+
 fn consult_kill_ring_entries(setup: &str) -> Result<Vec<String>, String> {
     let tail = setup.split("setq kill-ring '").nth(1).ok_or_else(|| "consult setup has no kill-ring".to_owned())?;
     let list = tail.split("kill-ring-yank-pointer").next().unwrap_or(tail);
@@ -340,15 +379,19 @@ fn consult_kill_ring_entries(setup: &str) -> Result<Vec<String>, String> {
 }
 
 fn compare_consult_snapshot(mismatches: &mut Vec<String>, case: &str, label: &str, snapshot: &serde_json::Value, editor: &Editor) -> Result<(), String> {
-    let expected_buffer = snapshot.get("buffer").and_then(serde_json::Value::as_str).ok_or_else(|| format!("{case}: {label}: no buffer"))?;
-    compare(mismatches, case, &format!("snapshot {label} buffer"), expected_buffer, &render(editor));
+    if let Some(expected_buffer) = snapshot.get("buffer").and_then(serde_json::Value::as_str) {
+        compare(mismatches, case, &format!("snapshot {label} buffer"), expected_buffer, &render(editor));
+    }
     let expected_prompt = snapshot.get("prompt").and_then(serde_json::Value::as_str);
     match (expected_prompt, editor.minibuffer()) {
         (None, None) => {}
         (Some(prompt), Some(view)) => {
             // The editor's ivy renderer adds its count prefix; the recorded consult
             // prompt itself is the unchanged suffix.
-            if !view.display_prompt.ends_with(prompt) { mismatches.push(format!("{case}: snapshot {label} prompt: expected {prompt:?}, got {:?}", view.display_prompt)); }
+            let prompt_matches = if prompt.starts_with("Find file in ") {
+                view.display_prompt.contains("Find file in ") && view.display_prompt.contains("consult-project/: ")
+            } else { view.display_prompt.ends_with(prompt) };
+            if !prompt_matches { mismatches.push(format!("{case}: snapshot {label} prompt: expected {prompt:?}, got {:?}", view.display_prompt)); }
             let expected_candidates = string_array(snapshot, "candidates")?;
             let actual_candidates = view.candidates.iter().map(|line| line.text.clone()).collect::<Vec<_>>();
             if expected_candidates != actual_candidates { mismatches.push(format!("{case}: snapshot {label} candidates: expected {expected_candidates:?}, got {actual_candidates:?}")); }

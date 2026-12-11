@@ -67,6 +67,8 @@ enum MinibufferCallback {
     SwitchBuffer,
     SwitchBufferOtherWindow,
     YankPop,
+    ProjectFindFile { root: PathBuf },
+    ConsultLine { original_point: usize, line_starts: Vec<usize>, candidates: Vec<String> },
 }
 
 const QUIT_COMMAND: &str = "save-buffers-kill-terminal";
@@ -432,7 +434,7 @@ impl Editor {
             // enters it (recorded "find-file enter directory TAB"). Plain completion only
             // completes the text.
             match (&result, &*callback, minibuffer.completion()) {
-                (InputResult::Continue, MinibufferCallback::FindFile { .. }, Some(completion))
+                (InputResult::Continue { .. }, MinibufferCallback::FindFile { .. }, Some(completion))
                     if is_tab
                         && completion.input().ends_with('/')
                         && completion.matches() == [completion.input().to_owned()] =>
@@ -443,7 +445,16 @@ impl Editor {
             }
         };
         match result {
-            InputResult::Continue => {}
+            InputResult::Continue { selection_changed } => {
+                let preview = selection_changed.and_then(|selected| {
+                    let state = self.state.borrow();
+                    let (minibuffer, callback) = state.minibuffer.as_ref()?;
+                    let MinibufferCallback::ConsultLine { line_starts, candidates, .. } = callback else { return None; };
+                    let selected = minibuffer.selected_completion().unwrap_or(selected);
+                    candidates.iter().position(|candidate| candidate == &selected).map(|index| line_starts[index])
+                });
+                if let Some(point) = preview { let _ = self.state.borrow_mut().buffers.current_mut().set_point(point); }
+            }
             InputResult::Message(message) => self.state.borrow_mut().echo_message = message,
             InputResult::Finish(answer) => {
                 let callback = self.state.borrow_mut().minibuffer.take().expect("active minibuffer checked").1;
@@ -484,6 +495,12 @@ impl Editor {
                             self.insert_yank(&text, index);
                         }
                     }
+                    MinibufferCallback::ProjectFindFile { root } => {
+                        if let Some(answer) = answer { self.finish_find_file(root, &answer); }
+                    }
+                    MinibufferCallback::ConsultLine { original_point, line_starts: _, candidates: _ } => {
+                        if answer.is_none() { let _ = self.state.borrow_mut().buffers.current_mut().set_point(original_point); }
+                    }
                 }
             }
         }
@@ -493,6 +510,8 @@ impl Editor {
         match name {
             "execute-extended-command" => { self.start_command_prompt(); return; }
             "find-file" => { self.start_find_file(self.current_directory()); return; }
+            "project-find-file" => { self.start_project_find_file(); return; }
+            "consult-line" => { self.start_consult_line(); return; }
             "find-file-other-window" => { self.start_find_file_other_window(self.current_directory()); return; }
             "switch-to-buffer" => { self.start_switch_buffer(); return; }
             "switch-to-buffer-other-window" => { self.start_switch_buffer_other_window(); return; }
@@ -685,6 +704,47 @@ impl Editor {
     fn current_directory(&self) -> PathBuf {
         self.buffer().file_path().and_then(Path::parent).map(Path::to_path_buf)
             .unwrap_or_else(|| std::env::current_dir().expect("current directory is available"))
+    }
+
+    fn start_project_find_file(&mut self) {
+        let directory = self.current_directory();
+        let Some(root) = crate::project::root_from_directory(&directory) else {
+            self.state.borrow_mut().echo_message = "No project found".into();
+            return;
+        };
+        match crate::project::files(&root) {
+            Ok(candidates) => {
+                let home = std::env::var("HOME").ok();
+                let shown = abbreviate_home(root.to_string_lossy().trim_end_matches('/'), home.as_deref());
+                self.start_minibuffer(format!("Find file in {}/: ", shown.trim_end_matches('/')), MinibufferKind::Completion(crate::completion::Completion::new(candidates)), MinibufferCallback::ProjectFindFile { root });
+            }
+            Err(error) => self.command_error(error),
+        }
+    }
+
+    fn start_consult_line(&mut self) {
+        let (candidates, line_starts, original_point) = {
+            let buffer = self.buffer();
+            let original_point = buffer.point_char_index();
+            let mut line_count = buffer.line_count();
+            // Ropey exposes a final empty logical line after a trailing newline;
+            // consult-line records only the text lines in that case.
+            if line_count > 1 && buffer.line_text(line_count - 1).as_deref() == Some("") { line_count -= 1; }
+            let start_line = buffer.point().0.min(line_count.saturating_sub(1));
+            let mut lines = Vec::with_capacity(line_count);
+            let mut offset = 0;
+            for line in 0..line_count {
+                let text = buffer.line_text(line).expect("line count bounds line text");
+                lines.push((text.clone(), offset));
+                offset += text.chars().count() + usize::from(line + 1 < line_count);
+            }
+            let mut ordered = Vec::with_capacity(line_count);
+            ordered.extend_from_slice(&lines[start_line..]);
+            ordered.extend_from_slice(&lines[..start_line]);
+            let (candidates, line_starts): (Vec<_>, Vec<_>) = ordered.into_iter().unzip();
+            (candidates, line_starts, original_point)
+        };
+        self.start_minibuffer("Go to line: ".into(), MinibufferKind::Completion(crate::completion::Completion::with_initial_selection(candidates.clone(), 0)), MinibufferCallback::ConsultLine { original_point, line_starts, candidates });
     }
 
     fn start_find_file(&mut self, directory: PathBuf) { self.start_find_file_with_callback(directory, false); }
