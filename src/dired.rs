@@ -331,6 +331,8 @@ impl Listing {
         buffer.set_point(point.unwrap_or(0))?;
         buffer.set_mode_name("dired-mode");
         buffer.set_read_only(true);
+        // A dired buffer's default-directory is the directory it shows.
+        buffer.set_default_directory(Some(self.directory.clone()));
         Ok(buffer)
     }
 }

@@ -932,15 +932,11 @@ impl Editor {
         self.start_minibuffer("M-x ".into(), MinibufferKind::Completion(crate::completion::Completion::new(names)), MinibufferCallback::Command);
     }
 
-    /// Emacs's `default-directory` for the current buffer: the directory a dired buffer shows,
-    /// else the visited file's directory, else the process working directory (dired-m7 L24).
+    /// The current buffer's `default-directory` (buffer-local, set when the buffer was created:
+    /// a file's directory, a dired buffer's directory, or inherited); the process working
+    /// directory only for buffers created outside any directory (dired-m7 L25).
     fn current_directory(&self) -> PathBuf {
-        let dired = {
-            let state = self.state.borrow();
-            state.dired_listings.get(state.buffers.current().name()).map(|listing| listing.directory.clone())
-        };
-        dired
-            .or_else(|| self.buffer().file_path().and_then(Path::parent).map(Path::to_path_buf))
+        self.buffer().default_directory().map(Path::to_path_buf)
             .unwrap_or_else(|| std::env::current_dir().expect("current directory is available"))
     }
 
