@@ -43,6 +43,12 @@ module Editor
     __host("bind", key, name.to_s)
   end
 
+  # Binds keys only while a buffer with +mode+ is current; its binding shadows
+  # the global keymap without affecting buffers in other modes.
+  def self.bind_in_mode(mode, key, name)
+    __host("bind_in_mode", mode.to_s, key, name.to_s)
+  end
+
   def self.insert(str)
     __host("insert", str)
   end

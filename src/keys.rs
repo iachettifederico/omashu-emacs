@@ -225,6 +225,13 @@ impl Dispatcher {
     }
 
     pub fn feed(&mut self, key: Key) -> DispatchOutcome {
+        let keymap = self.keymap.clone();
+        self.feed_keymaps(&[&keymap], key)
+    }
+
+    /// Feeds a key using keymaps ordered from most to least specific. An exact binding
+    /// in an earlier map wins, while prefixes from every map remain available.
+    pub fn feed_keymaps(&mut self, keymaps: &[&Keymap], key: Key) -> DispatchOutcome {
         if key.is_keyboard_quit() {
             self.pending.clear();
             return DispatchOutcome::Run("keyboard-quit".into());
@@ -232,7 +239,7 @@ impl Dispatcher {
 
         self.pending.push(key.clone());
         let sequence = KeySequence(self.pending.clone());
-        match self.keymap.lookup(&sequence) {
+        match lookup_keymaps(keymaps, &sequence) {
             Lookup::Command(command) => {
                 self.pending.clear();
                 DispatchOutcome::Run(command)
@@ -367,6 +374,18 @@ pub fn run_builtin(name: &str, buffer: &mut Buffer) -> Option<Result<Option<Stri
         _ => return None,
     };
     Some(result)
+}
+
+fn lookup_keymaps(keymaps: &[&Keymap], sequence: &KeySequence) -> Lookup {
+    let mut prefix = false;
+    for keymap in keymaps {
+        match keymap.lookup(sequence) {
+            Lookup::Command(command) => return Lookup::Command(command),
+            Lookup::Prefix => prefix = true,
+            Lookup::Unbound => {}
+        }
+    }
+    if prefix { Lookup::Prefix } else { Lookup::Unbound }
 }
 
 fn starts_with(keys: &[Key], prefix: &[Key]) -> bool {

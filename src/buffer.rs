@@ -16,6 +16,9 @@ static TEMPFILE_COUNTER: AtomicUsize = AtomicUsize::new(0);
 /// Editable text, its optional backing file, and point as a character offset.
 pub struct Buffer {
     name: String,
+    mode_name: String,
+    read_only: bool,
+    rejected_edit: bool,
     text: Rope,
     path: Option<PathBuf>,
     point: usize,
@@ -40,6 +43,9 @@ impl Buffer {
     pub fn new() -> Self {
         Self {
             name: "*scratch*".into(),
+            mode_name: "fundamental-mode".into(),
+            read_only: false,
+            rejected_edit: false,
             text: Rope::new(),
             path: None,
             point: 0,
@@ -63,6 +69,9 @@ impl Buffer {
                 let text = Rope::from_str(&contents);
                 Ok(Self {
                 name: file_name(&path),
+                mode_name: "fundamental-mode".into(),
+                read_only: false,
+                rejected_edit: false,
                 syntax: language_for_path(&path).map(|language| Syntax::new(language, &text)),
                 text,
                 path: Some(path),
@@ -81,6 +90,9 @@ impl Buffer {
                 let text = Rope::new();
                 Ok(Self {
                 name: file_name(&path),
+                mode_name: "fundamental-mode".into(),
+                read_only: false,
+                rejected_edit: false,
                 syntax: language_for_path(&path).map(|language| Syntax::new(language, &text)),
                 text,
                 path: Some(path),
@@ -109,12 +121,25 @@ impl Buffer {
         self.path.as_deref()
     }
 
+    /// Returns this buffer's major-mode name.
+    pub fn mode_name(&self) -> &str { &self.mode_name }
+
+    /// Sets this buffer's major-mode name.
+    pub fn set_mode_name(&mut self, mode_name: impl Into<String>) { self.mode_name = mode_name.into(); }
+
+    /// Returns whether this buffer rejects text modifications.
+    pub fn is_read_only(&self) -> bool { self.read_only }
+
+    /// Sets whether this buffer rejects text modifications.
+    pub fn set_read_only(&mut self, read_only: bool) { self.read_only = read_only; }
+
     pub(crate) fn set_name(&mut self, name: String) {
         self.name = name;
     }
 
     /// Inserts text at point and advances point by its character length.
     pub fn insert_str(&mut self, value: &str) {
+        if !self.writable() { return; }
         self.reset_goal_column();
         if value.is_empty() {
             return;
@@ -136,6 +161,7 @@ impl Buffer {
 
     /// Removes the character before point, if one exists.
     pub fn delete_backward(&mut self) {
+        if !self.writable() { return; }
         self.reset_goal_column();
         if self.point == 0 {
             return;
@@ -146,6 +172,7 @@ impl Buffer {
 
     /// Removes the character after point, if one exists.
     pub fn delete_forward(&mut self) {
+        if !self.writable() { return; }
         self.reset_goal_column();
         if self.point == self.text.len_chars() {
             return;
@@ -299,6 +326,7 @@ impl Buffer {
     /// Deletes a character range and leaves point at its beginning.
     pub fn delete_range(&mut self, start: usize, end: usize) -> Result<(), String> {
         if start > end || end > self.text.len_chars() { return Err(format!("invalid buffer range {start}..{end}")); }
+        if !self.writable() { return Ok(()); }
         self.reset_goal_column();
         self.remove_chars(start..end);
         self.point = start;
@@ -343,6 +371,7 @@ impl Buffer {
     pub fn delete_region(&mut self) -> Option<String> {
         let mark = self.mark?;
         if !self.active_region { return None; }
+        if !self.writable() { return None; }
         let start = mark.min(self.point);
         let end = mark.max(self.point);
         let deleted = self.text.slice(start..end).chars().collect();
@@ -353,6 +382,7 @@ impl Buffer {
 
     /// Deletes from point to the end of the line, or its following newline at EOL.
     pub fn kill_line(&mut self) -> Result<String, String> {
+        if !self.writable() { return Ok(String::new()); }
         let line_end = self.line_end_char(self.current_line());
         let end = if self.point == line_end && line_end < self.text.len_chars() { line_end + 1 } else { line_end };
         if end == self.point { return Err("End of buffer".into()); }
@@ -363,6 +393,7 @@ impl Buffer {
 
     /// Deletes the line containing point, including its line feed when present.
     pub fn kill_whole_line(&mut self) -> String {
+        if !self.writable() { return String::new(); }
         let line = self.current_line();
         let start = self.text.line_to_char(line);
         let end = if line + 1 < self.text.len_lines() { self.text.line_to_char(line + 1) } else { self.text.len_chars() };
@@ -375,6 +406,7 @@ impl Buffer {
     /// Starts collecting the edits of one editor command. Edits made outside a command
     /// (e.g. building a buffer in tests or on load) are not part of undo history.
     pub(crate) fn begin_undo_group(&mut self) {
+        self.rejected_edit = false;
         self.undo_recording = true;
         self.pending_undo.clear();
         self.pending_undo_point = self.point;
@@ -382,13 +414,14 @@ impl Buffer {
 
     /// Ends the running command: its edits, if any, become one undo group.
     /// Cost is proportional to the edited text, never to the buffer size.
-    pub(crate) fn finish_undo_group(&mut self, amalgamate: bool) {
+    pub(crate) fn finish_undo_group(&mut self, amalgamate: bool) -> bool {
         self.undo_recording = false;
         if !self.pending_undo.is_empty() {
             let changes = std::mem::take(&mut self.pending_undo);
             self.undo.record(changes, self.pending_undo_point, amalgamate);
         }
         self.reparse_syntax();
+        self.rejected_edit
     }
 
     fn note_undo(&mut self, change: Change) {
@@ -399,6 +432,7 @@ impl Buffer {
 
     /// Reverts the most recent command group, preserving branches for redo.
     pub(crate) fn undo(&mut self) -> Result<(), String> {
+        if !self.writable() { return Ok(()); }
         let (changes, point) = self.undo.undo()?;
         for change in changes.iter().rev() { self.apply_change(change, true); }
         self.point = point;
@@ -408,6 +442,7 @@ impl Buffer {
 
     /// Reapplies the latest branch below the current undo node.
     pub(crate) fn redo(&mut self) -> Result<(), String> {
+        if !self.writable() { return Ok(()); }
         let (changes, point) = self.undo.redo()?;
         for change in &changes { self.apply_change(change, false); }
         self.point = point;
@@ -483,6 +518,15 @@ impl Buffer {
         if offset > self.text.len_chars() { return Err(format!("position {offset} is beyond buffer end")); }
         let line = self.text.char_to_line(offset);
         Ok((line, offset - self.text.line_to_char(line)))
+    }
+
+    fn writable(&mut self) -> bool {
+        if self.read_only {
+            self.rejected_edit = true;
+            false
+        } else {
+            true
+        }
     }
 
     fn adjust_mark_for_insert(&mut self, at: usize, length: usize) {

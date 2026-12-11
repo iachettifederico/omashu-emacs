@@ -57,6 +57,19 @@ fn commands_bind_and_invoke_host() {
 }
 
 #[test]
+fn mode_bind_forwards_mode_key_and_command_to_host() {
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let mut ruby = Ruby::new(recording_host(Arc::clone(&events))).expect("Ruby initializes");
+
+    ruby.eval("Editor.bind_in_mode('dired-mode', 'g', :refresh)", "init.rb")
+        .expect("config evaluates");
+    assert_eq!(
+        *events.lock().expect("events lock"),
+        vec![("bind_in_mode".to_owned(), vec!["dired-mode".to_owned(), "g".to_owned(), "refresh".to_owned()])]
+    );
+}
+
+#[test]
 fn command_registry_keeps_captures_alive_across_gc() {
     let events = Arc::new(Mutex::new(Vec::new()));
     let mut ruby = Ruby::new(recording_host(Arc::clone(&events))).expect("Ruby initializes");
