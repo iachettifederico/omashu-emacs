@@ -21,6 +21,59 @@ pub struct Entry {
     line: String,
 }
 
+/// File classification retained from GNU ls for display-only Dired decoration.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EntryKind { Directory, Regular, Symlink, Executable }
+
+/// Character-cell ranges of Dired's materialized detail columns.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DetailColumns {
+    pub permissions: std::ops::Range<usize>,
+    pub size: std::ops::Range<usize>,
+    pub date: std::ops::Range<usize>,
+    pub name: std::ops::Range<usize>,
+}
+
+/// Read-only rendering information for one visible Dired entry line.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LineDecoration {
+    pub kind: EntryKind,
+    pub mark: char,
+    pub mode: String,
+    pub details: Option<DetailColumns>,
+    /// Filename range in the materialized line, including its two mark columns.
+    pub name: std::ops::Range<usize>,
+}
+
+/// diredfl face ranges for a line decoration.  These ranges decorate only drawing;
+/// no face or icon is inserted into the Dired buffer.
+pub fn face_ranges(decoration: &LineDecoration) -> Vec<(std::ops::Range<usize>, &'static str)> {
+    let mut ranges = Vec::new();
+    match decoration.mark {
+        '*' | 'C' => ranges.push((0..1, "diredfl-flag-mark")),
+        'D' => ranges.push((0..1, "diredfl-deletion")),
+        _ => {}
+    }
+    let name_face = match decoration.kind {
+        EntryKind::Directory => "diredfl-dir-name",
+        EntryKind::Symlink => "diredfl-symlink",
+        EntryKind::Regular | EntryKind::Executable => "diredfl-file-name",
+    };
+    ranges.push((decoration.name.clone(), name_face));
+    if let Some(details) = &decoration.details {
+        for (column, permission) in decoration.mode.chars().enumerate() {
+            let face = match permission {
+                'r' => "diredfl-read-priv", 'w' => "diredfl-write-priv",
+                'x' | 's' | 'S' => "diredfl-exec-priv", _ => "diredfl-no-priv",
+            };
+            ranges.push((details.permissions.start + column..details.permissions.start + column + 1, face));
+        }
+        ranges.push((details.size.clone(), "diredfl-number"));
+        ranges.push((details.date.clone(), "diredfl-date-time"));
+    }
+    ranges
+}
+
 /// The state and two display forms of a Dired directory buffer.
 #[derive(Clone, Debug)]
 pub struct Listing {
@@ -151,6 +204,29 @@ impl Listing {
     pub fn filename_column(&self, line: usize) -> Option<usize> {
         let entry = self.entry_on_line(line)?;
         Some(2 + if self.details_shown { entry.line.find(&entry.name)? } else { 0 })
+    }
+
+    /// Decoration data for visible buffer lines, including the header's `None` entry.
+    /// This is derived from the Listing only; it never changes buffer text or point.
+    pub fn visible_line_decorations(&self) -> Vec<Option<LineDecoration>> {
+        std::iter::once(None).chain(self.entries.iter().filter(|entry| self.is_visible(entry)).map(|entry| {
+            let mode = entry.line.split_whitespace().next().unwrap_or_default().to_owned();
+            let kind = if entry.target.is_some() || mode.starts_with('l') { EntryKind::Symlink }
+                else if mode.starts_with('d') { EntryKind::Directory }
+                else if mode.chars().skip(1).any(|permission| matches!(permission, 'x' | 's' | 'S')) { EntryKind::Executable }
+                else { EntryKind::Regular };
+            let name_start = 2 + entry.line[..entry.line.find(&entry.name).unwrap_or(0)].chars().count();
+            let details = self.details_shown.then(|| {
+                let fields = entry.line.split_whitespace().collect::<Vec<_>>();
+                let offset = |field: &str| 2 + entry.line[..entry.line.find(field).unwrap_or(0)].chars().count();
+                let permissions = 2..2 + mode.chars().count();
+                let size_start = offset(fields.get(4).copied().unwrap_or_default());
+                let date_start = offset(fields.get(5).copied().unwrap_or_default());
+                let date_end = offset(fields.get(7).copied().unwrap_or_default()) + fields.get(7).copied().unwrap_or_default().chars().count();
+                DetailColumns { permissions, size: size_start..size_start + fields.get(4).copied().unwrap_or_default().chars().count(), date: date_start..date_end, name: name_start..name_start + entry.name.chars().count() }
+            });
+            Some(LineDecoration { kind, mark: entry.mark, mode, details, name: name_start..name_start + entry.name.chars().count() })
+        })).collect()
     }
 
     /// Marks this listing checked and reports whether its directory mtime changed.

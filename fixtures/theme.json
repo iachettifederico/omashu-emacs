@@ -272,6 +272,90 @@
       "background": null,
       "weight": null,
       "slant": null
+    },
+    "diredfl-dir-name": {
+      "foreground": "#66d9ef",
+      "background": null,
+      "weight": "normal",
+      "slant": null
+    },
+    "diredfl-file-name": {
+      "foreground": "#f8f8f2",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "diredfl-symlink": {
+      "foreground": "#fd971f",
+      "background": null,
+      "weight": null,
+      "slant": "italic"
+    },
+    "diredfl-exec-priv": {
+      "foreground": "#a6e22e",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "diredfl-read-priv": {
+      "foreground": "#f92672",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "diredfl-write-priv": {
+      "foreground": "#fd971f",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "diredfl-dir-heading": {
+      "foreground": "#96CBFE",
+      "background": null,
+      "weight": "bold",
+      "slant": null
+    },
+    "diredfl-ignored-file-name": {
+      "foreground": "#5B6268",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "diredfl-flag-mark": {
+      "foreground": "#FFFFB6",
+      "background": "#333324",
+      "weight": "bold",
+      "slant": null
+    },
+    "diredfl-deletion": {
+      "foreground": "#ff6c60",
+      "background": "#331513",
+      "weight": "bold",
+      "slant": null
+    },
+    "diredfl-dir-priv": {
+      "foreground": "#96CBFE",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "diredfl-no-priv": {
+      "foreground": "#5B6268",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "diredfl-number": {
+      "foreground": "#E9C062",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "diredfl-date-time": {
+      "foreground": "#C6C5FE",
+      "background": null,
+      "weight": "light",
+      "slant": null
     }
   }
 }

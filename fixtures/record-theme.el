@@ -23,6 +23,17 @@
       doom-themes-enable-italic t)
 (load-theme 'doom-ir-black t)
 
+;; The user's Dired setup loads diredfl and applies these overrides afterwards.
+;; Keep this order: diredfl defines the faces, then the configuration selects its
+;; final foreground/slant attributes.
+(require 'diredfl)
+(set-face-attribute 'diredfl-dir-name nil :foreground "#66d9ef" :weight 'normal)
+(set-face-attribute 'diredfl-file-name nil :foreground "#f8f8f2")
+(set-face-attribute 'diredfl-symlink nil :foreground "#fd971f" :slant 'italic)
+(set-face-attribute 'diredfl-exec-priv nil :foreground "#a6e22e")
+(set-face-attribute 'diredfl-read-priv nil :foreground "#f92672")
+(set-face-attribute 'diredfl-write-priv nil :foreground "#fd971f")
+
 (defconst record-theme-faces
   '(default cursor region highlight mode-line mode-line-inactive vertical-border
     minibuffer-prompt error warning success line-number line-number-current-line
@@ -38,7 +49,11 @@
     font-lock-regexp-grouping-construct font-lock-negation-char-face
     font-lock-warning-face font-lock-misc-punctuation-face
     ivy-current-match ivy-minibuffer-match-face-1 ivy-minibuffer-match-face-2
-    ivy-minibuffer-match-face-3 ivy-minibuffer-match-face-4 ivy-confirm-face)
+    ivy-minibuffer-match-face-3 ivy-minibuffer-match-face-4 ivy-confirm-face
+    diredfl-dir-name diredfl-file-name diredfl-symlink diredfl-exec-priv
+    diredfl-read-priv diredfl-write-priv diredfl-dir-heading
+    diredfl-ignored-file-name diredfl-flag-mark diredfl-deletion
+    diredfl-dir-priv diredfl-no-priv diredfl-number diredfl-date-time)
   "Faces the editor maps tree-sitter captures and UI elements to.")
 
 (defun record-theme--value (face attribute)

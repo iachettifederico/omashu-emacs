@@ -162,6 +162,42 @@ pub fn text_attrs() -> Attrs<'static> {
 /// Width in logical pixels of one character cell of the editor font, measured by
 /// shaping a run of digits (never guessed from the font size: Inconsolata's advance
 /// is 0.5 em, and a 0.6 em guess made the cursor outrun typed text).
+/// Measured advance of an icon in FiraCode Nerd Font Mono at the editor font size.
+/// `None` means the requested family is absent, so callers must render no prefix.
+pub fn nerd_icon_advance(font_system: &mut FontSystem, icon: char) -> Option<f32> {
+    let present = font_system.db().faces().any(|face| face.families.iter().any(|(family, _)| family == "FiraCode Nerd Font Mono"));
+    if !present { return None; }
+    let mut buffer = TextBuffer::new(font_system, Metrics::new(FONT_SIZE, LINE_HEIGHT));
+    buffer.set_size(None, None);
+    let icon_text = icon.to_string();
+    buffer.set_text(&icon_text, &text_attrs().family(Family::Name("FiraCode Nerd Font Mono")), Shaping::Advanced, None);
+    buffer.shape_until_scroll(font_system, false);
+    buffer.layout_runs().next().map(|run| run.line_w).filter(|advance| *advance > 0.0)
+}
+
+/// Per-span size that makes the Nerd icon occupy exactly one editor cell.
+pub fn nerd_icon_font_size(font_system: &mut FontSystem, icon: char) -> Option<f32> {
+    let advance = nerd_icon_advance(font_system, icon)?;
+    Some(FONT_SIZE * measure_cell_width(font_system) / advance)
+}
+
+pub fn nerd_icon_font_available(font_system: &mut FontSystem, icon: char) -> bool {
+    nerd_icon_advance(font_system, icon).is_some()
+}
+
+/// X coordinate after a scaled icon and space followed by `line`, used to pin the
+/// fixed cell grid independently of the desktop renderer.
+pub fn glyph_x_with_icon_prefix(font_system: &mut FontSystem, icon: char, line: &str, icon_size: f32, column: usize) -> f32 {
+    let mut buffer = TextBuffer::new(font_system, Metrics::new(FONT_SIZE, LINE_HEIGHT));
+    buffer.set_size(None, None);
+    let icon_text = icon.to_string();
+    let prefix = " ";
+    buffer.set_rich_text([(icon_text.as_str(), text_attrs().family(Family::Name("FiraCode Nerd Font Mono")).metrics(Metrics::new(icon_size, LINE_HEIGHT))), (prefix, text_attrs()), (line, text_attrs())], &text_attrs(), Shaping::Advanced, None);
+    buffer.shape_until_scroll(font_system, false);
+    let byte = icon_text.len() + prefix.len() + line.char_indices().nth(column).map_or(line.len(), |(index, _)| index);
+    buffer.layout_runs().next().and_then(|run| run.glyphs.iter().find(|glyph| glyph.start == byte).map(|glyph| glyph.x)).unwrap_or(0.0)
+}
+
 pub fn measure_cell_width(font_system: &mut FontSystem) -> f32 {
     const SAMPLE: &str = "0123456789";
     let mut buffer = TextBuffer::new(font_system, Metrics::new(FONT_SIZE, LINE_HEIGHT));
@@ -214,6 +250,23 @@ pub fn glyph_x_with_face(font_system: &mut FontSystem, line: &str, column: usize
     buffer.shape_until_scroll(font_system, false);
     let byte = line.char_indices().nth(column).map_or(line.len(), |(index, _)| index);
     buffer.layout_runs().next().and_then(|run| run.glyphs.iter().find(|glyph| glyph.start == byte).map(|glyph| glyph.x)).unwrap_or(0.0)
+}
+
+/// Returns a display-only Dired row. The buffer's source text and point stay unchanged;
+/// the icon plus space occupies two drawn cells immediately before the filename.
+pub fn dired_display_line(line: &str, decoration: Option<&crate::dired::LineDecoration>, font_available: bool) -> String {
+    let Some(decoration) = decoration else { return line.to_owned(); };
+    let kind = match decoration.kind {
+        crate::dired::EntryKind::Directory => crate::icons::DiredIcon::Directory,
+        crate::dired::EntryKind::Regular => crate::icons::DiredIcon::Regular,
+        crate::dired::EntryKind::Symlink => crate::icons::DiredIcon::Symlink,
+        crate::dired::EntryKind::Executable => crate::icons::DiredIcon::Executable,
+    };
+    let name = line.chars().skip(decoration.name.start).take(decoration.name.end - decoration.name.start).collect::<String>();
+    let prefix = crate::icons::icon_prefix(kind, &name, font_available);
+    if prefix.is_empty() { return line.to_owned(); }
+    let start = line.char_indices().nth(decoration.name.start).map_or(line.len(), |(byte, _)| byte);
+    format!("{}{}{}", &line[..start], prefix, &line[start..])
 }
 
 pub fn glyph_x(font_system: &mut FontSystem, line: &str, column: usize) -> f32 {
@@ -286,6 +339,8 @@ pub struct WindowRenderInput {
     pub line_count: usize,
     /// Only the source lines visible in this window's body.
     pub lines: Vec<String>,
+    /// Dired-only, viewport-aligned metadata; never materialized in buffer text.
+    pub dired_decorations: Vec<Option<crate::dired::LineDecoration>>,
     pub point: (usize, usize),
     /// Active region coordinates, supplied only for the selected window.
     pub region: Option<((usize, usize), (usize, usize))>,
@@ -303,6 +358,8 @@ pub struct WindowRenderLayout {
     pub id: usize,
     pub edges: [usize; 4],
     pub rows: Vec<String>,
+    /// Viewport-aligned Dired metadata retained for the final rich-text pass.
+    pub dired_decorations: Vec<Option<crate::dired::LineDecoration>>,
     pub mode_line_row: usize,
     pub text_columns: usize,
     pub top_line: usize,
@@ -355,7 +412,12 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
         let text_columns = (right.saturating_sub(left)).saturating_sub(usize::from(divider)).min(columns.saturating_sub(left));
         let body_rows = bottom_edge.saturating_sub(top).saturating_sub(1);
         let top_line = input.first_line;
-        let mut rows = input.lines.iter().take(body_rows).map(|line| line.chars().take(text_columns).collect()).collect::<Vec<String>>();
+        let mut rows = input.lines.iter().take(body_rows).enumerate().map(|(offset, line)| {
+            let _decoration = input.dired_decorations.get(offset).and_then(Option::as_ref);
+            // Icons are injected only in WindowState after its font probe; layout stays in
+            // buffer coordinates so point, columns, and recordings remain unchanged.
+            line.chars().take(text_columns).collect()
+        }).collect::<Vec<String>>();
         let visible_lengths = rows.iter().map(|line| line.chars().count()).chain(std::iter::repeat(0)).take(body_rows).collect::<Vec<_>>();
         let region = input.selected.then_some(input.region).flatten().map(|(start, end)| region_segments(start, end, top_line, &visible_lengths)).unwrap_or_default().into_iter().map(|segment| RegionSegment {
             row: top + segment.row,
@@ -366,7 +428,7 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
         let mode_line_row = top + body_rows;
         rows.push(mode_line_text(&input.buffer_name, input.modified, input.point.0 + 1).chars().take(text_columns).collect());
         let cursor = (input.point.0.saturating_sub(top_line) < body_rows).then_some((top + input.point.0.saturating_sub(top_line), input.point.1.min(text_columns.saturating_sub(1)), if input.selected { CursorStyle::Filled } else { CursorStyle::Hollow }));
-        WindowRenderLayout { id: input.id, edges: input.edges, rows, mode_line_row, text_columns, top_line, cursor, region, selected: input.selected }
+        WindowRenderLayout { id: input.id, edges: input.edges, rows, dired_decorations: input.dired_decorations, mode_line_row, text_columns, top_line, cursor, region, selected: input.selected }
     }).collect();
     FrameWindowLayout { columns, window_rows: bottom_start_row, bottom_start_row, bottom_rows: bottom.rows.clone(), windows, dividers }
 }
@@ -618,6 +680,8 @@ struct WindowState {
     text: TextBuffer,
     /// Measured advance of one character cell (logical pixels).
     cell_width: f32,
+    /// Probed once; `None` means no icon/space is drawn, avoiding tofu glyphs.
+    nerd_icon_font_size: Option<f32>,
     region_renderer: RectRenderer,
     theme: Theme,
     // Drop this after the surface; wgpu requires that ordering on some platforms.
@@ -658,8 +722,9 @@ impl WindowState {
         let mut atlas = TextAtlas::new(&device, &queue, &cache, format);
         let text_renderer = TextRenderer::new(&mut atlas, &device, MultisampleState::default(), None);
         let cell_width = measure_cell_width(&mut font_system);
+        let nerd_icon_font_size = nerd_icon_font_size(&mut font_system, '\u{f15c}');
         let region_renderer = RectRenderer::new(&device, format);
-        Ok(Self { instance, device, queue, surface, config, font_system, swash_cache: SwashCache::new(), viewport, atlas, text_renderer, text, cell_width, region_renderer, theme: Theme::load(), window })
+        Ok(Self { instance, device, queue, surface, config, font_system, swash_cache: SwashCache::new(), viewport, atlas, text_renderer, text, cell_width, nerd_icon_font_size, region_renderer, theme: Theme::load(), window })
     }
 
     fn resize(&mut self, width: u32, height: u32) {
@@ -685,14 +750,21 @@ impl WindowState {
 
         let mut screen = vec![vec![' '; columns]; frame_rows];
         let mut screen_faces = vec![vec!["default".to_owned(); columns]; frame_rows];
+        let mut screen_icons = vec![vec![false; columns]; frame_rows];
         let visible_highlights = editor.visible_highlights(&frame_layout.windows);
         for window in &frame_layout.windows {
             let highlights = visible_highlights.iter().find(|(id, _)| *id == window.id).map(|(_, highlights)| highlights.as_slice()).unwrap_or(&[]);
             for (offset, text) in window.rows.iter().enumerate() {
                 let row = window.edges[1] + offset;
                 if row >= frame_rows { continue; }
-                for (column, character) in text.chars().enumerate() {
+                let decoration = window.dired_decorations.get(offset).and_then(Option::as_ref);
+                let display = dired_display_line(text, decoration, self.nerd_icon_font_size.is_some());
+                for (column, character) in display.chars().enumerate() {
                     if window.edges[0] + column < columns { screen[row][window.edges[0] + column] = character; }
+                }
+                if self.nerd_icon_font_size.is_some() && let Some(decoration) = decoration {
+                    let icon_column = window.edges[0] + decoration.name.start;
+                    if icon_column < columns { screen_icons[row][icon_column] = true; }
                 }
                 // The last row is the mode line, not buffer text.  Every other row
                 // requests only this window's visible source line and clips to its columns.
@@ -706,6 +778,15 @@ impl WindowState {
                         for _ in run.text.chars() {
                             if window.edges[0] + column < columns { screen_faces[row][window.edges[0] + column] = run.face.clone(); }
                             column += 1;
+                        }
+                    }
+                    if let Some(decoration) = window.dired_decorations.get(offset).and_then(Option::as_ref) {
+                        for (range, face) in crate::dired::face_ranges(decoration) {
+                            // The icon and its following space are display-only cells before the name.
+                            let shift = usize::from(self.nerd_icon_font_size.is_some() && range.start >= decoration.name.start) * 2;
+                            for column in range.start + shift..range.end + shift {
+                                if window.edges[0] + column < columns { screen_faces[row][window.edges[0] + column] = face.into(); }
+                            }
                         }
                     }
                 }
@@ -726,8 +807,9 @@ impl WindowState {
         }
         let mut rich_text = Vec::<(String, Attrs<'static>)>::new();
         for (row, faces) in screen_faces.iter().enumerate() {
-            for (character, face) in screen[row].iter().zip(faces) {
-                let attrs = face_attrs(self.theme.face(face));
+            for ((character, face), icon) in screen[row].iter().zip(faces).zip(&screen_icons[row]) {
+                let mut attrs = face_attrs(self.theme.face(face));
+                if *icon { attrs = attrs.family(Family::Name("FiraCode Nerd Font Mono")).metrics(Metrics::new(self.nerd_icon_font_size.expect("icon cell was marked only with a font size"), LINE_HEIGHT)); }
                 if rich_text.last().is_some_and(|(_, previous)| *previous == attrs) {
                     rich_text.last_mut().expect("checked above").0.push(*character);
                 } else {
