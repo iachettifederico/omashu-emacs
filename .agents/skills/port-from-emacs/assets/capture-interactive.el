@@ -3,8 +3,13 @@
 ;; Direct use: emacs -nw -Q -l capture-interactive.el CASES.el OUT.json [CASE-INDEX]
 ;; inside a terminal; with CASE-INDEX only that case is recorded.
 ;; CASES is a Lisp list.  Each plist has :name, optional :setup forms, a :start
-;; form, and :actions.  An action is (:keys "kbd sequence" :snapshot "label")
-;; (either key may be omitted).  Snapshots are taken inside the active minibuffer.
+;; form, and :actions.  An action is (:keys "kbd sequence" :snapshot "label"
+;; :wait SECONDS) (either key may be omitted).  :wait adds time after the
+;; action before its snapshot, for asynchronous candidate producers.  Snapshots
+;; are taken inside the active minibuffer.  Cases may set :capture-vertico to
+;; record Vertico's candidate state instead of Ivy's, :capture-buffer to record
+;; the edited buffer at snapshots, and :capture-final-buffer to record the
+;; selected buffer text and point after the command returns.
 
 (require 'cl-lib)
 (require 'json)
@@ -19,6 +24,8 @@
 (defvar capture-interactive--target-buffer nil)
 (defvar capture-interactive--capture-buffer nil)
 (defvar capture-interactive--capture-windows nil)
+(defvar capture-interactive--capture-vertico nil)
+(defvar capture-interactive--capture-final-buffer nil)
 (defvar capture-interactive--action-commands nil)
 
 (defun capture-interactive--window-snapshot ()
@@ -44,7 +51,7 @@
   "Render the recorded editing buffer with point and active mark markers."
   (when (buffer-live-p capture-interactive--target-buffer)
     (with-current-buffer capture-interactive--target-buffer
-      (let ((text (buffer-string))
+      (let ((text (buffer-substring-no-properties (point-min) (point-max)))
             (pt (1- (point)))
             (mk (and (region-active-p) (1- (mark)))))
         (cond
@@ -60,27 +67,48 @@
 (defun capture-interactive--snapshot ()
   "Record state at a marker injected after an interactive key sequence."
   (let* ((label (or (pop capture-interactive--snapshot-labels) "snapshot"))
-         (minibuf (window-buffer (minibuffer-window)))
+         ;; Keep Ivy's legacy inactive-minibuffer snapshots byte-for-byte stable.
+         ;; Vertico's no-prompt yank-pop snapshots instead need null minibuffer state.
+         (minibuf-window (if capture-interactive--capture-vertico
+                             (active-minibuffer-window)
+                           (minibuffer-window)))
+         (minibuf (and minibuf-window (window-buffer minibuf-window)))
          (in-minibuffer (and (buffer-live-p minibuf)
                              (with-current-buffer minibuf (minibufferp))))
-         (all (and (boundp 'ivy--all-candidates) ivy--all-candidates))
-         (index (and (boundp 'ivy--index) ivy--index))
-         (candidates (mapcar #'capture-interactive--string all))
          (text (and in-minibuffer (with-current-buffer minibuf
                                    (buffer-substring-no-properties (point-min) (point-max)))))
          (contents (and in-minibuffer (minibuffer-contents-no-properties)))
+         (ivy-index (and (boundp 'ivy--index) ivy--index))
          (display-lines (and contents (cdr (split-string contents "\n"))))
-         (selected (and index (nth index display-lines))))
+         (vertico-candidates
+          (and capture-interactive--capture-vertico
+               (boundp 'vertico--candidates)
+               (mapcar (lambda (candidate)
+                         ;; Consult encodes preview metadata using non-Unicode tofu
+                         ;; characters.  Its public display helper removes those;
+                         ;; strip them before JSON serialization as well.
+                         (capture-interactive--string
+                          (if (fboundp 'consult--tofu-strip)
+                              (consult--tofu-strip candidate)
+                            candidate)))
+                       vertico--candidates))))
     (push (append
-           `((label . ,label)
-             (prompt . ,(and in-minibuffer (capture-interactive--string (minibuffer-prompt))))
-             (display_prompt . ,(and text (car (split-string text "\n"))))
-             (contents . ,contents)
-             (minibuffer_text . ,text)
-             (candidate_lines . ,(vconcat display-lines))
-             (selected_index . ,index)
-             (selected . ,selected)
-             (ivy_height . ,(and (boundp 'ivy-height) ivy-height)))
+           (if capture-interactive--capture-vertico
+               `((label . ,label)
+                 (prompt . ,(and in-minibuffer (capture-interactive--string (minibuffer-prompt))))
+                 (contents . ,contents)
+                 (candidates . ,(vconcat vertico-candidates))
+                 (vertico_index . ,(and (boundp 'vertico--index) vertico--index))
+                 (vertico_total . ,(and (boundp 'vertico--total) vertico--total)))
+             `((label . ,label)
+               (prompt . ,(and in-minibuffer (capture-interactive--string (minibuffer-prompt))))
+               (display_prompt . ,(and text (car (split-string text "\n"))))
+               (contents . ,contents)
+               (minibuffer_text . ,text)
+               (candidate_lines . ,(vconcat display-lines))
+               (selected_index . ,ivy-index)
+               (selected . ,(and ivy-index (nth ivy-index display-lines)))
+               (ivy_height . ,(and (boundp 'ivy-height) ivy-height))))
            (when capture-interactive--capture-buffer
              `((buffer . ,(capture-interactive--render-target-buffer))))
            (when capture-interactive--capture-windows
@@ -112,11 +140,11 @@
               (append capture-interactive--action-commands (list command)))
         (run-at-time delay nil #'capture-interactive--inject (list 'f23)))
       (when-let* ((label (plist-get action :snapshot)))
-        (run-at-time (+ delay 0.06) nil
+        (run-at-time (+ delay (or (plist-get action :wait) 0) 0.06) nil
                      (lambda ()
                        (setq capture-interactive--snapshot-labels (list label))
                        (capture-interactive--snapshot))))
-      (setq delay (+ delay 0.18)))))
+      (setq delay (+ delay 0.18 (or (plist-get action :wait) 0))))))
 
 (defun capture-interactive--stop-kill-emacs (&rest _args)
   (setq capture-interactive--stopped t)
@@ -138,6 +166,8 @@
          (capture-interactive--messages nil)
          (capture-interactive--stopped nil)
          (capture-interactive--capture-windows nil)
+         (capture-interactive--capture-vertico nil)
+         (capture-interactive--capture-final-buffer nil)
          (capture-interactive--action-commands nil)
          (outcome "returned")
          (err nil)
@@ -152,8 +182,9 @@
                   (funcall original data context signal)))
             command-error-function))
          (_ nil))
-    ;; Keep ivy defaults (e.g. ivy-count-format "%-4d "); cases override them in :setup.
-    (ivy-mode 1)
+    ;; Ivy remains the default recorder display; Vertico cases opt in explicitly.
+    (unless (plist-get case :capture-vertico)
+      (ivy-mode 1))
     (global-set-key [f24] #'capture-interactive--marker-command)
     ;; Do not define this interactive command for ordinary cases: it would appear
     ;; in M-x and alter recordings that do not use :command actions.
@@ -171,9 +202,13 @@
               (dolist (form (plist-get case :setup)) (eval form t))
               (setq capture-interactive--target-buffer (current-buffer)
                     capture-interactive--capture-buffer (plist-get case :capture-buffer)
-                    capture-interactive--capture-windows (plist-get case :capture-windows))
+                    capture-interactive--capture-windows (plist-get case :capture-windows)
+                    capture-interactive--capture-vertico (plist-get case :capture-vertico)
+                    capture-interactive--capture-final-buffer (plist-get case :capture-final-buffer))
               (capture-interactive--schedule-actions (plist-get case :actions))
-              (eval (plist-get case :start) t))
+              (eval (plist-get case :start) t)
+              (when capture-interactive--capture-final-buffer
+                (setq capture-interactive--target-buffer (current-buffer))))
           (quit (setq outcome "quit"))
           (capture-interactive-stop (setq outcome "kill-emacs"))
           (error (setq outcome "error" err (error-message-string e))))
@@ -184,6 +219,8 @@
       (result . ,(capture-interactive--string capture-interactive--result))
       (error . ,err)
       (messages . ,(vconcat (nreverse capture-interactive--messages)))
+      ,@(when capture-interactive--capture-final-buffer
+          `((final_buffer . ,(capture-interactive--render-target-buffer))))
       ,@(when (plist-get case :capture-errors)
           `((command_errors . ,(vconcat (nreverse command-errors)))))
       (snapshots . ,(vconcat (nreverse capture-interactive--snapshots))))))
@@ -192,11 +229,12 @@
   (setq capture-interactive--root default-directory)
   (setq package-user-dir (expand-file-name ".cache/ivy-elpa" capture-interactive--root))
   (package-initialize)
-  (require 'ivy)
   (let* ((cases (with-temp-buffer (insert-file-contents cases-file) (read (current-buffer))))
+         (cases (if case-index (list (nth case-index cases)) cases))
          (requires (delete-dups
-                    (cl-mapcan (lambda (case) (copy-sequence (plist-get case :requires))) cases)))
-         (cases (if case-index (list (nth case-index cases)) cases)))
+                    (cl-mapcan (lambda (case) (copy-sequence (plist-get case :requires))) cases))))
+    (when (cl-some (lambda (case) (not (plist-get case :capture-vertico))) cases)
+      (require 'ivy))
     (when requires
       (let ((package-user-dir (expand-file-name "~/.emacs.d/elpa")))
         (package-initialize)

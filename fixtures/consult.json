@@ -1,0 +1,270 @@
+[
+  {
+    "name": "consult-yank-pop cycles after a yank without a prompt",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set",
+      "Mark set"
+    ],
+    "final_buffer": "first kill▮",
+    "snapshots": [
+      {
+        "label": "after-first-yank-pop",
+        "prompt": null,
+        "contents": null,
+        "candidates": [],
+        "vertico_index": -1,
+        "vertico_total": 0,
+        "buffer": "second kill▮"
+      },
+      {
+        "label": "after-second-yank-pop",
+        "prompt": null,
+        "contents": null,
+        "candidates": [],
+        "vertico_index": -1,
+        "vertico_total": 0,
+        "buffer": "first kill▮"
+      }
+    ]
+  },
+  {
+    "name": "consult-yank-pop selects from the kill ring without a preceding yank",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set",
+      "Mark set"
+    ],
+    "final_buffer": "second kill▮",
+    "snapshots": [
+      {
+        "label": "initial",
+        "prompt": "Yank from kill-ring: ",
+        "contents": "",
+        "candidates": [
+          "third kill",
+          "second kill",
+          "first kill"
+        ],
+        "vertico_index": 0,
+        "vertico_total": 3,
+        "buffer": "▮◆"
+      },
+      {
+        "label": "after-next-candidate",
+        "prompt": "Yank from kill-ring: ",
+        "contents": "",
+        "candidates": [
+          "third kill",
+          "second kill",
+          "first kill"
+        ],
+        "vertico_index": 1,
+        "vertico_total": 3,
+        "buffer": "▮◆"
+      }
+    ]
+  },
+  {
+    "name": "project-find-file lists tracked and untracked files",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "final_buffer": "▮alpha needle\n",
+    "snapshots": [
+      {
+        "label": "initial",
+        "prompt": "Find file in ~/code/my-emacs/.cache/run/consult/2/.cache/consult-project/: ",
+        "contents": "",
+        "candidates": [
+          "untracked.txt",
+          ".gitignore",
+          "README.md",
+          "nested/deep/gamma.txt",
+          "src/alpha.txt",
+          "src/beta.txt"
+        ],
+        "vertico_index": 0,
+        "vertico_total": 6
+      },
+      {
+        "label": "after-src-alpha",
+        "prompt": "Find file in ~/code/my-emacs/.cache/run/consult/2/.cache/consult-project/: ",
+        "contents": "src/alpha",
+        "candidates": [
+          "src/alpha.txt"
+        ],
+        "vertico_index": 0,
+        "vertico_total": 1
+      }
+    ]
+  },
+  {
+    "name": "consult-ripgrep project root",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "final_buffer": "alpha ▮needle\n",
+    "snapshots": [
+      {
+        "label": "initial",
+        "prompt": "Ripgrep (Project consult-project): ",
+        "contents": "#",
+        "candidates": [],
+        "vertico_index": -1,
+        "vertico_total": 0,
+        "buffer": "▮project readme\n"
+      },
+      {
+        "label": "after-needle",
+        "prompt": "Ripgrep (Project consult-project): ",
+        "contents": "#needle",
+        "candidates": [
+          "src/alpha.txt:1:alpha needle",
+          "src/beta.txt:1:beta needle",
+          "nested/deep/gamma.txt:1:gamma needle"
+        ],
+        "vertico_index": 0,
+        "vertico_total": 3,
+        "buffer": "▮project readme\n"
+      }
+    ]
+  },
+  {
+    "name": "consult-ripgrep current directory",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "final_buffer": "alpha ▮needle\n",
+    "snapshots": [
+      {
+        "label": "initial",
+        "prompt": "Ripgrep (…/consult-project/src): ",
+        "contents": "#",
+        "candidates": [],
+        "vertico_index": -1,
+        "vertico_total": 0,
+        "buffer": "▮alpha needle\n"
+      },
+      {
+        "label": "after-needle",
+        "prompt": "Ripgrep (…/consult-project/src): ",
+        "contents": "#needle",
+        "candidates": [
+          "alpha.txt:1:alpha needle",
+          "beta.txt:1:beta needle"
+        ],
+        "vertico_index": 0,
+        "vertico_total": 2,
+        "buffer": "alpha ▮needle\n"
+      }
+    ]
+  },
+  {
+    "name": "consult-line previews and jumps",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "final_buffer": "one\ntwo\nthree\nfour\nfive\nsix\n▮seven\neight\nnine\nten\n",
+    "snapshots": [
+      {
+        "label": "initial",
+        "prompt": "Go to line: ",
+        "contents": "",
+        "candidates": [
+          "six",
+          "seven",
+          "eight",
+          "nine",
+          "ten",
+          "one",
+          "two",
+          "three",
+          "four",
+          "five"
+        ],
+        "vertico_index": 0,
+        "vertico_total": 10,
+        "buffer": "one\ntwo\nthree\nfour\nfive\n▮six\nseven\neight\nnine\nten\n"
+      },
+      {
+        "label": "after-next-preview",
+        "prompt": "Go to line: ",
+        "contents": "",
+        "candidates": [
+          "six",
+          "seven",
+          "eight",
+          "nine",
+          "ten",
+          "one",
+          "two",
+          "three",
+          "four",
+          "five"
+        ],
+        "vertico_index": 1,
+        "vertico_total": 10,
+        "buffer": "one\ntwo\nthree\nfour\nfive\nsix\n▮seven\neight\nnine\nten\n"
+      }
+    ]
+  },
+  {
+    "name": "consult-line quit restores original point",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "final_buffer": "one\ntwo\nthree\nfour\nfive\n▮six\nseven\neight\nnine\nten\n",
+    "snapshots": [
+      {
+        "label": "initial",
+        "prompt": "Go to line: ",
+        "contents": "",
+        "candidates": [
+          "six",
+          "seven",
+          "eight",
+          "nine",
+          "ten",
+          "one",
+          "two",
+          "three",
+          "four",
+          "five"
+        ],
+        "vertico_index": 0,
+        "vertico_total": 10,
+        "buffer": "one\ntwo\nthree\nfour\nfive\n▮six\nseven\neight\nnine\nten\n"
+      },
+      {
+        "label": "after-next-preview",
+        "prompt": "Go to line: ",
+        "contents": "",
+        "candidates": [
+          "six",
+          "seven",
+          "eight",
+          "nine",
+          "ten",
+          "one",
+          "two",
+          "three",
+          "four",
+          "five"
+        ],
+        "vertico_index": 1,
+        "vertico_total": 10,
+        "buffer": "one\ntwo\nthree\nfour\nfive\nsix\n▮seven\neight\nnine\nten\n"
+      }
+    ]
+  }
+]

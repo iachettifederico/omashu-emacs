@@ -28,6 +28,9 @@ One Lisp list of plists:
 | `:setup` | Forms evaluated in the buffer before the action (e.g. key bindings, variables) |
 | `:command` | Command run with `call-interactively` |
 | `:capture-windows` | When non-nil for an interactive case, each named snapshot includes live window state |
+| `:capture-vertico` | When non-nil for an interactive case, snapshot `prompt`, `contents`, property-free `candidates`, `vertico_index`, and `vertico_total` instead of Ivy display state |
+| `:capture-buffer` | When non-nil for an interactive case, each named snapshot includes the edited buffer with `▮` at point |
+| `:capture-final-buffer` | When non-nil, records `final_buffer` (the selected buffer, with `▮` at point) after the command returns |
 | `:keys` | One `kbd` key sequence bound to one command (used if no `:command`) |
 | `:diverge` | Reason the new editor intentionally differs; ignored by the recorder |
 
@@ -62,13 +65,19 @@ and a per-case timeout (`CASE_TIMEOUT`, default 30 s; a hung case is recorded as
   :actions ((:keys "a" :snapshot "after-a") (:keys "RET"))))
 ```
 
-Each snapshot records the minibuffer prompt line (with ivy's counter), contents, candidate
-lines, selected index and `ivy-height`. With `:capture-windows t`, it also includes `windows`:
+By default each snapshot records the minibuffer prompt line (with Ivy's counter), contents,
+candidate lines, selected index and `ivy-height`. With `:capture-vertico t`, it instead records
+the prompt, minibuffer contents, property-free candidates, `vertico--index`, and `vertico--total`;
+this is appropriate for packages whose preview hooks require Vertico. With `:capture-windows t`,
+it also includes `windows`:
 non-minibuffer live windows in `window-list` order beginning with the frame's first window; each
 entry has `buffer`, `edges`, `selected`, and `point`. `edges` are `window-edges` total edges in
 terminal columns and lines (not body edges, so mode-line space is included). Results: `outcome`
 (returned, quit, error, timeout, kill-emacs), `result`, `messages`, `snapshots`. Prompts that read
 single keys outside the minibuffer (Emacs 31's save question) are not captured yet.
+
+An action may include `:wait SECONDS` to wait after its keys or command before taking its
+snapshot. This is useful for asynchronous candidate producers such as search processes.
 
 Interactive actions may use `:command SYMBOL` to invoke a command through the command loop,
 without assigning it a key. This is useful for commands such as `windmove-left` whose user binding
