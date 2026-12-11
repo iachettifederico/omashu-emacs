@@ -296,6 +296,10 @@ fn replay_consult_cases(cases_source: &str, results_source: &str) -> Result<Repl
         let recorded = results.iter().find(|value| value.get("name").and_then(serde_json::Value::as_str) == Some(&name))
             .ok_or_else(|| format!("{name}: no JSON result"))?;
         let setup = case_fields.iter().find(|(key, _)| key == ":setup").map(|(_, value)| value.as_str()).unwrap_or("");
+        // A `:diverge` case keeps every recorded check except its snapshot buffers, which the
+        // spec overrides; the intended behavior is asserted by a dedicated test (navigation-m6 L9).
+        let diverge = case_fields.iter().find(|(key, _)| key == ":diverge").map(|(_, value)| parse_lisp_string(value)).transpose()?;
+        if let Some(reason) = &diverge { report.divergences.push(Divergence { name: name.clone(), reason: reason.clone(), after: String::new(), kill: None, error: None }); }
         let clipboard = my_emacs::clipboard::InMemoryClipboard::new();
         let (temporary, mut editor) = if name.contains("consult-ripgrep") {
             let (temporary, root) = consult_project_fixture()?;
@@ -338,7 +342,7 @@ fn replay_consult_cases(cases_source: &str, results_source: &str) -> Result<Repl
                 let snapshot = recorded.get("snapshots").and_then(serde_json::Value::as_array)
                     .and_then(|snapshots| snapshots.iter().find(|value| value.get("label").and_then(serde_json::Value::as_str) == Some(&label)))
                     .ok_or_else(|| format!("{name}: no JSON snapshot {label}"))?;
-                compare_consult_snapshot(&mut report.mismatches, &name, &label, snapshot, &editor)?;
+                compare_consult_snapshot(&mut report.mismatches, &name, &label, snapshot, &editor, diverge.is_none())?;
             }
         }
         let expected = recorded.get("final_buffer").and_then(serde_json::Value::as_str)
@@ -392,21 +396,27 @@ fn consult_kill_ring_entries(setup: &str) -> Result<Vec<String>, String> {
     Ok(entries)
 }
 
-fn compare_consult_snapshot(mismatches: &mut Vec<String>, case: &str, label: &str, snapshot: &serde_json::Value, editor: &Editor) -> Result<(), String> {
-    if let Some(expected_buffer) = snapshot.get("buffer").and_then(serde_json::Value::as_str) {
-        compare(mismatches, case, &format!("snapshot {label} buffer"), expected_buffer, &render(editor));
+fn compare_consult_snapshot(mismatches: &mut Vec<String>, case: &str, label: &str, snapshot: &serde_json::Value, editor: &Editor, compare_buffer: bool) -> Result<(), String> {
+    if compare_buffer && let Some(recorded_buffer) = snapshot.get("buffer").and_then(serde_json::Value::as_str) {
+        compare(mismatches, case, &format!("snapshot {label} buffer"), recorded_buffer, &render(editor));
     }
     let expected_prompt = snapshot.get("prompt").and_then(serde_json::Value::as_str);
     match (expected_prompt, editor.minibuffer()) {
         (None, None) => {}
         (Some(prompt), Some(view)) => {
-            // The editor's ivy renderer adds its count prefix; the recorded consult
-            // prompt itself is the unchanged suffix.
-            let prompt_matches = if prompt.starts_with("Find file in ") {
-                view.display_prompt.contains("Find file in ") && view.display_prompt.contains("consult-project/: ")
-            } else if prompt.starts_with("Ripgrep (") { view.display_prompt.contains(prompt) }
-            else { view.display_prompt.ends_with(prompt) };
-            if !prompt_matches { mismatches.push(format!("{case}: snapshot {label} prompt: expected {prompt:?}, got {:?}", view.display_prompt)); }
+            // The ivy counter prefixes the prompt. The recorder's run directory is
+            // dynamic, so normalize only that prefix and compare all remaining bytes.
+            let contents = snapshot.get("contents").and_then(serde_json::Value::as_str)
+                .ok_or_else(|| format!("{case}: {label}: no contents"))?;
+            let expected_prompt = normalize_consult_run_directory(prompt);
+            let actual_suffix = if prompt.starts_with("Find file in ") {
+                view.display_prompt.find("Find file in ").map(|index| &view.display_prompt[index..])
+            } else {
+                view.display_prompt.find(prompt).map(|index| &view.display_prompt[index..])
+            }.unwrap_or(&view.display_prompt);
+            let actual_prompt = normalize_consult_run_directory(actual_suffix);
+            let expected_display = format!("{expected_prompt}{contents}");
+            if actual_prompt != expected_display { mismatches.push(format!("{case}: snapshot {label} prompt/contents: expected {expected_display:?}, got {actual_prompt:?}")); }
             let expected_candidates = string_array(snapshot, "candidates")?;
             let actual_candidates = view.candidates.iter().map(|line| line.text.clone()).collect::<Vec<_>>();
             if expected_candidates != actual_candidates { mismatches.push(format!("{case}: snapshot {label} candidates: expected {expected_candidates:?}, got {actual_candidates:?}")); }
@@ -417,6 +427,13 @@ fn compare_consult_snapshot(mismatches: &mut Vec<String>, case: &str, label: &st
         (expected, actual) => mismatches.push(format!("{case}: snapshot {label} minibuffer: expected prompt {expected:?}, got {actual:?}")),
     }
     Ok(())
+}
+
+fn normalize_consult_run_directory(prompt: &str) -> String {
+    let Some(start) = prompt.find("Find file in ") else { return prompt.to_owned(); };
+    let prefix_end = start + "Find file in ".len();
+    let Some(project) = prompt[prefix_end..].find("consult-project") else { return prompt.to_owned(); };
+    format!("{}<RUN>/{}", &prompt[..prefix_end], &prompt[prefix_end + project..])
 }
 
 struct RecordedResult {

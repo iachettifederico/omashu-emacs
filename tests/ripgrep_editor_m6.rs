@@ -37,6 +37,47 @@ fn project_ripgrep_replays_recorded_candidates_and_opens_line() {
 }
 
 #[test]
+fn debounce_starts_at_its_deadline_without_another_event() {
+    let temporary = tempdir().unwrap();
+    let root = temporary.path().join("repo");
+    fs::create_dir_all(&root).unwrap();
+    fs::create_dir(root.join(".git")).unwrap();
+    let file = root.join("file.txt");
+    fs::write(&file, "needle\n").unwrap();
+    let mut editor = Editor::new(Buffer::open(file).unwrap()).unwrap();
+
+    editor.handle_key(key("H-g"));
+    type_text(&mut editor, "needle");
+    let deadline = editor.next_deadline().expect("debounced search deadline");
+    std::thread::sleep(deadline.saturating_duration_since(Instant::now()) + Duration::from_millis(20));
+    assert!(editor.tick(Instant::now()), "deadline starts the search");
+    poll_until(&mut editor, |editor| editor.process_live_count() == 0 && !editor.minibuffer().unwrap().candidates.is_empty());
+}
+
+#[test]
+fn reopening_ripgrep_discards_queued_output_from_the_previous_session() {
+    let temporary = tempdir().unwrap();
+    let root = temporary.path().join("repo");
+    fs::create_dir_all(&root).unwrap();
+    fs::create_dir(root.join(".git")).unwrap();
+    let file = root.join("file.txt");
+    fs::write(&file, format!("old-only\n{}", "old-only\n".repeat(20_000))).unwrap();
+    let mut editor = Editor::new(Buffer::open(&file).unwrap()).unwrap();
+
+    editor.handle_key(key("H-g"));
+    type_text(&mut editor, "old");
+    std::thread::sleep(Duration::from_millis(250));
+    editor.tick(Instant::now());
+    std::thread::sleep(Duration::from_millis(20));
+    editor.handle_key(key("C-g"));
+    fs::write(&file, "new-only\n").unwrap();
+    editor.handle_key(key("H-g"));
+    type_text(&mut editor, "new");
+    poll_until(&mut editor, |editor| editor.process_live_count() == 0 && !editor.minibuffer().unwrap().candidates.is_empty());
+    assert!(editor.minibuffer().unwrap().candidates.iter().all(|candidate| candidate.text.contains("new-only")));
+}
+
+#[test]
 fn newer_query_discards_stale_results_and_quit_reaps() {
     let temporary = tempdir().unwrap();
     let root = temporary.path().join("repo");

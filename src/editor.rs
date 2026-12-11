@@ -42,7 +42,7 @@ struct State {
     counter_format: Option<String>,
     should_quit: bool,
     kill_ring: KillRing,
-    clipboard: Box<dyn Clipboard>,
+    clipboard: Option<Box<dyn Clipboard>>,
     last_clipboard_text: Option<String>,
     clipboard_failure_reported: bool,
     last_yank: Option<YankState>,
@@ -50,6 +50,8 @@ struct State {
     last_command_was_self_insert: bool,
     minibuffer: Option<(Minibuffer, MinibufferCallback)>,
     ripgrep: Option<RipgrepSearch>,
+    next_ripgrep_generation: u64,
+    yank_preview: Option<YankState>,
 }
 
 type RustMinibufferCallback = dyn FnOnce(&mut Editor, Option<String>);
@@ -72,13 +74,14 @@ enum MinibufferCallback {
     SwitchBufferOtherWindow,
     YankPop,
     ProjectFindFile { root: PathBuf },
-    ConsultLine { original_point: usize, line_starts: Vec<usize>, candidates: Vec<String> },
+    ConsultLine { original_point: usize, line_starts: Vec<usize> },
     Ripgrep { directory: PathBuf },
 }
 
 struct RipgrepSearch {
     directory: PathBuf,
     generation: u64,
+    process_id: Option<crate::process::ProcessId>,
     input: String,
     due: Instant,
     started: bool,
@@ -130,7 +133,7 @@ impl Editor {
             counter_format: None,
             should_quit: false,
             kill_ring: KillRing::new(),
-            clipboard,
+            clipboard: Some(clipboard),
             last_clipboard_text: None,
             clipboard_failure_reported: false,
             last_yank: None,
@@ -138,6 +141,8 @@ impl Editor {
             last_command_was_self_insert: false,
             minibuffer: None,
             ripgrep: None,
+            next_ripgrep_generation: 1,
+            yank_preview: None,
         }));
         let host_state = Rc::clone(&state);
         let mut ruby = Ruby::new(Box::new(move |name, args| host_action(&host_state, name, args)))?;
@@ -187,15 +192,18 @@ impl Editor {
         self.processes.set_wake(Some(wake));
     }
 
-    /// Drains completed process output without blocking and starts a debounced search when due.
+    /// Runs pending deadline work once. Front ends call this when their timer expires.
+    pub fn tick(&mut self, now: Instant) -> bool { self.start_due_ripgrep(now) }
+
+    /// Drains completed process output without blocking.
     pub fn poll_processes(&mut self) -> bool {
-        self.start_due_ripgrep();
-        let (generation, directory) = self.state.borrow().ripgrep.as_ref()
-            .map(|search| (Some(search.generation), Some(search.directory.clone())))
-            .unwrap_or((None, None));
+        let started = self.tick(Instant::now());
+        let (generation, process_id, directory) = self.state.borrow().ripgrep.as_ref()
+            .map(|search| (Some(search.generation), search.process_id, Some(search.directory.clone())))
+            .unwrap_or((None, None, None));
         let mut received = Vec::new();
         let changed = self.processes.drain(|output| {
-            if Some(output.generation) == generation
+            if Some(output.generation) == generation && Some(output.id) == process_id
                 && let Some(candidate) = crate::ripgrep::candidate(&output.line)
             {
                 let candidate = directory.as_ref().and_then(|directory| candidate.strip_prefix(directory.to_string_lossy().as_ref())
@@ -227,13 +235,13 @@ impl Editor {
             drop(state);
             self.preview_ripgrep_current_file();
         }
-        changed
+        started || changed
     }
 
     pub fn process_live_count(&self) -> usize { self.processes.live_count() }
 
     /// Deadline the GUI should wait for before it polls a debounced search.
-    pub fn next_process_deadline(&self) -> Option<Instant> {
+    pub fn next_deadline(&self) -> Option<Instant> {
         self.state.borrow().ripgrep.as_ref().filter(|search| !search.started).map(|search| search.due)
     }
 
@@ -518,14 +526,17 @@ impl Editor {
         match result {
             InputResult::Continue { selection_changed, input_changed } => {
                 if input_changed { self.refresh_ripgrep_input(); }
-                let preview = selection_changed.and_then(|selected| {
+                let preview = selection_changed.as_ref().and_then(|_| {
                     let state = self.state.borrow();
                     let (minibuffer, callback) = state.minibuffer.as_ref()?;
-                    let MinibufferCallback::ConsultLine { line_starts, candidates, .. } = callback else { return None; };
-                    let selected = minibuffer.selected_completion().unwrap_or(selected);
-                    candidates.iter().position(|candidate| candidate == &selected).map(|index| line_starts[index])
+                    let MinibufferCallback::ConsultLine { line_starts, .. } = callback else { return None; };
+                    minibuffer.selected_index().and_then(|index| line_starts.get(index).copied())
                 });
                 if let Some(point) = preview { let _ = self.state.borrow_mut().buffers.current_mut().set_point(point); }
+                let yank_preview = if selection_changed.is_some() && matches!(self.state.borrow().minibuffer.as_ref().map(|(_, callback)| callback), Some(MinibufferCallback::YankPop)) {
+                    self.state.borrow().minibuffer.as_ref().and_then(|(minibuffer, _)| minibuffer.selected_completion())
+                } else { None };
+                if let Some(text) = yank_preview { self.preview_yank_pop(&text); }
             }
             InputResult::Message(message) => self.state.borrow_mut().echo_message = message,
             InputResult::Finish(answer) => {
@@ -567,15 +578,23 @@ impl Editor {
                         }
                     }
                     MinibufferCallback::YankPop => {
-                        if let Some(text) = answer {
+                        if answer.is_none() { self.remove_yank_preview(); }
+                        else if let Some(text) = answer {
                             let index = self.state.borrow().kill_ring.entries().iter().position(|entry| entry == &text).unwrap_or(0);
-                            self.insert_yank(&text, index);
+                            if self.state.borrow().yank_preview.is_none() { self.insert_yank(&text, index); }
+                            else {
+                                let mut state = self.state.borrow_mut();
+                                if let Some(yank) = state.yank_preview.take() {
+                                    state.buffers.current_mut().deactivate_mark();
+                                    state.last_yank = Some(YankState { ring_index: index, ..yank });
+                                }
+                            }
                         }
                     }
                     MinibufferCallback::ProjectFindFile { root } => {
                         if let Some(answer) = answer { self.finish_find_file(root, &answer); }
                     }
-                    MinibufferCallback::ConsultLine { original_point, line_starts: _, candidates: _ } => {
+                    MinibufferCallback::ConsultLine { original_point, line_starts: _ } => {
                         if answer.is_none() { let _ = self.state.borrow_mut().buffers.current_mut().set_point(original_point); }
                     }
                 }
@@ -723,7 +742,7 @@ impl Editor {
                     let buffer = state.buffers.current_mut();
                     buffer.set_mark(); buffer.insert_str(&text); buffer.deactivate_mark();
                     state.last_yank = Some(YankState { start, length, ring_index: 0 });
-                    state.echo_message = "Mark set".into();
+                    if !state.echo_message.ends_with("clipboard operation timed out") { state.echo_message = "Mark set".into(); }
                 }
                 state.last_command_was_kill = false; Some(Ok(()))
             }
@@ -771,6 +790,26 @@ impl Editor {
         buffer.deactivate_mark();
         state.last_yank = Some(YankState { start, length: text.chars().count(), ring_index });
         state.echo_message = "Mark set".into();
+    }
+
+    fn preview_yank_pop(&mut self, text: &str) {
+        let mut state = self.state.borrow_mut();
+        let preview = state.yank_preview.take();
+        let start = if let Some(yank) = preview {
+            let _ = state.buffers.current_mut().delete_range(yank.start, yank.start + yank.length);
+            yank.start
+        } else { state.buffers.current().point_char_index() };
+        let _ = state.buffers.current_mut().set_point(start);
+        state.buffers.current_mut().insert_str(text);
+        state.yank_preview = Some(YankState { start, length: text.chars().count(), ring_index: 0 });
+    }
+
+    fn remove_yank_preview(&mut self) {
+        let mut state = self.state.borrow_mut();
+        if let Some(yank) = state.yank_preview.take() {
+            let _ = state.buffers.current_mut().delete_range(yank.start, yank.start + yank.length);
+            let _ = state.buffers.current_mut().set_point(yank.start);
+        }
     }
 
     fn start_command_prompt(&mut self) {
@@ -833,27 +872,28 @@ impl Editor {
             (directory.clone(), minibuffer.input().to_owned())
         };
         self.processes.kill_all();
-        let generation = self.state.borrow().ripgrep.as_ref().map_or(1, |search| search.generation + 1);
-        self.state.borrow_mut().ripgrep = Some(RipgrepSearch { directory, generation, input: input.clone(), due: Instant::now() + Duration::from_millis(200), started: false, candidates: Vec::new() });
+        let generation = { let mut state = self.state.borrow_mut(); let generation = state.next_ripgrep_generation; state.next_ripgrep_generation += 1; generation };
+        self.state.borrow_mut().ripgrep = Some(RipgrepSearch { directory, generation, process_id: None, input: input.clone(), due: Instant::now() + Duration::from_millis(200), started: false, candidates: Vec::new() });
         if let Some((minibuffer, MinibufferCallback::Ripgrep { .. })) = self.state.borrow_mut().minibuffer.as_mut() {
             let (_, _, filter) = crate::ripgrep::split_input(&input).unwrap_or_default();
             minibuffer.set_completion_candidates(Vec::new(), &filter);
         }
     }
 
-    fn start_due_ripgrep(&mut self) {
+    fn start_due_ripgrep(&mut self, now: Instant) -> bool {
         let to_start = {
             let mut state = self.state.borrow_mut();
-            let Some(search) = state.ripgrep.as_mut() else { return; };
-            if search.started || Instant::now() < search.due { return; }
+            let Some(search) = state.ripgrep.as_mut() else { return false; };
+            if search.started || now < search.due { return false; }
             search.started = true;
             crate::ripgrep::split_input(&search.input).and_then(|(pattern, options, _)| (pattern.chars().count() >= 3).then_some((search.generation, search.directory.clone(), pattern, options)))
         };
-        let Some((generation, directory, pattern, options)) = to_start else { return; };
+        let Some((generation, directory, pattern, options)) = to_start else { return true; };
         match crate::ripgrep::command(&pattern, &options, &directory).and_then(|mut command| self.processes.spawn(&mut command, generation)) {
-            Ok(_) => {}
+            Ok(id) => { if let Some(search) = self.state.borrow_mut().ripgrep.as_mut() && search.generation == generation { search.process_id = Some(id); } }
             Err(error) => self.command_error(error),
         }
+        true
     }
 
     fn preview_ripgrep_current_file(&mut self) {
@@ -917,7 +957,7 @@ impl Editor {
             let (candidates, line_starts): (Vec<_>, Vec<_>) = ordered.into_iter().unzip();
             (candidates, line_starts, original_point)
         };
-        self.start_minibuffer("Go to line: ".into(), MinibufferKind::Completion(crate::completion::Completion::with_initial_selection(candidates.clone(), 0)), MinibufferCallback::ConsultLine { original_point, line_starts, candidates });
+        self.start_minibuffer("Go to line: ".into(), MinibufferKind::Completion(crate::completion::Completion::with_initial_selection(candidates, 0)), MinibufferCallback::ConsultLine { original_point, line_starts });
     }
 
     fn start_find_file(&mut self, directory: PathBuf) { self.start_find_file_with_callback(directory, false); }
@@ -1081,16 +1121,40 @@ fn report_clipboard_failure(state: &mut State, error: String) {
     }
 }
 
+const CLIPBOARD_TIMEOUT: Duration = Duration::from_millis(500);
+
+fn clipboard_get(state: &mut State) -> Result<String, String> {
+    let clipboard = state.clipboard.take().ok_or_else(|| "clipboard unavailable after timeout".to_owned())?;
+    let (sender, receiver) = std::sync::mpsc::sync_channel(1);
+    std::thread::spawn(move || { let mut clipboard = clipboard; let result = clipboard.get_text(); let _ = sender.send((clipboard, result)); });
+    match receiver.recv_timeout(CLIPBOARD_TIMEOUT) {
+        Ok((clipboard, result)) => { state.clipboard = Some(clipboard); result }
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Err("clipboard operation timed out".into()),
+        Err(error) => Err(format!("clipboard worker failed: {error}")),
+    }
+}
+
+fn clipboard_set(state: &mut State, text: String) -> Result<(), String> {
+    let clipboard = state.clipboard.take().ok_or_else(|| "clipboard unavailable after timeout".to_owned())?;
+    let (sender, receiver) = std::sync::mpsc::sync_channel(1);
+    std::thread::spawn(move || { let mut clipboard = clipboard; let result = clipboard.set_text(&text); let _ = sender.send((clipboard, result)); });
+    match receiver.recv_timeout(CLIPBOARD_TIMEOUT) {
+        Ok((clipboard, result)) => { state.clipboard = Some(clipboard); result }
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Err("clipboard operation timed out".into()),
+        Err(error) => Err(format!("clipboard worker failed: {error}")),
+    }
+}
+
 fn sync_kill_to_clipboard(state: &mut State) {
     let Some(text) = state.kill_ring.latest().map(str::to_owned) else { return; };
-    match state.clipboard.set_text(&text) {
+    match clipboard_set(state, text.clone()) {
         Ok(()) => state.last_clipboard_text = Some(text),
         Err(error) => report_clipboard_failure(state, error),
     }
 }
 
 fn sync_clipboard_to_kill_ring(state: &mut State) {
-    match state.clipboard.get_text() {
+    match clipboard_get(state) {
         Ok(text) if state.last_clipboard_text.as_deref() != Some(text.as_str()) => {
             state.kill_ring.kill_new(text.clone());
             state.last_clipboard_text = Some(text);
