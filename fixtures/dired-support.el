@@ -1,6 +1,7 @@
 ;;; dired-support.el --- Shared oracle setup for dired milestone 7 -*- lexical-binding: t; -*-
 
-(defconst dired-record-root (expand-file-name ".cache/dired-fixture" default-directory))
+;; The fixture lives inside its own parent so `^` lists a directory this file controls (dired-m7 L5).
+(defconst dired-record-root (expand-file-name ".cache/dired-parent/fixture" default-directory))
 
 (defun dired-record-write (name contents &optional executable)
   (let ((path (expand-file-name name dired-record-root)))
@@ -26,14 +27,23 @@
   (make-symbolic-link "alpha.txt" (expand-file-name "alpha-link" dired-record-root) t)
   (dolist (path (directory-files-recursively dired-record-root "." t))
     (dired-record-set-times path))
-  (dired-record-set-times dired-record-root))
+  (dired-record-set-times dired-record-root)
+  (dired-record-set-times (file-name-directory (directory-file-name dired-record-root))))
 
 (defun dired-record-normalize (value)
   (when value
     (let ((text (format "%s" value)))
       (setq text (replace-regexp-in-string (regexp-quote dired-record-root) "<RUN>/fixture" text t t))
+      ;; The parent that `^` lists (longer path replaced first, above).
+      (setq text (replace-regexp-in-string
+                  (regexp-quote (directory-file-name (file-name-directory (directory-file-name dired-record-root))))
+                  "<RUN>" text t t))
       (setq text (replace-regexp-in-string "/home/[^[:space:]\\\"’]+" "<HOME>" text))
-      (setq text (replace-regexp-in-string "Dec 11 [0-9][0-9]:[0-9][0-9]" "Jan  2  2026" text))
+      ;; Files created during a case carry today's date in ls's recent format ("Mon DD HH:MM");
+      ;; match any day so recordings do not change from one day to the next (dired-m7 L5).
+      (setq text (replace-regexp-in-string
+                  "\\(Jan\\|Feb\\|Mar\\|Apr\\|May\\|Jun\\|Jul\\|Aug\\|Sep\\|Oct\\|Nov\\|Dec\\) [ 0-9][0-9] [0-9][0-9]:[0-9][0-9]"
+                  "Jan  2  2026" text))
       ;; GNU ls formats the local account names, which are deliberately not oracle data.
       (setq text (replace-regexp-in-string "\\( [0-9]+ \\)[^ ]+ \\([^ ]+ \\)" "\\1user group " text))
       text)))
