@@ -49,3 +49,12 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
 
 - L1 (user, 2026-12-11): "yes" — to "Do you want dired next?".
 - L2 (user): scope "Browse + file operations (Recommended)"; omit toggle "H-.".
+- L3: T2 recordings (fixtures/dired, 20 cases, all returned, deterministic, no home path or user name;
+  owner/group -> user/group, run dir -> <RUN>). Visible listing (details hidden, omit on):
+  "  <RUN>/fixture:" then "  ..", "  alpha-dir", "  beta-dir", "  empty-dir", "  alpha-link -> ",
+  "  alpha.txt", "  beta.txt", "  run.sh" (directories first; omit hides ".", dotfiles, "#autosave#",
+  ".#lock"; the backup "foo~" is excluded by -B). Details shown: "  drwxr-xr-x 2 user group 4.0K Jan  2
+  2026 alpha-dir". Parent checks: "alpha-link -> " with the arrow but no target is real Emacs 31 (verified
+  with invisible-p in a fresh dired buffer, not a recorder artifact). The interactive recorder renders
+  Emacs's mark as ◆ even when the region is inactive; dired's mark is irrelevant to the listing, so the
+  dired replay ignores ◆ in dired snapshots (documented normalization, not a weakened check).
