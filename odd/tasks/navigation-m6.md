@@ -128,3 +128,4 @@ our completion engine shows them.
   0.26 s debug / 0.01 s release (tests/render_perf_m6.rs). 157 passed, 2 ignored, smoke 124.
 - L12 (user, 2026-12-11): "it works" — after the region fix, answering the check that also asked about
   the M-y preview; recorded as acceptance of the M-y preview :diverge (L9). Milestone 6 complete.
+- L13 (user, 2026-12-11): "and the clipboard as well" — system clipboard confirmed in the real window.
