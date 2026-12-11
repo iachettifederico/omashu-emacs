@@ -1,0 +1,1269 @@
+[
+  {
+    "name": "split below, select other, delete selected, and delete others",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set",
+      "No other windows to delete"
+    ],
+    "command_errors": [],
+    "snapshots": [
+      {
+        "label": "after-c-x-2",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "main\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "",
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              80,
+              13
+            ],
+            "selected": true,
+            "point": 6
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              13,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 6
+          }
+        ]
+      },
+      {
+        "label": "after-c-x-o",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "main\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "",
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              80,
+              13
+            ],
+            "selected": false,
+            "point": 6
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              13,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 6
+          }
+        ]
+      },
+      {
+        "label": "after-c-x-0",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "main\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "",
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 6
+          }
+        ]
+      },
+      {
+        "label": "after-c-x-1",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "main\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "",
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 6
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "split right then split below in right window",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set"
+    ],
+    "command_errors": [],
+    "snapshots": [
+      {
+        "label": "after-c-x-3",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              40,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              1,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "after-nested-c-x-2",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              40,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              1,
+              80,
+              13
+            ],
+            "selected": true,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              13,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "delete sole window reports an error",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set"
+    ],
+    "command_errors": [
+      "Attempt to delete minibuffer or sole ordinary window"
+    ],
+    "snapshots": [
+      {
+        "label": "after-c-x-0",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "*scratch*",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "two windows keep independent point in the same buffer",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set"
+    ],
+    "command_errors": [],
+    "snapshots": [
+      {
+        "label": "after-moving-top-window",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "one\ntwo\nthree\nfour\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "two",
+          "three",
+          "four",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "two",
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-points",
+            "edges": [
+              0,
+              1,
+              80,
+              13
+            ],
+            "selected": true,
+            "point": 9
+          },
+          {
+            "buffer": "windows-points",
+            "edges": [
+              0,
+              13,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "after-selecting-bottom-window",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "one\ntwo\nthree\nfour\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "two",
+          "three",
+          "four",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "two",
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-points",
+            "edges": [
+              0,
+              1,
+              80,
+              13
+            ],
+            "selected": false,
+            "point": 9
+          },
+          {
+            "buffer": "windows-points",
+            "edges": [
+              0,
+              13,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "after-moving-bottom-window",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "one\ntwo\nthree\nfour\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "two",
+          "three",
+          "four",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "two",
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-points",
+            "edges": [
+              0,
+              1,
+              80,
+              13
+            ],
+            "selected": false,
+            "point": 9
+          },
+          {
+            "buffer": "windows-points",
+            "edges": [
+              0,
+              13,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 5
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "windmove in a two by two layout and at frame edges",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set"
+    ],
+    "command_errors": [
+      "No window up from selected window"
+    ],
+    "snapshots": [
+      {
+        "label": "initial-grid",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              40,
+              13
+            ],
+            "selected": true,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              13,
+              40,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              1,
+              80,
+              13
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              13,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "after-windmove-right",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              40,
+              13
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              13,
+              40,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              1,
+              80,
+              13
+            ],
+            "selected": true,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              13,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "after-windmove-down",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              40,
+              13
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              13,
+              40,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              1,
+              80,
+              13
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              13,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "after-windmove-left",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              40,
+              13
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              13,
+              40,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              1,
+              80,
+              13
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              13,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "after-windmove-up",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              40,
+              13
+            ],
+            "selected": true,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              13,
+              40,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              1,
+              80,
+              13
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              13,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "after-windmove-up-edge",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              40,
+              13
+            ],
+            "selected": true,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              13,
+              40,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              1,
+              80,
+              13
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              13,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "balance windows equalizes uneven splits",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set"
+    ],
+    "command_errors": [],
+    "snapshots": [
+      {
+        "label": "before-balance",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              80,
+              7
+            ],
+            "selected": true,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              7,
+              80,
+              13
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              13,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "after-balance",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              80,
+              9
+            ],
+            "selected": true,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              9,
+              80,
+              17
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              17,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "winner undo and redo restore layouts",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set",
+      "Winner undo (1 / 3)",
+      "Winner undid undo"
+    ],
+    "command_errors": [],
+    "snapshots": [
+      {
+        "label": "before-c-x-1",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              40,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              1,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "after-c-x-1",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "after-winner-undo",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              40,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              1,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "after-winner-redo",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "winner undo with no history reports a message",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set",
+      "No further window configuration undo information"
+    ],
+    "command_errors": [],
+    "snapshots": [
+      {
+        "label": "after-winner-undo",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "*scratch*",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "other-window buffer commands split right from one window",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set"
+    ],
+    "command_errors": [],
+    "snapshots": [
+      {
+        "label": "after-switch-to-buffer-other-window",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              40,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-other",
+            "edges": [
+              40,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "after-find-file-other-window",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "alpha\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "",
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-other",
+            "edges": [
+              0,
+              1,
+              40,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "alpha.txt",
+            "edges": [
+              40,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "other-window buffer commands reuse an existing split",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set"
+    ],
+    "command_errors": [],
+    "snapshots": [
+      {
+        "label": "initial-split",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              40,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              1,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "after-switch-to-buffer-other-window",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              20,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-other",
+            "edges": [
+              20,
+              1,
+              40,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              1,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "after-find-file-other-window",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "alpha\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "",
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "windows-main",
+            "edges": [
+              0,
+              1,
+              20,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-other",
+            "edges": [
+              20,
+              1,
+              40,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "windows-main",
+            "edges": [
+              40,
+              1,
+              60,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          },
+          {
+            "buffer": "alpha.txt",
+            "edges": [
+              60,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          }
+        ]
+      }
+    ]
+  }
+]

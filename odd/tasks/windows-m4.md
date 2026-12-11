@@ -17,7 +17,9 @@ Porting method: port-from-emacs (recordings in fixtures/, replayed through tests
 - S4: "(winner-mode 1)": winner-undo / winner-redo on Emacs's default keys C-c <left> / C-c <right>,
   restoring earlier window layouts; messages from recordings.
 - S5: Split side by side by default: "(setq split-height-threshold nil) (setq split-width-threshold 0)".
-  Commands that show a buffer in another window (C-x 4 b, C-x 4 f) split side by side, as recorded.
+  Commands that show a buffer in another window (C-x 4 b, C-x 4 f) split side by side, as recorded,
+  including from an already split frame: the selected window is split again (no reuse), so two
+  windows become three, then four. Decided "Keep Emacs behavior" (L3).
 - S6: Rendering: windows drawn with a separator; each window has a mode line (buffer name, modified
   flag, line number) that marks the selected window; the minibuffer and echo area stay at the frame
   bottom. Mode line content is a minimal subset of Emacs's default, not a port of it (decided L2).
@@ -41,3 +43,9 @@ Porting method: port-from-emacs (recordings in fixtures/, replayed through tests
 - L2: Parent scope decisions: a minimal per-window mode line is a prerequisite (the editor has none;
   windows are unusable without knowing which is selected). Its exact content is a simple subset, not a
   recorded port of Emacs's mode-line-format; to be refined later with the UI features.
+- L3 (user, 2026-12-11): chose "Keep Emacs behavior" for C-x 4 b / C-x 4 f on an already split frame
+  (offered: reuse the other window, keep Emacs behavior, split only if wide enough). T2 recordings
+  (fixtures/windows, 10 cases, 80x24 frame, deterministic; ivy and undo recordings byte-identical after
+  the recorder change) are therefore the spec as recorded. Exact strings: "Attempt to delete minibuffer
+  or sole ordinary window", "No window up from selected window", "Winner undo (1 / 3)",
+  "Winner undid undo", "No further window configuration undo information".

@@ -18,6 +18,27 @@
 (defvar capture-interactive--stopped nil)
 (defvar capture-interactive--target-buffer nil)
 (defvar capture-interactive--capture-buffer nil)
+(defvar capture-interactive--capture-windows nil)
+(defvar capture-interactive--action-commands nil)
+
+(defun capture-interactive--window-snapshot ()
+  "Return live non-minibuffer windows ordered from the frame's first window."
+  (vconcat
+   (mapcar (lambda (window)
+             `((buffer . ,(buffer-name (window-buffer window)))
+               ;; Without PIXELWISE, `window-edges' uses total terminal columns/lines.
+               (edges . ,(vconcat (window-edges window)))
+               (selected . ,(if (eq window (selected-window)) t :json-false))
+               (point . ,(window-point window))))
+           (window-list (selected-frame) 'nomini (frame-first-window)))))
+
+(defun capture-interactive--run-scheduled-command ()
+  "Run the next case action through the command loop."
+  (call-interactively (pop capture-interactive--action-commands)))
+
+(defun capture-interactive--has-command-action-p (actions)
+  "Whether ACTIONS needs the dynamically-installed command-loop bridge."
+  (cl-some (lambda (action) (plist-get action :command)) actions))
 
 (defun capture-interactive--render-target-buffer ()
   "Render the recorded editing buffer with point and active mark markers."
@@ -62,6 +83,8 @@
              (ivy_height . ,(and (boundp 'ivy-height) ivy-height)))
            (when capture-interactive--capture-buffer
              `((buffer . ,(capture-interactive--render-target-buffer))))
+           (when capture-interactive--capture-windows
+             `((windows . ,(capture-interactive--window-snapshot))))
            )
           capture-interactive--snapshots)))
 
@@ -84,6 +107,10 @@
     (dolist (action actions)
       (when-let* ((keys (plist-get action :keys)))
         (run-at-time delay nil #'capture-interactive--inject (append (kbd keys) nil)))
+      (when-let* ((command (plist-get action :command)))
+        (setq capture-interactive--action-commands
+              (append capture-interactive--action-commands (list command)))
+        (run-at-time delay nil #'capture-interactive--inject (list 'f23)))
       (when-let* ((label (plist-get action :snapshot)))
         (run-at-time (+ delay 0.06) nil
                      (lambda ()
@@ -110,6 +137,8 @@
          (capture-interactive--snapshot-labels nil)
          (capture-interactive--messages nil)
          (capture-interactive--stopped nil)
+         (capture-interactive--capture-windows nil)
+         (capture-interactive--action-commands nil)
          (outcome "returned")
          (err nil)
          ;; Errors the command loop reports (e.g. undo-tree's "No further undo information")
@@ -126,6 +155,14 @@
     ;; Keep ivy defaults (e.g. ivy-count-format "%-4d "); cases override them in :setup.
     (ivy-mode 1)
     (global-set-key [f24] #'capture-interactive--marker-command)
+    ;; Do not define this interactive command for ordinary cases: it would appear
+    ;; in M-x and alter recordings that do not use :command actions.
+    (when (capture-interactive--has-command-action-p (plist-get case :actions))
+      (fset 'capture-interactive--run-scheduled-command
+            (lambda ()
+              (interactive)
+              (call-interactively (pop capture-interactive--action-commands))))
+      (global-set-key [f23] #'capture-interactive--run-scheduled-command))
     (advice-add 'message :before #'capture-interactive--record-message)
     (advice-add 'kill-emacs :around #'capture-interactive--stop-kill-emacs)
     (unwind-protect
@@ -133,7 +170,8 @@
             (progn
               (dolist (form (plist-get case :setup)) (eval form t))
               (setq capture-interactive--target-buffer (current-buffer)
-                    capture-interactive--capture-buffer (plist-get case :capture-buffer))
+                    capture-interactive--capture-buffer (plist-get case :capture-buffer)
+                    capture-interactive--capture-windows (plist-get case :capture-windows))
               (capture-interactive--schedule-actions (plist-get case :actions))
               (eval (plist-get case :start) t))
           (quit (setq outcome "quit"))

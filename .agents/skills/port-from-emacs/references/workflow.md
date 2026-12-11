@@ -27,6 +27,7 @@ One Lisp list of plists:
 | `:defuns` | Functions loaded from `~/.emacs.d/Readme.el` (top-level `defun`s) |
 | `:setup` | Forms evaluated in the buffer before the action (e.g. key bindings, variables) |
 | `:command` | Command run with `call-interactively` |
+| `:capture-windows` | When non-nil for an interactive case, each named snapshot includes live window state |
 | `:keys` | One `kbd` key sequence bound to one command (used if no `:command`) |
 | `:diverge` | Reason the new editor intentionally differs; ignored by the recorder |
 
@@ -62,9 +63,16 @@ and a per-case timeout (`CASE_TIMEOUT`, default 30 s; a hung case is recorded as
 ```
 
 Each snapshot records the minibuffer prompt line (with ivy's counter), contents, candidate
-lines, selected index and `ivy-height`. Results: `outcome` (returned, quit, error, timeout,
-kill-emacs), `result`, `messages`, `snapshots`. Prompts that read single keys outside the
-minibuffer (Emacs 31's save question) are not captured yet.
+lines, selected index and `ivy-height`. With `:capture-windows t`, it also includes `windows`:
+non-minibuffer live windows in `window-list` order beginning with the frame's first window; each
+entry has `buffer`, `edges`, `selected`, and `point`. `edges` are `window-edges` total edges in
+terminal columns and lines (not body edges, so mode-line space is included). Results: `outcome`
+(returned, quit, error, timeout, kill-emacs), `result`, `messages`, `snapshots`. Prompts that read
+single keys outside the minibuffer (Emacs 31's save question) are not captured yet.
+
+Interactive actions may use `:command SYMBOL` to invoke a command through the command loop,
+without assigning it a key. This is useful for commands such as `windmove-left` whose user binding
+is configuration-specific.
 
 ## Edge-case checklist
 
