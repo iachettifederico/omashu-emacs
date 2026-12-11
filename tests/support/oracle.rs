@@ -68,13 +68,9 @@ pub fn replay_group(group: &str) -> Result<ReplayReport, String> {
     replay_group_with(group, |_, expected| expected)
 }
 
-/// Replays the T3-T5 Dired recordings. Interactive narrowing remains a named
-/// future-task skip rather than being silently omitted from the oracle.
+/// Replays all recorded Dired interactions.
 pub fn replay_dired() -> Result<ReplayReport, String> {
-    let skipped = [
-        ("dired narrow keeps filter", "T6"),
-        ("dired narrow quit restores listing", "T6"),
-    ];
+    let skipped: [(&str, &str); 0] = [];
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures");
     let recorded: Vec<serde_json::Value> = serde_json::from_str(&fs::read_to_string(root.join("dired.json")).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     let mut report = ReplayReport { skipped: skipped.iter().map(|(name, task)| format!("{name}: {task}")).collect(), replayed: 0, divergences: Vec::new(), mismatches: Vec::new() };
@@ -110,6 +106,8 @@ pub fn replay_dired() -> Result<ReplayReport, String> {
             "copy prompt and result" => &["C", "copied.txt RET"],
             "rename existing name error" => &["R beta.txt RET", "n"],
             "create existing directory error" => &["+ alpha-dir RET"],
+            "dired narrow keeps filter" => &["/ alpha", "RET"],
+            "dired narrow quit restores listing" => &["/", "alpha", "C-g"],
             _ => &[],
         };
         if name == "refresh rereads created file" { fs::write(fixture.join("fresh.txt"), "fresh\n").map_err(|e| e.to_string())?; }

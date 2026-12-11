@@ -1,0 +1,87 @@
+use std::{path::Path, str::FromStr};
+
+use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
+
+fn press(editor: &mut Editor, keys: &str) {
+    for key in keys.split_whitespace() { editor.handle_key(Key::from_str(key).unwrap()); }
+}
+
+fn type_text(editor: &mut Editor, text: &str) {
+    for character in text.chars() { editor.handle_key(Key::named(KeyBase::Char(character))); }
+}
+
+fn fixture() -> tempfile::TempDir {
+    let directory = tempfile::tempdir().unwrap();
+    for (name, contents) in [
+        ("alpha.txt", "alpha\n"),
+        ("beta.txt", "beta\n"),
+        (".hidden", "hidden\n"),
+        ("#autosave#", "autosave\n"),
+    ] { std::fs::write(directory.path().join(name), contents).unwrap(); }
+    std::fs::create_dir(directory.path().join("alpha-dir")).unwrap();
+    directory
+}
+
+fn dired(directory: &Path) -> Editor {
+    let mut editor = Editor::new(Buffer::new()).unwrap();
+    editor.dired(directory);
+    editor
+}
+
+#[test]
+fn omit_toggle_is_buffer_local_preserves_visible_file_and_reports_hidden_entries() {
+    let directory = fixture();
+    let mut editor = dired(directory.path());
+    assert!(!editor.buffer().contents().contains(".hidden"));
+    assert_eq!(editor.dired_header_hint().as_deref(), Some(" (2 hidden — H-. to show)"));
+
+    press(&mut editor, "n");
+    let selected = editor.buffer().line_text(editor.buffer().point().0).unwrap().to_owned();
+    press(&mut editor, "H-.");
+    assert!(editor.buffer().contents().contains(".hidden"));
+    assert_eq!(editor.buffer().line_text(editor.buffer().point().0), Some(selected.clone()));
+    assert_eq!(editor.dired_header_hint(), None);
+
+    press(&mut editor, "H-.");
+    assert!(!editor.buffer().contents().contains(".hidden"));
+    assert_eq!(editor.buffer().line_text(editor.buffer().point().0), Some(selected));
+
+    press(&mut editor, "H-.");
+    let unomitted_name = editor.buffer().name().to_owned();
+    let other = fixture();
+    editor.dired(other.path());
+    assert!(!editor.buffer().contents().contains(".hidden"), "new Dired buffers keep omit enabled");
+    assert!(editor.switch_to_buffer(&unomitted_name));
+    assert!(editor.buffer().contents().contains(".hidden"), "H-. is local to its Dired buffer");
+}
+
+#[test]
+fn empty_omit_pattern_has_no_header_hint() {
+    let directory = tempfile::tempdir().unwrap();
+    let editor = dired(directory.path());
+    assert_eq!(editor.dired_header_hint(), None);
+}
+
+#[test]
+fn narrow_filters_by_plain_substring_keeps_or_quits_and_refresh_restores_everything() {
+    let directory = fixture();
+    let mut editor = dired(directory.path());
+
+    press(&mut editor, "/");
+    assert_eq!(editor.minibuffer().unwrap().display_prompt, "Filter: ");
+    type_text(&mut editor, "alpha");
+    assert!(editor.buffer().contents().contains("alpha.txt"));
+    assert!(!editor.buffer().contents().contains("beta.txt"));
+    press(&mut editor, "RET");
+    assert!(editor.minibuffer().is_none());
+    assert!(!editor.buffer().contents().contains("beta.txt"));
+
+    press(&mut editor, "g");
+    assert!(editor.buffer().contents().contains("beta.txt"));
+
+    press(&mut editor, "/");
+    type_text(&mut editor, "missing");
+    assert_eq!(editor.buffer().contents().lines().count(), 1);
+    press(&mut editor, "C-g");
+    assert!(editor.buffer().contents().contains("beta.txt"));
+}

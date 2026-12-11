@@ -54,7 +54,7 @@ struct State {
     ripgrep: Option<RipgrepSearch>,
     next_ripgrep_generation: u64,
     yank_preview: Option<YankState>,
-    /// Dired's T3 default; T6 will add the interactive omit-mode toggle.
+    /// Default for newly opened Dired buffers. Each listing retains its own toggle state.
     dired_omit: bool,
     dired_listings: HashMap<String, crate::dired::Listing>,
 }
@@ -81,6 +81,7 @@ enum MinibufferCallback {
     ProjectFindFile { root: PathBuf },
     ConsultLine { original_point: usize, line_starts: Vec<usize> },
     Dired { default_directory: PathBuf },
+    DiredNarrow { buffer_name: String },
     Ripgrep { directory: PathBuf },
 }
 
@@ -432,8 +433,18 @@ impl Editor {
     }
 
     /// Selects whether subsequently opened Dired listings hide the configured omit pattern.
-    /// This supports recorded setup; T6 will expose the interactive mode command.
+    /// The interactive toggle changes only the current listing.
     pub fn set_dired_omit(&mut self, omit: bool) { self.state.borrow_mut().dired_omit = omit; }
+
+    /// Returns the display-only suffix for the current Dired header. Front ends append this
+    /// after drawing the header buffer line; it is deliberately not part of buffer text.
+    pub fn dired_header_hint(&self) -> Option<String> {
+        let state = self.state.borrow();
+        state.dired_listings.get(state.buffers.current().name()).and_then(|listing| {
+            let hidden = listing.hidden_count();
+            (hidden > 0).then(|| format!(" ({hidden} hidden — H-. to show)"))
+        })
+    }
 
     /// Returns the current echo-area message.
     pub fn echo_message(&self) -> String {
@@ -569,7 +580,10 @@ impl Editor {
         };
         match result {
             InputResult::Continue { selection_changed, input_changed } => {
-                if input_changed { self.refresh_ripgrep_input(); }
+                if input_changed {
+                    self.refresh_ripgrep_input();
+                    self.refresh_dired_narrow_input();
+                }
                 let preview = selection_changed.as_ref().and_then(|_| {
                     let state = self.state.borrow();
                     let (minibuffer, callback) = state.minibuffer.as_ref()?;
@@ -645,6 +659,9 @@ impl Editor {
                         let directory = answer.filter(|answer| !answer.is_empty()).map(PathBuf::from).unwrap_or(default_directory);
                         self.open_dired(normalize_directory(&directory));
                     }
+                    MinibufferCallback::DiredNarrow { buffer_name } => {
+                        if answer.is_none() { self.set_dired_narrow_filter(&buffer_name, None); }
+                    }
                 }
             }
         }
@@ -656,6 +673,8 @@ impl Editor {
             "find-file" => { self.start_find_file(self.current_directory()); return; }
             "dired" => { self.start_dired(); return; }
             "dired-toggle-details" => { self.toggle_dired_details(); return; }
+            "dired-omit-mode" => { self.toggle_dired_omit(); return; }
+            "dired-narrow" => { self.start_dired_narrow(); return; }
             "dired-next-line" => { self.dired_move_line(1); return; }
             "dired-previous-line" => { self.dired_move_line(-1); return; }
             "fiachetti/dired-top" => { self.dired_top(); return; }
@@ -917,7 +936,8 @@ impl Editor {
 
     fn open_dired(&mut self, directory: PathBuf) {
         for (keys, command) in [
-            ("(", "dired-toggle-details"), ("n", "dired-next-line"), ("p", "dired-previous-line"),
+            ("(", "dired-toggle-details"), ("H-.", "dired-omit-mode"), ("/", "dired-narrow"),
+            ("n", "dired-next-line"), ("p", "dired-previous-line"),
             ("C-n", "dired-next-line"), ("C-p", "dired-previous-line"), ("M-<", "fiachetti/dired-top"),
             ("M->", "fiachetti/dired-bottom"), ("RET", "dired-find-file"), ("^", "dired-up-directory"),
             ("a", "dired-find-alternate-file"), ("g", "revert-buffer"),
@@ -940,6 +960,65 @@ impl Editor {
             state.dired_listings.get_mut(&name).map(|listing| { listing.toggle_details(); listing.clone() })
         };
         if let Some(listing) = listing { self.show_dired_listing(listing); }
+    }
+
+    fn toggle_dired_omit(&mut self) {
+        let (name, selected, line, listing) = {
+            let mut state = self.state.borrow_mut();
+            let name = state.buffers.current().name().to_owned();
+            let line = state.buffers.current().point().0;
+            let selected = state.dired_listings.get(&name).and_then(|listing| listing.entry_on_line(line).map(|entry| entry.name.clone()));
+            let listing = state.dired_listings.get_mut(&name).map(|listing| { listing.toggle_omit(); listing.clone() });
+            (name, selected, line, listing)
+        };
+        if let Some(listing) = listing {
+            self.show_dired_listing(listing);
+            if let Some(selected) = selected
+                && self.state.borrow().dired_listings.get(&name).is_some_and(|listing| listing.entries.iter().any(|entry| entry.name == selected))
+                && self.state.borrow().dired_listings.get(&name).is_some_and(|listing| (1..self.state.borrow().buffers.current().line_count()).any(|line| listing.entry_on_line(line).is_some_and(|entry| entry.name == selected)))
+            {
+                self.move_dired_to_entry(&selected);
+            } else {
+                let last = self.state.borrow().buffers.current().line_count().saturating_sub(1);
+                if last > 0 {
+                    self.state.borrow_mut().buffers.current_mut().forward_line(line.min(last) as isize - self.state.borrow().buffers.current().point().0 as isize);
+                    self.dired_move_to_filename();
+                }
+            }
+        }
+    }
+
+    fn start_dired_narrow(&mut self) {
+        let name = self.state.borrow().buffers.current().name().to_owned();
+        if !self.state.borrow().dired_listings.contains_key(&name) { return; }
+        self.start_minibuffer("Filter: ".into(), MinibufferKind::String, MinibufferCallback::DiredNarrow { buffer_name: name });
+    }
+
+    fn refresh_dired_narrow_input(&mut self) {
+        let (name, filter) = {
+            let state = self.state.borrow();
+            let Some((minibuffer, MinibufferCallback::DiredNarrow { buffer_name })) = state.minibuffer.as_ref() else { return; };
+            (buffer_name.clone(), minibuffer.input().to_owned())
+        };
+        self.set_dired_narrow_filter(&name, Some(filter));
+    }
+
+    fn set_dired_narrow_filter(&mut self, name: &str, filter: Option<String>) {
+        let (selected, listing) = {
+            let mut state = self.state.borrow_mut();
+            let selected = (state.buffers.current().name() == name).then(|| state.buffers.current().point().0)
+                .and_then(|line| state.dired_listings.get(name).and_then(|listing| listing.entry_on_line(line).map(|entry| entry.name.clone())));
+            let listing = state.dired_listings.get_mut(name).map(|listing| {
+                listing.set_narrow_filter(filter.clone());
+                listing.clone()
+            });
+            (selected, listing)
+        };
+        if let Some(listing) = listing {
+            let target = if filter.is_some() { listing.last_visible_entry_name() } else { selected };
+            self.show_dired_listing(listing);
+            if let Some(target) = target { self.move_dired_to_entry(&target); }
+        }
     }
 
     fn dired_move_to_filename(&mut self) {
@@ -1172,7 +1251,8 @@ impl Editor {
 
     fn dired_insert_created_entry(&mut self, path: &Path, before: Option<&str>) {
         let directory = self.dired_directory();
-        let Ok(fresh) = crate::dired::read_directory(directory, self.state.borrow().dired_omit) else { return; };
+        let omit = self.state.borrow().dired_listings.get(self.state.borrow().buffers.current().name()).is_some_and(crate::dired::Listing::omit_enabled);
+        let Ok(fresh) = crate::dired::read_directory(directory, omit) else { return; };
         let Some(entry) = fresh.entries.into_iter().find(|entry| path.file_name().and_then(|name| name.to_str()).is_some_and(|name| name == entry.name)) else { return; };
         let listing = {
             let mut state = self.state.borrow_mut();
@@ -1187,7 +1267,8 @@ impl Editor {
 
     fn dired_replace_or_insert_entry(&mut self, source: &str, destination: &str, rename: bool) {
         let directory = self.dired_directory();
-        let Ok(fresh) = crate::dired::read_directory(directory, self.state.borrow().dired_omit) else { return; };
+        let omit = self.state.borrow().dired_listings.get(self.state.borrow().buffers.current().name()).is_some_and(crate::dired::Listing::omit_enabled);
+        let Ok(fresh) = crate::dired::read_directory(directory, omit) else { return; };
         let Some(mut entry) = fresh.entries.into_iter().find(|entry| entry.name == destination) else { return; };
         if !rename { entry.mark = 'C'; }
         let listing = {
@@ -1209,7 +1290,7 @@ impl Editor {
                 .and_then(|line| listing.entry_on_line(line).map(|entry| entry.name.clone()));
             (listing.directory.clone(), listing.details_shown(), point_entry, listing.entries.iter().map(|entry| (entry.name.clone(), entry.mark)).collect::<HashMap<_, _>>())
         };
-        let omit = self.state.borrow().dired_omit;
+        let omit = self.state.borrow().dired_listings.get(name).is_some_and(crate::dired::Listing::omit_enabled);
         let Ok(mut listing) = crate::dired::read_directory(directory, omit) else { return; };
         listing.set_details_shown(details);
         for entry in &mut listing.entries { if let Some(mark) = marks.get(&entry.name) { entry.mark = *mark; } }
