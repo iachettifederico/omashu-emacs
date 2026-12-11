@@ -18,7 +18,7 @@ use wgpu::{
 use winit::{
     application::ApplicationHandler,
     dpi::LogicalSize,
-    event::{ElementState, KeyEvent, WindowEvent},
+    event::{ElementState, KeyEvent, StartCause, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy},
     keyboard::{Key as WinitKey, ModifiersState, NamedKey},
     window::{Window, WindowId},
@@ -462,9 +462,13 @@ impl ApplicationHandler<ProcessWake> for EditorApplication {
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        if let Some(deadline) = self.editor.next_process_deadline() {
+        if let Some(deadline) = self.editor.next_deadline() {
             event_loop.set_control_flow(ControlFlow::WaitUntil(deadline));
         } else { event_loop.set_control_flow(ControlFlow::Wait); }
+    }
+
+    fn new_events(&mut self, _event_loop: &ActiveEventLoop, cause: StartCause) {
+        if matches!(cause, StartCause::ResumeTimeReached { .. }) { self.editor.tick(std::time::Instant::now()); }
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {

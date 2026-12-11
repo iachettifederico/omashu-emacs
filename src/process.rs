@@ -91,11 +91,13 @@ impl ProcessManager {
             changed = true;
             match event {
                 Event::Line(output) => on_line(output),
-                Event::Finished(id) => {
-                    if let Some(mut child) = self.children.remove(&id) { let _ = child.wait(); }
-                }
+                Event::Finished(_) => {}
             }
         }
+        // EOF on stdout does not mean the child exited: it may keep running with stdout
+        // closed. Reap only children whose status is already available.
+        let exited = self.children.iter_mut().filter_map(|(&id, child)| child.try_wait().ok().flatten().map(|_| id)).collect::<Vec<_>>();
+        for id in exited { self.children.remove(&id); changed = true; }
         changed
     }
 

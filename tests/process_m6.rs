@@ -27,6 +27,20 @@ fn reads_more_than_a_pipe_buffer_before_reaping() {
 
 #[cfg(unix)]
 #[test]
+fn drain_returns_after_stdout_eof_without_waiting_for_child_exit() {
+    let mut manager = ProcessManager::new();
+    let mut command = Command::new("sh");
+    command.args(["-c", "exec 1>&-; sleep 1"]);
+    manager.spawn(&mut command, 1).expect("spawn child");
+    std::thread::sleep(Duration::from_millis(20));
+    let started = Instant::now();
+    assert!(manager.drain(|_| {}), "reader reported stdout EOF");
+    assert!(started.elapsed() < Duration::from_millis(200), "drain waited for child exit");
+    manager.kill_all();
+}
+
+#[cfg(unix)]
+#[test]
 fn kill_reaps_a_running_process() {
     let mut manager = ProcessManager::new();
     let mut command = Command::new("sh");

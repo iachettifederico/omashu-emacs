@@ -1,17 +1,16 @@
 //! System and test clipboard backends.
 
 use std::{
-    cell::RefCell,
     io::{Read, Write},
     process::{Command, Stdio},
-    rc::Rc,
+    sync::{Arc, Mutex},
     thread,
     time::{Duration, Instant},
 };
 
 /// Text clipboard used by the editor. Implementations must return failures rather
 /// than panicking so a clipboard outage cannot interrupt editing.
-pub trait Clipboard {
+pub trait Clipboard: Send {
     fn get_text(&mut self) -> Result<String, String>;
     fn set_text(&mut self, text: &str) -> Result<(), String>;
 }
@@ -65,23 +64,31 @@ impl Clipboard for SystemClipboard {
 
 const WAYLAND_TIMEOUT: Duration = Duration::from_millis(500);
 
-fn wayland_get_text() -> Result<String, String> {
+/// Runs `wl-paste` while a reader drains stdout, preventing a pipe-buffer deadlock.
+pub fn wayland_get_text() -> Result<String, String> {
     let mut child = Command::new("wl-paste").arg("--no-newline").stdout(Stdio::piped())
         .spawn().map_err(|error| format!("could not start wl-paste: {error}"))?;
+    let stdout = child.stdout.take().ok_or_else(|| "wl-paste has no stdout".to_owned())?;
+    let reader = thread::spawn(move || {
+        let mut output = Vec::new();
+        stdout.take(u64::MAX).read_to_end(&mut output).map(|_| output).map_err(|error| format!("could not read wl-paste: {error}"))
+    });
     let status = wait_for(&mut child)?;
-    let mut output = Vec::new();
-    child.stdout.take().ok_or_else(|| "wl-paste has no stdout".to_owned())?.read_to_end(&mut output)
-        .map_err(|error| format!("could not read wl-paste: {error}"))?;
+    let output = reader.join().map_err(|_| "wl-paste reader panicked".to_owned())??;
     if status.success() { String::from_utf8(output).map_err(|error| format!("wl-paste returned non-text: {error}")) }
     else { Err(format!("wl-paste exited with {status}")) }
 }
 
-fn wayland_set_text(text: &str) -> Result<(), String> {
+/// Runs `wl-copy` while a writer supplies stdin, so its bounded process timeout applies even
+/// when the command never consumes input.
+pub fn wayland_set_text(text: &str) -> Result<(), String> {
     let mut child = Command::new("wl-copy").stdin(Stdio::piped()).spawn()
         .map_err(|error| format!("could not start wl-copy: {error}"))?;
-    child.stdin.take().ok_or_else(|| "wl-copy has no stdin".to_owned())?.write_all(text.as_bytes())
-        .map_err(|error| format!("could not write wl-copy: {error}"))?;
+    let mut stdin = child.stdin.take().ok_or_else(|| "wl-copy has no stdin".to_owned())?;
+    let bytes = text.as_bytes().to_vec();
+    let writer = thread::spawn(move || stdin.write_all(&bytes).map_err(|error| format!("could not write wl-copy: {error}")));
     let status = wait_for(&mut child)?;
+    let _ = writer.join().map_err(|_| "wl-copy writer panicked".to_owned())?;
     if status.success() { Ok(()) } else { Err(format!("wl-copy exited with {status}")) }
 }
 
@@ -101,21 +108,21 @@ fn wait_for(child: &mut std::process::Child) -> Result<std::process::ExitStatus,
 /// Shared in-memory clipboard for deterministic tests and embedders.
 #[derive(Clone, Default)]
 pub struct InMemoryClipboard {
-    text: Rc<RefCell<Option<String>>>,
+    text: Arc<Mutex<Option<String>>>,
 }
 
 impl InMemoryClipboard {
     pub fn new() -> Self { Self::default() }
-    pub fn text(&self) -> Option<String> { self.text.borrow().clone() }
+    pub fn text(&self) -> Option<String> { self.text.lock().expect("in-memory clipboard lock").clone() }
 }
 
 impl Clipboard for InMemoryClipboard {
     fn get_text(&mut self) -> Result<String, String> {
-        self.text.borrow().clone().ok_or_else(|| "clipboard is empty".into())
+        self.text.lock().expect("in-memory clipboard lock").clone().ok_or_else(|| "clipboard is empty".into())
     }
 
     fn set_text(&mut self, text: &str) -> Result<(), String> {
-        *self.text.borrow_mut() = Some(text.to_owned());
+        *self.text.lock().expect("in-memory clipboard lock") = Some(text.to_owned());
         Ok(())
     }
 }

@@ -60,6 +60,23 @@ fn clipboard_errors_do_not_stop_internal_kill_ring_editing() {
     assert_eq!(editor.buffer().contents(), "text");
 }
 
+struct SlowClipboard;
+impl Clipboard for SlowClipboard {
+    fn get_text(&mut self) -> Result<String, String> { std::thread::sleep(std::time::Duration::from_millis(700)); Ok("late".into()) }
+    fn set_text(&mut self, _: &str) -> Result<(), String> { std::thread::sleep(std::time::Duration::from_millis(700)); Ok(()) }
+}
+
+#[test]
+fn slow_clipboard_operations_time_out_and_fall_back_to_the_kill_ring() {
+    let mut editor = Editor::with_clipboard(Buffer::new(), Box::new(SlowClipboard)).unwrap();
+    editor.kill_ring_mut().kill_new("ring".to_owned());
+    let started = std::time::Instant::now();
+    press(&mut editor, "C-y");
+    assert!(started.elapsed() < std::time::Duration::from_millis(650));
+    assert_eq!(editor.buffer().contents(), "ring");
+    assert_eq!(editor.echo_message(), "Clipboard error: clipboard operation timed out");
+}
+
 #[test]
 #[ignore = "requires a running Wayland clipboard"]
 fn system_clipboard_round_trip() {

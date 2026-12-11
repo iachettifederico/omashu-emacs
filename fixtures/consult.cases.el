@@ -18,6 +18,7 @@
             (:keys "M-y" :snapshot "after-second-yank-pop")
             (:keys "C-M-c")))
  (:name "consult-yank-pop selects from the kill ring without a preceding yank"
+  :diverge "preview: consult documents that the picker 'supports preview of the selected string'; this recording shows no preview, but its vertico state was not captured (index nil in every snapshot), so it is treated as a recorder artifact; buffer snapshots are not compared, tests/consult_m6.rs asserts the preview (navigation-m6 L9)"
   :capture-vertico t
   :capture-buffer t
   :capture-final-buffer t

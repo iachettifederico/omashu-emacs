@@ -99,6 +99,9 @@ impl Minibuffer {
         self.completion().and_then(|completion| completion.matches().get(completion.selected_index()).cloned())
     }
 
+    /// Returns the selected completion index, preserving duplicate candidates.
+    pub fn selected_index(&self) -> Option<usize> { self.completion().map(|completion| completion.selected_index()) }
+
     pub fn handle_key(&mut self, key: Key) -> InputResult {
         let selection_before = self.selected_completion();
         let input_before = self.input.clone();
