@@ -26,7 +26,7 @@ Builds on main (M1-M7). Branch: feat/syntax-langs-m8.
 | ID | Specs | Route | Commit |
 |---|---|---|---|
 | T1 | — | inline: branch, feature document, mirror | |
-| T2 | S3 | inline: record markdown-mode and web-mode faces into theme.json | |
+| T2 | S3 | inline: record markdown-mode and web-mode faces into theme.json | RECORD |
 | T3 | S2, S4 | inline: injection layers in syntax.rs; Markdown | |
 | T4 | S2, S3 | inline: ERB (embedded-template + HTML + Ruby) and per-language face mapping | |
 | T5 | S1-S5 | verify: tests, perf, user hands-on check | |
@@ -40,3 +40,5 @@ Builds on main (M1-M7). Branch: feat/syntax-langs-m8.
   highlights org with org-mode font-lock, not tree-sitter. Options offered: port org-mode's
   highlighting from Emacs recordings (recommended), compile the org grammar, or defer. User chose
   "Leave org for later".
+- L3: T2 re-recorded fixtures/theme.json with markdown-mode and web-mode loaded: 24 new faces, existing
+  faces unchanged. Confirmed in Emacs: .md opens markdown-mode; markdown-fontify-code-blocks-natively is nil.
