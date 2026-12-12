@@ -54,7 +54,28 @@ pub const TEXT_SCALE_STEP: f32 = 1.2;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RenderMetrics { pub factor: f32, pub font_size: f32, pub line_height: f32, pub cell_width: f32, pub padding: f32 }
 
+/// Smallest font size C-wheel text scaling may reach (mouse-m10 L9: tiny fonts crashed the renderer).
+pub const MIN_FONT_SIZE: f32 = 8.0;
+/// The frame keeps room for at least this many columns and lines (text, mode line, minibuffer).
+const MIN_FRAME_COLUMNS: f32 = 20.0;
+const MIN_FRAME_LINES: f32 = 6.0;
+
+/// The smallest window (logical pixels) for these metrics, so drawing never gets empty or
+/// negative areas when the user shrinks the window (mouse-m10 L9).
+pub fn minimum_window_size(metrics: RenderMetrics) -> (f32, f32) {
+    (2.0 * metrics.padding + MIN_FRAME_COLUMNS * metrics.cell_width, 2.0 * metrics.padding + MIN_FRAME_LINES * metrics.line_height)
+}
+
+/// The lowest C-wheel text-scale amount whose font is still at least MIN_FONT_SIZE.
+pub fn min_text_scale_amount() -> i32 {
+    let mut amount = 0;
+    while FONT_SIZE * TEXT_SCALE_STEP.powi(amount - 1) >= MIN_FONT_SIZE { amount -= 1; }
+    amount
+}
+
 impl RenderMetrics {
+    /// Font-derived metrics for a scale factor without measuring the cell width (cell_width 0).
+    pub fn scaled(factor: f32) -> Self { Self { factor, font_size: FONT_SIZE * factor, line_height: LINE_HEIGHT * factor, cell_width: 0.0, padding: PADDING } }
     pub fn new(font_system: &mut FontSystem, factor: f32) -> Self {
         let mut metrics = Self { factor, font_size: FONT_SIZE * factor, line_height: LINE_HEIGHT * factor, cell_width: 0.0, padding: PADDING };
         metrics.cell_width = measure_cell_width_with_metrics(font_system, metrics);
@@ -716,6 +737,8 @@ impl ApplicationHandler<ProcessWake> for EditorApplication {
         }
         let attributes = Window::default_attributes()
             .with_inner_size(LogicalSize::new(900.0, 650.0))
+            // A monospace cell is about 0.6 em; the exact minimum is set again once metrics are measured.
+            .with_min_inner_size({ let (width, height) = minimum_window_size(RenderMetrics { cell_width: FONT_SIZE * 0.6, ..RenderMetrics::scaled(1.0) }); LogicalSize::new(width, height) })
             .with_title(&self.title);
         // Wayland app_id / X11 class, so compositors such as Hyprland can identify the window.
         #[cfg(target_os = "linux")]
@@ -947,6 +970,8 @@ impl WindowState {
             self.metrics = RenderMetrics::new(&mut self.font_system, text_scale);
             self.text = TextBuffer::new(&mut self.font_system, self.metrics.glyphon());
             self.nerd_icon_font_size = self.metrics.nerd_icon_font_size(&mut self.font_system, '\u{f15c}');
+            let (width, height) = minimum_window_size(self.metrics);
+            self.window.set_min_inner_size(Some(LogicalSize::new(width, height)));
         }
         let (columns, frame_rows) = frame_cell_counts(logical_width, logical_height, self.metrics);
         let (bottom, frame_layout) = frame_stats::measure(&mut stats, frame_stats::Phase::LayoutInputs, || {
