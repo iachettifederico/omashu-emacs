@@ -54,3 +54,7 @@ Builds on main (M1-M9). Branch: feat/mouse-m10.
   line start, past end of line, mode line/minibuffer areas); mouse-set-point, drag region, select window,
   word/line selection, click deactivates the region; mc add-cursor-on-click toggles a fake cursor (direct
   tests). All 10 recordings replay through a strict setup interpreter. Suite exit 0; smoke 124.
+- L4 (user, 2026-12-12): C-wheel text size: user chose "Whole frame" over per-buffer text-scale-adjust
+  (deliberate divergence from Emacs: everything scales together, 1.2 per step). T3 status before this: wheel
+  scrolling recorded (6 cases) and implemented; replay did not yet assert window-start; wheel bindings not
+  dispatched; scale tracked but not drawn.
