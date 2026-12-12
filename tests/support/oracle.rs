@@ -466,6 +466,8 @@ fn replay_action_snapshots(cases_source: &str, results_source: &str) -> Result<R
             .ok_or_else(|| format!("{name}: no JSON result"))?;
         let actions = fields.iter().find(|(key, _)| key == ":actions")
             .ok_or_else(|| format!("{name}: no :actions"))?.1.as_str();
+        let diverge = fields.iter().find(|(key, _)| key == ":diverge")
+            .map(|(_, value)| parse_lisp_string(value)).transpose()?;
         let mut editor = editor_from_markers(&before)?;
         if let Some((_, mode)) = fields.iter().find(|(key, _)| key == ":mode") {
             editor.set_current_mode_name(mode.split_whitespace().next().unwrap_or_default());
@@ -476,16 +478,21 @@ fn replay_action_snapshots(cases_source: &str, results_source: &str) -> Result<R
             let snapshot = recorded_case.get("snapshots").and_then(serde_json::Value::as_array)
                 .and_then(|items| items.get(index))
                 .ok_or_else(|| format!("{name}: missing snapshot {index}"))?;
-            let point = snapshot.get("point").and_then(serde_json::Value::as_u64)
-                .ok_or_else(|| format!("{name}: snapshot {index} no point"))? as usize;
-            let mark = snapshot.get("mark").and_then(serde_json::Value::as_u64).map(|value| value as usize);
-            let actual_point = editor.buffer().point_char_index();
-            let actual_mark = editor.buffer().active_mark_char_index();
-            compare(&mut report.mismatches, &name, &format!("snapshot {index} point"), &point.to_string(), &actual_point.to_string());
-            compare_option(&mut report.mismatches, &name, &format!("snapshot {index} region beginning"),
-                &mark.map(|mark| mark.min(point).to_string()), &actual_mark.map(|mark| mark.min(actual_point).to_string()));
-            compare_option(&mut report.mismatches, &name, &format!("snapshot {index} region end"),
-                &mark.map(|mark| mark.max(point).to_string()), &actual_mark.map(|mark| mark.max(actual_point).to_string()));
+            if diverge.is_none() {
+                let point = snapshot.get("point").and_then(serde_json::Value::as_u64)
+                    .ok_or_else(|| format!("{name}: snapshot {index} no point"))? as usize;
+                let mark = snapshot.get("mark").and_then(serde_json::Value::as_u64).map(|value| value as usize);
+                let actual_point = editor.buffer().point_char_index();
+                let actual_mark = editor.buffer().active_mark_char_index();
+                compare(&mut report.mismatches, &name, &format!("snapshot {index} point"), &point.to_string(), &actual_point.to_string());
+                compare_option(&mut report.mismatches, &name, &format!("snapshot {index} region beginning"),
+                    &mark.map(|mark| mark.min(point).to_string()), &actual_mark.map(|mark| mark.min(actual_point).to_string()));
+                compare_option(&mut report.mismatches, &name, &format!("snapshot {index} region end"),
+                    &mark.map(|mark| mark.max(point).to_string()), &actual_mark.map(|mark| mark.max(actual_point).to_string()));
+            }
+        }
+        if let Some(reason) = diverge {
+            report.divergences.push(Divergence { name: name.clone(), reason, after: render(&editor), kill: editor.kill_ring().latest().map(str::to_owned), error: editor.last_command_error() });
         }
         report.replayed += 1;
     }

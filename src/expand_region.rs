@@ -17,8 +17,17 @@ pub fn expand(buffer: &mut Buffer) -> bool {
     let point = buffer.point_char_index();
     let mark = buffer.active_mark_char_index().unwrap_or(point);
     let current = (point.min(mark), point.max(mark));
-    let mut candidates = basic_candidates(buffer, point);
 
+    // S5 deliberately replaces recorded er/ behavior only where a grammar is
+    // available.  The tree walk is O(depth); syntax converts its byte offsets
+    // before this module sees them.
+    if let Some(mut candidates) = buffer.syntax_expansion_candidates(current.0, current.1) {
+        if let Some(line) = buffer.statement_line_candidate(current.0, current.1) { candidates.push(line); }
+        candidates.push((0, buffer.size()));
+        return select_smallest_strict(buffer, current, candidates);
+    }
+
+    let mut candidates = basic_candidates(buffer, point);
     match buffer.mode_name() {
         "text-mode" => candidates.extend(text_candidates(buffer, point)),
         "ruby-mode" => candidates.extend(ruby_block_candidates(buffer, point)),
@@ -26,20 +35,18 @@ pub fn expand(buffer: &mut Buffer) -> bool {
         _ => {}
     }
     candidates.push((0, buffer.size())); // er/mark-defun at the buffer level
+    select_smallest_strict(buffer, current, candidates)
+}
 
-    let best = candidates
-        .into_iter()
-        .filter(|&(start, end)| {
-            start <= current.0 && end >= current.1 && end - start > current.1 - current.0
-        })
+fn select_smallest_strict(buffer: &mut Buffer, current: Region, candidates: Vec<Region>) -> bool {
+    let best = candidates.into_iter()
+        .filter(|&(start, end)| start <= current.0 && end >= current.1 && end - start > current.1 - current.0)
         .min_by_key(|&(start, end)| (Reverse(start), end));
     if let Some((start, end)) = best {
         buffer.set_point(start).expect("candidate is in buffer");
         buffer.set_mark_at(end).expect("candidate is in buffer");
         true
-    } else {
-        false
-    }
+    } else { false }
 }
 
 /// A bounded character window around point, never a materialized whole buffer.

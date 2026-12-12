@@ -15,7 +15,7 @@ Specs that quote them: `odd/tasks/minibuffer-m2.md` (S2-S4, S6, S7).
 | `consult.cases.el` / `.json` | Navigation M6 S2-S5: consult-yank-pop, project files, ripgrep, and line search | `record-interactive.sh` (Vertico) |
 | `dired.cases.el` / `.json` | Dired M7 S1-S6: visible listings, navigation, refresh, marks, file operations, omit mode, and dired-narrow | `record-interactive.sh` |
 | `electric-pairs.cases.el` / `.json` | Editing essentials M9 S1: electric delimiters, region wrapping, balance preservation, and newline behavior | `capture.el` |
-| `expand-region.cases.el` / `.json` | Editing essentials M9 S2: semantic selection growth/shrink, including history reset | batch recorder below (`<f5>` maps to `H-e`; `<f6>` maps to `H-E`) |
+| `expand-region.cases.el` / `.json` | Editing essentials M9 S2: recorded semantic selection growth/shrink, including history reset; Ruby and js-json entries are marked `:diverge` for M9 S5's user-approved tree-sitter granularity | batch recorder below (`<f5>` maps to `H-e`; `<f6>` maps to `H-E`) |
 | `multiple-cursors.cases.el` / `.json` | Editing essentials M9 S3/S4: cursor selection, command-loop edits, quit/return, and fake-cursor snapshots | `record-multiple-cursors.el`; F5..F9 map to the documented Hyper commands |
 
 For multiple-cursor replay, fake-cursor lists are compared after sorting both the recording and
@@ -107,6 +107,10 @@ recording this group.
 The matching fixture must be computed the way an ivy session does:
 `(ivy--re-filter (ivy--regex-plus input) candidates)` with `case-fold-search` bound to
 `(ivy--case-fold-p input)`. Plain `ivy--filter` outside a session uses `ivy--regex` and is wrong.
+
+## Approved expand-region divergence
+
+M9 S5 supersedes the Ruby and js-json-mode recording steps with strict, granular Tree-sitter candidates. Those cases retain their Emacs recordings and each carries `:diverge "user L7: granular syntax-tree expansion"`; the replay oracle skips only their recorded comparisons. Fundamental and text-mode cases remain the S2 oracle.
 
 ## Recorded quirks
 
