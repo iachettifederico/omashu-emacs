@@ -1,0 +1,254 @@
+[
+  {
+    "name": "dired quick file click",
+    "before": "",
+    "snapshots": [
+      {
+        "label": "file",
+        "buffer": "alpha.txt",
+        "after": "▮alpha\n",
+        "point": 0,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          12,
+          80,
+          23
+        ],
+        "fake_cursors": null,
+        "selected_buffer": "alpha.txt",
+        "visited_file": "alpha.txt",
+        "windows": [
+          {
+            "buffer": "alpha.txt",
+            "edges": [
+              0,
+              12,
+              80,
+              23
+            ],
+            "selected": true,
+            "window_start": 0,
+            "window_hscroll": 0,
+            "text_scale_mode_amount": 0
+          },
+          {
+            "buffer": "fixture",
+            "edges": [
+              0,
+              0,
+              80,
+              12
+            ],
+            "selected": false,
+            "window_start": 0,
+            "window_hscroll": 0,
+            "text_scale_mode_amount": 0
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "dired quick directory click",
+    "before": "",
+    "snapshots": [
+      {
+        "label": "directory",
+        "buffer": "alpha-dir",
+        "after": "  <RUN>/fixture/alpha-dir:\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 .\n  drwxr-xr-x 5 user group 4.0K Jan  2  2026 ..\n  -rw-r--r-- 1 user group    7 Jan  2  2026 ▮inside.txt\n",
+        "point": 207,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          12,
+          80,
+          23
+        ],
+        "fake_cursors": null,
+        "selected_buffer": "alpha-dir",
+        "visited_file": "alpha-dir/",
+        "windows": [
+          {
+            "buffer": "alpha-dir",
+            "edges": [
+              0,
+              12,
+              80,
+              23
+            ],
+            "selected": true,
+            "window_start": 0,
+            "window_hscroll": 0,
+            "text_scale_mode_amount": 0
+          },
+          {
+            "buffer": "fixture",
+            "edges": [
+              0,
+              0,
+              80,
+              12
+            ],
+            "selected": false,
+            "window_start": 0,
+            "window_hscroll": 0,
+            "text_scale_mode_amount": 0
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "dired header click",
+    "before": "",
+    "snapshots": [
+      {
+        "label": "header",
+        "buffer": "fixture",
+        "after": "  ▮<RUN>/fixture:\n  drwxr-xr-x 5 user group 4.0K Jan  2  2026 .\n  drwxr-xr-x 3 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 alpha-link -> alpha.txt\n  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt\n  -rw-r--r-- 1 user group    9 Jan  2  2026 #autosave#\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rw-r--r-- 1 user group    4 Jan  2  2026 .dotfile\n  -rw-r--r-- 1 user group    5 Jan  2  2026 .#lock\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "point": 2,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null,
+        "selected_buffer": "fixture",
+        "visited_file": "./"
+      }
+    ]
+  },
+  {
+    "name": "dired slow file click",
+    "before": "",
+    "snapshots": [
+      {
+        "label": "slow",
+        "buffer": "fixture",
+        "after": "  <RUN>/fixture:\n  drwxr-xr-x 5 user group 4.0K Jan  2  2026 .\n  drwxr-xr-x 3 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 alpha-link -> alpha.txt\n  -rw-r--r-- 1 user group    6 Jan  2  2026 ▮alpha.txt\n  -rw-r--r-- 1 user group    9 Jan  2  2026 #autosave#\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rw-r--r-- 1 user group    4 Jan  2  2026 .dotfile\n  -rw-r--r-- 1 user group    5 Jan  2  2026 .#lock\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "point": 430,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null,
+        "selected_buffer": "fixture",
+        "visited_file": "./"
+      }
+    ]
+  },
+  {
+    "name": "mode line drag beyond minimum",
+    "before": "one\ntwo\nthree\n",
+    "snapshots": [
+      {
+        "label": "dragged",
+        "buffer": "*mouse-record*",
+        "after": "▮one\ntwo\nthree\n",
+        "point": 0,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          0,
+          80,
+          19
+        ],
+        "fake_cursors": null,
+        "windows": [
+          {
+            "buffer": "*mouse-record*",
+            "edges": [
+              0,
+              0,
+              80,
+              19
+            ],
+            "selected": true,
+            "window_start": 0,
+            "window_hscroll": 0,
+            "text_scale_mode_amount": 0
+          },
+          {
+            "buffer": "*mouse-record*",
+            "edges": [
+              0,
+              19,
+              80,
+              23
+            ],
+            "selected": false,
+            "window_start": 0,
+            "window_hscroll": 0,
+            "text_scale_mode_amount": 0
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "vertical divider drag beyond minimum",
+    "before": "one\ntwo\nthree\n",
+    "snapshots": [
+      {
+        "label": "dragged",
+        "buffer": "*mouse-record*",
+        "after": "▮one\ntwo\nthree\n",
+        "point": 0,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          0,
+          70,
+          23
+        ],
+        "fake_cursors": null,
+        "windows": [
+          {
+            "buffer": "*mouse-record*",
+            "edges": [
+              0,
+              0,
+              70,
+              23
+            ],
+            "selected": true,
+            "window_start": 0,
+            "window_hscroll": 0,
+            "text_scale_mode_amount": 0
+          },
+          {
+            "buffer": "*mouse-record*",
+            "edges": [
+              70,
+              0,
+              80,
+              23
+            ],
+            "selected": false,
+            "window_start": 0,
+            "window_hscroll": 0,
+            "text_scale_mode_amount": 0
+          }
+        ]
+      }
+    ]
+  }
+]
