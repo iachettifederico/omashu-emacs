@@ -117,3 +117,7 @@ Builds on main (M1-M8). Branch: feat/editing-essentials-m9.
   statement line without indentation; equal ranges never repeat. User examples (demo.rb lines 9 and 14)
   are tests, plus Rust and JSON sequences. 18 ruby/js-json Emacs recordings kept with :diverge "user L7:
   granular syntax-tree expansion"; text/fundamental recordings still compared. Full suite exit 0; smoke 124.
+- L9 (user, 2026-12-12): "it works as I asked, one more thing, in a trailing if/unless/etc if I'm higlighting
+  the full condition, the next expansion should be the keyword instead of the entire line. It might be useful
+  if I want to remove the entire condition". Done in 28151bc: tree-sitter *_modifier nodes offer the clause from
+  the keyword through the end (`if number.positive?`), before the line. Suite exit 0.
