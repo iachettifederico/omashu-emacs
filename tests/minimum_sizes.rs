@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Modifiers, mouse::{MousePosition, WheelDirection, WheelEvent}, render::{minimum_window_size, RenderMetrics, MIN_FONT_SIZE}};
+use my_emacs::{buffer::Buffer, editor::Editor, keys::Modifiers, mouse::{MousePosition, WheelDirection, WheelEvent}, render::{minimum_window_size, RenderMetrics, MAX_FONT_SIZE, MIN_FONT_SIZE}};
 
 fn control_wheel(editor: &mut Editor, direction: WheelDirection) {
     editor.handle_wheel(WheelEvent::new(direction, MousePosition::cell(1, 1), Modifiers { ctrl: true, ..Modifiers::default() }, Duration::ZERO));
@@ -31,4 +31,18 @@ fn window_cannot_shrink_below_a_usable_minimum() {
         assert!(width >= 2.0 * metrics.padding + 10.0 * metrics.cell_width, "{width}");
         assert!(height >= 2.0 * metrics.padding + 4.0 * metrics.line_height, "{height}");
     }
+}
+
+// mouse-m10 L10 (user): "we should limit the biggest font as well because it can grow too much".
+#[test]
+fn text_scale_stops_at_the_maximum_font_size_and_comes_back() {
+    let mut editor = Editor::new(Buffer::new()).unwrap();
+    let base = RenderMetrics::scaled(1.0).font_size;
+    for _ in 0..50 { control_wheel(&mut editor, WheelDirection::Up); }
+    let largest = RenderMetrics::scaled(editor.text_scale_factor()).font_size;
+    assert!(largest <= MAX_FONT_SIZE, "font {largest} above the maximum {MAX_FONT_SIZE}");
+    assert!(largest * 1.2 > MAX_FONT_SIZE, "one more step would exceed the maximum, so the ceiling is the last step below it");
+    let ceiling_amount = editor.text_scale_amount();
+    for _ in 0..ceiling_amount { control_wheel(&mut editor, WheelDirection::Down); }
+    assert_eq!(RenderMetrics::scaled(editor.text_scale_factor()).font_size, base, "scaling back down returns to the default size");
 }

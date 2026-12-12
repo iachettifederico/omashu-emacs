@@ -429,7 +429,8 @@ impl Editor {
         let crate::keys::Lookup::Command(command) = command else { return; };
         let mut state = self.state.borrow_mut();
         let snapshot = state.windows.snapshots(state.frame_size.0, state.frame_size.1).into_iter().find(|snapshot| snapshot.id == window).expect("mouse target window exists");
-        if command == "text-scale-increase" { state.text_scale_amount += 1; return; }
+        // Stop at the largest font instead of growing without bound (mouse-m10 L10).
+        if command == "text-scale-increase" { if state.text_scale_amount < crate::render::max_text_scale_amount() { state.text_scale_amount += 1; } return; }
         // Stop at the smallest readable font instead of shrinking toward zero (mouse-m10 L9).
         if command == "text-scale-decrease" { if state.text_scale_amount > crate::render::min_text_scale_amount() { state.text_scale_amount -= 1; } return; }
         if command != "mwheel-scroll" { return; }

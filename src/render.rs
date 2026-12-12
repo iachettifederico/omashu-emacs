@@ -56,6 +56,9 @@ pub struct RenderMetrics { pub factor: f32, pub font_size: f32, pub line_height:
 
 /// Smallest font size C-wheel text scaling may reach (mouse-m10 L9: tiny fonts crashed the renderer).
 pub const MIN_FONT_SIZE: f32 = 8.0;
+/// Largest font size C-wheel text scaling may reach (mouse-m10 L10: it could grow too much; the minimum
+/// window size grows with the font, so an unbounded font could demand a window larger than the screen).
+pub const MAX_FONT_SIZE: f32 = 72.0;
 /// The frame keeps room for at least this many columns and lines (text, mode line, minibuffer).
 const MIN_FRAME_COLUMNS: f32 = 20.0;
 const MIN_FRAME_LINES: f32 = 6.0;
@@ -64,6 +67,13 @@ const MIN_FRAME_LINES: f32 = 6.0;
 /// negative areas when the user shrinks the window (mouse-m10 L9).
 pub fn minimum_window_size(metrics: RenderMetrics) -> (f32, f32) {
     (2.0 * metrics.padding + MIN_FRAME_COLUMNS * metrics.cell_width, 2.0 * metrics.padding + MIN_FRAME_LINES * metrics.line_height)
+}
+
+/// The highest C-wheel text-scale amount whose font is still at most MAX_FONT_SIZE.
+pub fn max_text_scale_amount() -> i32 {
+    let mut amount = 0;
+    while FONT_SIZE * TEXT_SCALE_STEP.powi(amount + 1) <= MAX_FONT_SIZE { amount += 1; }
+    amount
 }
 
 /// The lowest C-wheel text-scale amount whose font is still at least MIN_FONT_SIZE.
