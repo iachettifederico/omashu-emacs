@@ -29,8 +29,9 @@ fn hyper_click_adds_then_removes_a_fake_cursor_and_menu_chord_translates_to_hype
 
 #[test]
 fn renderer_pixels_use_its_cell_metrics_and_padded_origin() {
+    // Corrected by M10 verify finding 1: the drawn first body row hits the first buffer line.
     assert_eq!(pixel_to_cell(12.0, 12.0, 8.0), MousePosition::cell(1, 1));
-    assert_eq!(pixel_to_cell(35.9, 59.9, 8.0), MousePosition::cell(3, 2));
+    assert_eq!(pixel_to_cell(35.9, 59.9, 8.0), MousePosition::cell(3, 1));
     assert_eq!(pixel_to_cell(0.0, 0.0, 8.0), MousePosition::cell(1, 1));
 }
 
@@ -39,7 +40,8 @@ fn hit_testing_uses_cells_and_clamps_gutter_past_eol_and_below_window() {
     let mut buffer = Buffer::new();
     buffer.insert_str("alpha\nb\ngamma\n");
     let editor = Editor::new(buffer).unwrap();
-    assert_eq!(editor.mouse_hit_test(MousePosition::cell(1, 2), true), Some(6));
+    // Corrected by M10 verify finding 1: the drawn first body row hits the first buffer line.
+    assert_eq!(editor.mouse_hit_test(MousePosition::cell(1, 1), true), Some(0));
     assert_eq!(editor.mouse_hit_test(MousePosition::cell(30, 2), false), Some(7));
     assert_eq!(editor.mouse_hit_test(MousePosition::cell(4, 24), false), Some(14));
 }

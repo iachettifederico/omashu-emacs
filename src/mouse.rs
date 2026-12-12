@@ -7,7 +7,12 @@ use crate::keys::Modifiers;
 /// A terminal-cell position.  Columns and rows are one-based, matching xterm SGR.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MousePosition { pub column: usize, pub row: usize }
-impl MousePosition { pub fn cell(column: usize, row: usize) -> Self { Self { column, row } } }
+impl MousePosition {
+    pub fn cell(column: usize, row: usize) -> Self { Self { column, row } }
+    /// Converts xterm SGR's one-based terminal cells at the replay boundary.
+    /// The drawing grid uses the same body-row convention after M10 T6.
+    pub fn terminal_cell(column: usize, row: usize) -> Self { Self::cell(column, row) }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MouseEventKind { Down, Up, Drag }
@@ -60,7 +65,7 @@ impl MouseEvent {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Press { pub button: MouseButton, pub point: usize, pub at: Duration, pub dragged: bool, pub resize: Option<crate::windows::Axis> }
+pub(crate) struct Press { pub button: MouseButton, pub point: usize, pub cell: MousePosition, pub at: Duration, pub dragged: bool, pub resize: Option<crate::windows::Axis> }
 #[derive(Default)]
 pub(crate) struct Tracker {
     pub press: Option<Press>,

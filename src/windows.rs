@@ -133,9 +133,13 @@ impl Windows {
         let actual = match split_axis { Axis::Vertical => edges[2] - edges[0], Axis::Horizontal => edges[3] - edges[1] };
         let cut = Self::scaled_first(*first, *extent, actual);
         if *split_axis == axis && match axis { Axis::Vertical => edges[0] + cut == boundary, Axis::Horizontal => edges[1] + cut == boundary } {
-            let minimum = match axis { Axis::Vertical => Self::MIN_WIDTH, Axis::Horizontal => Self::MIN_HEIGHT };
+            let left_minimum = Self::minimum_extent(left, axis);
+            let right_minimum = Self::minimum_extent(right, axis);
+            // A shrunken frame may not have enough room for both subtrees.  Keep the
+            // retained split unchanged rather than constructing an invalid clamp range.
+            if actual < left_minimum.saturating_add(right_minimum) { return false; }
             let wanted = match axis { Axis::Vertical => desired.saturating_sub(edges[0]), Axis::Horizontal => desired.saturating_sub(edges[1]) };
-            *first = wanted.clamp(minimum, actual.saturating_sub(minimum));
+            *first = wanted.clamp(left_minimum, actual - right_minimum);
             *extent = actual;
             return true;
         }
@@ -148,6 +152,12 @@ impl Windows {
 
     fn scaled_first(first: usize, extent: usize, actual: usize) -> usize {
         (first * actual + extent / 2) / extent
+    }
+    /// Minimum extent of a subtree along `axis`: parallel nested splits reserve
+    /// one minimum per leaf, while an orthogonal split occupies one shared slot.
+    fn minimum_extent(node: &Node, axis: Axis) -> usize {
+        let minimum = match axis { Axis::Vertical => Self::MIN_WIDTH, Axis::Horizontal => Self::MIN_HEIGHT };
+        Self::axis_weight(node, axis) * minimum
     }
     fn collect(node: &Node, edges: [usize; 4], selected: usize, out: &mut Vec<WindowSnapshot>) {
         match node {
