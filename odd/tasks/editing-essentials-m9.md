@@ -30,7 +30,7 @@ Builds on main (M1-M8). Branch: feat/editing-essentials-m9.
 | T2 | S1 | worker + parent review: electric pairs (recordings first) | b1780bd, bb8e76e |
 | T3 | S2 | 3 workers + parent review: expand region (recordings first) | a0a7ea9 |
 | T4a | S3 | 6 workers + parent diagnosis: multiple cursors engine | e234049, 0c1607b |
-| T4b | S4 | worker: draw fake cursors and regions | |
+| T4b | S4 | worker: draw fake cursors and regions | b0ef7dd |
 | T5 | S1-S4 | verify: tests, independent verify, user hands-on check | |
 
 ## Log
@@ -73,3 +73,8 @@ Builds on main (M1-M8). Branch: feat/editing-essentials-m9.
   message, so the recorder now reproduces it (24 message-only fixture changes). Follow-up: check the other
   execute-kbd-macro recorders (expand-region) for the same artifact if they ever compare messages.
   Perf: 100 cursors in 1 MiB, 20 keystrokes 1.48 s (< 2 s). Suite exit 0, 225 passed, 2 ignored; smoke 124.
+- L5: T4b (b0ef7dd): visible fake cursors drawn with mc/cursor-face (recorded inverse-video, embedded via
+  include_str like theme.json), incl. end of line; active fake regions with the region face, clipped and
+  offset by the line-number gutter; O(visible cursors). 5 layout tests. NOT done: H-<mouse-1> /
+  C-M-s-<mouse-1> add-cursor-on-click (the GUI has no click-to-buffer-position plumbing yet).
+  Suite exit 0, 230 passed, 2 ignored; smoke 124.
