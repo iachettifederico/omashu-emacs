@@ -90,3 +90,6 @@ Builds on main (M1-M9). Branch: feat/mouse-m10.
   font and cell width) and a tiny non-zero window gives drawing negative areas. Fixed in 8bff960: C-wheel down
   stops at MIN_FONT_SIZE 8 px (5 steps below 20 px); the window has a minimum inner size (padding + 20 columns
   x 6 lines at the current metrics), updated when the scale changes. Suite exit 0, clippy clean, smoke 124.
+- L10 (user, 2026-12-12): "now's better, but we should limit the biggest font as well because it can grow too
+  much". Fixed in d9a71d2: C-wheel up stops at MAX_FONT_SIZE 72 px (7 steps above 20 px); the minimum window
+  size grows with the font, so an unbounded font could also demand a window larger than the screen.
