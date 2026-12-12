@@ -50,6 +50,8 @@ struct State {
     last_yank: Option<YankState>,
     last_command_was_kill: bool,
     last_command_was_self_insert: bool,
+    /// Point/mark pairs before each expand; any unrelated command clears it.
+    expand_region_history: Vec<(usize, Option<usize>)>,
     minibuffer: Option<(Minibuffer, MinibufferCallback)>,
     ripgrep: Option<RipgrepSearch>,
     next_ripgrep_generation: u64,
@@ -122,7 +124,9 @@ impl Editor {
 
     /// Creates an editor with an explicit clipboard, primarily for deterministic tests.
     pub fn with_clipboard(buffer: Buffer, clipboard: Box<dyn Clipboard>) -> Result<Self, String> {
-        let keymap = default_global_keymap();
+        let mut keymap = default_global_keymap();
+        keymap.bind("H-e".parse().expect("static expand binding is valid"), "expand-region");
+        keymap.bind("H-E".parse().expect("static contract binding is valid"), "contract-region");
         let buffers = BufferList::new(buffer);
         let windows = Windows::new(buffers.current().name(), buffers.current().point_char_index());
         let state = Rc::new(RefCell::new(State {
@@ -147,6 +151,7 @@ impl Editor {
             last_yank: None,
             last_command_was_kill: false,
             last_command_was_self_insert: false,
+            expand_region_history: Vec::new(),
             minibuffer: None,
             ripgrep: None,
             next_ripgrep_generation: 1,
@@ -182,6 +187,7 @@ impl Editor {
                 self.state.borrow_mut().last_command_was_self_insert = false;
             }
             DispatchOutcome::SelfInsert(character) => {
+                self.state.borrow_mut().expand_region_history.clear();
                 let amalgamate = self.state.borrow().last_command_was_self_insert;
                 self.record_edit(amalgamate, |editor| {
                     let mut state = editor.state.borrow_mut();
@@ -530,6 +536,7 @@ impl Editor {
     /// Executes a named command at an undo boundary. Undo and redo themselves
     /// move through history and must not become new history nodes.
     fn dispatch_command(&mut self, name: &str) {
+        if !matches!(name, "expand-region" | "contract-region") { self.state.borrow_mut().expand_region_history.clear(); }
         if matches!(name, "undo-tree-undo" | "undo-tree-redo") {
             self.run_command(name);
         } else {
@@ -690,6 +697,26 @@ impl Editor {
 
     fn run_command(&mut self, name: &str) {
         match name {
+            "expand-region" => {
+                let mut state = self.state.borrow_mut();
+                let (previous, expanded) = {
+                    let buffer = state.buffers.current_mut();
+                    let previous = (buffer.point_char_index(), buffer.active_mark_char_index());
+                    (previous, crate::expand_region::expand(buffer))
+                };
+                if expanded { state.expand_region_history.push(previous); }
+                return;
+            }
+            "contract-region" => {
+                let previous = self.state.borrow_mut().expand_region_history.pop();
+                if let Some((point, mark)) = previous {
+                    let mut state = self.state.borrow_mut();
+                    let buffer = state.buffers.current_mut();
+                    let _ = buffer.set_point(point);
+                    if let Some(mark) = mark { let _ = buffer.set_mark_at(mark); } else { buffer.deactivate_mark(); }
+                }
+                return;
+            }
             "execute-extended-command" => { self.start_command_prompt(); return; }
             "find-file" => { self.start_find_file(self.current_directory()); return; }
             "dired" => { self.start_dired(); return; }

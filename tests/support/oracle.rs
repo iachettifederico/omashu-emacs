@@ -346,6 +346,9 @@ pub fn replay_group_with(
     if group == "consult" {
         return replay_consult_cases(&cases_source, &results_source);
     }
+    if cases_source.contains(":actions") {
+        return replay_action_snapshots(&cases_source, &results_source);
+    }
     let cases = parse_cases(&cases_source)?;
     let results = parse_results(&results_source, group)?;
 
@@ -384,6 +387,60 @@ pub fn replay_group_with(
         compare_option(&mut report.mismatches, &case.name, "error", &expected.error, &editor.last_command_error());
     }
     Ok(report)
+}
+
+/// Replays action-list fixtures.  The mapping is data-driven: the fixture's
+/// F5/F6 recorder bindings correspond to the user keys H-e/H-E, never case names.
+fn replay_action_snapshots(cases_source: &str, results_source: &str) -> Result<ReplayReport, String> {
+    let recorded: Vec<serde_json::Value> = serde_json::from_str(results_source)
+        .map_err(|error| format!("cannot parse action fixture: {error}"))?;
+    let mut report = ReplayReport { skipped: Vec::new(), replayed: 0, divergences: Vec::new(), mismatches: Vec::new() };
+    for form in top_level_case_forms(cases_source) {
+        let fields = fields(&form);
+        let name = string_field(&fields, ":name")?;
+        let before = string_field(&fields, ":before")?;
+        let recorded_case = recorded.iter()
+            .find(|case| case.get("name").and_then(serde_json::Value::as_str) == Some(&name))
+            .ok_or_else(|| format!("{name}: no JSON result"))?;
+        let actions = fields.iter().find(|(key, _)| key == ":actions")
+            .ok_or_else(|| format!("{name}: no :actions"))?.1.as_str();
+        let mut editor = editor_from_markers(&before)?;
+        if let Some((_, mode)) = fields.iter().find(|(key, _)| key == ":mode") {
+            editor.set_current_mode_name(mode.split_whitespace().next().unwrap_or_default());
+        }
+        for (index, action) in lisp_string_list(actions)?.iter().enumerate() {
+            let key = match action.as_str() { "<f5>" => "H-e", "<f6>" => "H-E", other => other };
+            feed_fixture_key(&mut editor, key, &name)?;
+            let snapshot = recorded_case.get("snapshots").and_then(serde_json::Value::as_array)
+                .and_then(|items| items.get(index))
+                .ok_or_else(|| format!("{name}: missing snapshot {index}"))?;
+            let point = snapshot.get("point").and_then(serde_json::Value::as_u64)
+                .ok_or_else(|| format!("{name}: snapshot {index} no point"))? as usize;
+            let mark = snapshot.get("mark").and_then(serde_json::Value::as_u64).map(|value| value as usize);
+            let actual_point = editor.buffer().point_char_index();
+            let actual_mark = editor.buffer().active_mark_char_index();
+            compare(&mut report.mismatches, &name, &format!("snapshot {index} point"), &point.to_string(), &actual_point.to_string());
+            compare_option(&mut report.mismatches, &name, &format!("snapshot {index} region beginning"),
+                &mark.map(|mark| mark.min(point).to_string()), &actual_mark.map(|mark| mark.min(actual_point).to_string()));
+            compare_option(&mut report.mismatches, &name, &format!("snapshot {index} region end"),
+                &mark.map(|mark| mark.max(point).to_string()), &actual_mark.map(|mark| mark.max(actual_point).to_string()));
+        }
+        report.replayed += 1;
+    }
+    Ok(report)
+}
+
+fn lisp_string_list(value: &str) -> Result<Vec<String>, String> {
+    let mut values = Vec::new();
+    let mut rest = value.trim();
+    while let Some(index) = rest.find('"') {
+        let item = parse_lisp_string(&rest[index..])?;
+        let tail = &rest[index + 1..];
+        let end = tail.find('"').ok_or_else(|| format!("unterminated action list: {value}"))?;
+        values.push(item);
+        rest = &tail[end + 1..];
+    }
+    Ok(values)
 }
 
 /// Replays command-loop recordings, whose actions carry individual snapshots

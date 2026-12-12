@@ -1,0 +1,1388 @@
+[
+  {
+    "name": "fundamental word through buffer",
+    "before": "alpha be▮ta gamma",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "alpha ▮beta◆ gamma",
+        "point": 6,
+        "mark": 10
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮alpha beta gamma◆",
+        "point": 0,
+        "mark": 16
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮alpha beta gamma◆",
+        "point": 0,
+        "mark": 16
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮alpha beta gamma◆",
+        "point": 0,
+        "mark": 16
+      },
+      {
+        "keys": "<f6>",
+        "after": "alpha ▮beta◆ gamma",
+        "point": 6,
+        "mark": 10
+      },
+      {
+        "keys": "<f6>",
+        "after": "alpha be▮ta gamma",
+        "point": 8,
+        "mark": null
+      },
+      {
+        "keys": "<f6>",
+        "after": "alpha be▮ta gamma",
+        "point": 8,
+        "mark": null
+      },
+      {
+        "keys": "<f6>",
+        "after": "alpha be▮ta gamma",
+        "point": 8,
+        "mark": null
+      }
+    ]
+  },
+  {
+    "name": "fundamental double quoted string",
+    "before": "say \"he▮llo world\" now",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "say \"▮hello◆ world\" now",
+        "point": 5,
+        "mark": 10
+      },
+      {
+        "keys": "<f5>",
+        "after": "say \"▮hello world◆\" now",
+        "point": 5,
+        "mark": 16
+      },
+      {
+        "keys": "<f5>",
+        "after": "say ▮\"hello world\"◆ now",
+        "point": 4,
+        "mark": 17
+      },
+      {
+        "keys": "<f6>",
+        "after": "say \"▮hello world◆\" now",
+        "point": 5,
+        "mark": 16
+      },
+      {
+        "keys": "<f6>",
+        "after": "say \"▮hello◆ world\" now",
+        "point": 5,
+        "mark": 10
+      },
+      {
+        "keys": "<f6>",
+        "after": "say \"he▮llo world\" now",
+        "point": 7,
+        "mark": null
+      }
+    ]
+  },
+  {
+    "name": "fundamental nested delimiters",
+    "before": "one (two [th▮ree] four) five",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "one (two [▮three◆] four) five",
+        "point": 10,
+        "mark": 15
+      },
+      {
+        "keys": "<f5>",
+        "after": "one (two ▮[three]◆ four) five",
+        "point": 9,
+        "mark": 16
+      },
+      {
+        "keys": "<f5>",
+        "after": "one (▮two [three] four◆) five",
+        "point": 5,
+        "mark": 21
+      },
+      {
+        "keys": "<f5>",
+        "after": "one ▮(two [three] four)◆ five",
+        "point": 4,
+        "mark": 22
+      },
+      {
+        "keys": "<f6>",
+        "after": "one (▮two [three] four◆) five",
+        "point": 5,
+        "mark": 21
+      },
+      {
+        "keys": "<f6>",
+        "after": "one (two ▮[three]◆ four) five",
+        "point": 9,
+        "mark": 16
+      },
+      {
+        "keys": "<f6>",
+        "after": "one (two [▮three◆] four) five",
+        "point": 10,
+        "mark": 15
+      },
+      {
+        "keys": "<f6>",
+        "after": "one (two [th▮ree] four) five",
+        "point": 12,
+        "mark": null
+      }
+    ]
+  },
+  {
+    "name": "text sentence and paragraph",
+    "before": "First sentence. Second sen▮tence!\n\nThird paragraph.",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "First sentence. Second ▮sentence◆!\n\nThird paragraph.",
+        "point": 23,
+        "mark": 31
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮First sentence. Second sentence!◆\n\nThird paragraph.",
+        "point": 0,
+        "mark": 32
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮First sentence. Second sentence!\n◆\nThird paragraph.",
+        "point": 0,
+        "mark": 33
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮First sentence. Second sentence!\n\nThird paragraph.◆",
+        "point": 0,
+        "mark": 50
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮First sentence. Second sentence!\n\nThird paragraph.◆",
+        "point": 0,
+        "mark": 50
+      },
+      {
+        "keys": "<f6>",
+        "after": "▮First sentence. Second sentence!\n◆\nThird paragraph.",
+        "point": 0,
+        "mark": 33
+      },
+      {
+        "keys": "<f6>",
+        "after": "▮First sentence. Second sentence!◆\n\nThird paragraph.",
+        "point": 0,
+        "mark": 32
+      },
+      {
+        "keys": "<f6>",
+        "after": "First sentence. Second ▮sentence◆!\n\nThird paragraph.",
+        "point": 23,
+        "mark": 31
+      },
+      {
+        "keys": "<f6>",
+        "after": "First sentence. Second sen▮tence!\n\nThird paragraph.",
+        "point": 26,
+        "mark": null
+      },
+      {
+        "keys": "<f6>",
+        "after": "First sentence. Second sen▮tence!\n\nThird paragraph.",
+        "point": 26,
+        "mark": null
+      }
+    ]
+  },
+  {
+    "name": "text active external region",
+    "before": "alpha ◆beta gam▮ma delta",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "▮alpha beta gamma delta◆",
+        "point": 0,
+        "mark": 22
+      },
+      {
+        "keys": "<f6>",
+        "after": "alpha ◆beta gam▮ma delta",
+        "point": 14,
+        "mark": 6
+      },
+      {
+        "keys": "<f6>",
+        "after": "alpha ◆beta gam▮ma delta",
+        "point": 14,
+        "mark": 6
+      }
+    ]
+  },
+  {
+    "name": "text buffer boundaries and extra expansion",
+    "before": "▮edge",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "▮edge◆",
+        "point": 0,
+        "mark": 4
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮edge◆",
+        "point": 0,
+        "mark": 4
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮edge◆",
+        "point": 0,
+        "mark": 4
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮edge◆",
+        "point": 0,
+        "mark": 4
+      },
+      {
+        "keys": "<f6>",
+        "after": "▮edge",
+        "point": 0,
+        "mark": null
+      },
+      {
+        "keys": "<f6>",
+        "after": "▮edge",
+        "point": 0,
+        "mark": null
+      },
+      {
+        "keys": "<f6>",
+        "after": "▮edge",
+        "point": 0,
+        "mark": null
+      },
+      {
+        "keys": "<f6>",
+        "after": "▮edge",
+        "point": 0,
+        "mark": null
+      }
+    ]
+  },
+  {
+    "name": "ruby symbol call chain",
+    "before": "result = foo.ba▮r(baz)",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "result = foo.▮bar◆(baz)",
+        "point": 13,
+        "mark": 16
+      },
+      {
+        "keys": "<f5>",
+        "after": "result = ▮foo.bar(baz)◆",
+        "point": 9,
+        "mark": 21
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮result = foo.bar(baz)◆",
+        "point": 0,
+        "mark": 21
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮result = foo.bar(baz)◆",
+        "point": 0,
+        "mark": 21
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮result = foo.bar(baz)◆",
+        "point": 0,
+        "mark": 21
+      },
+      {
+        "keys": "<f6>",
+        "after": "result = ▮foo.bar(baz)◆",
+        "point": 9,
+        "mark": 21
+      },
+      {
+        "keys": "<f6>",
+        "after": "result = foo.▮bar◆(baz)",
+        "point": 13,
+        "mark": 16
+      },
+      {
+        "keys": "<f6>",
+        "after": "result = foo.ba▮r(baz)",
+        "point": 15,
+        "mark": null
+      },
+      {
+        "keys": "<f6>",
+        "after": "result = foo.ba▮r(baz)",
+        "point": 15,
+        "mark": null
+      },
+      {
+        "keys": "<f6>",
+        "after": "result = foo.ba▮r(baz)",
+        "point": 15,
+        "mark": null
+      }
+    ]
+  },
+  {
+    "name": "ruby double quoted string",
+    "before": "puts \"hel▮lo #{name}\"",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "puts \"▮hello◆ #{name}\"",
+        "point": 6,
+        "mark": 11
+      },
+      {
+        "keys": "<f5>",
+        "after": "puts \"▮hello #{name}◆\"",
+        "point": 6,
+        "mark": 19
+      },
+      {
+        "keys": "<f5>",
+        "after": "puts ▮\"hello #{name}\"◆",
+        "point": 5,
+        "mark": 20
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮puts \"hello #{name}\"◆",
+        "point": 0,
+        "mark": 20
+      },
+      {
+        "keys": "<f6>",
+        "after": "puts ▮\"hello #{name}\"◆",
+        "point": 5,
+        "mark": 20
+      },
+      {
+        "keys": "<f6>",
+        "after": "puts \"▮hello #{name}◆\"",
+        "point": 6,
+        "mark": 19
+      },
+      {
+        "keys": "<f6>",
+        "after": "puts \"▮hello◆ #{name}\"",
+        "point": 6,
+        "mark": 11
+      },
+      {
+        "keys": "<f6>",
+        "after": "puts \"hel▮lo #{name}\"",
+        "point": 9,
+        "mark": null
+      }
+    ]
+  },
+  {
+    "name": "ruby single quoted string and comment",
+    "before": "value = 'hel▮lo' # trailing comment",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "value = '▮hello◆' # trailing comment",
+        "point": 9,
+        "mark": 14
+      },
+      {
+        "keys": "<f5>",
+        "after": "value = ▮'hello'◆ # trailing comment",
+        "point": 8,
+        "mark": 15
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮value = 'hello' # trailing comment◆",
+        "point": 0,
+        "mark": 34
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮value = 'hello' # trailing comment◆",
+        "point": 0,
+        "mark": 34
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮value = 'hello' # trailing comment◆",
+        "point": 0,
+        "mark": 34
+      },
+      {
+        "keys": "<f6>",
+        "after": "value = ▮'hello'◆ # trailing comment",
+        "point": 8,
+        "mark": 15
+      },
+      {
+        "keys": "<f6>",
+        "after": "value = '▮hello◆' # trailing comment",
+        "point": 9,
+        "mark": 14
+      },
+      {
+        "keys": "<f6>",
+        "after": "value = 'hel▮lo' # trailing comment",
+        "point": 12,
+        "mark": null
+      },
+      {
+        "keys": "<f6>",
+        "after": "value = 'hel▮lo' # trailing comment",
+        "point": 12,
+        "mark": null
+      },
+      {
+        "keys": "<f6>",
+        "after": "value = 'hel▮lo' # trailing comment",
+        "point": 12,
+        "mark": null
+      }
+    ]
+  },
+  {
+    "name": "ruby nested delimiters",
+    "before": "items = [one, {two: (thr▮ee)}]",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "items = [one, {two: (▮three◆)}]",
+        "point": 21,
+        "mark": 26
+      },
+      {
+        "keys": "<f5>",
+        "after": "items = [one, {two: ▮(three)◆}]",
+        "point": 20,
+        "mark": 27
+      },
+      {
+        "keys": "<f5>",
+        "after": "items = [one, {▮two: (three)◆}]",
+        "point": 15,
+        "mark": 27
+      },
+      {
+        "keys": "<f5>",
+        "after": "items = [one, ▮{two: (three)}◆]",
+        "point": 14,
+        "mark": 28
+      },
+      {
+        "keys": "<f5>",
+        "after": "items = [▮one, {two: (three)}◆]",
+        "point": 9,
+        "mark": 28
+      },
+      {
+        "keys": "<f5>",
+        "after": "items = ▮[one, {two: (three)}]◆",
+        "point": 8,
+        "mark": 29
+      },
+      {
+        "keys": "<f6>",
+        "after": "items = [▮one, {two: (three)}◆]",
+        "point": 9,
+        "mark": 28
+      },
+      {
+        "keys": "<f6>",
+        "after": "items = [one, ▮{two: (three)}◆]",
+        "point": 14,
+        "mark": 28
+      },
+      {
+        "keys": "<f6>",
+        "after": "items = [one, {▮two: (three)◆}]",
+        "point": 15,
+        "mark": 27
+      },
+      {
+        "keys": "<f6>",
+        "after": "items = [one, {two: ▮(three)◆}]",
+        "point": 20,
+        "mark": 27
+      },
+      {
+        "keys": "<f6>",
+        "after": "items = [one, {two: (▮three◆)}]",
+        "point": 21,
+        "mark": 26
+      },
+      {
+        "keys": "<f6>",
+        "after": "items = [one, {two: (thr▮ee)}]",
+        "point": 24,
+        "mark": null
+      }
+    ]
+  },
+  {
+    "name": "ruby do end block",
+    "before": "items.each do |item|\n  puts it▮em\nend",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "items.each do |item|\n  puts ▮item◆\nend",
+        "point": 28,
+        "mark": 32
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮items.each do |item|\n  puts item\nend◆",
+        "point": 0,
+        "mark": 36
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮items.each do |item|\n  puts item\nend◆",
+        "point": 0,
+        "mark": 36
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮items.each do |item|\n  puts item\nend◆",
+        "point": 0,
+        "mark": 36
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮items.each do |item|\n  puts item\nend◆",
+        "point": 0,
+        "mark": 36
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮items.each do |item|\n  puts item\nend◆",
+        "point": 0,
+        "mark": 36
+      },
+      {
+        "keys": "<f6>",
+        "after": "items.each do |item|\n  puts ▮item◆\nend",
+        "point": 28,
+        "mark": 32
+      },
+      {
+        "keys": "<f6>",
+        "after": "items.each do |item|\n  puts it▮em\nend",
+        "point": 30,
+        "mark": null
+      },
+      {
+        "keys": "<f6>",
+        "after": "items.each do |item|\n  puts it▮em\nend",
+        "point": 30,
+        "mark": null
+      },
+      {
+        "keys": "<f6>",
+        "after": "items.each do |item|\n  puts it▮em\nend",
+        "point": 30,
+        "mark": null
+      },
+      {
+        "keys": "<f6>",
+        "after": "items.each do |item|\n  puts it▮em\nend",
+        "point": 30,
+        "mark": null
+      },
+      {
+        "keys": "<f6>",
+        "after": "items.each do |item|\n  puts it▮em\nend",
+        "point": 30,
+        "mark": null
+      }
+    ]
+  },
+  {
+    "name": "ruby def and class blocks",
+    "before": "class Thing\n  def call\n    wor▮k\n  end\nend",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "class Thing\n  def call\n    ▮work◆\n  end\nend",
+        "point": 27,
+        "mark": 31
+      },
+      {
+        "keys": "<f5>",
+        "after": "class Thing\n  ▮def call\n    work\n  end\n◆end",
+        "point": 14,
+        "mark": 38
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮class Thing\n  def call\n    work\n  end\nend◆",
+        "point": 0,
+        "mark": 41
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮class Thing\n  def call\n    work\n  end\nend◆",
+        "point": 0,
+        "mark": 41
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮class Thing\n  def call\n    work\n  end\nend◆",
+        "point": 0,
+        "mark": 41
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮class Thing\n  def call\n    work\n  end\nend◆",
+        "point": 0,
+        "mark": 41
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮class Thing\n  def call\n    work\n  end\nend◆",
+        "point": 0,
+        "mark": 41
+      },
+      {
+        "keys": "<f6>",
+        "after": "class Thing\n  ▮def call\n    work\n  end\n◆end",
+        "point": 14,
+        "mark": 38
+      },
+      {
+        "keys": "<f6>",
+        "after": "class Thing\n  def call\n    ▮work◆\n  end\nend",
+        "point": 27,
+        "mark": 31
+      },
+      {
+        "keys": "<f6>",
+        "after": "class Thing\n  def call\n    wor▮k\n  end\nend",
+        "point": 30,
+        "mark": null
+      },
+      {
+        "keys": "<f6>",
+        "after": "class Thing\n  def call\n    wor▮k\n  end\nend",
+        "point": 30,
+        "mark": null
+      },
+      {
+        "keys": "<f6>",
+        "after": "class Thing\n  def call\n    wor▮k\n  end\nend",
+        "point": 30,
+        "mark": null
+      },
+      {
+        "keys": "<f6>",
+        "after": "class Thing\n  def call\n    wor▮k\n  end\nend",
+        "point": 30,
+        "mark": null
+      },
+      {
+        "keys": "<f6>",
+        "after": "class Thing\n  def call\n    wor▮k\n  end\nend",
+        "point": 30,
+        "mark": null
+      }
+    ]
+  },
+  {
+    "name": "json property string nested braces",
+    "before": "{\"key\": [\"val▮ue\", {\"n\": 1}]}",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "{\"key\": [\"▮value◆\", {\"n\": 1}]}",
+        "point": 10,
+        "mark": 15
+      },
+      {
+        "keys": "<f5>",
+        "after": "{\"key\": [▮\"value\"◆, {\"n\": 1}]}",
+        "point": 9,
+        "mark": 16
+      },
+      {
+        "keys": "<f5>",
+        "after": "{\"key\": [▮\"value\", {\"n\": 1}◆]}",
+        "point": 9,
+        "mark": 26
+      },
+      {
+        "keys": "<f5>",
+        "after": "{\"key\": ▮[\"value\", {\"n\": 1}]◆}",
+        "point": 8,
+        "mark": 27
+      },
+      {
+        "keys": "<f5>",
+        "after": "{▮\"key\": [\"value\", {\"n\": 1}]◆}",
+        "point": 1,
+        "mark": 27
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮{\"key\": [\"value\", {\"n\": 1}]}◆",
+        "point": 0,
+        "mark": 28
+      },
+      {
+        "keys": "<f6>",
+        "after": "{▮\"key\": [\"value\", {\"n\": 1}]◆}",
+        "point": 1,
+        "mark": 27
+      },
+      {
+        "keys": "<f6>",
+        "after": "{\"key\": ▮[\"value\", {\"n\": 1}]◆}",
+        "point": 8,
+        "mark": 27
+      },
+      {
+        "keys": "<f6>",
+        "after": "{\"key\": [▮\"value\", {\"n\": 1}◆]}",
+        "point": 9,
+        "mark": 26
+      },
+      {
+        "keys": "<f6>",
+        "after": "{\"key\": [▮\"value\"◆, {\"n\": 1}]}",
+        "point": 9,
+        "mark": 16
+      },
+      {
+        "keys": "<f6>",
+        "after": "{\"key\": [\"▮value◆\", {\"n\": 1}]}",
+        "point": 10,
+        "mark": 15
+      },
+      {
+        "keys": "<f6>",
+        "after": "{\"key\": [\"val▮ue\", {\"n\": 1}]}",
+        "point": 13,
+        "mark": null
+      }
+    ]
+  },
+  {
+    "name": "javascript call chain comment and braces",
+    "before": "// comment\nconst value = foo.ba▮r({baz: 1});",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "// comment\nconst value = foo.▮bar◆({baz: 1});",
+        "point": 29,
+        "mark": 32
+      },
+      {
+        "keys": "<f5>",
+        "after": "// comment\nconst value = ▮foo.bar({baz: 1})◆;",
+        "point": 25,
+        "mark": 42
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮// comment\nconst value = foo.bar({baz: 1});◆",
+        "point": 0,
+        "mark": 43
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮// comment\nconst value = foo.bar({baz: 1});◆",
+        "point": 0,
+        "mark": 43
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮// comment\nconst value = foo.bar({baz: 1});◆",
+        "point": 0,
+        "mark": 43
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮// comment\nconst value = foo.bar({baz: 1});◆",
+        "point": 0,
+        "mark": 43
+      },
+      {
+        "keys": "<f6>",
+        "after": "// comment\nconst value = ▮foo.bar({baz: 1})◆;",
+        "point": 25,
+        "mark": 42
+      },
+      {
+        "keys": "<f6>",
+        "after": "// comment\nconst value = foo.▮bar◆({baz: 1});",
+        "point": 29,
+        "mark": 32
+      },
+      {
+        "keys": "<f6>",
+        "after": "// comment\nconst value = foo.ba▮r({baz: 1});",
+        "point": 31,
+        "mark": null
+      },
+      {
+        "keys": "<f6>",
+        "after": "// comment\nconst value = foo.ba▮r({baz: 1});",
+        "point": 31,
+        "mark": null
+      },
+      {
+        "keys": "<f6>",
+        "after": "// comment\nconst value = foo.ba▮r({baz: 1});",
+        "point": 31,
+        "mark": null
+      },
+      {
+        "keys": "<f6>",
+        "after": "// comment\nconst value = foo.ba▮r({baz: 1});",
+        "point": 31,
+        "mark": null
+      }
+    ]
+  },
+  {
+    "name": "javascript active external region",
+    "before": "const ◆foo.ba▮r(baz);",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "const ▮foo.bar(baz)◆;",
+        "point": 6,
+        "mark": 18
+      },
+      {
+        "keys": "<f6>",
+        "after": "const ◆foo.ba▮r(baz);",
+        "point": 12,
+        "mark": 6
+      },
+      {
+        "keys": "<f6>",
+        "after": "const ◆foo.ba▮r(baz);",
+        "point": 12,
+        "mark": 6
+      }
+    ]
+  },
+  {
+    "name": "fundamental non-expand command resets history",
+    "before": "alpha be▮ta gamma",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "alpha ▮beta◆ gamma",
+        "point": 6,
+        "mark": 10
+      },
+      {
+        "keys": "C-a",
+        "after": "▮alpha beta◆ gamma",
+        "point": 0,
+        "mark": 10
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮alpha beta gamma◆",
+        "point": 0,
+        "mark": 16
+      },
+      {
+        "keys": "<f6>",
+        "after": "▮alpha beta◆ gamma",
+        "point": 0,
+        "mark": 10
+      }
+    ]
+  },
+  {
+    "name": "fundamental non-ASCII words",
+    "before": "café ñan▮dú",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "café ▮ñandú◆",
+        "point": 5,
+        "mark": 10
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮café ñandú◆",
+        "point": 0,
+        "mark": 10
+      },
+      {
+        "keys": "<f6>",
+        "after": "café ▮ñandú◆",
+        "point": 5,
+        "mark": 10
+      },
+      {
+        "keys": "<f6>",
+        "after": "café ñan▮dú",
+        "point": 8,
+        "mark": null
+      }
+    ]
+  },
+  {
+    "name": "fundamental non-ASCII string",
+    "before": "say \"caf▮é au lait\"",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "say \"▮café◆ au lait\"",
+        "point": 5,
+        "mark": 9
+      },
+      {
+        "keys": "<f5>",
+        "after": "say \"▮café au lait◆\"",
+        "point": 5,
+        "mark": 17
+      },
+      {
+        "keys": "<f5>",
+        "after": "say ▮\"café au lait\"◆",
+        "point": 4,
+        "mark": 18
+      },
+      {
+        "keys": "<f6>",
+        "after": "say \"▮café au lait◆\"",
+        "point": 5,
+        "mark": 17
+      },
+      {
+        "keys": "<f6>",
+        "after": "say \"▮café◆ au lait\"",
+        "point": 5,
+        "mark": 9
+      },
+      {
+        "keys": "<f6>",
+        "after": "say \"caf▮é au lait\"",
+        "point": 8,
+        "mark": null
+      }
+    ]
+  },
+  {
+    "name": "text non-ASCII paragraph",
+    "before": "Café dé▮jà vu. Ñandú walks.\n\nRésumé bientôt.",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "Café ▮déjà◆ vu. Ñandú walks.\n\nRésumé bientôt.",
+        "point": 5,
+        "mark": 9
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮Café déjà vu. Ñandú walks.◆\n\nRésumé bientôt.",
+        "point": 0,
+        "mark": 26
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮Café déjà vu. Ñandú walks.\n◆\nRésumé bientôt.",
+        "point": 0,
+        "mark": 27
+      },
+      {
+        "keys": "<f6>",
+        "after": "▮Café déjà vu. Ñandú walks.◆\n\nRésumé bientôt.",
+        "point": 0,
+        "mark": 26
+      },
+      {
+        "keys": "<f6>",
+        "after": "Café ▮déjà◆ vu. Ñandú walks.\n\nRésumé bientôt.",
+        "point": 5,
+        "mark": 9
+      },
+      {
+        "keys": "<f6>",
+        "after": "Café dé▮jà vu. Ñandú walks.\n\nRésumé bientôt.",
+        "point": 7,
+        "mark": null
+      }
+    ]
+  },
+  {
+    "name": "ruby non-ASCII words and string",
+    "before": "café = \"olé ñan▮dú\"",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "café = \"olé ▮ñandú◆\"",
+        "point": 12,
+        "mark": 17
+      },
+      {
+        "keys": "<f5>",
+        "after": "café = \"▮olé ñandú◆\"",
+        "point": 8,
+        "mark": 17
+      },
+      {
+        "keys": "<f5>",
+        "after": "café = ▮\"olé ñandú\"◆",
+        "point": 7,
+        "mark": 18
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮café = \"olé ñandú\"◆",
+        "point": 0,
+        "mark": 18
+      },
+      {
+        "keys": "<f6>",
+        "after": "café = ▮\"olé ñandú\"◆",
+        "point": 7,
+        "mark": 18
+      },
+      {
+        "keys": "<f6>",
+        "after": "café = \"▮olé ñandú◆\"",
+        "point": 8,
+        "mark": 17
+      },
+      {
+        "keys": "<f6>",
+        "after": "café = \"olé ▮ñandú◆\"",
+        "point": 12,
+        "mark": 17
+      },
+      {
+        "keys": "<f6>",
+        "after": "café = \"olé ñan▮dú\"",
+        "point": 15,
+        "mark": null
+      }
+    ]
+  },
+  {
+    "name": "ruby do block after call",
+    "before": "items.each do |x|\n  puts ▮x\nend",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "items.each do |x|\n  puts ▮x◆\nend",
+        "point": 25,
+        "mark": 26
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮items.each do |x|\n  puts x\nend◆",
+        "point": 0,
+        "mark": 30
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮items.each do |x|\n  puts x\nend◆",
+        "point": 0,
+        "mark": 30
+      },
+      {
+        "keys": "<f6>",
+        "after": "items.each do |x|\n  puts ▮x◆\nend",
+        "point": 25,
+        "mark": 26
+      },
+      {
+        "keys": "<f6>",
+        "after": "items.each do |x|\n  puts ▮x\nend",
+        "point": 25,
+        "mark": null
+      },
+      {
+        "keys": "<f6>",
+        "after": "items.each do |x|\n  puts ▮x\nend",
+        "point": 25,
+        "mark": null
+      }
+    ]
+  },
+  {
+    "name": "ruby if block",
+    "before": "if cond\n  ▮a\nend",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "if cond\n  ▮a◆\nend",
+        "point": 10,
+        "mark": 11
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮if cond\n  a\nend◆",
+        "point": 0,
+        "mark": 15
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮if cond\n  a\nend◆",
+        "point": 0,
+        "mark": 15
+      },
+      {
+        "keys": "<f6>",
+        "after": "if cond\n  ▮a◆\nend",
+        "point": 10,
+        "mark": 11
+      },
+      {
+        "keys": "<f6>",
+        "after": "if cond\n  ▮a\nend",
+        "point": 10,
+        "mark": null
+      },
+      {
+        "keys": "<f6>",
+        "after": "if cond\n  ▮a\nend",
+        "point": 10,
+        "mark": null
+      }
+    ]
+  },
+  {
+    "name": "ruby nested module blocks",
+    "before": "module M\n  class C\n    def m\n      ▮x\n    end\n  end\nend",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "module M\n  class C\n    def m\n      ▮x◆\n    end\n  end\nend",
+        "point": 35,
+        "mark": 36
+      },
+      {
+        "keys": "<f5>",
+        "after": "module M\n  class C\n    ▮def m\n      x\n    end\n◆  end\nend",
+        "point": 23,
+        "mark": 45
+      },
+      {
+        "keys": "<f5>",
+        "after": "module M\n  ▮class C\n    def m\n      x\n    end\n  end\n◆end",
+        "point": 11,
+        "mark": 51
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮module M\n  class C\n    def m\n      x\n    end\n  end\nend◆",
+        "point": 0,
+        "mark": 54
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮module M\n  class C\n    def m\n      x\n    end\n  end\nend◆",
+        "point": 0,
+        "mark": 54
+      },
+      {
+        "keys": "<f6>",
+        "after": "module M\n  ▮class C\n    def m\n      x\n    end\n  end\n◆end",
+        "point": 11,
+        "mark": 51
+      },
+      {
+        "keys": "<f6>",
+        "after": "module M\n  class C\n    ▮def m\n      x\n    end\n◆  end\nend",
+        "point": 23,
+        "mark": 45
+      },
+      {
+        "keys": "<f6>",
+        "after": "module M\n  class C\n    def m\n      ▮x◆\n    end\n  end\nend",
+        "point": 35,
+        "mark": 36
+      },
+      {
+        "keys": "<f6>",
+        "after": "module M\n  class C\n    def m\n      ▮x\n    end\n  end\nend",
+        "point": 35,
+        "mark": null
+      },
+      {
+        "keys": "<f6>",
+        "after": "module M\n  class C\n    def m\n      ▮x\n    end\n  end\nend",
+        "point": 35,
+        "mark": null
+      }
+    ]
+  },
+  {
+    "name": "ruby brace block",
+    "before": "items.each { |x| ▮x }",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "items.each { |x| ▮x◆ }",
+        "point": 17,
+        "mark": 18
+      },
+      {
+        "keys": "<f5>",
+        "after": "items.each { ▮|x| x◆ }",
+        "point": 13,
+        "mark": 18
+      },
+      {
+        "keys": "<f5>",
+        "after": "items.each ▮{ |x| x }◆",
+        "point": 11,
+        "mark": 20
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮items.each { |x| x }◆",
+        "point": 0,
+        "mark": 20
+      },
+      {
+        "keys": "<f6>",
+        "after": "items.each ▮{ |x| x }◆",
+        "point": 11,
+        "mark": 20
+      },
+      {
+        "keys": "<f6>",
+        "after": "items.each { ▮|x| x◆ }",
+        "point": 13,
+        "mark": 18
+      },
+      {
+        "keys": "<f6>",
+        "after": "items.each { |x| ▮x◆ }",
+        "point": 17,
+        "mark": 18
+      },
+      {
+        "keys": "<f6>",
+        "after": "items.each { |x| ▮x }",
+        "point": 17,
+        "mark": null
+      }
+    ]
+  },
+  {
+    "name": "json nested non-ASCII value",
+    "before": "{\"outer\": {\"value\": \"caf▮é\"}}",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "{\"outer\": {\"value\": \"▮café◆\"}}",
+        "point": 21,
+        "mark": 25
+      },
+      {
+        "keys": "<f5>",
+        "after": "{\"outer\": {\"value\": ▮\"café\"◆}}",
+        "point": 20,
+        "mark": 26
+      },
+      {
+        "keys": "<f5>",
+        "after": "{\"outer\": {▮\"value\": \"café\"◆}}",
+        "point": 11,
+        "mark": 26
+      },
+      {
+        "keys": "<f5>",
+        "after": "{\"outer\": ▮{\"value\": \"café\"}◆}",
+        "point": 10,
+        "mark": 27
+      },
+      {
+        "keys": "<f5>",
+        "after": "{▮\"outer\": {\"value\": \"café\"}◆}",
+        "point": 1,
+        "mark": 27
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮{\"outer\": {\"value\": \"café\"}}◆",
+        "point": 0,
+        "mark": 28
+      },
+      {
+        "keys": "<f6>",
+        "after": "{▮\"outer\": {\"value\": \"café\"}◆}",
+        "point": 1,
+        "mark": 27
+      },
+      {
+        "keys": "<f6>",
+        "after": "{\"outer\": ▮{\"value\": \"café\"}◆}",
+        "point": 10,
+        "mark": 27
+      },
+      {
+        "keys": "<f6>",
+        "after": "{\"outer\": {▮\"value\": \"café\"◆}}",
+        "point": 11,
+        "mark": 26
+      },
+      {
+        "keys": "<f6>",
+        "after": "{\"outer\": {\"value\": ▮\"café\"◆}}",
+        "point": 20,
+        "mark": 26
+      },
+      {
+        "keys": "<f6>",
+        "after": "{\"outer\": {\"value\": \"▮café◆\"}}",
+        "point": 21,
+        "mark": 25
+      },
+      {
+        "keys": "<f6>",
+        "after": "{\"outer\": {\"value\": \"caf▮é\"}}",
+        "point": 24,
+        "mark": null
+      }
+    ]
+  }
+]

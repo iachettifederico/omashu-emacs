@@ -15,6 +15,7 @@ Specs that quote them: `odd/tasks/minibuffer-m2.md` (S2-S4, S6, S7).
 | `consult.cases.el` / `.json` | Navigation M6 S2-S5: consult-yank-pop, project files, ripgrep, and line search | `record-interactive.sh` (Vertico) |
 | `dired.cases.el` / `.json` | Dired M7 S1-S6: visible listings, navigation, refresh, marks, file operations, omit mode, and dired-narrow | `record-interactive.sh` |
 | `electric-pairs.cases.el` / `.json` | Editing essentials M9 S1: electric delimiters, region wrapping, balance preservation, and newline behavior | `capture.el` |
+| `expand-region.cases.el` / `.json` | Editing essentials M9 S2: semantic selection growth/shrink, including history reset | batch recorder below (`<f5>` maps to `H-e`; `<f6>` maps to `H-E`) |
 
 ## Re-recording
 
@@ -32,6 +33,11 @@ CASE_TIMEOUT=90 .agents/skills/port-from-emacs/assets/record-interactive.sh fixt
 emacs --batch -Q -l .agents/skills/port-from-emacs/assets/capture.el fixtures/line-commands.cases.el fixtures/line-commands.json
 emacs --batch -Q -l .agents/skills/port-from-emacs/assets/capture.el fixtures/kill-ring.cases.el fixtures/kill-ring.json
 emacs --batch -Q -l .agents/skills/port-from-emacs/assets/capture.el fixtures/electric-pairs.cases.el fixtures/electric-pairs.json
+
+# expand-region uses `execute-kbd-macro` so each listed action gets a snapshot and
+# `last-command` has the same meaning as interactive use.  The recorder binds its
+# fixture F5/F6 events to the editor keys H-e/H-E for Rust replay.
+emacs --batch -Q -l fixtures/record-expand-region.el fixtures/expand-region.cases.el fixtures/expand-region.json
 ```
 
 Interactive recordings use a fixed 80-column by 24-line terminal frame (`TERM=xterm-256color`)

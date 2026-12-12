@@ -103,13 +103,16 @@ fn unbalanced_closer_ahead(buffer: &Buffer, open: char, close: char) -> bool {
 #[derive(Clone, Copy)]
 enum LexState { Normal, Quote(char), LineComment, BlockComment, BlockCommentStar }
 
-struct Lexer { mode: String, state: LexState, escaped: bool, slash: bool }
+pub(crate) struct Lexer { mode: String, state: LexState, escaped: bool, slash: bool }
 
 impl Lexer {
-    fn new(mode: &str) -> Self { Self { mode: mode.to_owned(), state: LexState::Normal, escaped: false, slash: false } }
+    pub(crate) fn new(mode: &str) -> Self { Self { mode: mode.to_owned(), state: LexState::Normal, escaped: false, slash: false } }
+
+    /// True while the scanner is inside a quoted string.
+    pub(crate) fn in_quote(&self) -> bool { matches!(self.state, LexState::Quote(_)) }
 
     /// Consumes string/comment syntax and reports whether CHARACTER is non-code.
-    fn consume(&mut self, character: char) -> bool {
+    pub(crate) fn consume(&mut self, character: char) -> bool {
         match self.state {
             LexState::Quote(quote) => {
                 if self.escaped { self.escaped = false; }
@@ -136,7 +139,7 @@ impl Lexer {
     fn consume_normal(&mut self, character: char) -> bool {
         let ruby = self.mode == "ruby-mode";
         let javascript = matches!(self.mode.as_str(), "js-json-mode" | "json-mode" | "js-mode");
-        if (ruby || javascript) && matches!(character, '"' | '\'') {
+        if matches!(character, '"' | '\'') {
             self.state = LexState::Quote(character);
             self.slash = false;
             return true;

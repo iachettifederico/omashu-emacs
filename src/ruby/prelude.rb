@@ -43,6 +43,10 @@ module Editor
     __host("bind", key, name.to_s)
   end
 
+  # Editing essentials M9 S2: H-e/H-E are the expand/contract user keys.
+  # They are installed with the built-in startup bindings so loading this
+  # prelude remains side-effect-free for embedding hosts.
+
   # Binds keys only while a buffer with +mode+ is current; its binding shadows
   # the global keymap without affecting buffers in other modes.
   def self.bind_in_mode(mode, key, name)
