@@ -18,7 +18,7 @@ use wgpu::{
 use winit::{
     application::ApplicationHandler,
     dpi::LogicalSize,
-    event::{ElementState, KeyEvent, MouseButton, MouseScrollDelta, StartCause, WindowEvent},
+    event::{ElementState, KeyEvent, MouseScrollDelta, StartCause, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy},
     keyboard::{Key as WinitKey, ModifiersState, NamedKey},
     window::{Window, WindowId},
@@ -28,7 +28,7 @@ use crate::{
     buffer::Buffer,
     editor::Editor,
     keys::{Key, KeyBase, Modifiers},
-    mouse::{MouseEvent, MouseEventKind, MousePosition, WheelDirection, WheelEvent},
+    mouse::{MouseButton, MouseEvent, MouseEventKind, MousePosition, WheelDirection, WheelEvent},
     minibuffer::MinibufferView,
     theme::{capture_face, Face, Rgb, Theme},
 };
@@ -656,7 +656,7 @@ struct EditorApplication {
     state: Option<WindowState>,
     failure: Option<String>,
     cursor_position: (f64, f64),
-    mouse_down: bool,
+    mouse_down: Option<MouseButton>,
     started: std::time::Instant,
 }
 
@@ -664,7 +664,7 @@ impl EditorApplication {
     fn new(mut editor: Editor, title: String, process_proxy: EventLoopProxy<ProcessWake>) -> Self {
         let wake_proxy = process_proxy.clone();
         editor.set_process_wake(Arc::new(move || { let _ = wake_proxy.send_event(ProcessWake::Output); }));
-        Self { editor, modifiers: ModifiersState::default(), title, state: None, failure: None, cursor_position: (0.0, 0.0), mouse_down: false, started: std::time::Instant::now() }
+        Self { editor, modifiers: ModifiersState::default(), title, state: None, failure: None, cursor_position: (0.0, 0.0), mouse_down: None, started: std::time::Instant::now() }
     }
 
     fn handle_keyboard_input(&mut self, event_loop: &ActiveEventLoop, input: KeyEvent) {
@@ -680,11 +680,11 @@ impl EditorApplication {
         }
     }
 
-    fn handle_mouse(&mut self, kind: MouseEventKind) {
+    fn handle_mouse(&mut self, button: MouseButton, kind: MouseEventKind) {
         let Some(state) = &self.state else { return; };
         let position = pixel_to_cell_with_metrics(self.cursor_position.0, self.cursor_position.1, state.metrics);
         let modifiers = Modifiers { ctrl: self.modifiers.control_key(), meta: self.modifiers.alt_key(), shift: self.modifiers.shift_key(), super_key: self.modifiers.super_key(), hyper: false };
-        self.editor.handle_mouse(MouseEvent::new(kind, position, modifiers, self.started.elapsed()));
+        self.editor.handle_mouse(MouseEvent::with_button(button, kind, position, modifiers, self.started.elapsed()));
         state.window.request_redraw();
     }
 
@@ -757,11 +757,16 @@ impl ApplicationHandler<ProcessWake> for EditorApplication {
             WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
             WindowEvent::CursorMoved { position, .. } => {
                 self.cursor_position = (position.x, position.y);
-                if self.mouse_down { self.handle_mouse(MouseEventKind::Drag); }
+                if let Some(button) = self.mouse_down { self.handle_mouse(button, MouseEventKind::Drag); }
             }
-            WindowEvent::MouseInput { state, button: MouseButton::Left, .. } => match state {
-                ElementState::Pressed => { self.mouse_down = true; self.handle_mouse(MouseEventKind::Down); }
-                ElementState::Released => { self.handle_mouse(MouseEventKind::Up); self.mouse_down = false; }
+            WindowEvent::MouseInput { state, button, .. } => {
+                let button = match button { winit::event::MouseButton::Left => Some(MouseButton::Left), winit::event::MouseButton::Middle => Some(MouseButton::Middle), winit::event::MouseButton::Right => Some(MouseButton::Right), _ => None };
+                if let Some(button) = button {
+                    match state {
+                        ElementState::Pressed => { self.mouse_down = Some(button); self.handle_mouse(button, MouseEventKind::Down); }
+                        ElementState::Released => { self.handle_mouse(button, MouseEventKind::Up); self.mouse_down = None; }
+                    }
+                }
             },
             WindowEvent::MouseWheel { delta, .. } => self.handle_wheel(delta),
             WindowEvent::KeyboardInput { event, .. } => self.handle_keyboard_input(event_loop, event),

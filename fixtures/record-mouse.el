@@ -15,6 +15,7 @@
 (defvar record-mouse--done nil)
 ;; Wheel cases opt in so legacy mouse.json retains byte-for-byte stability.
 (defvar record-mouse--capture-window-state nil)
+(defvar record-mouse--capture-kill-ring nil)
 
 (defun record-mouse--feed (bytes)
   (setq unread-command-events (append unread-command-events (listify-key-sequence bytes))))
@@ -61,6 +62,8 @@
                      (active . ,(with-current-buffer buffer (if (region-active-p) t :json-false)))
                      (region . ,region) (selected_window . ,(vconcat (window-edges window)))
                      (fake_cursors . ,(record-mouse--fake-cursors)))))
+    (when record-mouse--capture-kill-ring
+      (setq snapshot (append snapshot `((kill_ring_head . ,(car kill-ring))))))
     (when record-mouse--capture-window-state
       (setq snapshot (append snapshot `((windows . ,(vconcat (mapcar #'record-mouse--window-state (window-list))))))))
     (push snapshot record-mouse--snapshots)))
@@ -73,6 +76,7 @@
   (pcase-let ((`(,text ,point ,mark) (record-mouse--parse-markers (plist-get case :before))))
     ;; Fresh buffers per case: minor modes from one case (e.g. line numbers) must not leak.
     (dolist (name (list "*mouse-record*" "*mouse-other*")) (when (get-buffer name) (kill-buffer name)))
+    (setq kill-ring nil)
     (setq record-mouse--target (get-buffer-create "*mouse-record*"))
     (switch-to-buffer record-mouse--target)
     (erase-buffer) (insert text) (goto-char (+ (point-min) (or point 0)))
@@ -91,7 +95,8 @@
         (kill-emacs 0))
     (let ((case (car cases)) (at 0.35))
       (setq record-mouse--snapshots nil
-            record-mouse--capture-window-state (plist-get case :capture-window-state))
+            record-mouse--capture-window-state (plist-get case :capture-window-state)
+            record-mouse--capture-kill-ring (plist-get case :capture-kill-ring))
       (delete-other-windows) (record-mouse--setup-buffer case)
       (dolist (action (plist-get case :actions))
         (dolist (event (plist-get action :events))

@@ -13,6 +13,9 @@ use std::{
 pub trait Clipboard: Send {
     fn get_text(&mut self) -> Result<String, String>;
     fn set_text(&mut self, text: &str) -> Result<(), String>;
+    /// PRIMARY is independent from the ordinary clipboard on Wayland.
+    fn get_primary_text(&mut self) -> Result<String, String> { Err("primary selection is unavailable".into()) }
+    fn set_primary_text(&mut self, _text: &str) -> Result<(), String> { Err("primary selection is unavailable".into()) }
 }
 
 enum SystemBackend {
@@ -60,6 +63,11 @@ impl Clipboard for SystemClipboard {
             SystemBackend::WaylandCommands => wayland_set_text(text),
         }
     }
+
+    // arboard's Wayland data-control backend exposes only the ordinary clipboard;
+    // wl-clipboard is required for Wayland PRIMARY selection.
+    fn get_primary_text(&mut self) -> Result<String, String> { wayland_get_primary_text() }
+    fn set_primary_text(&mut self, text: &str) -> Result<(), String> { wayland_set_primary_text(text) }
 }
 
 const WAYLAND_TIMEOUT: Duration = Duration::from_millis(500);
@@ -82,7 +90,31 @@ pub fn wayland_get_text() -> Result<String, String> {
 /// Runs `wl-copy` while a writer supplies stdin, so its bounded process timeout applies even
 /// when the command never consumes input.
 pub fn wayland_set_text(text: &str) -> Result<(), String> {
-    let mut child = Command::new("wl-copy").stdin(Stdio::piped()).spawn()
+    wayland_set_text_with_args(text, &[])
+}
+
+/// Reads the Wayland PRIMARY selection through wl-clipboard.
+pub fn wayland_get_primary_text() -> Result<String, String> {
+    let mut child = Command::new("wl-paste").args(["--primary", "--no-newline"]).stdout(Stdio::piped())
+        .spawn().map_err(|error| format!("could not start wl-paste --primary: {error}"))?;
+    let stdout = child.stdout.take().ok_or_else(|| "wl-paste --primary has no stdout".to_owned())?;
+    let reader = thread::spawn(move || {
+        let mut output = Vec::new();
+        stdout.take(u64::MAX).read_to_end(&mut output).map(|_| output).map_err(|error| format!("could not read wl-paste --primary: {error}"))
+    });
+    let status = wait_for(&mut child)?;
+    let output = reader.join().map_err(|_| "wl-paste --primary reader panicked".to_owned())??;
+    if status.success() { String::from_utf8(output).map_err(|error| format!("wl-paste --primary returned non-text: {error}")) }
+    else { Err(format!("wl-paste --primary exited with {status}")) }
+}
+
+/// Publishes the Wayland PRIMARY selection through wl-clipboard.
+pub fn wayland_set_primary_text(text: &str) -> Result<(), String> {
+    wayland_set_text_with_args(text, &["--primary"])
+}
+
+fn wayland_set_text_with_args(text: &str, args: &[&str]) -> Result<(), String> {
+    let mut child = Command::new("wl-copy").args(args).stdin(Stdio::piped()).spawn()
         .map_err(|error| format!("could not start wl-copy: {error}"))?;
     let mut stdin = child.stdin.take().ok_or_else(|| "wl-copy has no stdin".to_owned())?;
     let bytes = text.as_bytes().to_vec();
@@ -109,11 +141,14 @@ fn wait_for(child: &mut std::process::Child) -> Result<std::process::ExitStatus,
 #[derive(Clone, Default)]
 pub struct InMemoryClipboard {
     text: Arc<Mutex<Option<String>>>,
+    primary: Arc<Mutex<Option<String>>>,
 }
 
 impl InMemoryClipboard {
     pub fn new() -> Self { Self::default() }
     pub fn text(&self) -> Option<String> { self.text.lock().expect("in-memory clipboard lock").clone() }
+    pub fn primary_text(&self) -> Option<String> { self.primary.lock().expect("in-memory primary lock").clone() }
+    pub fn set_primary_text(&self, text: &str) { *self.primary.lock().expect("in-memory primary lock") = Some(text.to_owned()); }
 }
 
 impl Clipboard for InMemoryClipboard {
@@ -123,6 +158,15 @@ impl Clipboard for InMemoryClipboard {
 
     fn set_text(&mut self, text: &str) -> Result<(), String> {
         *self.text.lock().expect("in-memory clipboard lock") = Some(text.to_owned());
+        Ok(())
+    }
+
+    fn get_primary_text(&mut self) -> Result<String, String> {
+        self.primary.lock().expect("in-memory primary lock").clone().ok_or_else(|| "primary selection is empty".into())
+    }
+
+    fn set_primary_text(&mut self, text: &str) -> Result<(), String> {
+        *self.primary.lock().expect("in-memory primary lock") = Some(text.to_owned());
         Ok(())
     }
 }

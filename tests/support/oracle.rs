@@ -110,6 +110,47 @@ pub fn replay_mouse() -> Result<ReplayReport, String> {
     Ok(report)
 }
 
+/// Replays the recorded SGR middle/right-button cases without case-name dispatch.
+pub fn replay_mouse_buttons() -> Result<ReplayReport, String> {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures");
+    let source = fs::read_to_string(root.join("mouse-buttons.cases.el")).map_err(|error| error.to_string())?;
+    let recorded: Vec<serde_json::Value> = serde_json::from_str(&fs::read_to_string(root.join("mouse-buttons.json")).map_err(|error| error.to_string())?).map_err(|error| error.to_string())?;
+    let event_re = Regex::new(r#"\(([0-9.]+)\s+\"([^\"]+)\"\)"#).unwrap();
+    let sgr_re = Regex::new(r"\x1b\[<(\d+);(\d+);(\d+)([Mm])").unwrap();
+    let mut report = ReplayReport { skipped: Vec::new(), replayed: 0, divergences: Vec::new(), mismatches: Vec::new() };
+    for form in top_level_case_forms(&source) {
+        let fields = fields(&form); let name = string_field(&fields, ":name")?; let before = string_field(&fields, ":before")?;
+        let mut editor = editor_from_markers(&before)?; editor.set_frame_size(80, 24);
+        let actions = fields.iter().find(|(key, _)| key == ":actions").ok_or_else(|| format!("{name}: no actions"))?.1.as_str();
+        let expected = recorded.iter().find(|value| value.get("name").and_then(serde_json::Value::as_str) == Some(&name)).ok_or_else(|| format!("{name}: no JSON"))?;
+        let mut now = Duration::ZERO;
+        for (index, action) in top_level_case_forms(actions).into_iter().enumerate() {
+            for event in event_re.captures_iter(&action) {
+                now += Duration::from_secs_f64(event[1].parse::<f64>().map_err(|error| error.to_string())?);
+                for sgr in sgr_re.captures_iter(event[2].replace("\\e", "\x1b").as_str()) {
+                    let code: u8 = sgr[1].parse().map_err(|error| format!("{name}: SGR button: {error}"))?;
+                    let button = match code & 3 { 1 => my_emacs::mouse::MouseButton::Middle, 2 => my_emacs::mouse::MouseButton::Right, other => return Err(format!("{name}: unsupported SGR button {other}")) };
+                    let kind = if &sgr[4] == "m" { my_emacs::mouse::MouseEventKind::Up } else if code & 32 != 0 { my_emacs::mouse::MouseEventKind::Drag } else { my_emacs::mouse::MouseEventKind::Down };
+                    let position = my_emacs::mouse::MousePosition::cell(sgr[2].parse().map_err(|error| format!("{name}: SGR column: {error}"))?, sgr[3].parse().map_err(|error| format!("{name}: SGR row: {error}"))?);
+                    editor.handle_mouse_with_gutter(my_emacs::mouse::MouseEvent::with_button(button, kind, position, Default::default(), now), false);
+                }
+            }
+            let snapshot = expected.get("snapshots").and_then(serde_json::Value::as_array).and_then(|snapshots| snapshots.get(index)).ok_or_else(|| format!("{name}: missing snapshot {index}"))?;
+            compare(&mut report.mismatches, &name, "after", snapshot.get("after").and_then(serde_json::Value::as_str).ok_or("missing after")?, &render(&editor));
+            compare(&mut report.mismatches, &name, "point", &snapshot.get("point").and_then(serde_json::Value::as_u64).unwrap_or_default().to_string(), &editor.buffer().point_char_index().to_string());
+            let expected_mark = snapshot.get("mark").and_then(serde_json::Value::as_u64).map(|value| value.to_string());
+            let actual_mark = editor.buffer().mark_char_index().map(|value| value.to_string());
+            compare_option(&mut report.mismatches, &name, "mark", &expected_mark, &actual_mark);
+            let expected_region = snapshot.get("region").and_then(serde_json::Value::as_str).map(str::to_owned);
+            compare_option(&mut report.mismatches, &name, "region", &expected_region, &editor.buffer().region_text());
+            let expected_kill = snapshot.get("kill_ring_head").and_then(serde_json::Value::as_str).map(str::to_owned);
+            compare_option(&mut report.mismatches, &name, "kill_ring_head", &expected_kill, &editor.kill_ring().latest().map(str::to_owned));
+        }
+        report.replayed += 1;
+    }
+    Ok(report)
+}
+
 /// Replays SGR wheel recordings from their bytes and snapshots without case-name dispatch.
 pub fn replay_mouse_wheel() -> Result<ReplayReport, String> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures");

@@ -12,6 +12,10 @@ impl MousePosition { pub fn cell(column: usize, row: usize) -> Self { Self { col
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MouseEventKind { Down, Up, Drag }
 
+/// A physical mouse button normalized by the front end.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MouseButton { Left, Middle, Right }
+
 /// The semantic direction of a bindable wheel event.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum WheelDirection { Up, Down }
@@ -23,25 +27,46 @@ impl WheelEvent { pub fn new(direction: WheelDirection, position: MousePosition,
 
 /// The bindable Emacs mouse event names produced from a button-one gesture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum MouseKey { DownMouse1, Mouse1, DragMouse1, DoubleMouse1, TripleMouse1, WheelUp, WheelDown }
+pub enum MouseKey {
+    DownMouse1, Mouse1, DragMouse1, DoubleMouse1, TripleMouse1,
+    DownMouse2, Mouse2, DragMouse2,
+    DownMouse3, Mouse3, DragMouse3,
+    WheelUp, WheelDown,
+}
 
 impl MouseKey {
     pub fn notation(self) -> &'static str { match self {
         Self::DownMouse1 => "down-mouse-1", Self::Mouse1 => "mouse-1", Self::DragMouse1 => "drag-mouse-1",
         Self::DoubleMouse1 => "double-mouse-1", Self::TripleMouse1 => "triple-mouse-1",
+        Self::DownMouse2 => "down-mouse-2", Self::Mouse2 => "mouse-2", Self::DragMouse2 => "drag-mouse-2",
+        Self::DownMouse3 => "down-mouse-3", Self::Mouse3 => "mouse-3", Self::DragMouse3 => "drag-mouse-3",
         Self::WheelUp => "wheel-up", Self::WheelDown => "wheel-down",
     } }
 }
 
-/// One normalized primary-button event.  The supplied timestamp makes replay deterministic.
+/// One normalized mouse-button event. The supplied timestamp makes replay deterministic.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct MouseEvent { pub kind: MouseEventKind, pub position: MousePosition, pub modifiers: Modifiers, pub at: Duration }
-impl MouseEvent { pub fn new(kind: MouseEventKind, position: MousePosition, modifiers: Modifiers, at: Duration) -> Self { Self { kind, position, modifiers, at } } }
+pub struct MouseEvent { pub button: MouseButton, pub kind: MouseEventKind, pub position: MousePosition, pub modifiers: Modifiers, pub at: Duration }
+impl MouseEvent {
+    /// Creates a primary-button event, retaining the M10 T2 public API.
+    pub fn new(kind: MouseEventKind, position: MousePosition, modifiers: Modifiers, at: Duration) -> Self {
+        Self { button: MouseButton::Left, kind, position, modifiers, at }
+    }
+
+    /// Creates an event for an explicit physical button.
+    pub fn with_button(button: MouseButton, kind: MouseEventKind, position: MousePosition, modifiers: Modifiers, at: Duration) -> Self {
+        Self { button, kind, position, modifiers, at }
+    }
+}
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Press { pub point: usize, pub dragged: bool }
+pub(crate) struct Press { pub button: MouseButton, pub point: usize, pub dragged: bool }
 #[derive(Default)]
-pub(crate) struct Tracker { pub press: Option<Press>, pub last_click: Option<(MousePosition, Duration, u8)> }
+pub(crate) struct Tracker {
+    pub press: Option<Press>,
+    pub last_click: Option<(MousePosition, Duration, u8)>,
+    pub last_right_click: Option<MousePosition>,
+}
 
 pub(crate) fn click_count(tracker: &mut Tracker, position: MousePosition, now: Duration) -> u8 {
     let count = tracker.last_click.map(|(previous, then, count)| {
