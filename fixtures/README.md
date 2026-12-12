@@ -22,6 +22,20 @@ For multiple-cursor replay, fake-cursor lists are compared after sorting both th
 editor result by `(point, mark)`.  Emacs overlay enumeration order is not semantic when cursors
 share a start position, while those coordinates are.
 
+## Mouse buttons
+
+`mouse-buttons.cases.el` / `.json` records SGR middle/right button numbers (middle = 1,
+right = 2) through `record-mouse.el`. The four right-click cases record Emacs's default
+`mouse-save-then-kill`: the first click selects or extends a region, and a consecutive click
+at the same position kills it and adds the killed text to the kill ring. The first click does
+not copy to the kill ring; that behavior requires Emacs's non-default `mouse-drag-copy-region`.
+
+Terminal Emacs has no PRIMARY selection provider, so `mouse-yank-primary` cannot be genuinely
+recorded on this route. Its documented default is covered by direct in-memory clipboard tests:
+it inserts PRIMARY at the click when `mouse-yank-at-point` is nil, leaves point after the inserted
+text, and publishes active mouse regions to PRIMARY. PRIMARY publication is lazy: it occurs only
+when a mouse command changes a region, never while every keyboard event is handled.
+
 ## Mouse wheel divergence
 
 `mouse-wheel.json` records Emacs's buffer-local `text-scale-mode-amount`. Per user decision

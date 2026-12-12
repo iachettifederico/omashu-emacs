@@ -17,7 +17,7 @@ use crate::{
     buffers::BufferList,
     clipboard::{Clipboard, SystemClipboard},
     keys::{default_global_keymap, run_builtin, DispatchOutcome, Dispatcher, Key, KeyBase, KeySequence, Keymap},
-    mouse::{click_count, MouseEvent, MouseEventKind, MouseKey, MousePosition, Press, Tracker, WheelDirection, WheelEvent},
+    mouse::{click_count, MouseButton, MouseEvent, MouseEventKind, MouseKey, MousePosition, Press, Tracker, WheelDirection, WheelEvent},
     killring::KillRing,
     minibuffer::{InputResult, Minibuffer, MinibufferKind, MinibufferView},
     multiple_cursors::Cursor,
@@ -249,35 +249,134 @@ impl Editor {
     /// Handles a GUI mouse event using the rendered line-number gutter.
     pub fn handle_mouse(&mut self, event: MouseEvent) { self.handle_mouse_with_gutter(event, true); }
 
-    /// Handles a cell event with the gutter state of the frame that produced it.  Replay
+    /// Handles a cell event with the gutter state of the frame that produced it. Replay
     /// passes the recorded setup's state, while GUI input always uses the renderer's gutter.
     pub fn handle_mouse_with_gutter(&mut self, event: MouseEvent, gutter_visible: bool) {
-        let modifiers = crate::keys::translate_hyper(Key::new(event.modifiers, KeyBase::Mouse(MouseKey::Mouse1))).modifiers;
+        let down_key = match event.button { MouseButton::Left => MouseKey::DownMouse1, MouseButton::Middle => MouseKey::DownMouse2, MouseButton::Right => MouseKey::DownMouse3 };
+        let modifiers = crate::keys::translate_hyper(Key::new(event.modifiers, KeyBase::Mouse(down_key))).modifiers;
         let Some((window, point)) = self.mouse_target(event.position, gutter_visible) else { return; };
+        if event.button == MouseButton::Left {
+            match event.kind {
+                MouseEventKind::Down => {
+                    if !modifiers.hyper { self.select_mouse_window(window, point); }
+                    self.mouse.press = Some(Press { button: event.button, point, dragged: false });
+                }
+                MouseEventKind::Drag => {
+                    if let Some(press) = self.mouse.press.filter(|press| press.button == event.button) {
+                        if !modifiers.hyper { self.select_mouse_window(window, point); self.drag_mouse_region(press.point, point); }
+                        self.mouse.press = Some(Press { dragged: true, ..press });
+                    }
+                }
+                MouseEventKind::Up => {
+                    let Some(press) = self.mouse.press.take().filter(|press| press.button == event.button) else { return; };
+                    if modifiers.hyper { self.toggle_mouse_cursor(point); }
+                    else if press.dragged {
+                        self.select_mouse_window(window, point);
+                        self.drag_mouse_region(press.point, point);
+                        self.publish_active_region_to_primary();
+                    } else {
+                        let count = click_count(&mut self.mouse, event.position, event.at);
+                        self.select_mouse_window(window, point);
+                        match count { 2 => self.select_mouse_word(), 3 => self.select_mouse_line(), _ => self.state.borrow_mut().buffers.current_mut().clear_mark() }
+                        self.publish_active_region_to_primary();
+                    }
+                }
+            }
+            return;
+        }
+
         match event.kind {
             MouseEventKind::Down => {
-                if !modifiers.hyper { self.select_mouse_window(window, point); }
-                self.mouse.press = Some(Press { point, dragged: false });
+                self.mouse.press = Some(Press { button: event.button, point, dragged: false });
+                if let Some(command) = self.mouse_binding(down_key, modifiers) { self.dispatch_command(&command); }
             }
             MouseEventKind::Drag => {
-                if let Some(press) = self.mouse.press {
-                    if !modifiers.hyper { self.select_mouse_window(window, point); self.drag_mouse_region(press.point, point); }
+                if let Some(press) = self.mouse.press.filter(|press| press.button == event.button) {
                     self.mouse.press = Some(Press { dragged: true, ..press });
+                    let key = match event.button { MouseButton::Middle => MouseKey::DragMouse2, MouseButton::Right => MouseKey::DragMouse3, MouseButton::Left => unreachable!() };
+                    if let Some(command) = self.mouse_binding(key, modifiers) { self.dispatch_command(&command); }
                 }
             }
             MouseEventKind::Up => {
-                let Some(press) = self.mouse.press.take() else { return; };
-                if modifiers.hyper {
-                    self.toggle_mouse_cursor(point);
-                } else if press.dragged {
-                    self.select_mouse_window(window, point);
-                    self.drag_mouse_region(press.point, point);
-                } else {
-                    let count = click_count(&mut self.mouse, event.position, event.at);
-                    self.select_mouse_window(window, point);
-                    match count { 2 => self.select_mouse_word(), 3 => self.select_mouse_line(), _ => self.state.borrow_mut().buffers.current_mut().clear_mark() }
+                let Some(press) = self.mouse.press.take().filter(|press| press.button == event.button) else { return; };
+                let key = match (event.button, press.dragged) {
+                    (MouseButton::Middle, false) => MouseKey::Mouse2,
+                    (MouseButton::Middle, true) => MouseKey::DragMouse2,
+                    (MouseButton::Right, false) => MouseKey::Mouse3,
+                    (MouseButton::Right, true) => MouseKey::DragMouse3,
+                    (MouseButton::Left, _) => unreachable!(),
+                };
+                let command = self.mouse_binding(key, modifiers);
+                match command.as_deref() {
+                    Some("mouse-yank-primary") => { self.select_mouse_window(window, point); self.mouse_yank_primary(); }
+                    Some("mouse-save-then-kill") => self.mouse_save_then_kill(event.position, point),
+                    Some(command) => self.dispatch_command(command),
+                    None => {}
                 }
             }
+        }
+    }
+
+    fn mouse_binding(&self, mouse: MouseKey, modifiers: crate::keys::Modifiers) -> Option<String> {
+        let state = self.state.borrow();
+        let key = Key::new(modifiers, KeyBase::Mouse(mouse));
+        let sequence = KeySequence::from(key);
+        let mode = state.mode_keymaps.get(state.buffers.current().mode_name());
+        match mode.map(|keymap| keymap.lookup(&sequence)).filter(|lookup| !matches!(lookup, crate::keys::Lookup::Unbound))
+            .unwrap_or_else(|| state.keymap.lookup(&sequence))
+        {
+            crate::keys::Lookup::Command(command) => Some(command),
+            _ => None,
+        }
+    }
+
+    /// `mouse-save-then-kill` keeps the first right click as a selection operation.
+    /// A consecutive click at exactly the same cell kills that active region, matching
+    /// the terminal Emacs recording (rather than `mouse-drag-copy-region`).
+    fn mouse_save_then_kill(&mut self, position: MousePosition, point: usize) {
+        let kill = self.mouse.last_right_click == Some(position) && self.state.borrow().buffers.current().region_active();
+        if kill {
+            let mut state = self.state.borrow_mut();
+            let killed = state.buffers.current_mut().delete_region();
+            state.buffers.current_mut().clear_mark();
+            if let Some(killed) = killed { state.kill_ring.kill_new(killed); sync_kill_to_clipboard(&mut state); }
+            self.mouse.last_right_click = None;
+            return;
+        }
+        {
+            let mut state = self.state.borrow_mut();
+            let buffer = state.buffers.current_mut();
+            if let Some(mark) = buffer.active_mark_char_index() {
+                let endpoint = if point.abs_diff(buffer.point_char_index()) <= point.abs_diff(mark) { buffer.point_char_index() } else { mark };
+                if endpoint == buffer.point_char_index() { let _ = buffer.set_point(point); } else { let _ = buffer.set_mark_at(point); }
+            } else {
+                let original = buffer.point_char_index();
+                let _ = buffer.set_mark_at(original);
+                let _ = buffer.set_point(point);
+            }
+        }
+        self.mouse.last_right_click = Some(position);
+        self.publish_active_region_to_primary();
+    }
+
+    fn mouse_yank_primary(&mut self) {
+        let text = { let mut state = self.state.borrow_mut(); clipboard_get_primary(&mut state) };
+        match text {
+            Ok(text) => self.state.borrow_mut().buffers.current_mut().insert_str(&text),
+            Err(error) => { let mut state = self.state.borrow_mut(); report_clipboard_failure(&mut state, error); }
+        }
+    }
+
+    /// PRIMARY is updated only when a mouse command changes a region, not while every
+    /// key is processed. Extracting the region is therefore lazy and never O(buffer)
+    /// work per keystroke.
+    fn publish_active_region_to_primary(&mut self) {
+        let mut state = self.state.borrow_mut();
+        let text = state.buffers.current().region_text();
+        if let Some(text) = text
+            && let Err(error) = clipboard_set_primary(&mut state, text)
+        {
+            report_clipboard_failure(&mut state, error);
         }
     }
 
@@ -2291,6 +2390,28 @@ fn clipboard_set(state: &mut State, text: String) -> Result<(), String> {
     let clipboard = state.clipboard.take().ok_or_else(|| "clipboard unavailable after timeout".to_owned())?;
     let (sender, receiver) = std::sync::mpsc::sync_channel(1);
     std::thread::spawn(move || { let mut clipboard = clipboard; let result = clipboard.set_text(&text); let _ = sender.send((clipboard, result)); });
+    match receiver.recv_timeout(CLIPBOARD_TIMEOUT) {
+        Ok((clipboard, result)) => { state.clipboard = Some(clipboard); result }
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Err("clipboard operation timed out".into()),
+        Err(error) => Err(format!("clipboard worker failed: {error}")),
+    }
+}
+
+fn clipboard_get_primary(state: &mut State) -> Result<String, String> {
+    let clipboard = state.clipboard.take().ok_or_else(|| "clipboard unavailable after timeout".to_owned())?;
+    let (sender, receiver) = std::sync::mpsc::sync_channel(1);
+    std::thread::spawn(move || { let mut clipboard = clipboard; let result = clipboard.get_primary_text(); let _ = sender.send((clipboard, result)); });
+    match receiver.recv_timeout(CLIPBOARD_TIMEOUT) {
+        Ok((clipboard, result)) => { state.clipboard = Some(clipboard); result }
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Err("clipboard operation timed out".into()),
+        Err(error) => Err(format!("clipboard worker failed: {error}")),
+    }
+}
+
+fn clipboard_set_primary(state: &mut State, text: String) -> Result<(), String> {
+    let clipboard = state.clipboard.take().ok_or_else(|| "clipboard unavailable after timeout".to_owned())?;
+    let (sender, receiver) = std::sync::mpsc::sync_channel(1);
+    std::thread::spawn(move || { let mut clipboard = clipboard; let result = clipboard.set_primary_text(&text); let _ = sender.send((clipboard, result)); });
     match receiver.recv_timeout(CLIPBOARD_TIMEOUT) {
         Ok((clipboard, result)) => { state.clipboard = Some(clipboard); result }
         Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Err("clipboard operation timed out".into()),

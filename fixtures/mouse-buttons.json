@@ -1,0 +1,111 @@
+[
+  {
+    "name": "right click saves region to kill ring",
+    "before": "alpha▮\nbeta\ngamma\n",
+    "snapshots": [
+      {
+        "label": "saved",
+        "buffer": "*mouse-record*",
+        "after": "alpha◆\nbe▮ta\ngamma\n",
+        "point": 8,
+        "mark": 5,
+        "active": true,
+        "region": "\nbe",
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null,
+        "kill_ring_head": null
+      }
+    ]
+  },
+  {
+    "name": "second right click at same position kills saved region",
+    "before": "alpha▮\nbeta\ngamma\n",
+    "snapshots": [
+      {
+        "label": "saved",
+        "buffer": "*mouse-record*",
+        "after": "alpha◆\nbet▮a\ngamma\n",
+        "point": 9,
+        "mark": 5,
+        "active": true,
+        "region": "\nbet",
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null,
+        "kill_ring_head": null
+      },
+      {
+        "label": "killed",
+        "buffer": "*mouse-record*",
+        "after": "alpha▮a\ngamma\n",
+        "point": 5,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null,
+        "kill_ring_head": "\nbet"
+      }
+    ]
+  },
+  {
+    "name": "right click extends active region",
+    "before": "al◆pha▮\nbeta\ngamma\n",
+    "snapshots": [
+      {
+        "label": "extended",
+        "buffer": "*mouse-record*",
+        "after": "al◆pha\nbeta\nga▮mma\n",
+        "point": 13,
+        "mark": 2,
+        "active": true,
+        "region": "pha\nbeta\nga",
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null,
+        "kill_ring_head": null
+      }
+    ]
+  },
+  {
+    "name": "right click before point saves backward region",
+    "before": "alpha\nbeta▮\ngamma\n",
+    "snapshots": [
+      {
+        "label": "saved-backward",
+        "buffer": "*mouse-record*",
+        "after": "al▮pha\nbeta◆\ngamma\n",
+        "point": 2,
+        "mark": 10,
+        "active": true,
+        "region": "pha\nbeta",
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null,
+        "kill_ring_head": null
+      }
+    ]
+  }
+]
