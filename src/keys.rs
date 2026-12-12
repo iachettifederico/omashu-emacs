@@ -18,7 +18,10 @@ pub struct Modifiers {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum KeyBase {
     Char(char),
+    /// Terminal RET event and the ordinary editor newline key.
     Return,
+    /// GUI `<return>` event, distinct inside mc-mode-map.
+    GuiReturn,
     Backspace,
     Delete,
     Tab,
@@ -230,7 +233,9 @@ impl Dispatcher {
     }
 
     /// Feeds a key using keymaps ordered from most to least specific. An exact binding
-    /// in an earlier map wins, while prefixes from every map remain available.
+    /// in an earlier map wins, while prefixes from every map remain available. GUI
+    /// `<return>` first has its own lookup; an unbound lookup falls back to RET,
+    /// matching Emacs's local-function-key-map translation.
     pub fn feed_keymaps(&mut self, keymaps: &[&Keymap], key: Key) -> DispatchOutcome {
         if key.is_keyboard_quit() {
             self.pending.clear();
@@ -238,8 +243,15 @@ impl Dispatcher {
         }
 
         self.pending.push(key.clone());
-        let sequence = KeySequence(self.pending.clone());
-        match lookup_keymaps(keymaps, &sequence) {
+        let mut sequence = KeySequence(self.pending.clone());
+        let mut lookup = lookup_keymaps(keymaps, &sequence);
+        if matches!(lookup, Lookup::Unbound) && sequence.keys().len() == 1 && key.base == KeyBase::GuiReturn {
+            let fallback = gui_return_fallback(key.clone());
+            self.pending[0] = fallback;
+            sequence = KeySequence(self.pending.clone());
+            lookup = lookup_keymaps(keymaps, &sequence);
+        }
+        match lookup {
             Lookup::Command(command) => {
                 self.pending.clear();
                 DispatchOutcome::Run(command)
@@ -263,11 +275,17 @@ const HYPER_CHARS: &str = "abcdefghijklmnopqrstuvwxyz0123456789-=[]\\;',./`!@#$%
 /// The Menu key holds Super+Alt+Ctrl on the user's Wayland keymap; like their Emacs
 /// config, turn `C-M-s-<key>` into `H-<key>` (Shift is kept: `C-M-s-S-d` is `H-S-d`)
 /// for the keys their config lists. Every other key is returned unchanged.
+/// Applies Emacs's GUI Return fallback after no `<return>` binding matched.
+pub fn gui_return_fallback(mut key: Key) -> Key {
+    if key.base == KeyBase::GuiReturn { key.base = KeyBase::Return; }
+    key
+}
+
 pub fn translate_hyper(key: Key) -> Key {
     let menu = key.modifiers.ctrl && key.modifiers.meta && key.modifiers.super_key && !key.modifiers.hyper;
     let listed = match key.base {
         KeyBase::Char(character) => HYPER_CHARS.contains(character),
-        KeyBase::Return | KeyBase::Tab | KeyBase::Backspace | KeyBase::Delete | KeyBase::Escape
+        KeyBase::Return | KeyBase::GuiReturn | KeyBase::Tab | KeyBase::Backspace | KeyBase::Delete | KeyBase::Escape
         | KeyBase::Left | KeyBase::Right | KeyBase::Up | KeyBase::Down | KeyBase::Home | KeyBase::End
         | KeyBase::PageUp | KeyBase::PageDown => true,
         KeyBase::F(number) => (1..=12).contains(&number),
@@ -419,7 +437,7 @@ fn parse_base(value: &str) -> Result<KeyBase, String> {
     }
     if value.starts_with('<') && value.ends_with('>') {
         return match &value[1..value.len() - 1] {
-            "return" => Ok(KeyBase::Return),
+            "return" => Ok(KeyBase::GuiReturn),
             "backspace" => Ok(KeyBase::Backspace),
             "delete" => Ok(KeyBase::Delete),
             "tab" => Ok(KeyBase::Tab),
@@ -450,9 +468,11 @@ fn display_base(base: &KeyBase, modified: bool) -> String {
         KeyBase::Char(' ') => "SPC".into(),
         KeyBase::Char(character) => character.to_string(),
         KeyBase::Return if !modified => "RET".into(),
+        KeyBase::GuiReturn if !modified => "RET".into(),
         KeyBase::Backspace if !modified => "DEL".into(),
         KeyBase::Tab if !modified => "TAB".into(),
         KeyBase::Return => "<return>".into(),
+        KeyBase::GuiReturn => "<return>".into(),
         KeyBase::Backspace => "<backspace>".into(),
         KeyBase::Tab => "<tab>".into(),
         KeyBase::Delete => "<delete>".into(),

@@ -33,4 +33,7 @@
  (:name "ruby opener ignores previous string paren" :mode ruby-mode :before "x = \"(\"\nfoo(▮)" :setup ((electric-pair-mode 1) (setq electric-pair-preserve-balance t)) :keys "(")
  (:name "ruby closer ignores previous string paren" :mode ruby-mode :before "x = \"(\"\nfoo(▮)" :setup ((electric-pair-mode 1) (setq electric-pair-preserve-balance t)) :keys ")")
  (:name "ruby opener ignores previous comment paren" :mode ruby-mode :before "# (\nfoo(▮)" :setup ((electric-pair-mode 1) (setq electric-pair-preserve-balance t)) :keys "(")
- (:name "ruby closer ignores previous comment paren" :mode ruby-mode :before "# (\nfoo(▮)" :setup ((electric-pair-mode 1) (setq electric-pair-preserve-balance t)) :keys ")"))
+ (:name "ruby closer ignores previous comment paren" :mode ruby-mode :before "# (\nfoo(▮)" :setup ((electric-pair-mode 1) (setq electric-pair-preserve-balance t)) :keys ")")
+ (:name "fundamental quote skips closer" :before "\"▮\"" :setup ((electric-pair-mode 1) (setq electric-pair-preserve-balance t)) :keys "\"")
+ (:name "ruby apostrophe skips closer" :mode ruby-mode :before "'▮'" :setup ((electric-pair-mode 1) (setq electric-pair-preserve-balance t)) :keys "'")
+ (:name "fundamental quote skips manually typed closer" :before "\"▮\"" :setup ((electric-pair-mode 1) (setq electric-pair-preserve-balance nil)) :keys "\""))

@@ -80,7 +80,8 @@ fn is_word(character: char) -> bool {
 fn method_call_candidate(buffer: &Buffer, point: usize) -> Option<Region> {
     let (word_start, mut end) = word_candidate(buffer, point)?;
     let mut start = word_start;
-    while start > 0 {
+    let scan_start = point.saturating_sub(SCAN_LIMIT);
+    while start > scan_start {
         let character = buffer.char_at(start - 1).expect("in buffer");
         if is_word(character) || character == '.' {
             start -= 1;
@@ -267,28 +268,22 @@ fn is_sentence_end(character: char) -> bool {
 /// uses ruby-mode's `ruby-beginning-of-block` / `ruby-end-of-block` behavior.
 fn ruby_block_candidates(buffer: &Buffer, point: usize) -> Vec<Region> {
     let (offset, chars) = window(buffer, point);
+    // Keep lexical state across lines: Ruby strings and comments can span the
+    // window, and their apparent keywords must never affect block nesting.
+    let mut lexer = Lexer::new("ruby-mode");
+    let code = chars.iter().map(|&character| if lexer.consume(character) { ' ' } else { character }).collect::<Vec<_>>();
     let mut stack = Vec::new();
     let mut candidates = Vec::new();
     let mut line_start = 0;
 
-    for line_end in 0..=chars.len() {
-        if line_end != chars.len() && chars[line_end] != '\n' {
-            continue;
+    for line_end in 0..=code.len() {
+        if line_end != code.len() && code[line_end] != '\n' { continue; }
+        let line = &code[line_start..line_end];
+        if ruby_line_ends_block(line) && let Some(start) = stack.pop() {
+            let end = offset + (line_end + 1).min(code.len());
+            if start < point && point < end { candidates.push((start, end)); }
         }
-        let line = &chars[line_start..line_end];
-        if ruby_line_ends_block(line)
-            && let Some(start) = stack.pop()
-        {
-            let end = offset + (line_end + 1).min(chars.len());
-            if start < point && point < end {
-                candidates.push((start, end));
-            }
-        }
-        if ruby_line_starts_block(line) {
-            let indentation = line
-                .iter()
-                .take_while(|character| character.is_whitespace())
-                .count();
+        if let Some(indentation) = ruby_block_opener(line) {
             stack.push(offset + line_start + indentation);
         }
         line_start = line_end + 1;
@@ -298,26 +293,27 @@ fn ruby_block_candidates(buffer: &Buffer, point: usize) -> Vec<Region> {
 
 fn ruby_line_ends_block(line: &[char]) -> bool {
     let trimmed = trim_start(line);
-    trimmed.starts_with(&['e', 'n', 'd'])
-        && trimmed.get(3).is_none_or(|character| !is_word(*character))
+    trimmed.starts_with(&['e', 'n', 'd']) && trimmed.get(3).is_none_or(|character| !is_word(*character))
 }
 
-fn ruby_line_starts_block(line: &[char]) -> bool {
-    let mut word = Vec::new();
-    for &character in line {
-        if character == '#' {
-            break;
-        }
-        if is_word(character) {
-            word.push(character);
-        } else {
-            if ruby_block_keyword(&word) {
-                return true;
-            }
-            word.clear();
-        }
+/// Returns a block opener's indentation only when its keyword begins a Ruby
+/// statement. Modifier `if`/`unless`/`while`/`until` therefore stay expressions.
+fn ruby_block_opener(line: &[char]) -> Option<usize> {
+    let mut index = 0;
+    let mut previous_word = None;
+    while index < line.len() {
+        while index < line.len() && line[index].is_whitespace() { index += 1; }
+        let statement_start = line[..index].iter().all(|character| character.is_whitespace())
+            || previous_word.as_deref() == Some("then")
+            || index > 0 && matches!(line[index - 1], ';' | '=' | '(' | '[' | '{' | ',' | ':' | '+' | '-' | '*' | '/' | '%' | '!' | '&' | '|' | '<' | '>');
+        let start = index;
+        while index < line.len() && is_word(line[index]) { index += 1; }
+        if start == index { index += 1; continue; }
+        let word = line[start..index].iter().collect::<String>();
+        if statement_start && ruby_block_keyword(&line[start..index]) { return Some(start); }
+        previous_word = Some(word);
     }
-    ruby_block_keyword(&word)
+    None
 }
 
 fn trim_start(characters: &[char]) -> &[char] {

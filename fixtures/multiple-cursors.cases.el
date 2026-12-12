@@ -62,4 +62,7 @@
   :actions ("<f5>" "C-a" "C-a"))
  (:name "non ascii surrounding match"
   :before "é▮café◆ écafé écafé"
-  :actions ("<f5>" "X")))
+  :actions ("<f5>" "X"))
+ (:name "gui return exits cursors"
+  :before "▮one◆ one"
+  :actions ("<f5>" "<return>")))

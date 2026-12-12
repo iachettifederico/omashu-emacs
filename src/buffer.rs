@@ -43,6 +43,9 @@ pub struct Buffer {
     /// Emacs-style markers used by fake cursors. A marker at insertion stays
     /// before inserted text (the default `set-marker-insertion-type` is nil).
     markers: Vec<Option<usize>>,
+    /// Reusable vacant marker slots. Marker ids are internal and are never exposed
+    /// beyond a cursor's lifetime, so reusing a removed slot is safe.
+    free_markers: Vec<usize>,
 }
 
 impl Buffer {
@@ -68,6 +71,7 @@ impl Buffer {
             pending_undo_point: 0,
             cursor_edits: Vec::new(),
             markers: Vec::new(),
+            free_markers: Vec::new(),
         }
     }
 
@@ -104,6 +108,7 @@ impl Buffer {
                 pending_undo_point: 0,
                 cursor_edits: Vec::new(),
                 markers: Vec::new(),
+                free_markers: Vec::new(),
             })
             }
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
@@ -128,6 +133,7 @@ impl Buffer {
                 pending_undo_point: 0,
                 cursor_edits: Vec::new(),
                 markers: Vec::new(),
+                free_markers: Vec::new(),
             })
             }
             Err(error) => Err(error),
@@ -581,7 +587,9 @@ impl Buffer {
         let recording = std::mem::replace(&mut self.undo_recording, false);
         match (change, inverse) {
             (Change::Insert { at, text }, false) | (Change::Delete { at, text }, true) => {
-                self.adjust_mark_for_insert(*at, text.chars().count());
+                let length = text.chars().count();
+                self.adjust_mark_for_insert(*at, length);
+                self.adjust_markers_for_insert(*at, length);
                 if let Some(syntax) = &mut self.syntax { syntax.insert(&self.text, *at, text); }
                 self.text.insert(*at, text);
                 self.reparse_syntax();
@@ -619,10 +627,18 @@ impl Buffer {
 
     /// Creates an Emacs-style marker at a Rope character offset.
     pub(crate) fn create_marker(&mut self, position: usize) -> usize {
-        let id = self.markers.len();
-        self.markers.push(Some(position));
-        id
+        if let Some(id) = self.free_markers.pop() {
+            self.markers[id] = Some(position);
+            id
+        } else {
+            let id = self.markers.len();
+            self.markers.push(Some(position));
+            id
+        }
     }
+
+    /// Number of live multiple-cursor markers. Exposed for bounded-lifetime tests.
+    pub fn live_marker_count(&self) -> usize { self.markers.len() - self.free_markers.len() }
 
     pub(crate) fn marker_position(&self, id: usize) -> Option<usize> {
         self.markers.get(id).copied().flatten()
@@ -633,7 +649,10 @@ impl Buffer {
     }
 
     pub(crate) fn remove_marker(&mut self, id: usize) {
-        if let Some(slot) = self.markers.get_mut(id) { *slot = None; }
+        if let Some(slot @ Some(_)) = self.markers.get_mut(id) {
+            *slot = None;
+            self.free_markers.push(id);
+        }
     }
 
     fn remove_chars(&mut self, range: std::ops::Range<usize>) {
@@ -736,4 +755,35 @@ fn temporary_path(directory: &Path) -> PathBuf {
 fn absolute_parent(path: &Path) -> Option<PathBuf> {
     let absolute = if path.is_absolute() { path.to_path_buf() } else { std::env::current_dir().ok()?.join(path) };
     absolute.parent().map(Path::to_path_buf)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Buffer;
+
+    #[test]
+    fn undo_and_redo_adjust_markers_like_ordinary_insertions() {
+        let mut buffer = Buffer::new();
+        buffer.insert_str("abcdef");
+        let marker = buffer.create_marker(5);
+        buffer.begin_undo_group();
+        buffer.delete_range(0, 2).unwrap();
+        buffer.finish_undo_group(false);
+        assert_eq!(buffer.marker_position(marker), Some(3));
+        buffer.undo().unwrap();
+        assert_eq!(buffer.marker_position(marker), Some(5));
+        buffer.redo().unwrap();
+        assert_eq!(buffer.marker_position(marker), Some(3));
+    }
+
+    #[test]
+    fn removed_marker_slots_are_reused() {
+        let mut buffer = Buffer::new();
+        for _ in 0..1_000 {
+            let marker = buffer.create_marker(0);
+            buffer.remove_marker(marker);
+        }
+        assert_eq!(buffer.live_marker_count(), 0);
+        assert_eq!(buffer.markers.len(), 1);
+    }
 }
