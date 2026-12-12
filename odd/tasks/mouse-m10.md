@@ -30,7 +30,7 @@ Builds on main (M1-M9). Branch: feat/mouse-m10.
 | T1 | — | inline: branch, feature document, mirror | |
 | T2 | S1, S5 | 4 workers + parent recorder fix: click/drag/double/triple, H-click | 5cd3ec4, 4b4ffbb |
 | T3 | S2 | 3 workers: wheel scrolling, hscroll, bindable wheel; whole-frame C-wheel scale | 31d1909, f3db337 |
-| T4 | S3 | worker: middle click (primary selection) and right click extend/kill | |
+| T4 | S3 | worker: middle click (primary selection) and right click extend/kill | 897399f |
 | T5 | S4 | worker: dired click, minibuffer candidates, mode line/divider drag resize | |
 | T6 | S1-S5 | verify: tests, independent verify, user hands-on check | |
 
@@ -62,3 +62,9 @@ Builds on main (M1-M9). Branch: feat/mouse-m10.
   scale per window), S-wheel hscroll, wheel events bindable/overridable; C-wheel scales the whole frame
   (L4): one RenderMetrics source (font, line height, measured cell width, one-cell icons, rectangles, hit
   testing), rebuilt only when the factor changes; padding fixed. Suite exit 0; smoke 124.
+- L6: T4 (897399f): right click recorded (4 cases): first click selects/extends only (no kill-ring copy;
+  that needs mouse-drag-copy-region), a second click at the same position kills. The parent brief had
+  wrongly said "copied"; the recording and the user's scope text agree. Middle click yanks PRIMARY at the
+  click (terminal Emacs has no PRIMARY provider: direct tests with the in-memory backend). Wayland PRIMARY
+  via wl-paste/wl-copy --primary (bounded, concurrent reads like the M6 clipboard); active regions published
+  only after mouse region commands. Suite exit 0; smoke 124.
