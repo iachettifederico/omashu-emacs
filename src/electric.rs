@@ -9,13 +9,15 @@ use crate::buffer::Buffer;
 const BALANCE_SCAN_LIMIT: usize = 64 * 1024;
 
 pub fn self_insert(buffer: &mut Buffer, character: char) {
-    if let Some(close) = matching_open(buffer.mode_name(), character) {
+    // A quote is both its opener and closer.  At an existing quote electric-pair
+    // skips it before considering whether it would normally open a new pair.
+    if is_closer(buffer.mode_name(), character) && buffer.char_at(buffer.point_char_index()) == Some(character) {
+        buffer.forward_char();
+    } else if let Some(close) = matching_open(buffer.mode_name(), character) {
         insert_open(buffer, character, close);
     } else if buffer.region_active() {
         buffer.delete_region();
         buffer.insert_str(&character.to_string());
-    } else if is_closer(buffer.mode_name(), character) && buffer.char_at(buffer.point_char_index()) == Some(character) {
-        buffer.forward_char();
     } else {
         buffer.insert_str(&character.to_string());
     }
@@ -61,7 +63,11 @@ fn insert_open(buffer: &mut Buffer, open: char, close: char) {
     } else {
         unbalanced_closer_ahead(buffer, open, close)
     };
+    let point = buffer.point_char_index();
     buffer.insert_str(&open.to_string());
+    // Read-only buffers reject the insertion.  Do not continue electric-pair
+    // processing (in particular, never subtract one from point zero).
+    if buffer.point_char_index() == point { return; }
     if !reuse_close {
         buffer.insert_str(&close.to_string());
         let _ = buffer.set_point(buffer.point_char_index() - 1);

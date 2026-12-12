@@ -151,4 +151,19 @@
   :mode js-json-mode
   :requires (expand-region)
   :setup ((setq expand-region-fast-keys-enabled nil) (global-set-key (kbd "<f5>") #'er/expand-region) (global-set-key (kbd "<f6>") #'er/contract-region))
-  :actions ("<f5>" "<f5>" "<f5>" "<f5>" "<f5>" "<f5>" "<f6>" "<f6>" "<f6>" "<f6>" "<f6>" "<f6>")))
+  :actions ("<f5>" "<f5>" "<f5>" "<f5>" "<f5>" "<f5>" "<f6>" "<f6>" "<f6>" "<f6>" "<f6>" "<f6>"))
+ (:name "ruby string if does not open a block"
+  :before "def run\n  puts \"if\"\n  tar▮get\nend\n"
+  :mode ruby-mode :requires (expand-region)
+  :setup ((setq expand-region-fast-keys-enabled nil) (global-set-key (kbd "<f5>") #'er/expand-region) (global-set-key (kbd "<f6>") #'er/contract-region))
+  :actions ("<f5>" "<f5>" "<f5>"))
+ (:name "ruby modifier if does not open a block"
+  :before "def run\n  work if ready\n  tar▮get\nend\n"
+  :mode ruby-mode :requires (expand-region)
+  :setup ((setq expand-region-fast-keys-enabled nil) (global-set-key (kbd "<f5>") #'er/expand-region) (global-set-key (kbd "<f6>") #'er/contract-region))
+  :actions ("<f5>" "<f5>" "<f5>"))
+ (:name "ruby dotted class call does not open a block"
+  :before "def run\n  object.class\n  tar▮get\nend\n"
+  :mode ruby-mode :requires (expand-region)
+  :setup ((setq expand-region-fast-keys-enabled nil) (global-set-key (kbd "<f5>") #'er/expand-region) (global-set-key (kbd "<f6>") #'er/contract-region))
+  :actions ("<f5>" "<f5>" "<f5>")))

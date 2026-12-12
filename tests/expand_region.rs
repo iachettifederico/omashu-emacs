@@ -27,7 +27,7 @@ fn expand_region_recordings_match_emacs() {
     );
     assert_eq!(
         report.replayed_count(),
-        25,
+        28,
         "every recorded expand-region case replays"
     );
 }

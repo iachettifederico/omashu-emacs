@@ -1013,6 +1013,35 @@
           "command_error": null
         }
       ]
+    },
+    {
+      "name": "gui return exits cursors",
+      "before": "▮one◆ one",
+      "snapshots": [
+        {
+          "keys": "<f5>",
+          "buffer": "▮one◆ one",
+          "point": 0,
+          "mark": 3,
+          "fake_cursors": [
+            {
+              "point": 4,
+              "mark": 7
+            }
+          ],
+          "message": "Mark set",
+          "command_error": null
+        },
+        {
+          "keys": "<return>",
+          "buffer": "▮one◆ one",
+          "point": 0,
+          "mark": 3,
+          "fake_cursors": [],
+          "message": null,
+          "command_error": null
+        }
+      ]
     }
   ]
 }

@@ -286,5 +286,29 @@
     "kill": null,
     "messages": [],
     "error": null
+  },
+  {
+    "name": "fundamental quote skips closer",
+    "before": "\"▮\"",
+    "after": "\"\"▮",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "ruby apostrophe skips closer",
+    "before": "'▮'",
+    "after": "''▮",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "fundamental quote skips manually typed closer",
+    "before": "\"▮\"",
+    "after": "\"\"▮",
+    "kill": null,
+    "messages": [],
+    "error": null
   }
 ]

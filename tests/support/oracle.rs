@@ -288,7 +288,10 @@ fn setup_windows(editor: &mut Editor, setup: &str) -> Result<(), String> {
 }
 
 fn feed_fixture_key(editor: &mut Editor, notation: &str, case: &str) -> Result<(), String> {
-    let named = matches!(notation, "RET" | "DEL" | "TAB" | "ESC" | "<left>" | "<right>" | "<up>" | "<down>");
+    // Emacs fixture notation uses angle brackets for every named event, including
+    // function keys and GUI `<return>`; keep this parser notation-driven.
+    let named = matches!(notation, "RET" | "DEL" | "TAB" | "ESC")
+        || notation.starts_with('<') && notation.ends_with('>');
     let modified = matches!(notation.as_bytes().get(1), Some(b'-')) && matches!(notation.as_bytes().first(), Some(b'C' | b'M' | b'S' | b's' | b'H'));
     if notation.chars().count() == 1 || named || modified {
         editor.handle_key(Key::from_str(notation).map_err(|error| format!("{case}: invalid key {notation}: {error}"))?);

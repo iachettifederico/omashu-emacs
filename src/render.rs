@@ -737,7 +737,7 @@ pub fn convert_key(logical_key: &WinitKey, text: Option<&str>, modifiers: Modifi
 fn named_key(key: NamedKey) -> Option<KeyBase> {
     Some(match key {
         NamedKey::Space => KeyBase::Char(' '),
-        NamedKey::Enter => KeyBase::Return,
+        NamedKey::Enter => KeyBase::GuiReturn,
         NamedKey::Backspace => KeyBase::Backspace,
         NamedKey::Delete => KeyBase::Delete,
         NamedKey::Tab => KeyBase::Tab,

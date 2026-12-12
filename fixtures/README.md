@@ -51,6 +51,11 @@ scratch=$(mktemp -d "${TMPDIR:-/tmp}/mc-record.XXXXXX")
 TMPDIR="$scratch" emacs --batch -Q -l fixtures/record-multiple-cursors.el fixtures/multiple-cursors.cases.el fixtures/multiple-cursors.json
 ```
 
+`execute-extended-command` is not recorded in the multiple-cursors batch fixture:
+`execute-kbd-macro` cannot interact with its minibuffer before continuing the macro,
+so its empty-command error is a recorder artifact. Its run-once behavior is covered by
+a direct editor test instead.
+
 Interactive recordings use a fixed 80-column by 24-line terminal frame (`TERM=xterm-256color`)
 set by `record-interactive.sh`. Window snapshots record `window-edges` total edges in terminal
 columns and lines, including decoration space rather than body edges.

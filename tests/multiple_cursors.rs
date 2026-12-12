@@ -17,7 +17,7 @@ fn multiple_cursor_recordings_match_emacs() {
     assert!(report.skipped().is_empty(), "unexpected skips: {:?}", report.skipped());
     assert!(report.divergences().is_empty(), "unapproved divergences: {:?}", report.divergences());
     assert!(report.mismatches().is_empty(), "multiple cursor recordings diverged:\n{}", report.mismatches().join("\n"));
-    assert_eq!(report.replayed_count(), 21, "every recorded case replays");
+    assert_eq!(report.replayed_count(), 22, "every recorded case replays");
 }
 
 #[test]

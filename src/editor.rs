@@ -113,7 +113,14 @@ fn multiple_cursor_run_once(name: &str) -> bool {
         | "mc/skip-to-next-like-this" | "mc/edit-lines" | "undo-tree-undo" | "undo-tree-redo"
         | "keyboard-quit" | "save-buffer" | "other-window" | "split-window-below"
         | "split-window-right" | "delete-other-windows" | "windmove-left" | "windmove-right"
-        | "windmove-up" | "windmove-down")
+        | "windmove-up" | "windmove-down" | "execute-extended-command")
+}
+
+fn remove_cursor_markers(buffer: &mut Buffer, cursors: Vec<Cursor>) {
+    for cursor in cursors {
+        buffer.remove_marker(cursor.point_marker);
+        if let Some(marker) = cursor.mark_marker { buffer.remove_marker(marker); }
+    }
 }
 
 /// The front-end-independent editor state and its Ruby configuration VM.
@@ -184,8 +191,15 @@ impl Editor {
     pub fn handle_key(&mut self, key: Key) {
         let key = crate::keys::translate_hyper(key);
         if self.state.borrow().minibuffer.is_some() {
-            self.handle_minibuffer_key(key);
+            // Minibuffers have no `<return>` binding, so their generic GUI-key
+            // fallback is RET before their ordinary input dispatcher sees it.
+            self.handle_minibuffer_key(crate::keys::gui_return_fallback(key));
             return;
+        }
+        let mc_active = self.current_multiple_cursor_count() > 0;
+        let mut mc_keymap = Keymap::new();
+        if mc_active {
+            mc_keymap.bind("<return>".parse().expect("static mc Return binding is valid"), "exit-multiple-cursors");
         }
         let outcome = {
             let mut state = self.state.borrow_mut();
@@ -193,7 +207,10 @@ impl Editor {
             state.last_command_error = None;
             let mode_keymap = state.mode_keymaps.get(state.buffers.current().mode_name()).cloned();
             let global_keymap = state.keymap.clone();
-            let keymaps: Vec<&Keymap> = mode_keymap.iter().chain(std::iter::once(&global_keymap)).collect();
+            let mut keymaps = Vec::new();
+            if mc_active { keymaps.push(&mc_keymap); }
+            if let Some(mode_keymap) = &mode_keymap { keymaps.push(mode_keymap); }
+            keymaps.push(&global_keymap);
             state.dispatcher.feed_keymaps(&keymaps, key)
         };
         match outcome {
@@ -428,9 +445,10 @@ impl Editor {
         }).collect()
     }
 
-    /// Returns only fake cursors that intersect each rendered viewport.  Marker offsets
-    /// are converted through the buffer rope, so this work follows visible cursors rather
-    /// than scanning a buffer's lines for every cursor.
+    /// Returns only fake cursors that intersect each rendered viewport. Marker positions
+    /// change after every edit and cursor sets preserve command order, so they are not
+    /// sorted by line; filtering is O(total cursors) per displayed buffer (not O(lines)).
+    /// The returned render work itself is O(visible cursors).
     pub fn render_fake_cursors(&self, windows: &[WindowRenderLayout]) -> Vec<FakeCursorRenderInput> {
         let state = self.state.borrow();
         let snapshots = state.windows.snapshots(state.frame_size.0, state.frame_size.1);
@@ -529,6 +547,9 @@ impl Editor {
             positions
         }).unwrap_or_default()
     }
+
+    /// Number of live fake-cursor markers in the current buffer.
+    pub fn live_marker_count(&self) -> usize { self.state.borrow().buffers.current().live_marker_count() }
 
     fn current_multiple_cursor_count(&self) -> usize {
         let state = self.state.borrow();
@@ -762,6 +783,14 @@ impl Editor {
     }
 
     fn run_command(&mut self, name: &str) {
+        if name == "exit-multiple-cursors" {
+            let mut state = self.state.borrow_mut();
+            let buffer_name = state.buffers.current().name().to_owned();
+            if let Some(cursors) = state.multiple_cursors.remove(&buffer_name) {
+                remove_cursor_markers(state.buffers.current_mut(), cursors);
+            }
+            return;
+        }
         if name == "keyboard-quit" && self.current_multiple_cursor_count() > 0 {
             let name = self.state.borrow().buffers.current().name().to_owned();
             let mut state = self.state.borrow_mut();
@@ -772,7 +801,9 @@ impl Editor {
                 if let Some(cursors) = state.multiple_cursors.get_mut(&name) {
                     for cursor in cursors { cursor.active = false; }
                 }
-            } else { state.multiple_cursors.remove(&name); }
+            } else if let Some(cursors) = state.multiple_cursors.remove(&name) {
+                remove_cursor_markers(state.buffers.current_mut(), cursors);
+            }
             return;
         }
         match name {
@@ -1004,6 +1035,9 @@ impl Editor {
             (point != real_point).then_some((point, mark))
         }).collect::<Vec<_>>();
         let name = state.buffers.current().name().to_owned();
+        if let Some(previous) = state.multiple_cursors.remove(&name) {
+            remove_cursor_markers(state.buffers.current_mut(), previous);
+        }
         let buffer = state.buffers.current_mut();
         let cursors = positions.into_iter().map(|(point, mark)| Cursor::new(buffer.create_marker(point), Some(buffer.create_marker(mark)), true)).collect();
         state.multiple_cursors.insert(name, cursors);
@@ -1090,6 +1124,9 @@ impl Editor {
             (line != point_line).then_some(position)
         }).collect::<Vec<_>>();
         let name = state.buffers.current().name().to_owned();
+        if let Some(previous) = state.multiple_cursors.remove(&name) {
+            remove_cursor_markers(state.buffers.current_mut(), previous);
+        }
         let buffer = state.buffers.current_mut();
         let cursors = positions.into_iter().map(|position| Cursor::new(buffer.create_marker(position), Some(buffer.create_marker(point)), false)).collect();
         state.multiple_cursors.insert(name, cursors);

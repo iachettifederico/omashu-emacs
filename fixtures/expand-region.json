@@ -1384,5 +1384,77 @@
         "mark": null
       }
     ]
+  },
+  {
+    "name": "ruby string if does not open a block",
+    "before": "def run\n  puts \"if\"\n  tar▮get\nend\n",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "def run\n  puts \"if\"\n  ▮target◆\nend\n",
+        "point": 22,
+        "mark": 28
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮def run\n  puts \"if\"\n  target\nend\n◆",
+        "point": 0,
+        "mark": 33
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮def run\n  puts \"if\"\n  target\nend\n◆",
+        "point": 0,
+        "mark": 33
+      }
+    ]
+  },
+  {
+    "name": "ruby modifier if does not open a block",
+    "before": "def run\n  work if ready\n  tar▮get\nend\n",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "def run\n  work if ready\n  ▮target◆\nend\n",
+        "point": 26,
+        "mark": 32
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮def run\n  work if ready\n  target\nend\n◆",
+        "point": 0,
+        "mark": 37
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮def run\n  work if ready\n  target\nend\n◆",
+        "point": 0,
+        "mark": 37
+      }
+    ]
+  },
+  {
+    "name": "ruby dotted class call does not open a block",
+    "before": "def run\n  object.class\n  tar▮get\nend\n",
+    "snapshots": [
+      {
+        "keys": "<f5>",
+        "after": "def run\n  object.class\n  ▮target◆\nend\n",
+        "point": 25,
+        "mark": 31
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮def run\n  object.class\n  target\nend\n◆",
+        "point": 0,
+        "mark": 36
+      },
+      {
+        "keys": "<f5>",
+        "after": "▮def run\n  object.class\n  target\nend\n◆",
+        "point": 0,
+        "mark": 36
+      }
+    ]
   }
 ]
