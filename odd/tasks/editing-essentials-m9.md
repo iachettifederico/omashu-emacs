@@ -41,7 +41,7 @@ Builds on main (M1-M8). Branch: feat/editing-essentials-m9.
 | T4a | S3 | 6 workers + parent diagnosis: multiple cursors engine | e234049, 0c1607b |
 | T4b | S4 | worker: draw fake cursors and regions | b0ef7dd |
 | T6 | S3 | inline: C-M-s-<Upper> -> H-<Upper>, C-<right>/C-<left> by word (L7) | 63afe25 |
-| T7 | S5 | worker: granular expand region on the syntax tree (L7) | |
+| T7 | S5 | worker: granular expand region on the syntax tree (L7) | a318b18 |
 | T5 | S1-S5 | verify: tests, independent verify, user hands-on check | |
 
 ## Log
@@ -112,3 +112,8 @@ Builds on main (M1-M8). Branch: feat/editing-essentials-m9.
   same piece of content." Parent restated the rule (S5); user chose "All highlighted languages". Fixed
   inline in 63afe25: uppercase letters with C-M-s- translate to H-<Upper> (Shift consumed by the
   character), C-<right>/C-<left> bound to forward-word/backward-word. 240 passed.
+- L8: T7 (a318b18): grammar buffers expand to the smallest strictly larger candidate among named
+  tree-sitter ancestors, delimited inner content ("...", (...), [...], {...}, #{...}, bodies) and the current
+  statement line without indentation; equal ranges never repeat. User examples (demo.rb lines 9 and 14)
+  are tests, plus Rust and JSON sequences. 18 ruby/js-json Emacs recordings kept with :diverge "user L7:
+  granular syntax-tree expansion"; text/fundamental recordings still compared. Full suite exit 0; smoke 124.
