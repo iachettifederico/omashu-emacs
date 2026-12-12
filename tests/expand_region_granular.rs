@@ -94,3 +94,19 @@ fn assert_contracts(editor: &mut Editor, steps: &[String]) {
     editor.handle_key(Key::from_str("H-E").unwrap());
     assert!(editor.buffer().region_text().is_none());
 }
+
+// editing-essentials-m9 L9 (user): "in a trailing if/unless/etc if I'm higlighting the full condition, the
+// next expansion should be the keyword instead of the entire line. It might be useful if I want to remove
+// the entire condition" - the modifier clause (keyword through condition) comes before the line.
+#[test]
+fn trailing_modifier_condition_expands_to_keyword_clause_before_the_line() {
+    let (_temporary, mut editor) = editor_for("demo.rb", RUBY_DEMO, "positive?");
+    let steps = ["positive?", "number.positive?", "if number.positive?", "\"##{number}: #{title.upcase}\" if number.positive?"];
+    let mut taken = Vec::new();
+    for expected in steps { assert_eq!(expand(&mut editor), expected); taken.push(expected.to_owned()); }
+    assert_contracts(&mut editor, &taken);
+
+    let (_temporary, mut editor) = editor_for("demo.rb", RUBY_DEMO, "QUIET");
+    let steps = ["QUIET", "\"QUIET\"", "ENV[\"QUIET\"]", "unless ENV[\"QUIET\"]"];
+    for expected in steps { assert_eq!(expand(&mut editor), expected); }
+}
