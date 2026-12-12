@@ -85,3 +85,8 @@ Builds on main (M1-M9). Branch: feat/mouse-m10.
   jitter counted as a drag. Fixed in 71e489e; 5 regression tests failed on the old code (parent-run RED),
   1 HiDPI test new API. Three existing tests encoded the off-by-one and were corrected with comments.
   Suite exit 0, clippy clean, smoke 124.
+- L9 (user, 2026-12-12): "I made it very small and it crashed. We could limit the smallest size". Probe: editor
+  logic survives tiny frames (0x0..10x2) but C-wheel down had no floor (factor 0.00009 after 50 steps: near-zero
+  font and cell width) and a tiny non-zero window gives drawing negative areas. Fixed in 8bff960: C-wheel down
+  stops at MIN_FONT_SIZE 8 px (5 steps below 20 px); the window has a minimum inner size (padding + 20 columns
+  x 6 lines at the current metrics), updated when the scale changes. Suite exit 0, clippy clean, smoke 124.
