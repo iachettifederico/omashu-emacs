@@ -46,16 +46,46 @@ fn face_attrs(face: &Face) -> Attrs<'static> {
 const FONT_SIZE: f32 = 20.0; // 15pt at 96 DPI.
 const LINE_HEIGHT: f32 = 24.0;
 const PADDING: f32 = 12.0;
+/// User-confirmed C-wheel multiplier (mouse-m10 L4).
+pub const TEXT_SCALE_STEP: f32 = 1.2;
+
+/// One coherent set of logical frame measurements. Padding deliberately remains a fixed
+/// window margin: scaling text must not make the content origin drift from the frame edge.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RenderMetrics { pub factor: f32, pub font_size: f32, pub line_height: f32, pub cell_width: f32, pub padding: f32 }
+
+impl RenderMetrics {
+    pub fn new(font_system: &mut FontSystem, factor: f32) -> Self {
+        let mut metrics = Self { factor, font_size: FONT_SIZE * factor, line_height: LINE_HEIGHT * factor, cell_width: 0.0, padding: PADDING };
+        metrics.cell_width = measure_cell_width_with_metrics(font_system, metrics);
+        metrics
+    }
+    fn glyphon(self) -> Metrics { Metrics::new(self.font_size, self.line_height) }
+    /// Per-icon font size which preserves milestone 7's one-cell icon advance.
+    pub fn nerd_icon_font_size(self, font_system: &mut FontSystem, icon: char) -> Option<f32> {
+        let advance = nerd_icon_advance_with_metrics(font_system, icon, self)?;
+        Some(self.font_size * self.cell_width / advance)
+    }
+}
 
 /// Converts logical window pixels to the one-based cell coordinates consumed by mouse hit testing.
-/// Both text and the renderer's cell-aligned backgrounds use this same padding and line height.
 pub fn pixel_to_cell(x: f64, y: f64, cell_width: f32) -> MousePosition { pixel_to_cell_scaled(x, y, cell_width, 1.0) }
 
 /// Pixel hit testing under the frame-wide C-wheel scale.
 pub fn pixel_to_cell_scaled(x: f64, y: f64, cell_width: f32, scale: f32) -> MousePosition {
-    let column = ((x - PADDING as f64) / (cell_width * scale) as f64).floor().max(0.0) as usize + 1;
-    let row = ((y - PADDING as f64) / (LINE_HEIGHT * scale) as f64).floor().max(0.0) as usize + 1;
+    pixel_to_cell_with_metrics(x, y, RenderMetrics { factor: scale, font_size: FONT_SIZE * scale, line_height: LINE_HEIGHT * scale, cell_width: cell_width * scale, padding: PADDING })
+}
+
+/// Pixel hit testing from the same measurements used for text and rectangles.
+pub fn pixel_to_cell_with_metrics(x: f64, y: f64, metrics: RenderMetrics) -> MousePosition {
+    let column = ((x - metrics.padding as f64) / metrics.cell_width as f64).floor().max(0.0) as usize + 1;
+    let row = ((y - metrics.padding as f64) / metrics.line_height as f64).floor().max(0.0) as usize + 1;
     MousePosition::cell(column, row)
+}
+
+/// Number of usable grid cells in a fixed logical-pixel frame.
+pub fn frame_cell_counts(width: f32, height: f32, metrics: RenderMetrics) -> (usize, usize) {
+    (((width - metrics.padding * 2.0) / metrics.cell_width).floor().max(1.0) as usize, ((height - metrics.padding * 2.0) / metrics.line_height).floor().max(1.0) as usize)
 }
 
 /// The scale-dependent cell advance used by frame layout and hit testing.
@@ -180,9 +210,14 @@ pub fn text_attrs() -> Attrs<'static> {
 /// Measured advance of an icon in FiraCode Nerd Font Mono at the editor font size.
 /// `None` means the requested family is absent, so callers must render no prefix.
 pub fn nerd_icon_advance(font_system: &mut FontSystem, icon: char) -> Option<f32> {
+    let metrics = RenderMetrics::new(font_system, 1.0);
+    nerd_icon_advance_with_metrics(font_system, icon, metrics)
+}
+
+fn nerd_icon_advance_with_metrics(font_system: &mut FontSystem, icon: char, metrics: RenderMetrics) -> Option<f32> {
     let present = font_system.db().faces().any(|face| face.families.iter().any(|(family, _)| family == "FiraCode Nerd Font Mono"));
     if !present { return None; }
-    let mut buffer = TextBuffer::new(font_system, Metrics::new(FONT_SIZE, LINE_HEIGHT));
+    let mut buffer = TextBuffer::new(font_system, metrics.glyphon());
     buffer.set_size(None, None);
     let icon_text = icon.to_string();
     buffer.set_text(&icon_text, &text_attrs().family(Family::Name("FiraCode Nerd Font Mono")), Shaping::Advanced, None);
@@ -191,10 +226,7 @@ pub fn nerd_icon_advance(font_system: &mut FontSystem, icon: char) -> Option<f32
 }
 
 /// Per-span size that makes the Nerd icon occupy exactly one editor cell.
-pub fn nerd_icon_font_size(font_system: &mut FontSystem, icon: char) -> Option<f32> {
-    let advance = nerd_icon_advance(font_system, icon)?;
-    Some(FONT_SIZE * measure_cell_width(font_system) / advance)
-}
+pub fn nerd_icon_font_size(font_system: &mut FontSystem, icon: char) -> Option<f32> { RenderMetrics::new(font_system, 1.0).nerd_icon_font_size(font_system, icon) }
 
 pub fn nerd_icon_font_available(font_system: &mut FontSystem, icon: char) -> bool {
     nerd_icon_advance(font_system, icon).is_some()
@@ -203,11 +235,16 @@ pub fn nerd_icon_font_available(font_system: &mut FontSystem, icon: char) -> boo
 /// X coordinate after a scaled icon and space followed by `line`, used to pin the
 /// fixed cell grid independently of the desktop renderer.
 pub fn glyph_x_with_icon_prefix(font_system: &mut FontSystem, icon: char, line: &str, icon_size: f32, column: usize) -> f32 {
-    let mut buffer = TextBuffer::new(font_system, Metrics::new(FONT_SIZE, LINE_HEIGHT));
+    let metrics = RenderMetrics::new(font_system, 1.0);
+    glyph_x_with_icon_prefix_with_metrics(font_system, icon, line, icon_size, column, metrics)
+}
+
+pub fn glyph_x_with_icon_prefix_with_metrics(font_system: &mut FontSystem, icon: char, line: &str, icon_size: f32, column: usize, metrics: RenderMetrics) -> f32 {
+    let mut buffer = TextBuffer::new(font_system, metrics.glyphon());
     buffer.set_size(None, None);
     let icon_text = icon.to_string();
     let prefix = " ";
-    buffer.set_rich_text([(icon_text.as_str(), text_attrs().family(Family::Name("FiraCode Nerd Font Mono")).metrics(Metrics::new(icon_size, LINE_HEIGHT))), (prefix, text_attrs()), (line, text_attrs())], &text_attrs(), Shaping::Advanced, None);
+    buffer.set_rich_text([(icon_text.as_str(), text_attrs().family(Family::Name("FiraCode Nerd Font Mono")).metrics(Metrics::new(icon_size, metrics.line_height))), (prefix, text_attrs()), (line, text_attrs())], &text_attrs(), Shaping::Advanced, None);
     buffer.shape_until_scroll(font_system, false);
     let byte = icon_text.len() + prefix.len() + line.char_indices().nth(column).map_or(line.len(), |(index, _)| index);
     buffer.layout_runs().next().and_then(|run| run.glyphs.iter().find(|glyph| glyph.start == byte).map(|glyph| glyph.x)).unwrap_or(0.0)
@@ -228,9 +265,11 @@ pub fn line_number_gutter_columns(largest_visible_line: usize) -> usize {
     line_number_display_width(largest_visible_line) + 2
 }
 
-pub fn measure_cell_width(font_system: &mut FontSystem) -> f32 {
+pub fn measure_cell_width(font_system: &mut FontSystem) -> f32 { measure_cell_width_with_metrics(font_system, RenderMetrics { factor: 1.0, font_size: FONT_SIZE, line_height: LINE_HEIGHT, cell_width: 0.0, padding: PADDING }) }
+
+fn measure_cell_width_with_metrics(font_system: &mut FontSystem, metrics: RenderMetrics) -> f32 {
     const SAMPLE: &str = "0123456789";
-    let mut buffer = TextBuffer::new(font_system, Metrics::new(FONT_SIZE, LINE_HEIGHT));
+    let mut buffer = TextBuffer::new(font_system, metrics.glyphon());
     buffer.set_size(None, None);
     buffer.set_text(SAMPLE, &text_attrs(), Shaping::Advanced, None);
     buffer.shape_until_scroll(font_system, false);
@@ -239,7 +278,7 @@ pub fn measure_cell_width(font_system: &mut FontSystem) -> f32 {
         .next()
         .map(|run| run.line_w / SAMPLE.chars().count() as f32)
         .filter(|width| *width > 0.0)
-        .unwrap_or(FONT_SIZE * 0.5)
+        .unwrap_or(metrics.font_size * 0.5)
 }
 
 /// Logical x position of the glyph at char `column` when `line` is shaped with the editor font.
@@ -446,11 +485,16 @@ pub struct FrameWindowLayout {
 /// rectangle (cursor, candidate highlight, mode line) uses it, so a rectangle can never
 /// spill into a neighbouring row (milestone 2, L15).
 pub fn cell_rect(rows: std::ops::Range<usize>, columns: std::ops::Range<usize>, cell_width: f32) -> (f32, f32, f32, f32) {
+    cell_rect_with_metrics(rows, columns, RenderMetrics { factor: 1.0, font_size: FONT_SIZE, line_height: LINE_HEIGHT, cell_width, padding: PADDING })
+}
+
+/// Rectangle geometry from the frame's current scaled metrics.
+pub fn cell_rect_with_metrics(rows: std::ops::Range<usize>, columns: std::ops::Range<usize>, metrics: RenderMetrics) -> (f32, f32, f32, f32) {
     (
-        PADDING + columns.start as f32 * cell_width,
-        PADDING + rows.start as f32 * LINE_HEIGHT,
-        PADDING + columns.end as f32 * cell_width,
-        PADDING + rows.end as f32 * LINE_HEIGHT,
+        metrics.padding + columns.start as f32 * metrics.cell_width,
+        metrics.padding + rows.start as f32 * metrics.line_height,
+        metrics.padding + columns.end as f32 * metrics.cell_width,
+        metrics.padding + rows.end as f32 * metrics.line_height,
     )
 }
 
@@ -638,7 +682,7 @@ impl EditorApplication {
 
     fn handle_mouse(&mut self, kind: MouseEventKind) {
         let Some(state) = &self.state else { return; };
-        let position = pixel_to_cell_scaled(self.cursor_position.0, self.cursor_position.1, state.cell_width, self.editor.text_scale_factor());
+        let position = pixel_to_cell_with_metrics(self.cursor_position.0, self.cursor_position.1, state.metrics);
         let modifiers = Modifiers { ctrl: self.modifiers.control_key(), meta: self.modifiers.alt_key(), shift: self.modifiers.shift_key(), super_key: self.modifiers.super_key(), hyper: false };
         self.editor.handle_mouse(MouseEvent::new(kind, position, modifiers, self.started.elapsed()));
         state.window.request_redraw();
@@ -646,10 +690,10 @@ impl EditorApplication {
 
     fn handle_wheel(&mut self, delta: MouseScrollDelta) {
         let Some(state) = &self.state else { return; };
-        let vertical = match delta { MouseScrollDelta::LineDelta(_, y) => y, MouseScrollDelta::PixelDelta(position) => position.y as f32 / LINE_HEIGHT };
+        let vertical = match delta { MouseScrollDelta::LineDelta(_, y) => y, MouseScrollDelta::PixelDelta(position) => position.y as f32 / state.metrics.line_height };
         let notches = vertical.abs().round().max(1.0) as usize;
         let direction = if vertical >= 0.0 { WheelDirection::Up } else { WheelDirection::Down };
-        let position = pixel_to_cell_scaled(self.cursor_position.0, self.cursor_position.1, state.cell_width, self.editor.text_scale_factor());
+        let position = pixel_to_cell_with_metrics(self.cursor_position.0, self.cursor_position.1, state.metrics);
         let modifiers = Modifiers { ctrl: self.modifiers.control_key(), meta: self.modifiers.alt_key(), shift: self.modifiers.shift_key(), super_key: self.modifiers.super_key(), hyper: false };
         for _ in 0..notches { self.editor.handle_wheel(WheelEvent::new(direction, position, modifiers, self.started.elapsed())); }
         state.window.request_redraw();
@@ -818,9 +862,9 @@ struct WindowState {
     atlas: TextAtlas,
     text_renderer: TextRenderer,
     text: TextBuffer,
-    /// Measured advance of one character cell (logical pixels).
-    cell_width: f32,
-    /// Probed once; `None` means no icon/space is drawn, avoiding tofu glyphs.
+    /// The sole logical measurement source for text, layout, hit testing and rectangles.
+    metrics: RenderMetrics,
+    /// `None` means no icon/space is drawn, avoiding tofu glyphs.
     nerd_icon_font_size: Option<f32>,
     region_renderer: RectRenderer,
     theme: Theme,
@@ -855,16 +899,16 @@ impl WindowState {
         };
         surface.configure(&device, &config);
         let mut font_system = FontSystem::new();
-        let mut text = TextBuffer::new(&mut font_system, Metrics::new(FONT_SIZE, LINE_HEIGHT));
+        let metrics = RenderMetrics::new(&mut font_system, 1.0);
+        let mut text = TextBuffer::new(&mut font_system, metrics.glyphon());
         text.set_size(Some(config.width as f32), Some(config.height as f32));
         let cache = Cache::new(&device);
         let viewport = Viewport::new(&device, &cache);
         let mut atlas = TextAtlas::new(&device, &queue, &cache, format);
         let text_renderer = TextRenderer::new(&mut atlas, &device, MultisampleState::default(), None);
-        let cell_width = measure_cell_width(&mut font_system);
-        let nerd_icon_font_size = nerd_icon_font_size(&mut font_system, '\u{f15c}');
+        let nerd_icon_font_size = metrics.nerd_icon_font_size(&mut font_system, '\u{f15c}');
         let region_renderer = RectRenderer::new(&device, format);
-        Ok(Self { instance, device, queue, surface, config, font_system, swash_cache: SwashCache::new(), viewport, atlas, text_renderer, text, cell_width, nerd_icon_font_size, region_renderer, theme: Theme::load(), window })
+        Ok(Self { instance, device, queue, surface, config, font_system, swash_cache: SwashCache::new(), viewport, atlas, text_renderer, text, metrics, nerd_icon_font_size, region_renderer, theme: Theme::load(), window })
     }
 
     fn resize(&mut self, width: u32, height: u32) {
@@ -882,8 +926,14 @@ impl WindowState {
         let logical_width = self.config.width as f32 / scale;
         let logical_height = self.config.height as f32 / scale;
         let text_scale = editor.text_scale_factor();
-        let frame_rows = ((logical_height - PADDING * 2.0) / (LINE_HEIGHT * text_scale)).floor().max(1.0) as usize;
-        let columns = ((logical_width - PADDING * 2.0) / scaled_cell_width(self.cell_width, text_scale)).floor().max(1.0) as usize;
+        // Recreate the Glyphon buffer only when C-wheel changes metrics; ordinary frames
+        // retain its allocation and atlas-facing state.
+        if self.metrics.factor != text_scale {
+            self.metrics = RenderMetrics::new(&mut self.font_system, text_scale);
+            self.text = TextBuffer::new(&mut self.font_system, self.metrics.glyphon());
+            self.nerd_icon_font_size = self.metrics.nerd_icon_font_size(&mut self.font_system, '\u{f15c}');
+        }
+        let (columns, frame_rows) = frame_cell_counts(logical_width, logical_height, self.metrics);
         let (bottom, frame_layout) = frame_stats::measure(&mut stats, frame_stats::Phase::LayoutInputs, || {
             let bottom = bottom_area_layout(frame_rows, echo, minibuffer);
             // Splits, balance and windmove must use the real frame size (windows-m4 L7).
@@ -965,7 +1015,7 @@ impl WindowState {
         for (row, faces) in screen_faces.iter().enumerate() {
             for ((character, face), icon) in screen[row].iter().zip(faces).zip(&screen_icons[row]) {
                 let mut attrs = face_attrs(self.theme.face(face));
-                if *icon { attrs = attrs.family(Family::Name("FiraCode Nerd Font Mono")).metrics(Metrics::new(self.nerd_icon_font_size.expect("icon cell was marked only with a font size"), LINE_HEIGHT)); }
+                if *icon { attrs = attrs.family(Family::Name("FiraCode Nerd Font Mono")).metrics(Metrics::new(self.nerd_icon_font_size.expect("icon cell was marked only with a font size"), self.metrics.line_height)); }
                 if rich_text.last().is_some_and(|(_, previous)| *previous == attrs) {
                     rich_text.last_mut().expect("checked above").0.push(*character);
                 } else {
@@ -988,23 +1038,21 @@ impl WindowState {
             vertices.extend([RectVertex { position: [x(left), y(top)], color }, RectVertex { position: [x(right), y(top)], color }, RectVertex { position: [x(right), y(bottom)], color }, RectVertex { position: [x(left), y(top)], color }, RectVertex { position: [x(right), y(bottom)], color }, RectVertex { position: [x(left), y(bottom)], color }]);
         };
         for background in background_rectangles_with_fake_cursors(&frame_layout, &fake_cursors) {
-            let left = PADDING + background.start_col as f32 * self.cell_width;
-            let top = PADDING + background.row as f32 * LINE_HEIGHT;
-            let right = PADDING + background.end_col as f32 * self.cell_width;
+            let (left, top, right, bottom) = cell_rect_with_metrics(background.row..background.row + 1, background.start_col..background.end_col, self.metrics);
             match background.face {
                 "cursor-hollow" => {
-                    let stroke = 2.0;
+                    let stroke = 2.0 * self.metrics.factor;
                     let color = gpu_color(self.theme.face("cursor").background.unwrap_or(self.theme.face("cursor").foreground));
                     rectangle(left, top, right, top + stroke, color);
-                    rectangle(left, top + LINE_HEIGHT - stroke, right, top + LINE_HEIGHT, color);
-                    rectangle(left, top, left + stroke, top + LINE_HEIGHT, color);
-                    rectangle(right - stroke, top, right, top + LINE_HEIGHT, color);
+                    rectangle(left, bottom - stroke, right, bottom, color);
+                    rectangle(left, top, left + stroke, bottom, color);
+                    rectangle(right - stroke, top, right, bottom, color);
                 }
-                "ivy-current-match" => rectangle(left, top, right, top + LINE_HEIGHT, gpu_color(self.theme.candidate_selection().0)),
-                face => rectangle(left, top, right, top + LINE_HEIGHT, gpu_color(self.theme.face(face).background.unwrap_or(self.theme.face(face).foreground))),
+                "ivy-current-match" => rectangle(left, top, right, bottom, gpu_color(self.theme.candidate_selection().0)),
+                face => rectangle(left, top, right, bottom, gpu_color(self.theme.face(face).background.unwrap_or(self.theme.face(face).foreground))),
             }
         }
-        if let Some((row, column)) = bottom.cursor { let left = PADDING + column as f32 * self.cell_width; let top = PADDING + row as f32 * LINE_HEIGHT; rectangle(left, top, left + self.cell_width, top + LINE_HEIGHT, gpu_color(self.theme.face("cursor").background.unwrap_or(self.theme.face("cursor").foreground))); }
+        if let Some((row, column)) = bottom.cursor { let (left, top, right, bottom) = cell_rect_with_metrics(row..row + 1, column..column + 1, self.metrics); rectangle(left, top, right, bottom, gpu_color(self.theme.face("cursor").background.unwrap_or(self.theme.face("cursor").foreground))); }
         self.region_renderer.update(&self.queue, &vertices);
         self.viewport.update(&self.queue, Resolution { width: self.config.width, height: self.config.height });
         let bounds = TextBounds { left: 0, top: 0, right: self.config.width as i32, bottom: self.config.height as i32 };
