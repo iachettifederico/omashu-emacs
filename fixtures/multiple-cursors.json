@@ -1,0 +1,1018 @@
+{
+  "metadata": {
+    "cursor_face": {
+      "family": "unspecified",
+      "foundry": "unspecified",
+      "width": "unspecified",
+      "height": "unspecified",
+      "weight": "unspecified",
+      "slant": "unspecified",
+      "underline": "unspecified",
+      "overline": "unspecified",
+      "extend": "unspecified",
+      "strike-through": "unspecified",
+      "box": "unspecified",
+      "inverse-video": "unspecified",
+      "foreground": "unspecified",
+      "background": "unspecified",
+      "stipple": "unspecified",
+      "inherit": "unspecified"
+    },
+    "keymap": {
+      "<f5>": "H-.",
+      "<f6>": "H-,",
+      "<f7>": "H->",
+      "<f8>": "C-c a",
+      "<f9>": "C-c C-a"
+    }
+  },
+  "cases": [
+    {
+      "name": "mark-next edit and commands",
+      "before": "◆one▮ one one one",
+      "snapshots": [
+        {
+          "keys": "<f5>",
+          "buffer": "◆one▮ one one one",
+          "point": 3,
+          "mark": 0,
+          "fake_cursors": [
+            {
+              "point": 7,
+              "mark": 4
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "<f5>",
+          "buffer": "◆one▮ one one one",
+          "point": 3,
+          "mark": 0,
+          "fake_cursors": [
+            {
+              "point": 7,
+              "mark": 4
+            },
+            {
+              "point": 11,
+              "mark": 8
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "<f5>",
+          "buffer": "◆one▮ one one one",
+          "point": 3,
+          "mark": 0,
+          "fake_cursors": [
+            {
+              "point": 7,
+              "mark": 4
+            },
+            {
+              "point": 11,
+              "mark": 8
+            },
+            {
+              "point": 15,
+              "mark": 12
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "X",
+          "buffer": "oneX▮ oneX oneX oneX",
+          "point": 4,
+          "mark": null,
+          "fake_cursors": [
+            {
+              "point": 9,
+              "mark": 5
+            },
+            {
+              "point": 14,
+              "mark": 10
+            },
+            {
+              "point": 19,
+              "mark": 15
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "DEL",
+          "buffer": "one▮ one one one",
+          "point": 3,
+          "mark": null,
+          "fake_cursors": [
+            {
+              "point": 7,
+              "mark": 4
+            },
+            {
+              "point": 11,
+              "mark": 8
+            },
+            {
+              "point": 15,
+              "mark": 12
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "C-d",
+          "buffer": "one▮oneoneone",
+          "point": 3,
+          "mark": null,
+          "fake_cursors": [
+            {
+              "point": 6,
+              "mark": 3
+            },
+            {
+              "point": 9,
+              "mark": 6
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "C-f",
+          "buffer": "oneo▮neoneone",
+          "point": 4,
+          "mark": null,
+          "fake_cursors": [
+            {
+              "point": 7,
+              "mark": 3
+            },
+            {
+              "point": 10,
+              "mark": 6
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "C-b",
+          "buffer": "one▮oneoneone",
+          "point": 3,
+          "mark": null,
+          "fake_cursors": [
+            {
+              "point": 6,
+              "mark": 3
+            },
+            {
+              "point": 9,
+              "mark": 6
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "C-a",
+          "buffer": "▮oneoneoneone",
+          "point": 0,
+          "mark": null,
+          "fake_cursors": [
+            {
+              "point": 0,
+              "mark": 6
+            },
+            {
+              "point": 0,
+              "mark": 3
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "C-e",
+          "buffer": "oneoneoneone▮",
+          "point": 12,
+          "mark": null,
+          "fake_cursors": [
+            {
+              "point": 12,
+              "mark": 3
+            },
+            {
+              "point": 12,
+              "mark": 6
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "M-f",
+          "buffer": "oneoneoneone▮",
+          "point": 12,
+          "mark": null,
+          "fake_cursors": [
+            {
+              "point": 12,
+              "mark": 6
+            },
+            {
+              "point": 12,
+              "mark": 3
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "M-b",
+          "buffer": "▮oneoneoneone",
+          "point": 0,
+          "mark": null,
+          "fake_cursors": [
+            {
+              "point": 0,
+              "mark": 3
+            },
+            {
+              "point": 0,
+              "mark": 6
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "C-k",
+          "buffer": "▮",
+          "point": 0,
+          "mark": null,
+          "fake_cursors": [],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "C-w",
+          "buffer": "▮",
+          "point": 0,
+          "mark": null,
+          "fake_cursors": [],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "M-w",
+          "buffer": "▮",
+          "point": 0,
+          "mark": null,
+          "fake_cursors": [],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "C-y",
+          "buffer": "▮",
+          "point": 0,
+          "mark": null,
+          "fake_cursors": [],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "C-/",
+          "buffer": "▮oneoneoneone",
+          "point": 0,
+          "mark": null,
+          "fake_cursors": [],
+          "message": null,
+          "command_error": null
+        }
+      ]
+    },
+    {
+      "name": "mark previous and skip next",
+      "before": "one one one ◆one▮",
+      "snapshots": [
+        {
+          "keys": "<f6>",
+          "buffer": "one one one ◆one▮",
+          "point": 15,
+          "mark": 12,
+          "fake_cursors": [
+            {
+              "point": 11,
+              "mark": 8
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "<f7>",
+          "buffer": "one one one ◆one▮",
+          "point": 15,
+          "mark": 12,
+          "fake_cursors": [
+            {
+              "point": 11,
+              "mark": 8
+            }
+          ],
+          "message": null,
+          "command_error": "No cursors to be skipped"
+        }
+      ]
+    },
+    {
+      "name": "mark next without region adds line cursor",
+      "before": "first\n▮second\nthird",
+      "snapshots": [
+        {
+          "keys": "<f5>",
+          "buffer": "first\n▮second\nthird",
+          "point": 6,
+          "mark": null,
+          "fake_cursors": [
+            {
+              "point": 13,
+              "mark": null
+            }
+          ],
+          "message": null,
+          "command_error": null
+        }
+      ]
+    },
+    {
+      "name": "mark all like selected",
+      "before": "▮foo◆ foo foo",
+      "snapshots": [
+        {
+          "keys": "<f8>",
+          "buffer": "▮foo◆ foo foo",
+          "point": 0,
+          "mark": 3,
+          "fake_cursors": [
+            {
+              "point": 4,
+              "mark": 7
+            },
+            {
+              "point": 8,
+              "mark": 11
+            }
+          ],
+          "message": null,
+          "command_error": null
+        }
+      ]
+    },
+    {
+      "name": "edit lines unequal lengths",
+      "before": "ab▮c\na\nabcdef◆",
+      "snapshots": [
+        {
+          "keys": "<f9>",
+          "buffer": "ab▮c\na\nabcdef",
+          "point": 2,
+          "mark": null,
+          "fake_cursors": [
+            {
+              "point": 5,
+              "mark": 2
+            },
+            {
+              "point": 12,
+              "mark": 2
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "Z",
+          "buffer": "abZ▮c\naZ\nabcdefZ",
+          "point": 3,
+          "mark": null,
+          "fake_cursors": [
+            {
+              "point": 7,
+              "mark": 2
+            },
+            {
+              "point": 15,
+              "mark": 2
+            }
+          ],
+          "message": null,
+          "command_error": null
+        }
+      ]
+    },
+    {
+      "name": "quit first deactivates regions then exits",
+      "before": "▮one◆ one",
+      "snapshots": [
+        {
+          "keys": "<f5>",
+          "buffer": "▮one◆ one",
+          "point": 0,
+          "mark": 3,
+          "fake_cursors": [
+            {
+              "point": 4,
+              "mark": 7
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "C-g",
+          "buffer": "▮one one",
+          "point": 0,
+          "mark": null,
+          "fake_cursors": [
+            {
+              "point": 4,
+              "mark": 7
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "C-g",
+          "buffer": "▮one one",
+          "point": 0,
+          "mark": null,
+          "fake_cursors": [],
+          "message": null,
+          "command_error": null
+        }
+      ]
+    },
+    {
+      "name": "return exits cursors",
+      "before": "▮one◆ one",
+      "snapshots": [
+        {
+          "keys": "<f5>",
+          "buffer": "▮one◆ one",
+          "point": 0,
+          "mark": 3,
+          "fake_cursors": [
+            {
+              "point": 4,
+              "mark": 7
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "RET",
+          "buffer": "\n▮one\none",
+          "point": 1,
+          "mark": null,
+          "fake_cursors": [
+            {
+              "point": 5,
+              "mark": 8
+            }
+          ],
+          "message": null,
+          "command_error": null
+        }
+      ]
+    },
+    {
+      "name": "run once mark next leaves existing cursors",
+      "before": "▮one◆ one one",
+      "snapshots": [
+        {
+          "keys": "<f5>",
+          "buffer": "▮one◆ one one",
+          "point": 0,
+          "mark": 3,
+          "fake_cursors": [
+            {
+              "point": 4,
+              "mark": 7
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "<f5>",
+          "buffer": "▮one◆ one one",
+          "point": 0,
+          "mark": 3,
+          "fake_cursors": [
+            {
+              "point": 4,
+              "mark": 7
+            },
+            {
+              "point": 8,
+              "mark": 11
+            }
+          ],
+          "message": null,
+          "command_error": null
+        }
+      ]
+    },
+    {
+      "name": "duplicate positions are removed",
+      "before": "▮one◆ one",
+      "snapshots": [
+        {
+          "keys": "<f5>",
+          "buffer": "▮one◆ one",
+          "point": 0,
+          "mark": 3,
+          "fake_cursors": [
+            {
+              "point": 4,
+              "mark": 7
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "C-a",
+          "buffer": "▮one◆ one",
+          "point": 0,
+          "mark": 3,
+          "fake_cursors": [
+            {
+              "point": 0,
+              "mark": 7
+            }
+          ],
+          "message": null,
+          "command_error": null
+        }
+      ]
+    },
+    {
+      "name": "non ascii matches and edit",
+      "before": "café ▮café◆ café",
+      "snapshots": [
+        {
+          "keys": "<f5>",
+          "buffer": "café ▮café◆ café",
+          "point": 5,
+          "mark": 9,
+          "fake_cursors": [
+            {
+              "point": 10,
+              "mark": 14
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "é",
+          "buffer": "café é▮café écafé",
+          "point": 6,
+          "mark": null,
+          "fake_cursors": [
+            {
+              "point": 12,
+              "mark": 16
+            }
+          ],
+          "message": null,
+          "command_error": null
+        }
+      ]
+    },
+    {
+      "name": "no more matches message",
+      "before": "▮one◆",
+      "snapshots": [
+        {
+          "keys": "<f5>",
+          "buffer": "▮one◆",
+          "point": 0,
+          "mark": 3,
+          "fake_cursors": [],
+          "message": null,
+          "command_error": "no more matches found."
+        }
+      ]
+    },
+    {
+      "name": "forward delete mirrors",
+      "before": "▮one◆ one",
+      "snapshots": [
+        {
+          "keys": "<f5>",
+          "buffer": "▮one◆ one",
+          "point": 0,
+          "mark": 3,
+          "fake_cursors": [
+            {
+              "point": 4,
+              "mark": 7
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "C-d",
+          "buffer": "▮ne ne",
+          "point": 0,
+          "mark": null,
+          "fake_cursors": [
+            {
+              "point": 3,
+              "mark": 5
+            }
+          ],
+          "message": null,
+          "command_error": null
+        }
+      ]
+    },
+    {
+      "name": "word movement mirrors",
+      "before": "▮one◆ two one two",
+      "snapshots": [
+        {
+          "keys": "<f5>",
+          "buffer": "▮one◆ two one two",
+          "point": 0,
+          "mark": 3,
+          "fake_cursors": [
+            {
+              "point": 8,
+              "mark": 11
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "M-f",
+          "buffer": "one▮◆ two one two",
+          "point": 3,
+          "mark": 3,
+          "fake_cursors": [
+            {
+              "point": 11,
+              "mark": 11
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "M-b",
+          "buffer": "▮one◆ two one two",
+          "point": 0,
+          "mark": 3,
+          "fake_cursors": [
+            {
+              "point": 8,
+              "mark": 11
+            }
+          ],
+          "message": null,
+          "command_error": null
+        }
+      ]
+    },
+    {
+      "name": "kills and cursor-local yanks",
+      "before": "▮one◆ one",
+      "snapshots": [
+        {
+          "keys": "<f5>",
+          "buffer": "▮one◆ one",
+          "point": 0,
+          "mark": 3,
+          "fake_cursors": [
+            {
+              "point": 4,
+              "mark": 7
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "C-k",
+          "buffer": "▮",
+          "point": 0,
+          "mark": null,
+          "fake_cursors": [],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "C-y",
+          "buffer": "one one▮",
+          "point": 7,
+          "mark": null,
+          "fake_cursors": [],
+          "message": null,
+          "command_error": null
+        }
+      ]
+    },
+    {
+      "name": "kill region copy then cursor-local yank",
+      "before": "▮one◆ one",
+      "snapshots": [
+        {
+          "keys": "<f5>",
+          "buffer": "▮one◆ one",
+          "point": 0,
+          "mark": 3,
+          "fake_cursors": [
+            {
+              "point": 4,
+              "mark": 7
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "C-w",
+          "buffer": "▮ ",
+          "point": 0,
+          "mark": null,
+          "fake_cursors": [
+            {
+              "point": 1,
+              "mark": 1
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "M-w",
+          "buffer": "▮ ",
+          "point": 0,
+          "mark": null,
+          "fake_cursors": [
+            {
+              "point": 1,
+              "mark": 1
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "C-y",
+          "buffer": "▮ ",
+          "point": 0,
+          "mark": null,
+          "fake_cursors": [
+            {
+              "point": 1,
+              "mark": 1
+            }
+          ],
+          "message": null,
+          "command_error": null
+        }
+      ]
+    },
+    {
+      "name": "undo multi cursor edit",
+      "before": "▮one◆ one",
+      "snapshots": [
+        {
+          "keys": "<f5>",
+          "buffer": "▮one◆ one",
+          "point": 0,
+          "mark": 3,
+          "fake_cursors": [
+            {
+              "point": 4,
+              "mark": 7
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "X",
+          "buffer": "X▮one Xone",
+          "point": 1,
+          "mark": null,
+          "fake_cursors": [
+            {
+              "point": 6,
+              "mark": 9
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "C-/",
+          "buffer": "X▮one one",
+          "point": 1,
+          "mark": null,
+          "fake_cursors": [
+            {
+              "point": 5,
+              "mark": 8
+            }
+          ],
+          "message": null,
+          "command_error": "Wrong type argument: listp, t"
+        }
+      ]
+    },
+    {
+      "name": "mark next skips selected region",
+      "before": "▮one◆ one one",
+      "snapshots": [
+        {
+          "keys": "<f5>",
+          "buffer": "▮one◆ one one",
+          "point": 0,
+          "mark": 3,
+          "fake_cursors": [
+            {
+              "point": 4,
+              "mark": 7
+            }
+          ],
+          "message": null,
+          "command_error": null
+        }
+      ]
+    },
+    {
+      "name": "mark all exact matches",
+      "before": "▮foo◆ foo food foo",
+      "snapshots": [
+        {
+          "keys": "<f8>",
+          "buffer": "▮foo◆ foo food foo",
+          "point": 0,
+          "mark": 3,
+          "fake_cursors": [
+            {
+              "point": 4,
+              "mark": 7
+            },
+            {
+              "point": 8,
+              "mark": 11
+            },
+            {
+              "point": 13,
+              "mark": 16
+            }
+          ],
+          "message": null,
+          "command_error": null
+        }
+      ]
+    },
+    {
+      "name": "newline exits cursors",
+      "before": "▮one◆ one",
+      "snapshots": [
+        {
+          "keys": "<f5>",
+          "buffer": "▮one◆ one",
+          "point": 0,
+          "mark": 3,
+          "fake_cursors": [
+            {
+              "point": 4,
+              "mark": 7
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "RET",
+          "buffer": "\n▮one\none",
+          "point": 1,
+          "mark": null,
+          "fake_cursors": [
+            {
+              "point": 5,
+              "mark": 8
+            }
+          ],
+          "message": null,
+          "command_error": null
+        }
+      ]
+    },
+    {
+      "name": "duplicate cursors after same movement",
+      "before": "▮one◆ one",
+      "snapshots": [
+        {
+          "keys": "<f5>",
+          "buffer": "▮one◆ one",
+          "point": 0,
+          "mark": 3,
+          "fake_cursors": [
+            {
+              "point": 4,
+              "mark": 7
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "C-a",
+          "buffer": "▮one◆ one",
+          "point": 0,
+          "mark": 3,
+          "fake_cursors": [
+            {
+              "point": 0,
+              "mark": 7
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "C-a",
+          "buffer": "▮one◆ one",
+          "point": 0,
+          "mark": 3,
+          "fake_cursors": [
+            {
+              "point": 0,
+              "mark": 7
+            }
+          ],
+          "message": null,
+          "command_error": null
+        }
+      ]
+    },
+    {
+      "name": "non ascii surrounding match",
+      "before": "é▮café◆ écafé écafé",
+      "snapshots": [
+        {
+          "keys": "<f5>",
+          "buffer": "é▮café◆ écafé écafé",
+          "point": 1,
+          "mark": 5,
+          "fake_cursors": [
+            {
+              "point": 7,
+              "mark": 11
+            }
+          ],
+          "message": null,
+          "command_error": null
+        },
+        {
+          "keys": "X",
+          "buffer": "éX▮café éXcafé écafé",
+          "point": 2,
+          "mark": null,
+          "fake_cursors": [
+            {
+              "point": 9,
+              "mark": 13
+            }
+          ],
+          "message": null,
+          "command_error": null
+        }
+      ]
+    }
+  ]
+}
