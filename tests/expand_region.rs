@@ -15,11 +15,19 @@ fn expand_region_recordings_match_emacs() {
         "unexpected skipped recordings: {:?}",
         report.skipped()
     );
-    assert!(
-        report.divergences().is_empty(),
-        "unapproved divergences: {:?}",
-        report.divergences()
-    );
+    let divergences = report.divergences().iter().map(|divergence| {
+        assert_eq!(divergence.reason, "user L7: granular syntax-tree expansion");
+        divergence.name.as_str()
+    }).collect::<Vec<_>>();
+    assert_eq!(divergences, [
+        "ruby symbol call chain", "ruby double quoted string", "ruby single quoted string and comment",
+        "ruby nested delimiters", "ruby do end block", "ruby def and class blocks",
+        "json property string nested braces", "javascript call chain comment and braces",
+        "javascript active external region", "ruby non-ASCII words and string", "ruby do block after call",
+        "ruby if block", "ruby nested module blocks", "ruby brace block", "json nested non-ASCII value",
+        "ruby string if does not open a block", "ruby modifier if does not open a block",
+        "ruby dotted class call does not open a block",
+    ], "only recorded Ruby and js-json cases diverge under S5");
     assert!(
         report.mismatches().is_empty(),
         "expand-region recordings diverged:\n{}",

@@ -179,6 +179,25 @@ impl Syntax {
         }
     }
 
+    /// Returns named Tree-sitter ancestors covering a character range and their
+    /// delimiter-free contents.  All conversions stay at the syntax boundary:
+    /// Tree-sitter supplies bytes; callers receive Rope character offsets.
+    pub(crate) fn expansion_candidates(&self, text: &Rope, start: usize, end: usize) -> Vec<(usize, usize)> {
+        let start_byte = text.char_to_byte(start);
+        let end_byte = text.char_to_byte(end);
+        let Some(mut node) = self.primary.tree.root_node().descendant_for_byte_range(start_byte, end_byte) else { return Vec::new(); };
+        let mut candidates = Vec::new();
+        loop {
+            if node.is_named() && node.start_byte() <= start_byte && node.end_byte() >= end_byte {
+                candidates.push((text.byte_to_char(node.start_byte()), text.byte_to_char(node.end_byte())));
+                if let Some(content) = delimited_content(text, node) { candidates.push(content); }
+            }
+            let Some(parent) = node.parent() else { break; };
+            node = parent;
+        }
+        candidates
+    }
+
     pub(crate) fn highlights(&self, text: &Rope, start_line: usize, end_line: usize) -> Vec<(usize, usize, usize, String)> {
         if start_line >= end_line || start_line >= text.len_lines() { return Vec::new(); }
         let end_line = end_line.min(text.len_lines());
@@ -192,6 +211,19 @@ impl Syntax {
         if let Some(inline) = &self.inline { self.inline_captures(inline, text, start_byte, end_byte, &mut order, &mut captures); }
         spans(text, start_line, end_line, captures)
     }
+}
+
+/// The first and last children delimit content only for actual paired syntax.
+/// Bodies represented as named child nodes are already returned by the ancestor
+/// walk, so this deliberately avoids language-specific node-kind tables.
+fn delimited_content(text: &Rope, node: tree_sitter::Node) -> Option<(usize, usize)> {
+    let first = node.child(0)?;
+    let last = node.child(node.child_count().checked_sub(1)?)?;
+    let opening = text.byte_slice(first.byte_range()).to_string();
+    let closing = text.byte_slice(last.byte_range()).to_string();
+    let paired = matches!((opening.as_str(), closing.as_str()),
+        ("\"", "\"") | ("'", "'") | ("(", ")") | ("[", "]") | ("{", "}") | ("#{", "}"));
+    paired.then(|| (text.byte_to_char(first.end_byte()), text.byte_to_char(last.start_byte())))
 }
 
 fn collect_captures(layer: &Layer, text: &Rope, start_byte: usize, end_byte: usize, order: &mut usize, captures: &mut Vec<Capture>) {

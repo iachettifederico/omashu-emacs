@@ -361,6 +361,26 @@ impl Buffer {
         self.syntax.as_ref().map_or_else(Vec::new, |syntax| syntax.highlights(&self.text, start_line, end_line))
     }
 
+    /// Tree-sitter expansion candidates for a Rope character range, if this
+    /// buffer has a grammar.  Syntax owns every byte-to-character conversion.
+    pub(crate) fn syntax_expansion_candidates(&self, start: usize, end: usize) -> Option<Vec<(usize, usize)>> {
+        self.syntax.as_ref().map(|syntax| syntax.expansion_candidates(&self.text, start, end))
+    }
+
+    /// The indentation-free, trailing-whitespace-free line span containing a
+    /// range, provided it stays on one physical statement line.
+    pub(crate) fn statement_line_candidate(&self, start: usize, end: usize) -> Option<(usize, usize)> {
+        let first_line = self.text.char_to_line(start);
+        let last_line = self.text.char_to_line(end);
+        (first_line == last_line).then(|| {
+            let mut line_start = self.text.line_to_char(first_line);
+            let mut line_end = self.line_end_char(first_line);
+            while line_start < line_end && self.text.char(line_start).is_whitespace() { line_start += 1; }
+            while line_end > line_start && self.text.char(line_end - 1).is_whitespace() { line_end -= 1; }
+            (line_start, line_end)
+        })
+    }
+
     /// Returns the number of characters in the buffer without materializing it.
     pub fn size(&self) -> usize { self.text.len_chars() }
 
