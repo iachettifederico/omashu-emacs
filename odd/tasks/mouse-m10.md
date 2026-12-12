@@ -31,7 +31,7 @@ Builds on main (M1-M9). Branch: feat/mouse-m10.
 | T2 | S1, S5 | 4 workers + parent recorder fix: click/drag/double/triple, H-click | 5cd3ec4, 4b4ffbb |
 | T3 | S2 | 3 workers: wheel scrolling, hscroll, bindable wheel; whole-frame C-wheel scale | 31d1909, f3db337 |
 | T4 | S3 | worker: middle click (primary selection) and right click extend/kill | 897399f |
-| T5 | S4 | workers + parent recorder fixes: dired click, candidates, mode-line/divider resize | 55a20c0, d61b45a, 2643067 |
+| T5 | S4 | workers + parent recorder fixes: dired click, candidates, mode-line/divider resize | 55a20c0, bb26715, 0fc22ee |
 | T6 | S1-S5 | verify: tests, independent verify, user hands-on check | |
 
 ## Log
@@ -68,13 +68,13 @@ Builds on main (M1-M9). Branch: feat/mouse-m10.
   click (terminal Emacs has no PRIMARY provider: direct tests with the in-memory backend). Wayland PRIMARY
   via wl-paste/wl-copy --primary (bounded, concurrent reads like the M6 clipboard); active regions published
   only after mouse region commands. Suite exit 0; smoke 124.
-- L7: T5 (2643067). Recordings: fixtures/mouse-targets (6, isolated runs via fixtures/record-mouse-isolated.sh: quick
+- L7: T5 (0fc22ee). Recordings: fixtures/mouse-targets (6, isolated runs via fixtures/record-mouse-isolated.sh: quick
   click on a dired name opens it in the OTHER window = mouse-2 via mouse-1-click-follows-link; slow/header
   click only sets point; mode-line and divider drags resize with minimums) and fixtures/mouse-candidates (8
   ivy cases: find-file click finishes or enters a directory, wheel moves the selection, outside clicks keep
   ivy active, switch-buffer click selects that buffer). Parent recorder fixes: per-case fresh Emacs;
   setq (not let) for timer-time state; a worker typo corrupting point<mark snapshots; privacy: candidate
-  fixture first committed with absolute home paths (d61b45a, local only) — normalized at record time in a
-  fixup commit, to be squashed before any push. Replay harness bug: get-buffer-create selected the buffer.
+  fixture first committed with absolute home paths (local only) — normalized at record time and the
+  fix squashed into bb26715 before any push; branch history checked clean. Replay harness bug: get-buffer-create selected the buffer.
   Gap: no dedicated pixel tests for mode-line/divider/candidate hit areas (cell-level replays cover them;
   pixel->cell is shared and tested in T2/T3). Suite exit 0; smoke 124.
