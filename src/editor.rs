@@ -49,6 +49,8 @@ struct State {
     clipboard: Option<Box<dyn Clipboard>>,
     last_clipboard_text: Option<String>,
     clipboard_failure_reported: bool,
+    /// An active keyboard-created region awaiting lazy PRIMARY publication.
+    primary_selection_due: Option<Instant>,
     last_yank: Option<YankState>,
     last_command_was_kill: bool,
     last_command_was_self_insert: bool,
@@ -152,6 +154,7 @@ impl Editor {
         let mut keymap = default_global_keymap();
         keymap.bind("H-e".parse().expect("static expand binding is valid"), "expand-region");
         keymap.bind("H-E".parse().expect("static contract binding is valid"), "contract-region");
+        keymap.bind("C-x h".parse().expect("static select-all binding is valid"), "mark-whole-buffer");
         let buffers = BufferList::new(buffer);
         let windows = Windows::new(buffers.current().name(), buffers.current().point_char_index());
         let state = Rc::new(RefCell::new(State {
@@ -173,6 +176,7 @@ impl Editor {
             clipboard: Some(clipboard),
             last_clipboard_text: None,
             clipboard_failure_reported: false,
+            primary_selection_due: None,
             last_yank: None,
             last_command_was_kill: false,
             last_command_was_self_insert: false,
@@ -244,6 +248,7 @@ impl Editor {
                 state.last_command_was_self_insert = false;
             }
         }
+        self.schedule_primary_selection();
     }
 
     /// Handles a GUI mouse event using the rendered line-number gutter.
@@ -396,9 +401,7 @@ impl Editor {
         }
     }
 
-    /// PRIMARY is updated only when a mouse command changes a region, not while every
-    /// key is processed. Extracting the region is therefore lazy and never O(buffer)
-    /// work per keystroke.
+    /// Mouse-completed regions are stable at button release and therefore publish at once.
     fn publish_active_region_to_primary(&mut self) {
         let mut state = self.state.borrow_mut();
         let text = state.buffers.current().region_text();
@@ -406,6 +409,22 @@ impl Editor {
             && let Err(error) = clipboard_set_primary(&mut state, text)
         {
             report_clipboard_failure(&mut state, error);
+        }
+    }
+
+    /// Defers keyboard PRIMARY extraction until the active region has been stable briefly.
+    /// This stores only a deadline per command; extracting the (potentially large) region
+    /// happens once from `tick`, never on every extension keystroke.
+    fn schedule_primary_selection(&mut self) {
+        let mut state = self.state.borrow_mut();
+        state.primary_selection_due = state.buffers.current().region_active()
+            .then(|| Instant::now() + Duration::from_millis(200));
+    }
+
+    /// Publishes an active region synchronously before a destructive kill can remove it.
+    fn publish_primary_before_region_kill(&mut self) {
+        if self.state.borrow().buffers.current().region_active() {
+            self.publish_active_region_to_primary();
         }
     }
 
@@ -565,12 +584,19 @@ impl Editor {
     /// Runs pending deadline work once. Front ends call this when their timer expires.
     pub fn tick(&mut self, now: Instant) -> bool {
         let started = self.start_due_ripgrep(now);
+        let publish_primary = {
+            let mut state = self.state.borrow_mut();
+            state.primary_selection_due.filter(|due| *due <= now).map(|_| {
+                state.primary_selection_due = None;
+            }).is_some()
+        };
+        if publish_primary { self.publish_active_region_to_primary(); }
         let due = {
             let mut state = self.state.borrow_mut();
             state.dired_listings.iter_mut().filter_map(|(name, listing)| listing.auto_revert_due(now).then(|| name.clone())).collect::<Vec<_>>()
         };
         for name in &due { self.refresh_dired_listing(name, false); }
-        started || !due.is_empty()
+        started || publish_primary || !due.is_empty()
     }
 
     /// Drains completed process output without blocking.
@@ -623,6 +649,7 @@ impl Editor {
         let state = self.state.borrow();
         state.ripgrep.as_ref().filter(|search| !search.started).map(|search| search.due)
             .into_iter()
+            .chain(state.primary_selection_due)
             .chain(state.dired_listings.values().map(crate::dired::Listing::next_auto_revert_deadline))
             .min()
     }
@@ -1003,6 +1030,8 @@ impl Editor {
         let mut state = self.state.borrow_mut();
         let point = state.buffers.current().point_char_index();
         state.windows.save_selected_point(point);
+        drop(state);
+        self.schedule_primary_selection();
     }
 
     /// Runs one command as an undo boundary: every buffer collects the edits the
@@ -1544,6 +1573,12 @@ impl Editor {
                 state.last_command_was_kill = false;
                 Some(result)
             }
+            "mark-whole-buffer" => {
+                let buffer = state.buffers.current_mut();
+                let _ = buffer.set_mark_at(0);
+                let _ = buffer.set_point(buffer.size());
+                state.last_command_was_kill = false; Some(Ok(()))
+            }
             "set-mark-command" => {
                 state.buffers.current_mut().set_mark();
                 state.echo_message = "Mark set".into(); state.last_command_was_kill = false; Some(Ok(()))
@@ -1553,6 +1588,9 @@ impl Editor {
                 state.last_command_was_kill = false; Some(Ok(()))
             }
             "kill-region" => {
+                drop(state);
+                self.publish_primary_before_region_kill();
+                let mut state = self.state.borrow_mut();
                 let killed = { let buffer = state.buffers.current_mut(); let killed = buffer.delete_region(); buffer.deactivate_mark(); killed };
                 if let Some(killed) = killed {
                     if state.last_command_was_kill { state.kill_ring.kill_append(&killed); } else { state.kill_ring.kill_new(killed); }
