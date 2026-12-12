@@ -28,7 +28,7 @@ Builds on main (M1-M8). Branch: feat/editing-essentials-m9.
 |---|---|---|---|
 | T1 | — | inline: branch, feature document, mirror | |
 | T2 | S1 | worker + parent review: electric pairs (recordings first) | b1780bd, bb8e76e |
-| T3 | S2 | worker: expand region (recordings first) | |
+| T3 | S2 | 3 workers + parent review: expand region (recordings first) | a0a7ea9 |
 | T4 | S3, S4 | worker: multiple cursors (recordings first) | |
 | T5 | S1-S4 | verify: tests, independent verify, user hands-on check | |
 
@@ -48,3 +48,14 @@ Builds on main (M1-M8). Branch: feat/editing-essentials-m9.
   bookkeeping set deactivate-mark, dropping the user's region (batch execute-kbd-macro proved Emacs wraps
   "(word)"); all five existing interactive fixture sets re-recorded byte-identical. Suite exit 0, 219
   passed, 2 ignored; smoke 124.
+- L3: T3 expand region (a0a7ea9). 25 real-Emacs recordings (fundamental/text, ruby, js-json; Rust skipped:
+  rust-mode unavailable in emacs -Q) via fixtures/record-expand-region.el (F5/F6 bound to
+  er/expand-region / er/contract-region, execute-kbd-macro; last-command history reset verified and
+  recorded). Parent rejected the first implementation: char-index slicing of &str (panics on non-ASCII),
+  byte/char offset mixing, Ruby blocks only for lines starting with class/def/do, whole-buffer copies per
+  press, minified code. Rewrite: rope char indices, scans bounded to 64 KiB around point, shared lexical
+  scanner from electric.rs, Ruby blocks ported from ruby-mode-expansions (do/class/module/def/if/unless/
+  while/until/case/begin, brace blocks). 9 added recordings (non-ASCII, do at line end, nested
+  module/class/def, if, JSON) were RED against the rejected code. 20 expansions in 1 MiB Ruby: 183 ms.
+  A worker's rustfmt run on three files was reverted (1,431 -> 82 inserted lines; formatted-equivalence
+  check empty). Suite exit 0, 221 passed, 2 ignored; smoke 124.
