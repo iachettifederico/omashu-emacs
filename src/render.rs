@@ -314,6 +314,14 @@ pub struct RegionSegment {
     pub end_col: usize,
 }
 
+/// One fake cursor from multiple-cursors, assigned to the window displaying its buffer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FakeCursorRenderInput {
+    pub window_id: usize,
+    pub point: (usize, usize),
+    pub region: Option<((usize, usize), (usize, usize))>,
+}
+
 /// Lays out an ordered region into visible row segments without depending on a GUI.
 /// `visible_line_lengths` supplies character-cell lengths for rows starting at `top_line`.
 pub fn region_segments(
@@ -495,6 +503,13 @@ pub struct BackgroundRectangle {
 /// Converts a frame layout into every background rectangle, in paint order.
 /// Region rectangles are emitted first so cursors remain visible above a selection.
 pub fn background_rectangles(frame: &FrameWindowLayout) -> Vec<BackgroundRectangle> {
+    background_rectangles_with_fake_cursors(frame, &[])
+}
+
+/// Converts a frame layout and its visible fake cursors into background rectangles.
+/// Fake regions share the normal `region` face; their cursor cells use the recorded
+/// `mc/cursor-face` and are painted last with real cursors.
+pub fn background_rectangles_with_fake_cursors(frame: &FrameWindowLayout, fake_cursors: &[FakeCursorRenderInput]) -> Vec<BackgroundRectangle> {
     // global-hl-line is visible only in the selected window (the Emacs default
     // global-hl-line-sticky-flag is nil) and must be below region/text paint.  The
     // line-number margin has its own current-line face, so hl-line starts at text.
@@ -504,11 +519,34 @@ pub fn background_rectangles(frame: &FrameWindowLayout) -> Vec<BackgroundRectang
     rectangles.extend(frame.windows.iter().flat_map(|window| window.region.iter().map(|segment| BackgroundRectangle {
         row: segment.row, start_col: segment.start_col, end_col: segment.end_col, face: "region",
     })));
+    for fake in fake_cursors {
+        let Some(window) = frame.windows.iter().find(|window| window.id == fake.window_id) else { continue; };
+        let body_rows = window.rows.len().saturating_sub(1);
+        let visible_lengths = window.rows.iter().take(body_rows).map(|line| line.chars().count()).collect::<Vec<_>>();
+        if let Some((start, end)) = fake.region {
+            rectangles.extend(region_segments(start, end, window.top_line, &visible_lengths).into_iter().map(|segment| BackgroundRectangle {
+                row: window.edges[1] + segment.row,
+                start_col: window.edges[0] + window.gutter_columns + segment.start_col,
+                end_col: window.edges[0] + window.gutter_columns + segment.end_col,
+                face: "region",
+            }));
+        }
+    }
     for window in &frame.windows {
         rectangles.push(BackgroundRectangle { row: window.mode_line_row, start_col: window.edges[0], end_col: window.edges[2], face: if window.selected { "mode-line" } else { "mode-line-inactive" } });
+    }
+    for window in &frame.windows {
         if let Some((row, column, style)) = window.cursor {
             rectangles.push(BackgroundRectangle { row, start_col: window.edges[0] + column, end_col: window.edges[0] + column + 1, face: if style == CursorStyle::Filled { "cursor" } else { "cursor-hollow" } });
         }
+    }
+    for fake in fake_cursors {
+        let Some(window) = frame.windows.iter().find(|window| window.id == fake.window_id) else { continue; };
+        let body_rows = window.rows.len().saturating_sub(1);
+        if fake.point.0 < window.top_line || fake.point.0 >= window.top_line + body_rows { continue; }
+        let row = window.edges[1] + fake.point.0 - window.top_line;
+        let column = fake.point.1.min(window.text_columns.saturating_sub(1));
+        rectangles.push(BackgroundRectangle { row, start_col: window.edges[0] + window.gutter_columns + column, end_col: window.edges[0] + window.gutter_columns + column + 1, face: "mc/cursor-face" });
     }
     for (column, top, bottom) in &frame.dividers {
         rectangles.extend((*top..*bottom).map(|row| BackgroundRectangle { row, start_col: *column, end_col: *column + 1, face: "vertical-border" }));
@@ -808,6 +846,7 @@ impl WindowState {
             (bottom, frame_layout)
         });
 
+        let fake_cursors = editor.render_fake_cursors(&frame_layout.windows);
         let mut screen = vec![vec![' '; columns]; frame_rows];
         let mut screen_faces = vec![vec!["default".to_owned(); columns]; frame_rows];
         let mut screen_icons = vec![vec![false; columns]; frame_rows];
@@ -901,7 +940,7 @@ impl WindowState {
         let mut rectangle = |left: f32, top: f32, right: f32, bottom: f32, color: [f32; 4]| {
             vertices.extend([RectVertex { position: [x(left), y(top)], color }, RectVertex { position: [x(right), y(top)], color }, RectVertex { position: [x(right), y(bottom)], color }, RectVertex { position: [x(left), y(top)], color }, RectVertex { position: [x(right), y(bottom)], color }, RectVertex { position: [x(left), y(bottom)], color }]);
         };
-        for background in background_rectangles(&frame_layout) {
+        for background in background_rectangles_with_fake_cursors(&frame_layout, &fake_cursors) {
             let left = PADDING + background.start_col as f32 * self.cell_width;
             let top = PADDING + background.row as f32 * LINE_HEIGHT;
             let right = PADDING + background.end_col as f32 * self.cell_width;

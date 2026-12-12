@@ -50,9 +50,13 @@ impl Theme {
             "diredfl-number", "diredfl-date-time",
         ];
         let default = parse_face(json, "default", None).expect("theme fixture has default face");
-        let faces = names.into_iter().map(|name| {
+        let mut faces = names.into_iter().map(|name| {
             (name.to_owned(), parse_face(json, name, Some(default.foreground)).expect("theme fixture has listed face"))
-        }).collect();
+        }).collect::<Vec<_>>();
+        // multiple-cursors records this face separately from the regular theme.
+        // Its metadata leaves colors unspecified, so Emacs's inverse-video cursor
+        // resolves by swapping the recorded default face rather than a hard-coded palette.
+        faces.push(("mc/cursor-face".into(), parse_mc_cursor_face(include_str!("../fixtures/multiple-cursors.json"), default)));
         Self { faces }
     }
 
@@ -75,6 +79,20 @@ impl Theme {
             .map(|(_, face)| face)
             .or_else(|| self.faces.iter().find(|(face_name, _)| face_name == "default").map(|(_, face)| face))
             .expect("theme always has default face")
+    }
+}
+
+fn parse_mc_cursor_face(json: &str, default: Face) -> Face {
+    let key = "\"cursor_face\": {";
+    let object = json.find(key).and_then(|start| {
+        let start = start + key.len();
+        json[start..].find("\n    }").map(|end| &json[start..start + end])
+    }).unwrap_or("");
+    Face {
+        foreground: parse_color(object, "foreground").or(default.background).unwrap_or(default.foreground),
+        background: Some(parse_color(object, "background").unwrap_or(default.foreground)),
+        bold: field_value(object, "weight") == Some("bold"),
+        italic: field_value(object, "slant") == Some("italic"),
     }
 }
 

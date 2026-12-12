@@ -21,7 +21,7 @@ use crate::{
     minibuffer::{InputResult, Minibuffer, MinibufferKind, MinibufferView},
     multiple_cursors::Cursor,
     ruby::Ruby,
-    render::{visible_top_line, WindowRenderInput, WindowRenderLayout},
+    render::{visible_top_line, FakeCursorRenderInput, WindowRenderInput, WindowRenderLayout},
     process::ProcessManager,
     windows::{Axis, WindowSnapshot, Windows},
 };
@@ -425,6 +425,30 @@ impl Editor {
             let buffer = state.buffers.get(&snapshot.buffer)?;
             let body_rows = layout.rows.len().saturating_sub(1);
             Some((layout.id, buffer.highlights(layout.top_line, layout.top_line + body_rows)))
+        }).collect()
+    }
+
+    /// Returns only fake cursors that intersect each rendered viewport.  Marker offsets
+    /// are converted through the buffer rope, so this work follows visible cursors rather
+    /// than scanning a buffer's lines for every cursor.
+    pub fn render_fake_cursors(&self, windows: &[WindowRenderLayout]) -> Vec<FakeCursorRenderInput> {
+        let state = self.state.borrow();
+        let snapshots = state.windows.snapshots(state.frame_size.0, state.frame_size.1);
+        windows.iter().flat_map(|window| {
+            let Some(snapshot) = snapshots.iter().find(|snapshot| snapshot.id == window.id) else { return Vec::new(); };
+            let Some(buffer) = state.buffers.get(&snapshot.buffer) else { return Vec::new(); };
+            let body_rows = window.rows.len().saturating_sub(1);
+            let visible_end = window.top_line + body_rows;
+            state.multiple_cursors.get(&snapshot.buffer).into_iter().flatten().filter_map(|cursor| {
+                let point = buffer.marker_position(cursor.point_marker).and_then(|point| buffer.position(point).ok())?;
+                let region = cursor.active.then(|| cursor.mark_marker.and_then(|mark| buffer.marker_position(mark)).and_then(|mark| {
+                    let mark = buffer.position(mark).ok()?;
+                    Some((point.min(mark), point.max(mark)))
+                })).flatten();
+                let visible = point.0 >= window.top_line && point.0 < visible_end
+                    || region.is_some_and(|(start, end)| start.0 < visible_end && end.0 >= window.top_line);
+                visible.then_some(FakeCursorRenderInput { window_id: window.id, point, region })
+            }).collect()
         }).collect()
     }
 
