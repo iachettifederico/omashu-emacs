@@ -78,3 +78,12 @@ Builds on main (M1-M8). Branch: feat/editing-essentials-m9.
   offset by the line-number gutter; O(visible cursors). 5 layout tests. NOT done: H-<mouse-1> /
   C-M-s-<mouse-1> add-cursor-on-click (the GUI has no click-to-buffer-position plumbing yet).
   Suite exit 0, 230 passed, 2 ignored; smoke 124.
+- L6: Independent verify (static; isolated copy blocked by tracked .claude/skills symlinks) found: read-only
+  opener panic at point 0; undo/redo insertions skipped marker adjustment; marker slots never reused and
+  orphaned on exit; symmetric quote closer inserted instead of skipping; Ruby block detection fooled by
+  strings, object.class and modifier if/unless; execute-extended-command missing from the run-once list;
+  RET vs <return> (mc binds <return>; terminal recordings sent RET). Fixed in 7f31d5d, each with a failing-first
+  test; new Emacs recordings for quote skipping, Ruby false openers and <return> (existing recordings
+  unchanged). The M-x recording was a batch-macro artifact (no minibuffer interaction mid-macro): removed,
+  covered by a direct test. GUI Return now sends <return> and falls back to RET when no <return> binding is
+  active, like Emacs's function-key translation. Suite exit 0, 237 passed, 2 ignored; smoke 124.
