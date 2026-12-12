@@ -28,7 +28,7 @@ Builds on main (M1-M9). Branch: feat/mouse-m10.
 | ID | Specs | Route | Commit |
 |---|---|---|---|
 | T1 | — | inline: branch, feature document, mirror | |
-| T2 | S1, S5 | worker: mouse events, hit-testing, click/drag/double/triple, H-click (recordings first) | |
+| T2 | S1, S5 | 4 workers + parent recorder fix: click/drag/double/triple, H-click | 5cd3ec4, 4b4ffbb |
 | T3 | S2 | worker: wheel scrolling and C-wheel text scale | |
 | T4 | S3 | worker: middle click (primary selection) and right click extend/kill | |
 | T5 | S4 | worker: dired click, minibuffer candidates, mode line/divider drag resize | |
@@ -49,3 +49,8 @@ Builds on main (M1-M9). Branch: feat/mouse-m10.
   modifier sequence (backtrace in xterm-mouse--read-number-from-terminal), so mc/add-cursor-on-click
   cannot be recorded this way (fixtures/mouse-mc.cases.el kept, unrecorded); it will be ported from the mc
   source with direct tests.
+- L3: T2 (4b4ffbb): Emacs-style mouse events (down/up/drag/double/triple, 500 ms, fuzz), bindable like
+  keys incl. H-<mouse-1>; hit-testing pixel -> cell (renderer metrics) -> window/char position (gutter =
+  line start, past end of line, mode line/minibuffer areas); mouse-set-point, drag region, select window,
+  word/line selection, click deactivates the region; mc add-cursor-on-click toggles a fake cursor (direct
+  tests). All 10 recordings replay through a strict setup interpreter. Suite exit 0; smoke 124.
