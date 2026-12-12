@@ -21,10 +21,22 @@
 ;; always remain offsets into the original buffer text.
 (defvar record-mouse--normalizer nil)
 (defvar record-mouse--capture-target nil)
+;; Candidate recordings opt in: legacy fixtures must retain their exact JSON shape.
+(defvar record-mouse--capture-minibuffer nil)
 (defvar record-mouse--cases-directory nil)
 
 (defun record-mouse--feed (bytes)
   (setq unread-command-events (append unread-command-events (listify-key-sequence bytes))))
+
+(defun record-mouse--normalize-ivy (text)
+  "Remove machine-specific Ivy paths and ls owner/group fields from an opted-in snapshot."
+  (let ((text (replace-regexp-in-string "/[^[:space:]\\n]*/\\.cache/ivy-files" "<IVY>" text)))
+    (replace-regexp-in-string "^\\(  [bcdlps-][^[:space:]\\n]*[[:space:]]+[^[:space:]\\n]+[[:space:]]+\\)[^[:space:]\\n]+[[:space:]]+[^[:space:]\\n]+" "\\1user group" text)))
+
+(defun record-mouse--normalize (value)
+  (if (and record-mouse--normalizer (stringp value))
+      (funcall record-mouse--normalizer value)
+    value))
 
 (defun record-mouse--render (buffer)
   (with-current-buffer buffer
@@ -34,7 +46,7 @@
                          (if (< mark point) (concat (substring text 0 mark) "◆" (substring text mark point) "▮" (substring text point))
                            (concat (substring text 0 point) "▮" (substring text point mark) "◆" (substring text mark)))
                        (concat (substring text 0 point) "▮" (substring text point)))))
-      (if record-mouse--normalizer (funcall record-mouse--normalizer rendered) rendered))))
+      (record-mouse--normalize rendered))))
 
 (defun record-mouse--fake-cursors ()
   ;; The package's overlay list is display state; keep a recorder failure here
@@ -77,6 +89,15 @@
       (setq snapshot (append snapshot `((selected_buffer . ,(buffer-name buffer))
                                         (visited_file . ,(or (record-mouse--fixture-relative-name (buffer-file-name buffer))
                                                               (record-mouse--fixture-relative-name default-directory)))))))
+    (when record-mouse--capture-minibuffer
+      (setq snapshot
+            (append snapshot
+                    `((minibuffer_active . ,(if (active-minibuffer-window) t :json-false))
+                      (ivy_index . ,(and (boundp 'ivy--index) ivy--index))
+                      (ivy_text . ,(record-mouse--normalize (and (boundp 'ivy-text) ivy-text)))
+                      (ivy_selected_candidate . ,(record-mouse--normalize (and (boundp 'ivy-last) ivy-last
+                                                                                 (fboundp 'ivy-state-current)
+                                                                                 (ivy-state-current ivy-last))))))))
     (when record-mouse--capture-kill-ring
       (setq snapshot (append snapshot `((kill_ring_head . ,(car kill-ring))))))
     (when record-mouse--capture-window-state
@@ -113,7 +134,8 @@
             record-mouse--capture-window-state (plist-get case :capture-window-state)
             record-mouse--capture-kill-ring (plist-get case :capture-kill-ring)
             record-mouse--normalizer (plist-get case :normalize)
-            record-mouse--capture-target (plist-get case :capture-target))
+            record-mouse--capture-target (plist-get case :capture-target)
+            record-mouse--capture-minibuffer (plist-get case :capture-minibuffer))
       (delete-other-windows) (record-mouse--setup-buffer case)
       (dolist (action (plist-get case :actions))
         (dolist (event (plist-get action :events))

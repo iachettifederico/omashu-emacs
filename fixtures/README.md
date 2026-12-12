@@ -43,6 +43,16 @@ when a mouse command changes a region, never while every keyboard event is handl
 frame. The wheel recordings use one buffer for text scale, so their recorded amount remains the
 fixture oracle; the renderer's changed frame metrics are covered by direct tests.
 
+## Mouse candidate recordings
+
+`mouse-candidates.cases.el` / `.json` records Ivy 0.15.1 mouse behavior through the same
+SGR command-loop route as the other mouse fixtures.  Each case sends `C-x C-f` or `C-x b`
+as its first raw action, then sends mouse bytes while Ivy owns the minibuffer.  Candidate
+snapshots opt into `:capture-minibuffer t`, which records whether the minibuffer remains
+active, Ivy's index and text, and its selected candidate.  The recording shows that a
+candidate click invokes Ivy's finish action, wheel moves the selection, and a click outside
+the minibuffer leaves the session active.
+
 ## Re-recording
 
 ```sh

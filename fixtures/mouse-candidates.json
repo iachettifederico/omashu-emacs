@@ -1,0 +1,402 @@
+[
+  {
+    "name": "ivy find-file click first candidate",
+    "before": "",
+    "snapshots": [
+      {
+        "label": "opened",
+        "buffer": " *Minibuf-1*",
+        "after": "8    Find file: ~<IVY>/▮\n./\n../\ndir/\n#quit.txt#\nalpha.txt\nbeta.txt\nquit.txt\nquit.txt~",
+        "point": 49,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          15,
+          80,
+          24
+        ],
+        "fake_cursors": null,
+        "selected_buffer": " *Minibuf-1*",
+        "visited_file": null,
+        "minibuffer_active": true,
+        "ivy_index": 0,
+        "ivy_text": "",
+        "ivy_selected_candidate": "./"
+      },
+      {
+        "label": "clicked",
+        "buffer": "ivy-files",
+        "after": "  <IVY>:\n  drwxr-xr-x 3 user group 4096 Dec 10 15:59 .\n  drwxr-xr-x 8 user group 4096 Dec 12 12:36 ..\n  -rw-r--r-- 1 user group    6 Dec 10 15:43 ▮alpha.txt\n  -rw-r--r-- 1 user group    5 Dec 10 15:43 beta.txt\n  drwxr-xr-x 2 user group 4096 Dec 10 15:43 dir\n  -rw-r--r-- 1 user group    9 Dec 10 15:58 #quit.txt#\n  -rw-r--r-- 1 user group    9 Dec 10 15:58 quit.txt\n  -rw-r--r-- 1 user group    9 Dec 10 15:55 quit.txt~\n",
+        "point": 186,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null,
+        "selected_buffer": "ivy-files",
+        "visited_file": null,
+        "minibuffer_active": false,
+        "ivy_index": 0,
+        "ivy_text": "",
+        "ivy_selected_candidate": "<IVY>/"
+      }
+    ]
+  },
+  {
+    "name": "ivy find-file click different candidate",
+    "before": "",
+    "snapshots": [
+      {
+        "label": "opened",
+        "buffer": " *Minibuf-1*",
+        "after": "8    Find file: ~<IVY>/▮\n./\n../\ndir/\n#quit.txt#\nalpha.txt\nbeta.txt\nquit.txt\nquit.txt~",
+        "point": 49,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          15,
+          80,
+          24
+        ],
+        "fake_cursors": null,
+        "selected_buffer": " *Minibuf-1*",
+        "visited_file": null,
+        "minibuffer_active": true,
+        "ivy_index": 0,
+        "ivy_text": "",
+        "ivy_selected_candidate": "./"
+      },
+      {
+        "label": "clicked",
+        "buffer": " *Minibuf-1*",
+        "after": "26   Find file: ~/code/my-emacs/.cache/▮\n./\n../\ndired-parent/\nivy-elpa/\nivy-files/\nmc-elpa/\nquit-probe/\nrun/\ndeterminism.diff",
+        "point": 39,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          14,
+          80,
+          24
+        ],
+        "fake_cursors": null,
+        "selected_buffer": " *Minibuf-1*",
+        "visited_file": null,
+        "minibuffer_active": true,
+        "ivy_index": 0,
+        "ivy_text": "",
+        "ivy_selected_candidate": "./"
+      }
+    ]
+  },
+  {
+    "name": "ivy find-file wheel over candidate list",
+    "before": "",
+    "snapshots": [
+      {
+        "label": "opened",
+        "buffer": " *Minibuf-1*",
+        "after": "8    Find file: ~<IVY>/▮\n./\n../\ndir/\n#quit.txt#\nalpha.txt\nbeta.txt\nquit.txt\nquit.txt~",
+        "point": 49,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          15,
+          80,
+          24
+        ],
+        "fake_cursors": null,
+        "selected_buffer": " *Minibuf-1*",
+        "visited_file": null,
+        "minibuffer_active": true,
+        "ivy_index": 0,
+        "ivy_text": "",
+        "ivy_selected_candidate": "./"
+      },
+      {
+        "label": "wheeled",
+        "buffer": " *Minibuf-1*",
+        "after": "8    Find file: ~<IVY>/▮\n./\n../\ndir/\n#quit.txt#\nalpha.txt\nbeta.txt\nquit.txt\nquit.txt~",
+        "point": 49,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          15,
+          80,
+          24
+        ],
+        "fake_cursors": null,
+        "selected_buffer": " *Minibuf-1*",
+        "visited_file": null,
+        "minibuffer_active": true,
+        "ivy_index": 1,
+        "ivy_text": "",
+        "ivy_selected_candidate": "../"
+      }
+    ]
+  },
+  {
+    "name": "ivy find-file click outside minibuffer",
+    "before": "",
+    "snapshots": [
+      {
+        "label": "opened",
+        "buffer": " *Minibuf-1*",
+        "after": "8    Find file: ~<IVY>/▮\n./\n../\ndir/\n#quit.txt#\nalpha.txt\nbeta.txt\nquit.txt\nquit.txt~",
+        "point": 49,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          15,
+          80,
+          24
+        ],
+        "fake_cursors": null,
+        "selected_buffer": " *Minibuf-1*",
+        "visited_file": null,
+        "minibuffer_active": true,
+        "ivy_index": 0,
+        "ivy_text": "",
+        "ivy_selected_candidate": "./"
+      },
+      {
+        "label": "outside",
+        "buffer": "*mouse-record*",
+        "after": "▮",
+        "point": 0,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          0,
+          80,
+          15
+        ],
+        "fake_cursors": null,
+        "selected_buffer": "*mouse-record*",
+        "visited_file": null,
+        "minibuffer_active": true,
+        "ivy_index": 0,
+        "ivy_text": "",
+        "ivy_selected_candidate": "./"
+      }
+    ]
+  },
+  {
+    "name": "ivy switch-to-buffer click first candidate",
+    "before": "",
+    "snapshots": [
+      {
+        "label": "opened",
+        "buffer": " *Minibuf-1*",
+        "after": "6    Switch to buffer: ▮\n*mouse-record*\n*scratch*\n*Messages*\nmouse-buffer-one\nmouse-buffer-two\n*Async-native-compile-log*",
+        "point": 23,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          17,
+          80,
+          24
+        ],
+        "fake_cursors": null,
+        "selected_buffer": " *Minibuf-1*",
+        "visited_file": null,
+        "minibuffer_active": true,
+        "ivy_index": 1,
+        "ivy_text": "",
+        "ivy_selected_candidate": "*scratch*"
+      },
+      {
+        "label": "clicked",
+        "buffer": "*mouse-record*",
+        "after": "▮",
+        "point": 0,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null,
+        "selected_buffer": "*mouse-record*",
+        "visited_file": null,
+        "minibuffer_active": false,
+        "ivy_index": 0,
+        "ivy_text": "",
+        "ivy_selected_candidate": "*mouse-record*"
+      }
+    ]
+  },
+  {
+    "name": "ivy switch-to-buffer click different candidate",
+    "before": "",
+    "snapshots": [
+      {
+        "label": "opened",
+        "buffer": " *Minibuf-1*",
+        "after": "6    Switch to buffer: ▮\nmouse-buffer-two\n*mouse-record*\n*scratch*\n*Messages*\nmouse-buffer-one\n*Async-native-compile-log*",
+        "point": 23,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          17,
+          80,
+          24
+        ],
+        "fake_cursors": null,
+        "selected_buffer": " *Minibuf-1*",
+        "visited_file": null,
+        "minibuffer_active": true,
+        "ivy_index": 1,
+        "ivy_text": "",
+        "ivy_selected_candidate": "*mouse-record*"
+      },
+      {
+        "label": "clicked",
+        "buffer": "*mouse-record*",
+        "after": "▮",
+        "point": 0,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null,
+        "selected_buffer": "*mouse-record*",
+        "visited_file": null,
+        "minibuffer_active": false,
+        "ivy_index": 1,
+        "ivy_text": "",
+        "ivy_selected_candidate": "*mouse-record*"
+      }
+    ]
+  },
+  {
+    "name": "ivy switch-to-buffer wheel over candidate list",
+    "before": "",
+    "snapshots": [
+      {
+        "label": "opened",
+        "buffer": " *Minibuf-1*",
+        "after": "6    Switch to buffer: ▮\n*mouse-record*\n*scratch*\n*Messages*\nmouse-buffer-one\nmouse-buffer-two\n*Async-native-compile-log*",
+        "point": 23,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          17,
+          80,
+          24
+        ],
+        "fake_cursors": null,
+        "selected_buffer": " *Minibuf-1*",
+        "visited_file": null,
+        "minibuffer_active": true,
+        "ivy_index": 1,
+        "ivy_text": "",
+        "ivy_selected_candidate": "*scratch*"
+      },
+      {
+        "label": "wheeled",
+        "buffer": " *Minibuf-1*",
+        "after": "6    Switch to buffer: ▮\n*mouse-record*\n*scratch*\n*Messages*\nmouse-buffer-one\nmouse-buffer-two\n*Async-native-compile-log*",
+        "point": 23,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          17,
+          80,
+          24
+        ],
+        "fake_cursors": null,
+        "selected_buffer": " *Minibuf-1*",
+        "visited_file": null,
+        "minibuffer_active": true,
+        "ivy_index": 2,
+        "ivy_text": "",
+        "ivy_selected_candidate": "*Messages*"
+      }
+    ]
+  },
+  {
+    "name": "ivy switch-to-buffer click outside minibuffer",
+    "before": "",
+    "snapshots": [
+      {
+        "label": "opened",
+        "buffer": " *Minibuf-1*",
+        "after": "6    Switch to buffer: ▮\n*mouse-record*\n*scratch*\n*Messages*\nmouse-buffer-one\nmouse-buffer-two\n*Async-native-compile-log*",
+        "point": 23,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          17,
+          80,
+          24
+        ],
+        "fake_cursors": null,
+        "selected_buffer": " *Minibuf-1*",
+        "visited_file": null,
+        "minibuffer_active": true,
+        "ivy_index": 1,
+        "ivy_text": "",
+        "ivy_selected_candidate": "*scratch*"
+      },
+      {
+        "label": "outside",
+        "buffer": "*mouse-record*",
+        "after": "▮",
+        "point": 0,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          0,
+          80,
+          17
+        ],
+        "fake_cursors": null,
+        "selected_buffer": "*mouse-record*",
+        "visited_file": null,
+        "minibuffer_active": true,
+        "ivy_index": 1,
+        "ivy_text": "",
+        "ivy_selected_candidate": "*scratch*"
+      }
+    ]
+  }
+]
