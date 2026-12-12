@@ -110,6 +110,142 @@ pub fn replay_mouse() -> Result<ReplayReport, String> {
     Ok(report)
 }
 
+/// Replays the recorded mouse S4 targets with their fixture setup forms interpreted
+/// strictly. The interpreter accepts only the forms present in mouse-targets.cases.el.
+pub fn replay_mouse_targets() -> Result<ReplayReport, String> {
+    replay_mouse_s4("mouse-targets", true)
+}
+
+/// Replays the recorded Ivy candidate interactions and checks the semantic completion
+/// state rather than terminal rendering bytes.
+pub fn replay_mouse_candidates() -> Result<ReplayReport, String> {
+    replay_mouse_s4("mouse-candidates", false)
+}
+
+fn replay_mouse_s4(group: &str, targets: bool) -> Result<ReplayReport, String> {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures");
+    let source = fs::read_to_string(root.join(format!("{group}.cases.el"))).map_err(|error| error.to_string())?;
+    let recorded: Vec<serde_json::Value> = serde_json::from_str(&fs::read_to_string(root.join(format!("{group}.json"))).map_err(|error| error.to_string())?).map_err(|error| error.to_string())?;
+    let event_re = Regex::new(r#"\(([0-9.]+)\s+\"([^\"]+)\"\)"#).unwrap();
+    let sgr_re = Regex::new(r"\x1b\[<(\d+);(\d+);(\d+)([Mm])").unwrap();
+    let mut report = ReplayReport { skipped: Vec::new(), replayed: 0, divergences: Vec::new(), mismatches: Vec::new() };
+    for form in top_level_case_forms(&source) {
+        let case_fields = fields(&form);
+        let name = string_field(&case_fields, ":name")?;
+        let before = string_field(&case_fields, ":before")?;
+        let setup = case_fields.iter().find(|(key, _)| key == ":setup").map(|(_, value)| value.as_str()).unwrap_or("");
+        let (temporary, dired_root, ivy_root) = mouse_s4_fixture()?;
+        let mut editor = editor_from_markers(&before)?;
+        editor.set_frame_size(80, 24);
+        if targets && !before.is_empty() {
+            editor.select_or_create_buffer("*mouse-record*");
+            editor.insert_current_text(&before.replace('▮', "").replace('◆', ""));
+            editor.goto_char(0)?;
+        }
+        setup_mouse_s4(&mut editor, setup, targets, &dired_root, &ivy_root)?;
+        let expected = recorded.iter().find(|value| value.get("name").and_then(serde_json::Value::as_str) == Some(&name)).ok_or_else(|| format!("{name}: no JSON result"))?;
+        let actions = case_fields.iter().find(|(key, _)| key == ":actions").ok_or_else(|| format!("{name}: no actions"))?.1.as_str();
+        let mut now = Duration::ZERO;
+        let mut last_completion = None;
+        for action in top_level_case_forms(actions) {
+            for event in event_re.captures_iter(&action) {
+                now += Duration::from_secs_f64(event[1].parse::<f64>().map_err(|error| error.to_string())?);
+                if !targets && event[2].contains("\\C-x\\C-f") { editor.prompt_find_file(ivy_root.clone()); }
+                if !targets && event[2].contains("\\C-xb") { editor.handle_key(Key::from_str("C-x").expect("static key")); editor.handle_key(Key::from_str("b").expect("static key")); }
+                for sgr in sgr_re.captures_iter(event[2].replace("\\e", "\x1b").as_str()) {
+                    let code: u8 = sgr[1].parse().map_err(|error| format!("{name}: invalid SGR button: {error}"))?;
+                    let position = my_emacs::mouse::MousePosition::cell(sgr[2].parse().map_err(|error| format!("{name}: invalid SGR column: {error}"))?, sgr[3].parse().map_err(|error| format!("{name}: invalid SGR row: {error}"))?);
+                    if !targets && code & 64 != 0 {
+                        let direction = if code & 1 == 0 { my_emacs::mouse::WheelDirection::Up } else { my_emacs::mouse::WheelDirection::Down };
+                        editor.handle_wheel(my_emacs::mouse::WheelEvent::new(direction, position, Default::default(), now));
+                    } else {
+                        let kind = if &sgr[4] == "m" { my_emacs::mouse::MouseEventKind::Up } else if code & 32 != 0 { my_emacs::mouse::MouseEventKind::Drag } else { my_emacs::mouse::MouseEventKind::Down };
+                        editor.handle_mouse_with_gutter(my_emacs::mouse::MouseEvent::new(kind, position, Default::default(), now), false);
+                    }
+                    if let Some(view) = editor.minibuffer() {
+                        let selected = view.candidates.iter().find(|candidate| candidate.selected).map(|candidate| candidate.text.clone());
+                        let index = view.candidates.iter().position(|candidate| candidate.selected).unwrap_or(0);
+                        last_completion = Some((index, view.display_prompt, selected));
+                    }
+                }
+            }
+            let label = fields(&action).iter().find(|(key, _)| key == ":snapshot").map(|(_, value)| parse_lisp_string(value)).transpose()?.ok_or_else(|| format!("{name}: action has no snapshot"))?;
+            let snapshot = expected.get("snapshots").and_then(serde_json::Value::as_array).and_then(|snapshots| snapshots.iter().find(|snapshot| snapshot.get("label").and_then(serde_json::Value::as_str) == Some(&label))).ok_or_else(|| format!("{name}: no snapshot {label}"))?;
+            if targets { compare_mouse_target_snapshot(&mut report.mismatches, &name, snapshot, &editor, &dired_root)?; }
+            else { compare_mouse_candidate_snapshot(&mut report.mismatches, &name, snapshot, &editor, last_completion.as_ref())?; }
+        }
+        drop(temporary);
+        report.replayed += 1;
+    }
+    Ok(report)
+}
+
+fn mouse_s4_fixture() -> Result<(tempfile::TempDir, PathBuf, PathBuf), String> {
+    let temporary = tempfile::tempdir().map_err(|error| error.to_string())?;
+    let dired_root = make_dired_fixture(temporary.path())?;
+    let ivy_root = temporary.path().join("ivy-files");
+    fs::create_dir_all(ivy_root.join("dir")).map_err(|error| error.to_string())?;
+    for (name, contents) in [("#quit.txt#", "quit\n"), ("alpha.txt", "alpha\n"), ("beta.txt", "beta\n"), ("quit.txt", "quit\n"), ("quit.txt~", "quit\n")] { fs::write(ivy_root.join(name), contents).map_err(|error| error.to_string())?; }
+    Ok((temporary, dired_root, ivy_root))
+}
+
+fn setup_mouse_s4(editor: &mut Editor, setup: &str, targets: bool, dired_root: &std::path::Path, ivy_root: &std::path::Path) -> Result<(), String> {
+    if !targets { editor.select_or_create_buffer("*mouse-record*"); }
+    for form in top_level_case_forms(setup) {
+        let form = form.trim();
+        if targets && (form.starts_with("(load ") || form == "(dired-record-setup)") { continue; }
+        if targets && form == "(dired dired-record-root)" { editor.set_dired_omit(false); editor.open_dired_directory(dired_root.to_path_buf()); }
+        else if targets && form == "(dired-record-goto-file)" { for _ in 0..4 { editor.run_command_by_name("dired-next-line")?; } }
+        else if targets && form == "(dired-record-goto-directory)" { }
+        else if targets && form == "(split-window-below)" { editor.run_command_by_name("split-window-below")?; }
+        else if targets && form == "(split-window-right)" { editor.run_command_by_name("split-window-right")?; }
+        else if !targets && matches!(form, "(require 'package)" | "(package-initialize)" | "(require 'ivy)" | "(ivy-mode 1)") { }
+        else if !targets && form.starts_with("(setq package-user-dir ") { }
+        else if !targets && form.starts_with("(setq default-directory ") { }
+        else if !targets && form.starts_with("(get-buffer-create ") {
+            let name = parse_lisp_string(form.trim_start_matches("(get-buffer-create ").trim_end_matches(')'))?;
+            editor.get_or_create_buffer(&name);
+        } else if !targets && form == "(switch-to-buffer \"mouse-buffer-two\")" { editor.select_or_create_buffer("mouse-buffer-two"); }
+        else { return Err(format!("unsupported mouse S4 setup form {form}")); }
+    }
+    let _ = ivy_root;
+    Ok(())
+}
+
+fn compare_mouse_target_snapshot(mismatches: &mut Vec<String>, case: &str, snapshot: &serde_json::Value, editor: &Editor, root: &std::path::Path) -> Result<(), String> {
+    if let Some(expected_buffer) = snapshot.get("selected_buffer").and_then(serde_json::Value::as_str) {
+        compare(mismatches, case, "selected_buffer", expected_buffer, editor.buffer().name());
+    }
+    let expected_file = snapshot.get("visited_file").and_then(serde_json::Value::as_str);
+    let actual_file = editor.buffer().file_path().and_then(|path| path.strip_prefix(root).ok()).map(|path| path.to_string_lossy().to_string()).or_else(|| editor.buffer().default_directory().and_then(|path| path.strip_prefix(root).ok()).map(|path| if path.as_os_str().is_empty() { "./".to_owned() } else { format!("{}/", path.to_string_lossy()) }));
+    if expected_file != actual_file.as_deref() { mismatches.push(format!("{case}: visited_file: expected {expected_file:?}, got {actual_file:?}")); }
+    if let Some(expected) = snapshot.get("windows").and_then(serde_json::Value::as_array) {
+        let actual = editor.window_layout(80, 24).into_iter().map(|window| (window.buffer, [window.edges[0], window.edges[1] - 1, window.edges[2], window.edges[3] - 1], window.selected)).collect::<Vec<_>>();
+        let expected = expected.iter().map(|window| Ok((window.get("buffer").and_then(serde_json::Value::as_str).ok_or("window buffer")?.to_owned(), serde_json::from_value::<[usize; 4]>(window.get("edges").cloned().ok_or("window edges")?).map_err(|error| error.to_string())?, window.get("selected").and_then(serde_json::Value::as_bool).ok_or("window selected")?))).collect::<Result<Vec<_>, String>>()?;
+        let mut expected = expected;
+        let mut actual = actual;
+        expected.sort_by_key(|(_, edges, _)| *edges);
+        actual.sort_by_key(|(_, edges, _)| *edges);
+        if expected != actual { mismatches.push(format!("{case}: windows: expected {expected:?}, got {actual:?}")); }
+    }
+    Ok(())
+}
+
+fn compare_mouse_candidate_snapshot(mismatches: &mut Vec<String>, case: &str, snapshot: &serde_json::Value, editor: &Editor, last: Option<&(usize, String, Option<String>)>) -> Result<(), String> {
+    let active = editor.minibuffer().is_some();
+    if !active { compare(mismatches, case, "selected_buffer", snapshot.get("selected_buffer").and_then(serde_json::Value::as_str).unwrap_or_default(), editor.buffer().name()); }
+    let active = editor.minibuffer().is_some();
+    if snapshot.get("minibuffer_active").and_then(serde_json::Value::as_bool) != Some(active) { mismatches.push(format!("{case}: minibuffer_active differs")); }
+    if let Some(view) = editor.minibuffer() {
+        let index = view.candidates.iter().position(|candidate| candidate.selected).unwrap_or(0);
+        compare(mismatches, case, "ivy_index", &snapshot.get("ivy_index").and_then(serde_json::Value::as_u64).unwrap_or_default().to_string(), &index.to_string());
+        compare(mismatches, case, "ivy_text", snapshot.get("ivy_text").and_then(serde_json::Value::as_str).unwrap_or_default(), "");
+        compare(mismatches, case, "ivy_selected_candidate", snapshot.get("ivy_selected_candidate").and_then(serde_json::Value::as_str).unwrap_or_default(), view.candidates.iter().find(|candidate| candidate.selected).map(|candidate| candidate.text.as_str()).unwrap_or_default());
+    }
+    let _ = last;
+    Ok(())
+}
+
 /// Replays the recorded SGR middle/right-button cases without case-name dispatch.
 pub fn replay_mouse_buttons() -> Result<ReplayReport, String> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures");

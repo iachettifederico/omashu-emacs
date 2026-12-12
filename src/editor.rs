@@ -254,12 +254,32 @@ impl Editor {
     pub fn handle_mouse_with_gutter(&mut self, event: MouseEvent, gutter_visible: bool) {
         let down_key = match event.button { MouseButton::Left => MouseKey::DownMouse1, MouseButton::Middle => MouseKey::DownMouse2, MouseButton::Right => MouseKey::DownMouse3 };
         let modifiers = crate::keys::translate_hyper(Key::new(event.modifiers, KeyBase::Mouse(down_key))).modifiers;
+        if event.button == MouseButton::Left {
+            if let Some(index) = self.minibuffer_candidate_at(event.position) {
+                if event.kind == MouseEventKind::Up { self.select_minibuffer_candidate(index); }
+                return;
+            }
+            if event.kind == MouseEventKind::Down && let Some(axis) = self.mouse_resize_axis(event.position) {
+                self.mouse.press = Some(Press { button: event.button, point: match axis { Axis::Vertical => event.position.column, Axis::Horizontal => event.position.row + 1 }, at: event.at, dragged: false, resize: Some(axis) });
+                return;
+            }
+            if let Some(press) = self.mouse.press.filter(|press| press.button == event.button && press.resize.is_some()) {
+                if matches!(event.kind, MouseEventKind::Drag | MouseEventKind::Up) {
+                    let axis = press.resize.expect("resize press");
+                    let coordinate = match axis { Axis::Vertical => event.position.column, Axis::Horizontal => event.position.row };
+                    let (width, height) = self.state.borrow().frame_size;
+                    self.state.borrow_mut().windows.resize_boundary(axis, match axis { Axis::Vertical => self.mouse.press.as_ref().expect("resize press").point, Axis::Horizontal => self.mouse.press.as_ref().expect("resize press").point }, coordinate, width, height);
+                }
+                if event.kind == MouseEventKind::Up { self.mouse.press = None; self.record_window_layout(); }
+                return;
+            }
+        }
         let Some((window, point)) = self.mouse_target(event.position, gutter_visible) else { return; };
         if event.button == MouseButton::Left {
             match event.kind {
                 MouseEventKind::Down => {
                     if !modifiers.hyper { self.select_mouse_window(window, point); }
-                    self.mouse.press = Some(Press { button: event.button, point, dragged: false });
+                    self.mouse.press = Some(Press { button: event.button, point, at: event.at, dragged: false, resize: None });
                 }
                 MouseEventKind::Drag => {
                     if let Some(press) = self.mouse.press.filter(|press| press.button == event.button) {
@@ -275,10 +295,14 @@ impl Editor {
                         self.drag_mouse_region(press.point, point);
                         self.publish_active_region_to_primary();
                     } else {
-                        let count = click_count(&mut self.mouse, event.position, event.at);
                         self.select_mouse_window(window, point);
-                        match count { 2 => self.select_mouse_word(), 3 => self.select_mouse_line(), _ => self.state.borrow_mut().buffers.current_mut().clear_mark() }
-                        self.publish_active_region_to_primary();
+                        if event.at.saturating_sub(press.at) <= Duration::from_millis(450) && self.dired_entry_at_point().is_some() {
+                            self.dired_find_file_other_window();
+                        } else {
+                            let count = click_count(&mut self.mouse, event.position, event.at);
+                            match count { 2 => self.select_mouse_word(), 3 => self.select_mouse_line(), _ => self.state.borrow_mut().buffers.current_mut().clear_mark() }
+                            self.publish_active_region_to_primary();
+                        }
                     }
                 }
             }
@@ -287,7 +311,7 @@ impl Editor {
 
         match event.kind {
             MouseEventKind::Down => {
-                self.mouse.press = Some(Press { button: event.button, point, dragged: false });
+                self.mouse.press = Some(Press { button: event.button, point, at: event.at, dragged: false, resize: None });
                 if let Some(command) = self.mouse_binding(down_key, modifiers) { self.dispatch_command(&command); }
             }
             MouseEventKind::Drag => {
@@ -382,6 +406,11 @@ impl Editor {
 
     /// Handles one bindable Emacs-style wheel notch without selecting its target window.
     pub fn handle_wheel(&mut self, event: WheelEvent) {
+        if self.minibuffer_candidate_at(event.position).is_some() {
+            let key = match event.direction { WheelDirection::Up => Key::named(KeyBase::Up), WheelDirection::Down => Key::named(KeyBase::Down) };
+            self.handle_minibuffer_key(key);
+            return;
+        }
         let Some((window, _)) = self.mouse_target(event.position, true) else { return; };
         let mouse = match event.direction { WheelDirection::Up => MouseKey::WheelUp, WheelDirection::Down => MouseKey::WheelDown };
         let key = Key::new(event.modifiers, KeyBase::Mouse(mouse));
@@ -454,6 +483,34 @@ impl Editor {
         for _ in 0..line { offset = buffer.line_end_at(offset).ok()?.saturating_add(1); }
         let end = buffer.line_end_at(offset).ok()?;
         Some((snapshot.id, (offset + text_column).min(end)))
+    }
+
+    fn minibuffer_candidate_at(&self, position: MousePosition) -> Option<usize> {
+        let state = self.state.borrow();
+        let (minibuffer, _) = state.minibuffer.as_ref()?;
+        let view = minibuffer.view();
+        // Use the renderer's bottom-area layout directly: terminal SGR rows are
+        // one-based cells, while BottomAreaLayout rows are zero-based frame rows.
+        let layout = crate::render::bottom_area_layout(state.frame_size.1, "", Some(&view));
+        let candidate_row = position.row.checked_sub(layout.buffer_rows + 1)?;
+        let selected_row = view.candidates.iter().position(|candidate| candidate.selected)?;
+        let first_index = minibuffer.selected_index()?.saturating_sub(selected_row);
+        (candidate_row < view.candidates.len()).then_some(first_index + candidate_row)
+    }
+
+    fn select_minibuffer_candidate(&mut self, index: usize) {
+        if let Some((minibuffer, _)) = self.state.borrow_mut().minibuffer.as_mut() {
+            minibuffer.select_completion_index(index);
+        }
+        self.handle_minibuffer_key(Key::named(KeyBase::Return));
+    }
+
+    fn mouse_resize_axis(&self, position: MousePosition) -> Option<Axis> {
+        let state = self.state.borrow();
+        let (width, height) = state.frame_size;
+        let snapshots = state.windows.snapshots(width, height);
+        if snapshots.iter().any(|window| position.row + 1 == window.edges[3]) { return Some(Axis::Horizontal); }
+        snapshots.iter().any(|window| position.column == window.edges[2]).then_some(Axis::Vertical)
     }
 
     fn select_mouse_window(&mut self, id: usize, point: usize) {
@@ -630,6 +687,12 @@ impl Editor {
     /// Returns open buffer names in most-recently-selected order.
     pub fn buffer_names(&self) -> Vec<String> {
         self.state.borrow().buffers.names()
+    }
+
+    /// Ensures an existing non-file buffer is available without changing selection order.
+    /// This mirrors Emacs `(get-buffer-create NAME)` for fixture setup.
+    pub fn get_or_create_buffer(&mut self, name: &str) {
+        self.state.borrow_mut().buffers.get_or_create(name);
     }
 
     /// Selects an existing buffer or creates it in the selected window.
@@ -880,6 +943,12 @@ impl Editor {
     pub fn minibuffer(&self) -> Option<MinibufferView> {
         self.state.borrow().minibuffer.as_ref().map(|(minibuffer, _)| minibuffer.view())
     }
+
+    /// Opens a Dired listing for an embedding host or deterministic fixture setup.
+    pub fn open_dired_directory(&mut self, directory: PathBuf) { self.open_dired(normalize_directory(&directory)); }
+
+    /// Opens an Ivy file prompt rooted at `directory` for an embedding host or fixture.
+    pub fn prompt_find_file(&mut self, directory: PathBuf) { self.start_find_file(directory); }
 
     /// Starts an asynchronous minibuffer request. Its callback runs after the
     /// minibuffer has closed, with `None` when the user types C-g.
@@ -1739,6 +1808,13 @@ impl Editor {
         let name = state.buffers.current().name();
         let line = state.buffers.current().point().0;
         state.dired_listings.get(name).and_then(|listing| listing.entry_on_line(line).cloned().map(|entry| (listing.clone(), entry)))
+    }
+
+    fn dired_find_file_other_window(&mut self) {
+        if self.split_window(Axis::Horizontal).is_ok() {
+            self.other_window();
+            self.dired_find_file(false);
+        }
     }
 
     fn dired_find_file(&mut self, alternate: bool) {
