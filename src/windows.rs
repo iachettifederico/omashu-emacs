@@ -122,6 +122,30 @@ impl Windows {
     pub fn set_hscroll(&mut self, id: usize, hscroll: usize) { self.leaf_mut(id).expect("window leaf exists").hscroll = hscroll; }
     pub fn window_hscroll(&self, id: usize) -> usize { self.leaf(id).expect("window leaf exists").hscroll }
 
+    /// Moves the split boundary at `boundary` in frame-cell coordinates while preserving
+    /// Emacs's minimum child sizes. Returns false when no matching boundary exists.
+    pub fn resize_boundary(&mut self, axis: Axis, boundary: usize, desired: usize, width: usize, height: usize) -> bool {
+        Self::resize_boundary_in(&mut self.root, [0, 1, width, height], axis, boundary, desired)
+    }
+
+    fn resize_boundary_in(node: &mut Node, edges: [usize; 4], axis: Axis, boundary: usize, desired: usize) -> bool {
+        let Node::Split { axis: split_axis, first, extent, left, right } = node else { return false; };
+        let actual = match split_axis { Axis::Vertical => edges[2] - edges[0], Axis::Horizontal => edges[3] - edges[1] };
+        let cut = Self::scaled_first(*first, *extent, actual);
+        if *split_axis == axis && match axis { Axis::Vertical => edges[0] + cut == boundary, Axis::Horizontal => edges[1] + cut == boundary } {
+            let minimum = match axis { Axis::Vertical => Self::MIN_WIDTH, Axis::Horizontal => Self::MIN_HEIGHT };
+            let wanted = match axis { Axis::Vertical => desired.saturating_sub(edges[0]), Axis::Horizontal => desired.saturating_sub(edges[1]) };
+            *first = wanted.clamp(minimum, actual.saturating_sub(minimum));
+            *extent = actual;
+            return true;
+        }
+        let mut second = edges;
+        let mut first_edges = edges;
+        match split_axis { Axis::Vertical => { second[0] += cut; first_edges[2] = second[0]; } Axis::Horizontal => { second[1] += cut; first_edges[3] = second[1]; } }
+        Self::resize_boundary_in(left, first_edges, axis, boundary, desired)
+            || Self::resize_boundary_in(right, second, axis, boundary, desired)
+    }
+
     fn scaled_first(first: usize, extent: usize, actual: usize) -> usize {
         (first * actual + extent / 2) / extent
     }

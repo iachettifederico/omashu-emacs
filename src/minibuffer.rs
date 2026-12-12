@@ -111,6 +111,13 @@ impl Minibuffer {
     /// Returns the selected completion index, preserving duplicate candidates.
     pub fn selected_index(&self) -> Option<usize> { self.completion().map(|completion| completion.selected_index()) }
 
+    /// Selects an absolute completion row, as mapped from a rendered candidate line.
+    pub fn select_completion_index(&mut self, index: usize) -> bool {
+        let Some(completion) = self.completion_mut() else { return false; };
+        completion.select_index(index);
+        true
+    }
+
     pub fn handle_key(&mut self, key: Key) -> InputResult {
         let selection_before = self.selected_completion();
         let input_before = self.input.clone();

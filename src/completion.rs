@@ -136,6 +136,11 @@ impl Completion {
         self.selected_index
     }
 
+    /// Selects a visible Ivy match by its absolute match index.
+    pub fn select_index(&mut self, index: usize) {
+        self.selected_index = self.clamp_index(index);
+    }
+
     fn refilter(&mut self) {
         self.matches = ivy_matches(&self.candidates, &self.matcher_input);
     }

@@ -60,7 +60,7 @@ impl MouseEvent {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Press { pub button: MouseButton, pub point: usize, pub dragged: bool }
+pub(crate) struct Press { pub button: MouseButton, pub point: usize, pub at: Duration, pub dragged: bool, pub resize: Option<crate::windows::Axis> }
 #[derive(Default)]
 pub(crate) struct Tracker {
     pub press: Option<Press>,
