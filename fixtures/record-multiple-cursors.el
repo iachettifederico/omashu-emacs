@@ -22,11 +22,20 @@
     (if (null mark) (concat (substring text 0 point) mc-record-point (substring text point))
       (if (< mark point) (concat (substring text 0 mark) mc-record-mark (substring text mark point) mc-record-point (substring text point))
         (concat (substring text 0 point) mc-record-point (substring text point mark) mc-record-mark (substring text mark))))))
+(defvar mc-record-push-mark-message nil)
+(defun mc-record-push-mark-message (&optional _location nomsg &rest _)
+  ;; execute-kbd-macro suppresses push-mark's usual message.  Record the interactive
+  ;; command-loop result instead, while retaining push-mark's NOMSG/minibuffer exceptions.
+  (unless (or nomsg (> (minibuffer-depth) 0))
+    (setq mc-record-push-mark-message "Mark set")
+    (message "Mark set")))
 (defun mc-record-snapshot (keys command-error)
   `((keys . ,keys) (buffer . ,(mc-record-render))
     (point . ,(1- (point))) (mark . ,(and (region-active-p) (1- (mark))))
     (fake_cursors . ,(vconcat (mapcar #'mc-record-cursor (mc/all-fake-cursors))))
-    (message . ,(current-message)) (command_error . ,command-error)))
+    ;; Batch macros clear current-message after a command; retain the faithfully reproduced
+    ;; push-mark message until this action's snapshot.
+    (message . ,(or mc-record-push-mark-message (current-message))) (command_error . ,command-error)))
 (defun mc-record-case (case)
   (with-temp-buffer
     (switch-to-buffer (current-buffer))
@@ -42,8 +51,9 @@
             (local-set-key (kbd "<f8>") #'mc/mark-all-like-this)
             (local-set-key (kbd "<f9>") #'mc/edit-lines)
             (dolist (form (plist-get case :setup)) (eval form t))
+            (advice-add 'push-mark :after #'mc-record-push-mark-message)
             (dolist (keys (plist-get case :actions))
-              (let ((command-error nil))
+              (let ((command-error nil) (mc-record-push-mark-message nil))
                 (condition-case error
                     (execute-kbd-macro (kbd keys))
                   (error (setq command-error (error-message-string error)))
@@ -51,6 +61,7 @@
                 (push (mc-record-snapshot keys command-error) snapshots)))
             `((name . ,(plist-get case :name)) (before . ,(plist-get case :before))
               (snapshots . ,(vconcat (nreverse snapshots)))))
+        (advice-remove 'push-mark #'mc-record-push-mark-message)
         (delete-file mc/list-file)))))
 (let* ((args command-line-args-left)
        (temporary-file-directory (or (getenv "TMPDIR") temporary-file-directory))

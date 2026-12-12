@@ -19,6 +19,7 @@ use crate::{
     keys::{default_global_keymap, run_builtin, DispatchOutcome, Dispatcher, Key, KeySequence, Keymap},
     killring::KillRing,
     minibuffer::{InputResult, Minibuffer, MinibufferKind, MinibufferView},
+    multiple_cursors::Cursor,
     ruby::Ruby,
     render::{visible_top_line, WindowRenderInput, WindowRenderLayout},
     process::ProcessManager,
@@ -50,6 +51,9 @@ struct State {
     last_yank: Option<YankState>,
     last_command_was_kill: bool,
     last_command_was_self_insert: bool,
+    /// Additional cursors, keyed by buffer name. Their offsets are Rope character offsets.
+    /// A cursor set is deliberately buffer-local, like multiple-cursors overlays in Emacs.
+    multiple_cursors: HashMap<String, Vec<Cursor>>,
     /// Point/mark pairs before each expand; any unrelated command clears it.
     expand_region_history: Vec<(usize, Option<usize>)>,
     minibuffer: Option<(Minibuffer, MinibufferCallback)>,
@@ -102,6 +106,16 @@ const QUIT_COMMAND: &str = "save-buffers-kill-terminal";
 /// minibuffer appends " (y or n) ".
 const QUIT_SAVE_QUESTION: &str = "Save modified buffers before quitting?";
 
+/// multiple-cursors' default commands that must only affect the real cursor.
+fn multiple_cursor_run_once(name: &str) -> bool {
+    matches!(name,
+        "mc/mark-all-like-this" | "mc/mark-next-like-this" | "mc/mark-previous-like-this"
+        | "mc/skip-to-next-like-this" | "mc/edit-lines" | "undo-tree-undo" | "undo-tree-redo"
+        | "keyboard-quit" | "save-buffer" | "other-window" | "split-window-below"
+        | "split-window-right" | "delete-other-windows" | "windmove-left" | "windmove-right"
+        | "windmove-up" | "windmove-down")
+}
+
 /// The front-end-independent editor state and its Ruby configuration VM.
 pub struct Editor {
     state: Rc<RefCell<State>>,
@@ -151,6 +165,7 @@ impl Editor {
             last_yank: None,
             last_command_was_kill: false,
             last_command_was_self_insert: false,
+            multiple_cursors: HashMap::new(),
             expand_region_history: Vec::new(),
             minibuffer: None,
             ripgrep: None,
@@ -189,12 +204,16 @@ impl Editor {
             DispatchOutcome::SelfInsert(character) => {
                 self.state.borrow_mut().expand_region_history.clear();
                 let amalgamate = self.state.borrow().last_command_was_self_insert;
-                self.record_edit(amalgamate, |editor| {
-                    let mut state = editor.state.borrow_mut();
-                    crate::electric::self_insert(state.buffers.current_mut(), character);
-                    state.buffers.current_mut().deactivate_mark();
-                    state.last_command_was_kill = false;
-                });
+                if self.current_multiple_cursor_count() == 0 {
+                    self.record_edit(amalgamate, |editor| {
+                        let mut state = editor.state.borrow_mut();
+                        crate::electric::self_insert(state.buffers.current_mut(), character);
+                        state.buffers.current_mut().deactivate_mark();
+                        state.last_command_was_kill = false;
+                    });
+                } else {
+                    self.record_edit(false, |editor| editor.insert_at_all_cursors(character));
+                }
                 self.state.borrow_mut().last_command_was_self_insert = true;
             }
             DispatchOutcome::Pending(message) | DispatchOutcome::Undefined(message) => {
@@ -473,6 +492,25 @@ impl Editor {
         })
     }
 
+    /// Snapshots fake cursor point/mark pairs for the selected buffer in buffer order.
+    /// Rendering S4 consumes the same buffer-local state later.
+    pub fn multiple_cursor_positions(&self) -> Vec<(usize, Option<usize>, bool)> {
+        let state = self.state.borrow();
+        let buffer = state.buffers.current();
+        state.multiple_cursors.get(buffer.name()).map(|cursors| {
+            let mut positions = cursors.iter().filter_map(|cursor| {
+                buffer.marker_position(cursor.point_marker).map(|point| (point, cursor.mark_marker.and_then(|mark| buffer.marker_position(mark)), cursor.active))
+            }).collect::<Vec<_>>();
+            positions.sort_by_key(|(point, _, _)| *point);
+            positions
+        }).unwrap_or_default()
+    }
+
+    fn current_multiple_cursor_count(&self) -> usize {
+        let state = self.state.borrow();
+        state.multiple_cursors.get(state.buffers.current().name()).map_or(0, Vec::len)
+    }
+
     /// Returns the current echo-area message.
     pub fn echo_message(&self) -> String {
         self.state.borrow().echo_message.clone()
@@ -537,10 +575,14 @@ impl Editor {
     /// move through history and must not become new history nodes.
     fn dispatch_command(&mut self, name: &str) {
         if !matches!(name, "expand-region" | "contract-region") { self.state.borrow_mut().expand_region_history.clear(); }
+        let mirror = self.current_multiple_cursor_count() > 0 && !multiple_cursor_run_once(name);
         if matches!(name, "undo-tree-undo" | "undo-tree-redo") {
             self.run_command(name);
         } else {
-            self.record_edit(false, |editor| editor.run_command(name));
+            self.record_edit(false, |editor| {
+                editor.run_command(name);
+                if mirror { editor.run_command_for_fake_cursors(name); }
+            });
         }
         let mut state = self.state.borrow_mut();
         let point = state.buffers.current().point_char_index();
@@ -696,7 +738,25 @@ impl Editor {
     }
 
     fn run_command(&mut self, name: &str) {
+        if name == "keyboard-quit" && self.current_multiple_cursor_count() > 0 {
+            let name = self.state.borrow().buffers.current().name().to_owned();
+            let mut state = self.state.borrow_mut();
+            let active = state.buffers.current().region_active()
+                || state.multiple_cursors.get(&name).is_some_and(|cursors| cursors.iter().any(|cursor| cursor.active));
+            if active {
+                state.buffers.current_mut().deactivate_mark();
+                if let Some(cursors) = state.multiple_cursors.get_mut(&name) {
+                    for cursor in cursors { cursor.active = false; }
+                }
+            } else { state.multiple_cursors.remove(&name); }
+            return;
+        }
         match name {
+            "mc/mark-all-like-this" => { self.mark_all_like_this(); return; }
+            "mc/mark-next-like-this" => { self.mark_more_like_this(true, false); return; }
+            "mc/mark-previous-like-this" => { self.mark_more_like_this(false, false); return; }
+            "mc/skip-to-next-like-this" => { self.mark_more_like_this(true, true); return; }
+            "mc/edit-lines" => { self.edit_lines(); return; }
             "expand-region" => {
                 let mut state = self.state.borrow_mut();
                 let (previous, expanded) = {
@@ -791,7 +851,7 @@ impl Editor {
                 else if electric_handled { Some(Ok(None)) }
                 else { run_builtin(name, state.buffers.current_mut()) };
             if result.is_some() {
-                if matches!(name, "newline" | "delete-backward-char" | "delete-forward-char") { state.buffers.current_mut().deactivate_mark(); }
+                if matches!(name, "newline" | "delete-backward-char" | "delete-char" | "delete-forward-char") { state.buffers.current_mut().deactivate_mark(); }
                 if name == "keyboard-quit" { state.buffers.current_mut().deactivate_mark(); }
                 state.last_command_was_kill = false;
             }
@@ -815,6 +875,203 @@ impl Editor {
         }
     }
 
+    /// Runs a normal command for every fake cursor. Fake cursor state is loaded
+    /// from markers, dispatched through the ordinary command path, then saved.
+    fn run_command_for_fake_cursors(&mut self, name: &str) {
+        self.with_fake_cursors(|editor| editor.run_command(name));
+    }
+
+    fn with_fake_cursors(&mut self, mut command: impl FnMut(&mut Self)) {
+        let buffer_name = self.state.borrow().buffers.current().name().to_owned();
+        let cursors = self.state.borrow_mut().multiple_cursors.remove(&buffer_name).unwrap_or_default();
+        let (real_point_marker, real_mark_marker, real_active, real_kill) = {
+            let mut state = self.state.borrow_mut();
+            let point = state.buffers.current().point_char_index();
+            let mark = state.buffers.current().mark_char_index();
+            let active = state.buffers.current().region_active();
+            let buffer = state.buffers.current_mut();
+            (buffer.create_marker(point), mark.map(|mark| buffer.create_marker(mark)), active, std::mem::replace(&mut state.kill_ring, KillRing::new()))
+        };
+        // mc runs each fake cursor inside ignore-errors: a failing command drops that cursor and its
+        // error never reaches the echo area, so the real cursor's outcome is kept.
+        let (real_message, real_error) = { let state = self.state.borrow(); (state.echo_message.clone(), state.last_command_error.clone()) };
+        let mut finished = Vec::with_capacity(cursors.len());
+        for mut cursor in cursors {
+            {
+                let mut state = self.state.borrow_mut();
+                let buffer = state.buffers.current_mut();
+                let _ = buffer.set_point(buffer.marker_position(cursor.point_marker).unwrap_or(0));
+                if let Some(mark) = cursor.mark_marker.and_then(|marker| buffer.marker_position(marker)) { let _ = buffer.set_mark_at(mark); }
+                if !cursor.active { buffer.deactivate_mark(); }
+                std::mem::swap(&mut state.kill_ring, &mut cursor.kill_ring);
+            }
+            self.state.borrow_mut().last_command_error = None;
+            command(self);
+            let failed = self.state.borrow().last_command_error.is_some();
+            {
+                let mut state = self.state.borrow_mut();
+                let buffer = state.buffers.current_mut();
+                if failed {
+                    buffer.remove_marker(cursor.point_marker);
+                    if let Some(marker) = cursor.mark_marker { buffer.remove_marker(marker); }
+                } else {
+                    buffer.set_marker(cursor.point_marker, buffer.point_char_index());
+                    if let Some(marker) = cursor.mark_marker { buffer.set_marker(marker, buffer.mark_char_index().unwrap_or(buffer.point_char_index())); }
+                    cursor.active = buffer.region_active();
+                }
+                std::mem::swap(&mut state.kill_ring, &mut cursor.kill_ring);
+            }
+            if !failed { finished.push(cursor); }
+        }
+        { let mut state = self.state.borrow_mut(); state.echo_message = real_message; state.last_command_error = real_error; }
+        let mut state = self.state.borrow_mut();
+        let buffer = state.buffers.current_mut();
+        let _ = buffer.set_point(buffer.marker_position(real_point_marker).unwrap_or(0));
+        if let Some(marker) = real_mark_marker.and_then(|marker| buffer.marker_position(marker)) { let _ = buffer.set_mark_at(marker); }
+        if !real_active { buffer.deactivate_mark(); }
+        buffer.remove_marker(real_point_marker);
+        if let Some(marker) = real_mark_marker { buffer.remove_marker(marker); }
+        state.kill_ring = real_kill;
+        state.multiple_cursors.insert(buffer_name, finished);
+    }
+
+    /// Inserts at every cursor through the same electric self-insert path.
+    fn insert_at_all_cursors(&mut self, character: char) {
+        {
+            let mut state = self.state.borrow_mut();
+            state.buffers.current_mut().deactivate_mark();
+            crate::electric::self_insert(state.buffers.current_mut(), character);
+        }
+        self.with_fake_cursors(|editor| {
+            let mut state = editor.state.borrow_mut();
+            state.buffers.current_mut().deactivate_mark();
+            crate::electric::self_insert(state.buffers.current_mut(), character);
+        });
+    }
+
+    /// Finds exact character matches without converting Rope character offsets into bytes.
+    fn matching_regions(buffer: &Buffer, needle: &[char]) -> Vec<(usize, usize)> {
+        if needle.is_empty() { return Vec::new(); }
+        let mut matches = Vec::new();
+        let mut start = 0;
+        while start + needle.len() <= buffer.size() {
+            if needle.iter().enumerate().all(|(offset, character)| buffer.char_at(start + offset) == Some(*character)) {
+                matches.push((start, start + needle.len()));
+                start += needle.len();
+            } else { start += 1; }
+        }
+        matches
+    }
+
+    fn mark_all_like_this(&mut self) {
+        let mut state = self.state.borrow_mut();
+        let buffer = state.buffers.current();
+        let Some((start, end)) = buffer.active_mark_char_index().map(|mark| (mark.min(buffer.point_char_index()), mark.max(buffer.point_char_index()))) else {
+            state.last_command_error = Some("Mark a region to match first.".into());
+            state.echo_message = "Mark a region to match first.".into();
+            return;
+        };
+        let needle = (start..end).filter_map(|index| buffer.char_at(index)).collect::<Vec<_>>();
+        let point_at_end = buffer.point_char_index() > buffer.active_mark_char_index().unwrap_or(0);
+        let real_point = buffer.point_char_index();
+        let positions = Self::matching_regions(buffer, &needle).into_iter().filter_map(|(match_start, match_end)| {
+            let point = if point_at_end { match_end } else { match_start };
+            let mark = if point_at_end { match_start } else { match_end };
+            (point != real_point).then_some((point, mark))
+        }).collect::<Vec<_>>();
+        let name = state.buffers.current().name().to_owned();
+        let buffer = state.buffers.current_mut();
+        let cursors = positions.into_iter().map(|(point, mark)| Cursor::new(buffer.create_marker(point), Some(buffer.create_marker(mark)), true)).collect();
+        state.multiple_cursors.insert(name, cursors);
+        state.echo_message = "Mark set".into();
+    }
+
+    fn mark_more_like_this(&mut self, forward: bool, skip: bool) {
+        let mut state = self.state.borrow_mut();
+        let buffer = state.buffers.current();
+        let point = buffer.point_char_index();
+        let Some(mark) = buffer.active_mark_char_index() else {
+            let line = buffer.line_index_at(point).unwrap_or(0);
+            let target = if forward { line + 1 } else { line.saturating_sub(1) };
+            if let Some(position) = buffer.line_start(target) {
+                let name = buffer.name().to_owned();
+                let marker = state.buffers.current_mut().create_marker(position);
+                state.multiple_cursors.entry(name).or_default().push(Cursor::new(marker, None, false));
+            }
+            return;
+        };
+        let start = point.min(mark);
+        let end = point.max(mark);
+        let needle = (start..end).filter_map(|index| buffer.char_at(index)).collect::<Vec<_>>();
+        let mut regions = Self::matching_regions(buffer, &needle);
+        let name = buffer.name().to_owned();
+        let existing = state.multiple_cursors.get(&name).map(|cursors| cursors.iter().filter_map(|cursor| {
+            let point = buffer.marker_position(cursor.point_marker)?;
+            Some((point, cursor.mark_marker.and_then(|marker| buffer.marker_position(marker)).unwrap_or(point)))
+        }).collect::<Vec<_>>()).unwrap_or_default();
+        let directional = existing.iter().enumerate().filter(|(_, (cursor_point, cursor_mark))| {
+            if forward { (*cursor_point).max(*cursor_mark) > end } else { (*cursor_point).min(*cursor_mark) < start }
+        }).map(|(index, _)| index).next_back();
+        if skip && directional.is_none() {
+            state.last_command_error = Some("No cursors to be skipped".into());
+            return;
+        }
+        if forward {
+            let after = existing.iter().map(|(point, mark)| (*point).max(*mark)).max().unwrap_or(end).max(end);
+            regions.retain(|(match_start, _)| *match_start >= after);
+        } else {
+            let before = existing.iter().map(|(point, mark)| (*point).min(*mark)).min().unwrap_or(start).min(start);
+            regions.retain(|(_, match_end)| *match_end <= before);
+            regions.reverse();
+        }
+        if let Some(index) = skip.then_some(directional).flatten() {
+            let cursor = state.multiple_cursors.get_mut(&name).expect("directional cursor exists").remove(index);
+            let buffer = state.buffers.current_mut();
+            buffer.remove_marker(cursor.point_marker);
+            if let Some(marker) = cursor.mark_marker { buffer.remove_marker(marker); }
+        }
+        if let Some((match_start, match_end)) = regions.into_iter().next() {
+            let cursor_point = if point > mark { match_end } else { match_start };
+            let cursor_mark = if point > mark { match_start } else { match_end };
+            let buffer = state.buffers.current_mut();
+            let cursor = Cursor::new(buffer.create_marker(cursor_point), Some(buffer.create_marker(cursor_mark)), true);
+            state.multiple_cursors.entry(name).or_default().push(cursor);
+            state.echo_message = "Mark set".into();
+        } else {
+            let error = if skip { "No cursors to be skipped" } else { "no more matches found." };
+            state.last_command_error = Some(error.into());
+        }
+    }
+
+    fn edit_lines(&mut self) {
+        let mut state = self.state.borrow_mut();
+        let buffer = state.buffers.current();
+        let Some(mark) = buffer.active_mark_char_index() else {
+            state.last_command_error = Some("Mark a set of lines first".into());
+            state.echo_message = "Mark a set of lines first".into();
+            return;
+        };
+        let point = buffer.point_char_index();
+        // mc/edit-lines starts at the mark (exchange-point-and-mark) and moves by logical lines toward
+        // point, so the goal column is the mark's column, clipped to each shorter line.
+        let mark_line = buffer.line_index_at(mark).unwrap_or(0);
+        let column = mark - buffer.line_start(mark_line).unwrap_or(mark);
+        let first = buffer.line_index_at(point.min(mark)).unwrap_or(0);
+        let last = buffer.line_index_at(point.max(mark)).unwrap_or(first);
+        let point_line = buffer.line_index_at(point).unwrap_or(first);
+        let positions = (first..=last).filter_map(|line| {
+            let start = buffer.line_start(line)?;
+            let end = buffer.line_end_at(start).ok()?;
+            let position = start + column.min(end - start);
+            (line != point_line).then_some(position)
+        }).collect::<Vec<_>>();
+        let name = state.buffers.current().name().to_owned();
+        let buffer = state.buffers.current_mut();
+        let cursors = positions.into_iter().map(|position| Cursor::new(buffer.create_marker(position), Some(buffer.create_marker(point)), false)).collect();
+        state.multiple_cursors.insert(name, cursors);
+        state.buffers.current_mut().deactivate_mark();
+    }
+
     /// Runs stateful region and kill-ring commands. `None` means another layer owns the command.
     fn run_editing_command(&mut self, name: &str) -> Option<Result<(), String>> {
         if matches!(name, "consult-yank-pop" | "yank" | "kill-region" | "kill-line" | "kill-whole-line" | "undo-tree-undo" | "undo-tree-redo")
@@ -834,6 +1091,18 @@ impl Editor {
         if name != "yank" { state.last_yank = None; }
         match name {
             "undo-tree-undo" => {
+                let multiple_cursors = state.multiple_cursors.get(state.buffers.current().name()).is_some_and(|cursors| !cursors.is_empty());
+                if multiple_cursors {
+                    // mc wraps every fake execution with undo hooks.  Its undo command first
+                    // reverses that final fake edit, retaining the real cursor's edit and point.
+                    // The command-loop error is recorded without an echo-area message.
+                    match state.buffers.current_mut().undo_last_change() {
+                        Ok(()) => state.last_command_error = Some("Wrong type argument: listp, t".into()),
+                        Err(error) => return Some(Err(error)),
+                    }
+                    state.last_command_was_kill = false;
+                    return Some(Ok(()));
+                }
                 let result = state.buffers.current_mut().undo();
                 state.last_command_was_kill = false;
                 Some(result)
@@ -861,7 +1130,9 @@ impl Editor {
                 Some(Ok(()))
             }
             "kill-ring-save" => {
-                let text = { let buffer = state.buffers.current_mut(); let text = buffer.region_text(); buffer.deactivate_mark(); text };
+                // Emacs copies the empty inactive region retained by a preceding kill, which
+                // makes its cursor-local ring's newest entry empty rather than preserving a kill.
+                let text = { let buffer = state.buffers.current_mut(); let text = buffer.region_text().or_else(|| buffer.mark_char_index().map(|_| String::new())); buffer.deactivate_mark(); text };
                 if let Some(text) = text { state.kill_ring.kill_new(text); sync_kill_to_clipboard(&mut state); }
                 state.last_command_was_kill = false; Some(Ok(()))
             }

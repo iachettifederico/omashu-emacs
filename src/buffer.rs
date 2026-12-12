@@ -38,6 +38,11 @@ pub struct Buffer {
     pending_undo: Vec<Change>,
     /// Point when the running command started; restored by undoing its group.
     pending_undo_point: usize,
+    /// Incremental marker updates consumed by the multiple-cursor dispatcher.
+    cursor_edits: Vec<(usize, usize, usize)>, // (at, deleted chars, inserted chars)
+    /// Emacs-style markers used by fake cursors. A marker at insertion stays
+    /// before inserted text (the default `set-marker-insertion-type` is nil).
+    markers: Vec<Option<usize>>,
 }
 
 impl Buffer {
@@ -61,6 +66,8 @@ impl Buffer {
             undo_recording: false,
             pending_undo: Vec::new(),
             pending_undo_point: 0,
+            cursor_edits: Vec::new(),
+            markers: Vec::new(),
         }
     }
 
@@ -95,6 +102,8 @@ impl Buffer {
                 undo_recording: false,
                 pending_undo: Vec::new(),
                 pending_undo_point: 0,
+                cursor_edits: Vec::new(),
+                markers: Vec::new(),
             })
             }
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
@@ -117,6 +126,8 @@ impl Buffer {
                 undo_recording: false,
                 pending_undo: Vec::new(),
                 pending_undo_point: 0,
+                cursor_edits: Vec::new(),
+                markers: Vec::new(),
             })
             }
             Err(error) => Err(error),
@@ -158,7 +169,9 @@ impl Buffer {
         }
         let length = value.chars().count();
         self.note_undo(Change::Insert { at: self.point, text: value.to_owned() });
+        self.cursor_edits.push((self.point, 0, length));
         self.adjust_mark_for_insert(self.point, length);
+        self.adjust_markers_for_insert(self.point, length);
         if let Some(syntax) = &mut self.syntax { syntax.insert(&self.text, self.point, value); }
         self.text.insert(self.point, value);
         if !self.undo_recording { self.reparse_syntax(); }
@@ -166,8 +179,18 @@ impl Buffer {
         self.modified = true;
     }
 
-    /// Inserts a line feed at point.
+    /// Inserts a line feed at point, removing horizontal indentation whitespace immediately before it.
     pub fn newline(&mut self) {
+        if !self.writable() { return; }
+        let line_start = self.text.line_to_char(self.current_line());
+        let mut whitespace_start = self.point;
+        while whitespace_start > line_start && matches!(self.text.char(whitespace_start - 1), ' ' | '\t') {
+            whitespace_start -= 1;
+        }
+        if whitespace_start != self.point {
+            self.remove_chars(whitespace_start..self.point);
+            self.point = whitespace_start;
+        }
         self.insert_str("\n");
     }
 
@@ -206,6 +229,20 @@ impl Buffer {
         if self.point > 0 {
             self.point -= 1;
         }
+    }
+
+    /// Moves over one Emacs word: punctuation is skipped, then word characters.
+    pub fn forward_word(&mut self) {
+        self.reset_goal_column();
+        while self.point < self.text.len_chars() && !self.text.char(self.point).is_alphanumeric() { self.point += 1; }
+        while self.point < self.text.len_chars() && self.text.char(self.point).is_alphanumeric() { self.point += 1; }
+    }
+
+    /// Moves to the start of the preceding Emacs word.
+    pub fn backward_word(&mut self) {
+        self.reset_goal_column();
+        while self.point > 0 && !self.text.char(self.point - 1).is_alphanumeric() { self.point -= 1; }
+        while self.point > 0 && self.text.char(self.point - 1).is_alphanumeric() { self.point -= 1; }
     }
 
     /// Moves point to the beginning of its line.
@@ -442,6 +479,7 @@ impl Buffer {
     /// (e.g. building a buffer in tests or on load) are not part of undo history.
     pub(crate) fn begin_undo_group(&mut self) {
         self.rejected_edit = false;
+        self.cursor_edits.clear();
         self.undo_recording = true;
         self.pending_undo.clear();
         self.pending_undo_point = self.point;
@@ -471,6 +509,16 @@ impl Buffer {
         let (changes, point) = self.undo.undo()?;
         for change in changes.iter().rev() { self.apply_change(change, true); }
         self.point = point;
+        self.deactivate_mark();
+        Ok(())
+    }
+
+    /// Reverts only the final recorded change, retaining the current point.  This supports
+    /// multiple-cursors' fake-cursor undo hooks, which surround each mirrored command.
+    pub(crate) fn undo_last_change(&mut self) -> Result<(), String> {
+        if !self.writable() { return Ok(()); }
+        let change = self.undo.undo_last_change()?;
+        self.apply_change(&change, true);
         self.deactivate_mark();
         Ok(())
     }
@@ -568,9 +616,30 @@ impl Buffer {
         if let Some(mark) = &mut self.mark && *mark > at { *mark += length; }
     }
 
+
+    /// Creates an Emacs-style marker at a Rope character offset.
+    pub(crate) fn create_marker(&mut self, position: usize) -> usize {
+        let id = self.markers.len();
+        self.markers.push(Some(position));
+        id
+    }
+
+    pub(crate) fn marker_position(&self, id: usize) -> Option<usize> {
+        self.markers.get(id).copied().flatten()
+    }
+
+    pub(crate) fn set_marker(&mut self, id: usize, position: usize) {
+        if let Some(slot) = self.markers.get_mut(id) { *slot = Some(position); }
+    }
+
+    pub(crate) fn remove_marker(&mut self, id: usize) {
+        if let Some(slot) = self.markers.get_mut(id) { *slot = None; }
+    }
+
     fn remove_chars(&mut self, range: std::ops::Range<usize>) {
         let start = range.start;
         let length = range.end - range.start;
+        self.cursor_edits.push((start, length, 0));
         if self.undo_recording {
             let text = self.text.slice(range.clone()).to_string();
             self.note_undo(Change::Delete { at: start, text });
@@ -579,10 +648,25 @@ impl Buffer {
             if *mark >= range.end { *mark -= length; }
             else if *mark >= start { *mark = start; }
         }
+        self.adjust_markers_for_delete(start, range.end);
         if let Some(syntax) = &mut self.syntax { syntax.delete(&self.text, start, range.end); }
         self.text.remove(range);
         if !self.undo_recording { self.reparse_syntax(); }
         self.modified = true;
+    }
+
+    fn adjust_markers_for_insert(&mut self, at: usize, length: usize) {
+        for marker in self.markers.iter_mut().flatten() {
+            if *marker > at { *marker += length; }
+        }
+    }
+
+    fn adjust_markers_for_delete(&mut self, start: usize, end: usize) {
+        let length = end - start;
+        for marker in self.markers.iter_mut().flatten() {
+            if *marker >= end { *marker -= length; }
+            else if *marker >= start { *marker = start; }
+        }
     }
 
     fn reparse_syntax(&mut self) {

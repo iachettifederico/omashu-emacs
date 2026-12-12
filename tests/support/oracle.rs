@@ -346,6 +346,9 @@ pub fn replay_group_with(
     if group == "consult" {
         return replay_consult_cases(&cases_source, &results_source);
     }
+    if group == "multiple-cursors" {
+        return replay_multiple_cursor_snapshots(&cases_source, &results_source);
+    }
     if cases_source.contains(":actions") {
         return replay_action_snapshots(&cases_source, &results_source);
     }
@@ -385,6 +388,62 @@ pub fn replay_group_with(
         compare(&mut report.mismatches, &case.name, "after", &expected.after, &render(&editor));
         compare_option(&mut report.mismatches, &case.name, "kill", &expected.kill, &editor.kill_ring().latest().map(str::to_owned));
         compare_option(&mut report.mismatches, &case.name, "error", &expected.error, &editor.last_command_error());
+    }
+    Ok(report)
+}
+
+/// Replays the multiple-cursors object fixture.  The F-key aliases come from
+/// its recorded metadata, not case names, and every action snapshot checks the
+/// real cursor, all fake cursors and the echo area.
+fn replay_multiple_cursor_snapshots(cases_source: &str, results_source: &str) -> Result<ReplayReport, String> {
+    let fixture: serde_json::Value = serde_json::from_str(results_source)
+        .map_err(|error| format!("cannot parse multiple-cursors fixture: {error}"))?;
+    let recorded = fixture.get("cases").and_then(serde_json::Value::as_array)
+        .ok_or("multiple-cursors fixture has no cases array")?;
+    let keymap = fixture.get("metadata").and_then(|metadata| metadata.get("keymap"))
+        .and_then(serde_json::Value::as_object).ok_or("multiple-cursors fixture has no metadata keymap")?;
+    let mut report = ReplayReport { skipped: Vec::new(), replayed: 0, divergences: Vec::new(), mismatches: Vec::new() };
+    for form in top_level_case_forms(cases_source) {
+        let fields = fields(&form);
+        let name = string_field(&fields, ":name")?;
+        let before = string_field(&fields, ":before")?;
+        let actions = fields.iter().find(|(key, _)| key == ":actions")
+            .ok_or_else(|| format!("{name}: no :actions"))?.1.as_str();
+        let recorded_case = recorded.iter().find(|case| case.get("name").and_then(serde_json::Value::as_str) == Some(&name))
+            .ok_or_else(|| format!("{name}: no JSON result"))?;
+        let snapshots = recorded_case.get("snapshots").and_then(serde_json::Value::as_array)
+            .ok_or_else(|| format!("{name}: no snapshots"))?;
+        let mut editor = editor_from_markers(&before)?;
+        for (index, action) in lisp_string_list(actions)?.iter().enumerate() {
+            let notation = keymap.get(action).and_then(serde_json::Value::as_str).unwrap_or(action);
+            for key in notation.split_whitespace() { feed_fixture_key(&mut editor, key, &name)?; }
+            let snapshot = snapshots.get(index).ok_or_else(|| format!("{name}: missing snapshot {index}"))?;
+            let expected_buffer = snapshot.get("buffer").and_then(serde_json::Value::as_str)
+                .ok_or_else(|| format!("{name}: snapshot {index} no buffer"))?;
+            compare(&mut report.mismatches, &name, &format!("snapshot {index} buffer"), expected_buffer, &render(&editor));
+            let point = snapshot.get("point").and_then(serde_json::Value::as_u64).ok_or_else(|| format!("{name}: snapshot {index} no point"))? as usize;
+            let mark = snapshot.get("mark").and_then(serde_json::Value::as_u64).map(|value| value as usize);
+            compare(&mut report.mismatches, &name, &format!("snapshot {index} point"), &point.to_string(), &editor.buffer().point_char_index().to_string());
+            let actual_mark = editor.buffer().active_mark_char_index();
+            if mark != actual_mark { report.mismatches.push(format!("{name}: snapshot {index} mark: expected {mark:?}, got {actual_mark:?}")); }
+            let expected_fake = snapshot.get("fake_cursors").and_then(serde_json::Value::as_array)
+                .ok_or_else(|| format!("{name}: snapshot {index} no fake cursors"))?.iter().map(|cursor| {
+                    Ok((cursor.get("point").and_then(serde_json::Value::as_u64).ok_or_else(|| format!("{name}: fake cursor has no point"))? as usize,
+                        cursor.get("mark").and_then(serde_json::Value::as_u64).map(|value| value as usize)))
+                }).collect::<Result<Vec<_>, String>>()?;
+            // Multiple-cursors overlays have no semantic order when their starts coincide;
+            // compare point/mark pairs in a canonical order on both sides.
+            let mut expected_fake = expected_fake;
+            expected_fake.sort();
+            let mut actual_fake = editor.multiple_cursor_positions().into_iter().map(|(point, mark, _)| (point, mark)).collect::<Vec<_>>();
+            actual_fake.sort();
+            if expected_fake != actual_fake { report.mismatches.push(format!("{name}: snapshot {index} fake cursors: expected {expected_fake:?}, got {actual_fake:?}")); }
+            let expected_message = snapshot.get("message").and_then(serde_json::Value::as_str).unwrap_or_default();
+            compare(&mut report.mismatches, &name, &format!("snapshot {index} message"), expected_message, &editor.echo_message());
+            let expected_error = snapshot.get("command_error").and_then(serde_json::Value::as_str).map(str::to_owned);
+            compare_option(&mut report.mismatches, &name, &format!("snapshot {index} command error"), &expected_error, &editor.last_command_error());
+        }
+        report.replayed += 1;
     }
     Ok(report)
 }

@@ -296,6 +296,9 @@ pub fn default_global_keymap() -> Keymap {
         ("RET", "newline"),
         ("DEL", "delete-backward-char"),
         ("<delete>", "delete-forward-char"),
+        ("C-d", "delete-char"),
+        ("M-f", "forward-word"),
+        ("M-b", "backward-word"),
         ("C-x C-s", "save-buffer"),
         ("C-x C-x", "exchange-point-and-mark"),
         ("C-SPC", "set-mark-command"),
@@ -304,6 +307,12 @@ pub fn default_global_keymap() -> Keymap {
         ("C-k", "kill-line"),
         ("C-y", "yank"),
         ("M-y", "consult-yank-pop"),
+        ("C-c a", "mc/mark-all-like-this"),
+        ("C-c C-a", "mc/edit-lines"),
+        ("C-M-<return>", "mc/edit-lines"),
+        ("H-.", "mc/mark-next-like-this"),
+        ("H-,", "mc/mark-previous-like-this"),
+        ("H->", "mc/skip-to-next-like-this"),
         ("H-f", "project-find-file"),
         ("H-g", "fiachetti/consult-ripgrep-project"),
         ("H-G", "fiachetti/consult-ripgrep-dir"),
@@ -342,14 +351,14 @@ pub fn default_global_keymap() -> Keymap {
 /// Built-in and editor-level command names offered by `M-x`.
 pub fn command_names() -> Vec<String> {
     [
-        "backward-char", "consult-line", "consult-yank-pop", "delete-backward-char", "delete-forward-char",
+        "backward-char", "consult-line", "consult-yank-pop", "delete-backward-char", "delete-char", "delete-forward-char",
         "dired", "dired-find-alternate-file", "dired-find-file", "dired-narrow", "dired-next-line", "dired-omit-mode", "dired-previous-line", "dired-toggle-details", "dired-up-directory", "execute-extended-command", "fiachetti/consult-ripgrep-dir", "fiachetti/consult-ripgrep-project", "fiachetti/dired-bottom", "fiachetti/dired-top", "find-file", "forward-char", "keyboard-quit", "project-find-file", "revert-buffer",
-        "move-beginning-of-line", "move-end-of-line", "newline", "next-line",
+        "move-beginning-of-line", "move-end-of-line", "newline", "next-line", "forward-word", "backward-word",
         "previous-line", "save-buffer", "save-buffers-kill-terminal", "switch-to-buffer",
         "split-window-below", "split-window-right", "delete-window", "delete-other-windows", "other-window",
         "windmove-left", "windmove-right", "windmove-up", "windmove-down", "balance-windows", "winner-undo", "winner-redo",
         "switch-to-buffer-other-window", "find-file-other-window",
-        "undo-tree-redo", "undo-tree-undo",
+        "undo-tree-redo", "undo-tree-undo", "mc/mark-all-like-this", "mc/mark-next-like-this", "mc/mark-previous-like-this", "mc/skip-to-next-like-this", "mc/edit-lines",
     ].into_iter().map(str::to_owned).collect()
 }
 
@@ -363,6 +372,8 @@ pub fn run_builtin(name: &str, buffer: &mut Buffer) -> Option<Result<Option<Stri
     let result = match name {
         "forward-char" => { buffer.forward_char(); Ok(None) }
         "backward-char" => { buffer.backward_char(); Ok(None) }
+        "forward-word" => { buffer.forward_word(); Ok(None) }
+        "backward-word" => { buffer.backward_word(); Ok(None) }
         "next-line" => { buffer.next_line(); Ok(None) }
         "previous-line" => { buffer.previous_line(); Ok(None) }
         "move-beginning-of-line" => { buffer.beginning_of_line(); Ok(None) }
@@ -370,6 +381,8 @@ pub fn run_builtin(name: &str, buffer: &mut Buffer) -> Option<Result<Option<Stri
         "newline" => { buffer.newline(); Ok(None) }
         "delete-backward-char" => { buffer.delete_backward(); Ok(None) }
         "delete-forward-char" => { buffer.delete_forward(); Ok(None) }
+        // C-d: delete-char ignores an active region (only delete-forward-char and DEL delete it).
+        "delete-char" => { if buffer.point_char_index() == buffer.size() { return Some(Err("End of buffer".into())); } buffer.delete_forward(); Ok(None) }
         "save-buffer" => buffer.save().map(Some).map_err(|error| error.to_string()),
         "keyboard-quit" => Ok(Some("Quit".to_string())),
         _ => return None,

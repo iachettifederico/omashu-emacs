@@ -16,6 +16,11 @@ Specs that quote them: `odd/tasks/minibuffer-m2.md` (S2-S4, S6, S7).
 | `dired.cases.el` / `.json` | Dired M7 S1-S6: visible listings, navigation, refresh, marks, file operations, omit mode, and dired-narrow | `record-interactive.sh` |
 | `electric-pairs.cases.el` / `.json` | Editing essentials M9 S1: electric delimiters, region wrapping, balance preservation, and newline behavior | `capture.el` |
 | `expand-region.cases.el` / `.json` | Editing essentials M9 S2: semantic selection growth/shrink, including history reset | batch recorder below (`<f5>` maps to `H-e`; `<f6>` maps to `H-E`) |
+| `multiple-cursors.cases.el` / `.json` | Editing essentials M9 S3/S4: cursor selection, command-loop edits, quit/return, and fake-cursor snapshots | `record-multiple-cursors.el`; F5..F9 map to the documented Hyper commands |
+
+For multiple-cursor replay, fake-cursor lists are compared after sorting both the recording and
+editor result by `(point, mark)`.  Emacs overlay enumeration order is not semantic when cursors
+share a start position, while those coordinates are.
 
 ## Re-recording
 
@@ -38,6 +43,12 @@ emacs --batch -Q -l .agents/skills/port-from-emacs/assets/capture.el fixtures/el
 # `last-command` has the same meaning as interactive use.  The recorder binds its
 # fixture F5/F6 events to the editor keys H-e/H-E for Rust replay.
 emacs --batch -Q -l fixtures/record-expand-region.el fixtures/expand-region.cases.el fixtures/expand-region.json
+
+# multiple-cursors is loaded only from the repository-local cached package.  The recorder
+# binds `mc/list-file` to a fresh TMPDIR file, so user custom run-once/run-for-all lists
+# are not loaded; the package defaults are the oracle.
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/mc-record.XXXXXX")
+TMPDIR="$scratch" emacs --batch -Q -l fixtures/record-multiple-cursors.el fixtures/multiple-cursors.cases.el fixtures/multiple-cursors.json
 ```
 
 Interactive recordings use a fixed 80-column by 24-line terminal frame (`TERM=xterm-256color`)

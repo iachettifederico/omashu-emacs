@@ -54,6 +54,13 @@ impl UndoHistory {
         Ok((changes, point))
     }
 
+    /// Removes the latest change from the current group without moving its undo node.
+    /// Multiple-cursors installs cursor-state undo entries around each fake command, so one
+    /// undo can reverse the final fake edit while retaining the real cursor's edit in the group.
+    pub fn undo_last_change(&mut self) -> Result<Change, String> {
+        self.nodes[self.current].changes.pop().ok_or_else(|| "No further undo information".into())
+    }
+
     pub fn redo(&mut self) -> Result<(Vec<Change>, usize), String> {
         let Some(&child) = self.nodes[self.current].children.last() else {
             return Err("No further redo information".into());
