@@ -58,3 +58,18 @@ fn hyper_bindings_work_through_the_editor() {
     assert_eq!(fs::read_to_string(&path).unwrap(), "xhello\n");
     assert!(editor.echo_message().starts_with("Wrote "), "{}", editor.echo_message());
 }
+
+// editing-essentials-m9 L7 (user): "C-M-s- should be translated to H-" - the screenshot showed
+// "C-M-s-E is undefined": Menu+Shift+e arrives as the uppercase character, Shift consumed by it.
+#[test]
+fn menu_shift_letter_translates_to_hyper_uppercase() {
+    assert_eq!(translate_hyper(key("C-M-s-E")), key("H-E"));
+    assert_eq!(translate_hyper(key("C-M-s-e")), key("H-e"));
+}
+
+#[test]
+fn menu_shift_e_runs_contract_region_binding() {
+    let mut editor = Editor::new(Buffer::new()).unwrap();
+    editor.handle_key(key("C-M-s-E"));
+    assert!(!editor.echo_message().contains("undefined"), "{}", editor.echo_message());
+}
