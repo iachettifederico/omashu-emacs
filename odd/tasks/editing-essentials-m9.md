@@ -29,7 +29,8 @@ Builds on main (M1-M8). Branch: feat/editing-essentials-m9.
 | T1 | — | inline: branch, feature document, mirror | |
 | T2 | S1 | worker + parent review: electric pairs (recordings first) | b1780bd, bb8e76e |
 | T3 | S2 | 3 workers + parent review: expand region (recordings first) | a0a7ea9 |
-| T4 | S3, S4 | worker: multiple cursors (recordings first) | |
+| T4a | S3 | 6 workers + parent diagnosis: multiple cursors engine | e234049, 0c1607b |
+| T4b | S4 | worker: draw fake cursors and regions | |
 | T5 | S1-S4 | verify: tests, independent verify, user hands-on check | |
 
 ## Log
@@ -59,3 +60,16 @@ Builds on main (M1-M8). Branch: feat/editing-essentials-m9.
   module/class/def, if, JSON) were RED against the rejected code. 20 expansions in 1 MiB Ruby: 183 ms.
   A worker's rustfmt run on three files was reverted (1,431 -> 82 inserted lines; formatted-equivalence
   check empty). Suite exit 0, 221 passed, 2 ignored; smoke 124.
+- L4: T4a multiple cursors engine (0c1607b; recordings e234049). 21 real-Emacs cases (fixtures/record-multiple-cursors.el,
+  batch execute-kbd-macro, F5-F9 mapped to the Hyper commands, package copy in .cache/mc-elpa so workers stay
+  in the repo). Engine ported from mc's design: fake cursors per buffer hold Buffer markers (adjusted inside
+  insert/delete) plus their own kill ring; each command runs at the real cursor, then at each fake cursor by
+  swapping its state in and running the same command through dispatch; mc's ignore-errors (a failing fake
+  cursor is dropped, its message swallowed); run-once list; one undo step. Parent diagnoses: edit-lines uses
+  the mark's column (mc starts at the mark); C-d is delete-char (ignores the region, "End of buffer" at end;
+  it was unbound before); newline deletes trailing horizontal whitespace before point (electric-indent-mode,
+  also single cursor); fake cursors at equal positions compared sorted (overlay order is not semantic).
+  Wrong parent diagnosis corrected: yank's "Mark set" is real; execute-kbd-macro suppresses push-mark's
+  message, so the recorder now reproduces it (24 message-only fixture changes). Follow-up: check the other
+  execute-kbd-macro recorders (expand-region) for the same artifact if they ever compare messages.
+  Perf: 100 cursors in 1 MiB, 20 keystrokes 1.48 s (< 2 s). Suite exit 0, 225 passed, 2 ignored; smoke 124.
