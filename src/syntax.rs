@@ -191,6 +191,7 @@ impl Syntax {
             if node.is_named() && node.start_byte() <= start_byte && node.end_byte() >= end_byte {
                 candidates.push((text.byte_to_char(node.start_byte()), text.byte_to_char(node.end_byte())));
                 if let Some(content) = delimited_content(text, node) { candidates.push(content); }
+                if let Some(clause) = modifier_clause(text, node) { candidates.push(clause); }
             }
             let Some(parent) = node.parent() else { break; };
             node = parent;
@@ -211,6 +212,16 @@ impl Syntax {
         if let Some(inline) = &self.inline { self.inline_captures(inline, text, start_byte, end_byte, &mut order, &mut captures); }
         spans(text, start_line, end_line, captures)
     }
+}
+
+/// A trailing modifier (`body if cond`, `unless`, `while`, `until`, `rescue`: tree-sitter `*_modifier`
+/// nodes) also offers its clause, from the keyword through the end, so the whole condition can be
+/// selected and deleted before the expansion reaches the line (milestone 9 L9).
+fn modifier_clause(text: &Rope, node: tree_sitter::Node) -> Option<(usize, usize)> {
+    if !node.kind().ends_with("_modifier") { return None; }
+    let mut cursor = node.walk();
+    let keyword = node.children(&mut cursor).find(|child| !child.is_named())?;
+    Some((text.byte_to_char(keyword.start_byte()), text.byte_to_char(node.end_byte())))
 }
 
 /// The first and last children delimit content only for actual paired syntax.
