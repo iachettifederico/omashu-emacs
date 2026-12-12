@@ -41,7 +41,8 @@ fn control_wheel_scales_the_whole_frame_from_one_metrics_source() {
     let (scaled_columns, scaled_rows) = frame_cell_counts(width, height, twice);
     assert!(scaled_columns < original_columns && scaled_rows < original_rows, "larger text must shrink the fixed-pixel frame grid");
 
-    let cell = MousePosition::cell(3, 2);
+    // Corrected by M10 verify finding 1: the drawn first body row hits the first buffer line.
+    let cell = MousePosition::cell(3, 1);
     let center_x = twice.padding + 2.5 * twice.cell_width;
     let center_y = twice.padding + 1.5 * twice.line_height;
     assert_eq!(pixel_to_cell_with_metrics(center_x.into(), center_y.into(), twice), cell);

@@ -260,7 +260,7 @@ impl Editor {
                 return;
             }
             if event.kind == MouseEventKind::Down && let Some(axis) = self.mouse_resize_axis(event.position) {
-                self.mouse.press = Some(Press { button: event.button, point: match axis { Axis::Vertical => event.position.column, Axis::Horizontal => event.position.row + 1 }, at: event.at, dragged: false, resize: Some(axis) });
+                self.mouse.press = Some(Press { button: event.button, point: match axis { Axis::Vertical => event.position.column, Axis::Horizontal => event.position.row + 1 }, cell: event.position, at: event.at, dragged: false, resize: Some(axis) });
                 return;
             }
             if let Some(press) = self.mouse.press.filter(|press| press.button == event.button && press.resize.is_some()) {
@@ -268,7 +268,9 @@ impl Editor {
                     let axis = press.resize.expect("resize press");
                     let coordinate = match axis { Axis::Vertical => event.position.column, Axis::Horizontal => event.position.row };
                     let (width, height) = self.state.borrow().frame_size;
-                    self.state.borrow_mut().windows.resize_boundary(axis, match axis { Axis::Vertical => self.mouse.press.as_ref().expect("resize press").point, Axis::Horizontal => self.mouse.press.as_ref().expect("resize press").point }, coordinate, width, height);
+                    if self.state.borrow_mut().windows.resize_boundary(axis, press.point, coordinate, width, height) {
+                        self.mouse.press = Some(Press { point: coordinate, cell: event.position, ..press });
+                    }
                 }
                 if event.kind == MouseEventKind::Up { self.mouse.press = None; self.record_window_layout(); }
                 return;
@@ -279,12 +281,13 @@ impl Editor {
             match event.kind {
                 MouseEventKind::Down => {
                     if !modifiers.hyper { self.select_mouse_window(window, point); }
-                    self.mouse.press = Some(Press { button: event.button, point, at: event.at, dragged: false, resize: None });
+                    self.mouse.press = Some(Press { button: event.button, point, cell: event.position, at: event.at, dragged: false, resize: None });
                 }
                 MouseEventKind::Drag => {
                     if let Some(press) = self.mouse.press.filter(|press| press.button == event.button) {
-                        if !modifiers.hyper { self.select_mouse_window(window, point); self.drag_mouse_region(press.point, point); }
-                        self.mouse.press = Some(Press { dragged: true, ..press });
+                        let dragged = press.cell.column.abs_diff(event.position.column) > 1 || press.cell.row.abs_diff(event.position.row) > 1;
+                        if dragged && !modifiers.hyper { self.select_mouse_window(window, point); self.drag_mouse_region(press.point, point); }
+                        self.mouse.press = Some(Press { dragged: press.dragged || dragged, ..press });
                     }
                 }
                 MouseEventKind::Up => {
@@ -311,12 +314,14 @@ impl Editor {
 
         match event.kind {
             MouseEventKind::Down => {
-                self.mouse.press = Some(Press { button: event.button, point, at: event.at, dragged: false, resize: None });
+                self.mouse.press = Some(Press { button: event.button, point, cell: event.position, at: event.at, dragged: false, resize: None });
                 if let Some(command) = self.mouse_binding(down_key, modifiers) { self.dispatch_command(&command); }
             }
             MouseEventKind::Drag => {
                 if let Some(press) = self.mouse.press.filter(|press| press.button == event.button) {
-                    self.mouse.press = Some(Press { dragged: true, ..press });
+                    let dragged = press.cell.column.abs_diff(event.position.column) > 1 || press.cell.row.abs_diff(event.position.row) > 1;
+                    self.mouse.press = Some(Press { dragged: press.dragged || dragged, ..press });
+                    if !dragged { return; }
                     let key = match event.button { MouseButton::Middle => MouseKey::DragMouse2, MouseButton::Right => MouseKey::DragMouse3, MouseButton::Left => unreachable!() };
                     if let Some(command) = self.mouse_binding(key, modifiers) { self.dispatch_command(&command); }
                 }
@@ -476,7 +481,7 @@ impl Editor {
         let line = snapshot.top_line.saturating_add(relative_row);
         if line >= buffer.line_count() { return Some((snapshot.id, buffer.size())); }
         let gutter = if gutter_visible { crate::render::line_number_gutter_columns((snapshot.top_line + body_rows).min(buffer.line_count()).max(1)) } else { 0 };
-        let text_column = column.saturating_sub(snapshot.edges[0] + gutter);
+        let text_column = column.saturating_sub(snapshot.edges[0] + gutter).saturating_add(snapshot.hscroll);
         // Buffer exposes line ends in character offsets; advancing this small number of
         // viewport lines avoids materializing text and keeps all offsets character-based.
         let mut offset = 0;
@@ -755,7 +760,7 @@ impl Editor {
             let body_rows = window.edges[3].saturating_sub(window.edges[1]).saturating_sub(1);
             let line_count = buffer.line_count();
             let first_line = visible_top_line(body_rows, line_count, window.top_line, point.0);
-            let mut lines = (first_line..first_line.saturating_add(body_rows).min(line_count)).filter_map(|line| buffer.line_text(line)).collect::<Vec<_>>();
+            let mut lines = (first_line..first_line.saturating_add(body_rows).min(line_count)).filter_map(|line| buffer.line_text(line).map(|text| text.chars().skip(window.hscroll).collect::<String>())).collect::<Vec<_>>();
             let dired_decorations = state.dired_listings.get(buffer.name()).map(|listing| listing.visible_line_decorations().into_iter().skip(first_line).take(lines.len()).collect()).unwrap_or_else(|| vec![None; lines.len()]);
             // Header suffixes are display-only: preserve recordings, point, and buffer columns.
             if first_line == 0 && buffer.mode_name() == "dired-mode"

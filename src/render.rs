@@ -79,8 +79,17 @@ pub fn pixel_to_cell_scaled(x: f64, y: f64, cell_width: f32, scale: f32) -> Mous
 /// Pixel hit testing from the same measurements used for text and rectangles.
 pub fn pixel_to_cell_with_metrics(x: f64, y: f64, metrics: RenderMetrics) -> MousePosition {
     let column = ((x - metrics.padding as f64) / metrics.cell_width as f64).floor().max(0.0) as usize + 1;
-    let row = ((y - metrics.padding as f64) / metrics.line_height as f64).floor().max(0.0) as usize + 1;
+    // Drawing rows are zero-based and the window body begins at row one below the
+    // hidden menu bar.  Terminal mouse rows are one-based, so the rendered first
+    // body row (`edges[1]`) must remain row one after this conversion.
+    let row = ((y - metrics.padding as f64) / metrics.line_height as f64).floor().max(1.0) as usize;
     MousePosition::cell(column, row)
+}
+
+/// Converts winit's physical cursor coordinates to the logical pixels used by metrics.
+/// Kept pure so HiDPI input and redraw use the same scale-factor boundary.
+pub fn physical_to_logical_pixels(x: f64, y: f64, scale_factor: f64) -> (f64, f64) {
+    (x / scale_factor, y / scale_factor)
 }
 
 /// Number of usable grid cells in a fixed logical-pixel frame.
@@ -756,7 +765,8 @@ impl ApplicationHandler<ProcessWake> for EditorApplication {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
             WindowEvent::CursorMoved { position, .. } => {
-                self.cursor_position = (position.x, position.y);
+                let scale_factor = self.state.as_ref().map_or(1.0, |state| state.window.scale_factor());
+                self.cursor_position = physical_to_logical_pixels(position.x, position.y, scale_factor);
                 if let Some(button) = self.mouse_down { self.handle_mouse(button, MouseEventKind::Drag); }
             }
             WindowEvent::MouseInput { state, button, .. } => {

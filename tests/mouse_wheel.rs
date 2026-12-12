@@ -58,5 +58,6 @@ fn wheel_key_binding_can_override_the_default_scroll_command() {
 fn scaled_metrics_and_hit_testing_follow_the_frame_text_scale() {
     let scale = 1.2_f32.powi(1);
     assert!((scaled_cell_width(10.0, scale) - 12.0).abs() < f32::EPSILON);
-    assert_eq!(pixel_to_cell_scaled(35.9, 59.9, 10.0, scale), MousePosition::cell(2, 2));
+    // Corrected by M10 verify finding 1: the drawn first body row hits the first buffer line.
+    assert_eq!(pixel_to_cell_scaled(35.9, 59.9, 10.0, scale), MousePosition::cell(2, 1));
 }

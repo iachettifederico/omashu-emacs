@@ -49,6 +49,14 @@ pub struct Divergence {
     pub error: Option<String>,
 }
 
+/// Converts recorded one-based SGR terminal cells at the replay boundary into the
+/// renderer's shared frame-cell convention (M10 verify finding 1).
+fn terminal_mouse_position(sgr: &regex::Captures<'_>, name: &str) -> Result<my_emacs::mouse::MousePosition, String> {
+    let column = sgr[2].parse().map_err(|error| format!("{name}: SGR column: {error}"))?;
+    let row = sgr[3].parse().map_err(|error| format!("{name}: SGR row: {error}"))?;
+    Ok(my_emacs::mouse::MousePosition::terminal_cell(column, row))
+}
+
 impl ReplayReport {
     /// Cases with setup the harness cannot reproduce, for an explicit test allow-list.
     pub fn skipped(&self) -> &[String] { &self.skipped }
@@ -89,7 +97,7 @@ pub fn replay_mouse() -> Result<ReplayReport, String> {
             let bytes = event[2].replace("\\e", "\x1b");
             for sgr in sgr_re.captures_iter(&bytes) {
                 let code: u8 = sgr[1].parse().map_err(|error| format!("{name}: SGR button: {error}"))?;
-                let position = my_emacs::mouse::MousePosition::cell(sgr[2].parse().map_err(|error| format!("{name}: SGR column: {error}"))?, sgr[3].parse().map_err(|error| format!("{name}: SGR row: {error}"))?);
+                let position = terminal_mouse_position(&sgr, &name)?;
                 let kind = if &sgr[4] == "m" { my_emacs::mouse::MouseEventKind::Up } else if code & 32 != 0 { my_emacs::mouse::MouseEventKind::Drag } else { my_emacs::mouse::MouseEventKind::Down };
                 editor.handle_mouse_with_gutter(my_emacs::mouse::MouseEvent::new(kind, position, my_emacs::keys::Modifiers::default(), now), gutter);
             }
@@ -154,7 +162,7 @@ fn replay_mouse_s4(group: &str, targets: bool) -> Result<ReplayReport, String> {
                 if !targets && event[2].contains("\\C-xb") { editor.handle_key(Key::from_str("C-x").expect("static key")); editor.handle_key(Key::from_str("b").expect("static key")); }
                 for sgr in sgr_re.captures_iter(event[2].replace("\\e", "\x1b").as_str()) {
                     let code: u8 = sgr[1].parse().map_err(|error| format!("{name}: invalid SGR button: {error}"))?;
-                    let position = my_emacs::mouse::MousePosition::cell(sgr[2].parse().map_err(|error| format!("{name}: invalid SGR column: {error}"))?, sgr[3].parse().map_err(|error| format!("{name}: invalid SGR row: {error}"))?);
+                    let position = terminal_mouse_position(&sgr, &name)?;
                     if !targets && code & 64 != 0 {
                         let direction = if code & 1 == 0 { my_emacs::mouse::WheelDirection::Up } else { my_emacs::mouse::WheelDirection::Down };
                         editor.handle_wheel(my_emacs::mouse::WheelEvent::new(direction, position, Default::default(), now));
@@ -268,7 +276,7 @@ pub fn replay_mouse_buttons() -> Result<ReplayReport, String> {
                     let code: u8 = sgr[1].parse().map_err(|error| format!("{name}: SGR button: {error}"))?;
                     let button = match code & 3 { 1 => my_emacs::mouse::MouseButton::Middle, 2 => my_emacs::mouse::MouseButton::Right, other => return Err(format!("{name}: unsupported SGR button {other}")) };
                     let kind = if &sgr[4] == "m" { my_emacs::mouse::MouseEventKind::Up } else if code & 32 != 0 { my_emacs::mouse::MouseEventKind::Drag } else { my_emacs::mouse::MouseEventKind::Down };
-                    let position = my_emacs::mouse::MousePosition::cell(sgr[2].parse().map_err(|error| format!("{name}: SGR column: {error}"))?, sgr[3].parse().map_err(|error| format!("{name}: SGR row: {error}"))?);
+                    let position = terminal_mouse_position(&sgr, &name)?;
                     editor.handle_mouse_with_gutter(my_emacs::mouse::MouseEvent::with_button(button, kind, position, Default::default(), now), false);
                 }
             }
@@ -311,7 +319,7 @@ pub fn replay_mouse_wheel() -> Result<ReplayReport, String> {
                     let code: u8 = sgr[1].parse().map_err(|error| format!("{name}: SGR button: {error}"))?;
                     let modifiers = my_emacs::keys::Modifiers { ctrl: code & 16 != 0, shift: code & 4 != 0, ..Default::default() };
                     let direction = if code & 1 == 0 { my_emacs::mouse::WheelDirection::Up } else { my_emacs::mouse::WheelDirection::Down };
-                    editor.handle_wheel(my_emacs::mouse::WheelEvent::new(direction, my_emacs::mouse::MousePosition::cell(sgr[2].parse().unwrap(), sgr[3].parse().unwrap()), modifiers, now));
+                    editor.handle_wheel(my_emacs::mouse::WheelEvent::new(direction, terminal_mouse_position(&sgr, &name)?, modifiers, now));
                 }
             }
             let snapshot = expected.get("snapshots").and_then(serde_json::Value::as_array).and_then(|snapshots| snapshots.get(index)).ok_or_else(|| format!("{name}: missing snapshot {index}"))?;
