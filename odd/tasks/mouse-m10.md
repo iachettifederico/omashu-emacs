@@ -29,7 +29,7 @@ Builds on main (M1-M9). Branch: feat/mouse-m10.
 |---|---|---|---|
 | T1 | — | inline: branch, feature document, mirror | |
 | T2 | S1, S5 | 4 workers + parent recorder fix: click/drag/double/triple, H-click | 5cd3ec4, 4b4ffbb |
-| T3 | S2 | worker: wheel scrolling and C-wheel text scale | |
+| T3 | S2 | 3 workers: wheel scrolling, hscroll, bindable wheel; whole-frame C-wheel scale | 31d1909, f3db337 |
 | T4 | S3 | worker: middle click (primary selection) and right click extend/kill | |
 | T5 | S4 | worker: dired click, minibuffer candidates, mode line/divider drag resize | |
 | T6 | S1-S5 | verify: tests, independent verify, user hands-on check | |
@@ -58,3 +58,7 @@ Builds on main (M1-M9). Branch: feat/mouse-m10.
   (deliberate divergence from Emacs: everything scales together, 1.2 per step). T3 status before this: wheel
   scrolling recorded (6 cases) and implemented; replay did not yet assert window-start; wheel bindings not
   dispatched; scale tracked but not drawn.
+- L5: T3 (31d1909, f3db337): wheel scrolling recorded (6 cases; replay asserts window-start, hscroll and
+  scale per window), S-wheel hscroll, wheel events bindable/overridable; C-wheel scales the whole frame
+  (L4): one RenderMetrics source (font, line height, measured cell width, one-cell icons, rectangles, hit
+  testing), rebuilt only when the factor changes; padding fixed. Suite exit 0; smoke 124.
