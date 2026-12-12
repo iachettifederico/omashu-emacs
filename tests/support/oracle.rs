@@ -139,7 +139,7 @@ fn replay_mouse_s4(group: &str, targets: bool) -> Result<ReplayReport, String> {
         editor.set_frame_size(80, 24);
         if targets && !before.is_empty() {
             editor.select_or_create_buffer("*mouse-record*");
-            editor.insert_current_text(&before.replace('▮', "").replace('◆', ""));
+            editor.insert_current_text(&before.replace(['▮', '◆'], ""));
             editor.goto_char(0)?;
         }
         setup_mouse_s4(&mut editor, setup, targets, &dired_root, &ivy_root)?;
@@ -195,12 +195,14 @@ fn setup_mouse_s4(editor: &mut Editor, setup: &str, targets: bool, dired_root: &
         let form = form.trim();
         if targets && (form.starts_with("(load ") || form == "(dired-record-setup)") { continue; }
         if targets && form == "(dired dired-record-root)" { editor.set_dired_omit(false); editor.open_dired_directory(dired_root.to_path_buf()); }
-        else if targets && form == "(dired-record-goto-file)" { for _ in 0..4 { editor.run_command_by_name("dired-next-line")?; } }
-        else if targets && form == "(dired-record-goto-directory)" { }
+        // fixtures/dired-support.el: dired-record-goto-{file,directory} = (dired-record-goto NAME), which
+        // puts point on that entry's name like dired-goto-file.
+        else if targets && form == "(dired-record-goto-file)" { dired_goto_name(editor, "alpha.txt")?; }
+        else if targets && form == "(dired-record-goto-directory)" { dired_goto_name(editor, "alpha-dir")?; }
         else if targets && form == "(split-window-below)" { editor.run_command_by_name("split-window-below")?; }
         else if targets && form == "(split-window-right)" { editor.run_command_by_name("split-window-right")?; }
-        else if !targets && matches!(form, "(require 'package)" | "(package-initialize)" | "(require 'ivy)" | "(ivy-mode 1)") { }
-        else if !targets && form.starts_with("(setq package-user-dir ") { }
+        // Loading ivy only configures the recording Emacs; the editor's minibuffer is ivy-style already.
+        else if !targets && (matches!(form, "(require 'package)" | "(package-initialize)" | "(require 'ivy)" | "(ivy-mode 1)") || form.starts_with("(setq package-user-dir ")) { }
         else if !targets && form.starts_with("(setq default-directory ") { }
         else if !targets && form.starts_with("(get-buffer-create ") {
             let name = parse_lisp_string(form.trim_start_matches("(get-buffer-create ").trim_end_matches(')'))?;
@@ -1266,4 +1268,21 @@ fn compare(mismatches: &mut Vec<String>, case: &str, field: &str, expected: &str
 
 fn compare_option(mismatches: &mut Vec<String>, case: &str, field: &str, expected: &Option<String>, actual: &Option<String>) {
     if expected != actual { mismatches.push(format!("{case}: {field}: expected {expected:?}, got {actual:?}")); }
+}
+
+/// Puts point at the start of the dired entry named `name` (as `dired-goto-file` does), by searching
+/// the listing the editor actually renders rather than assuming its line layout.
+fn dired_goto_name(editor: &mut my_emacs::editor::Editor, name: &str) -> Result<(), String> {
+    let contents = editor.buffer().contents();
+    let mut line_start = 0;
+    for line in contents.split_inclusive('\n') {
+        let text = line.trim_end_matches('\n');
+        if text.ends_with(&format!(" {name}")) || text.ends_with(&format!(" {name}/")) {
+            let byte = text.rfind(name).expect("name found");
+            let column = text[..byte].chars().count();
+            return editor.goto_char(line_start + column);
+        }
+        line_start += line.chars().count();
+    }
+    Err(format!("dired entry {name} not found in the listing"))
 }
