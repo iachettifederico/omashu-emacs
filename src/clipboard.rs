@@ -142,12 +142,15 @@ fn wait_for(child: &mut std::process::Child) -> Result<std::process::ExitStatus,
 pub struct InMemoryClipboard {
     text: Arc<Mutex<Option<String>>>,
     primary: Arc<Mutex<Option<String>>>,
+    primary_set_count: Arc<Mutex<usize>>,
 }
 
 impl InMemoryClipboard {
     pub fn new() -> Self { Self::default() }
     pub fn text(&self) -> Option<String> { self.text.lock().expect("in-memory clipboard lock").clone() }
     pub fn primary_text(&self) -> Option<String> { self.primary.lock().expect("in-memory primary lock").clone() }
+    /// Number of editor PRIMARY writes, for deterministic debounce tests.
+    pub fn primary_set_count(&self) -> usize { *self.primary_set_count.lock().expect("in-memory primary count lock") }
     pub fn set_primary_text(&self, text: &str) { *self.primary.lock().expect("in-memory primary lock") = Some(text.to_owned()); }
 }
 
@@ -167,6 +170,7 @@ impl Clipboard for InMemoryClipboard {
 
     fn set_primary_text(&mut self, text: &str) -> Result<(), String> {
         *self.primary.lock().expect("in-memory primary lock") = Some(text.to_owned());
+        *self.primary_set_count.lock().expect("in-memory primary count lock") += 1;
         Ok(())
     }
 }
