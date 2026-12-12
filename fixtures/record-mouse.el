@@ -16,6 +16,12 @@
 ;; Wheel cases opt in so legacy mouse.json retains byte-for-byte stability.
 (defvar record-mouse--capture-window-state nil)
 (defvar record-mouse--capture-kill-ring nil)
+;; A case may opt into its existing fixture normalizer.  It is deliberately
+;; applied only after point/mark markers have been inserted, so marker offsets
+;; always remain offsets into the original buffer text.
+(defvar record-mouse--normalizer nil)
+(defvar record-mouse--capture-target nil)
+(defvar record-mouse--cases-directory nil)
 
 (defun record-mouse--feed (bytes)
   (setq unread-command-events (append unread-command-events (listify-key-sequence bytes))))
@@ -23,11 +29,12 @@
 (defun record-mouse--render (buffer)
   (with-current-buffer buffer
     (let* ((text (buffer-substring-no-properties (point-min) (point-max)))
-           (point (1- (point))) (mark (and (region-active-p) (1- (mark)))))
-      (if mark
-          (if (< mark point) (concat (substring text 0 mark) "◆" (substring text mark point) "▮" (substring text point))
-            (concat (substring text 0 point) "▮" (substring text point mark) "◆" (substring text mark)))
-        (concat (substring text 0 point) "▮" (substring text point))))))
+           (point (1- (point))) (mark (and (region-active-p) (1- (mark))))
+           (rendered (if mark
+                         (if (< mark point) (concat (substring text 0 mark) "◆" (substring text mark point) "▮" (substring text point))
+                           (concat (substring text 0 point) "▮" (substring text point mark) "◆" (substring text mark)))
+                       (concat (substring text 0 point) "▮" (substring text point)))))
+      (if record-mouse--normalizer (funcall record-mouse--normalizer rendered) rendered))))
 
 (defun record-mouse--fake-cursors ()
   ;; The package's overlay list is display state; keep a recorder failure here
@@ -53,6 +60,10 @@
       (window_hscroll . ,(window-hscroll window))
       (text_scale_mode_amount . ,(if (boundp 'text-scale-mode-amount) text-scale-mode-amount 0)))))
 
+(defun record-mouse--fixture-relative-name (path)
+  (when (and path (boundp 'dired-record-root))
+    (file-relative-name path dired-record-root)))
+
 (defun record-mouse--snapshot (label)
   (let* ((window (selected-window)) (buffer (window-buffer window))
          (region (with-current-buffer buffer (and (region-active-p) (buffer-substring-no-properties (region-beginning) (region-end)))))
@@ -62,6 +73,10 @@
                      (active . ,(with-current-buffer buffer (if (region-active-p) t :json-false)))
                      (region . ,region) (selected_window . ,(vconcat (window-edges window)))
                      (fake_cursors . ,(record-mouse--fake-cursors)))))
+    (when record-mouse--capture-target
+      (setq snapshot (append snapshot `((selected_buffer . ,(buffer-name buffer))
+                                        (visited_file . ,(or (record-mouse--fixture-relative-name (buffer-file-name buffer))
+                                                              (record-mouse--fixture-relative-name default-directory)))))))
     (when record-mouse--capture-kill-ring
       (setq snapshot (append snapshot `((kill_ring_head . ,(car kill-ring))))))
     (when record-mouse--capture-window-state
@@ -96,7 +111,9 @@
     (let ((case (car cases)) (at 0.35))
       (setq record-mouse--snapshots nil
             record-mouse--capture-window-state (plist-get case :capture-window-state)
-            record-mouse--capture-kill-ring (plist-get case :capture-kill-ring))
+            record-mouse--capture-kill-ring (plist-get case :capture-kill-ring)
+            record-mouse--normalizer (plist-get case :normalize)
+            record-mouse--capture-target (plist-get case :capture-target))
       (delete-other-windows) (record-mouse--setup-buffer case)
       (dolist (action (plist-get case :actions))
         (dolist (event (plist-get action :events))
@@ -112,7 +129,9 @@
                            record-mouse--results)
                      (record-mouse--run (cdr cases) out-file))))))
 
+;; setq, not a let binding: cases run later from timers, after this form has returned.
 (let* ((cases-file (pop command-line-args-left)) (out-file (expand-file-name (pop command-line-args-left)))
        (cases (with-temp-buffer (insert-file-contents cases-file) (read (current-buffer)))))
+  (setq record-mouse--cases-directory (file-name-directory (expand-file-name cases-file)))
   (menu-bar-mode -1) (xterm-mouse-mode 1)
   (run-at-time 0.3 nil #'record-mouse--run cases out-file))
