@@ -325,7 +325,7 @@ impl Editor {
     /// Returns the user-confirmed frame-wide C-wheel text-scale amount.
     pub fn text_scale_amount(&self) -> i32 { self.state.borrow().text_scale_amount }
     /// Returns the frame's text scale using Emacs's 1.2 step.
-    pub fn text_scale_factor(&self) -> f32 { 1.2_f32.powi(self.text_scale_amount()) }
+    pub fn text_scale_factor(&self) -> f32 { crate::render::TEXT_SCALE_STEP.powi(self.text_scale_amount()) }
 
     /// Returns the buffer character position below a cell in the selected frame.
     pub fn mouse_hit_test(&self, position: MousePosition, gutter_visible: bool) -> Option<usize> {
