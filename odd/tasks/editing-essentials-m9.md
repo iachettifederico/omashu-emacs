@@ -19,6 +19,15 @@ Builds on main (M1-M8). Branch: feat/editing-essentials-m9.
   next; =H-<mouse-1>= (also raw =C-M-s-<mouse-1>=) add cursor at click." Editing commands (self-insert,
   DEL, C-d, movement, C-k, yank, kill-region...) apply at every cursor as recorded from real Emacs;
   C-g / RET leave multiple-cursors mode as in the user's Emacs.
+- S5: Granular expand region (user, L7), a deliberate divergence from expand-region: "I'd like it to be more
+  granular and I'd expect not to have to repeat H-e to highlight the same piece of content." Each H-e selects
+  the next larger syntactic unit containing the selection (tree-sitter syntax tree), also stopping at inner
+  units (string content, `#{...}` interpolation, a body without its delimiters) and at the current line
+  without indentation; a step never selects the same range twice. User examples on demo.rb (verbatim in L7):
+  line 9 on `title`: `title` -> `@title = title` -> method content -> entire method; line 14 on `upcase`:
+  `upcase` -> `title.upcase` -> `#{title.upcase}` -> string content -> entire string -> entire line without
+  indentation -> (method content, same range, skipped) -> entire method. Scope (user choice): all
+  tree-sitter languages; buffers without a grammar keep the recorded Emacs behavior (S2).
 - S4: Rendering: extra cursors and their regions are drawn; line numbers, hl-line and the cell grid
   keep working (milestone 7 S7, milestone 5 S5).
 
@@ -31,7 +40,9 @@ Builds on main (M1-M8). Branch: feat/editing-essentials-m9.
 | T3 | S2 | 3 workers + parent review: expand region (recordings first) | a0a7ea9 |
 | T4a | S3 | 6 workers + parent diagnosis: multiple cursors engine | e234049, 0c1607b |
 | T4b | S4 | worker: draw fake cursors and regions | b0ef7dd |
-| T5 | S1-S4 | verify: tests, independent verify, user hands-on check | |
+| T6 | S3 | inline: C-M-s-<Upper> -> H-<Upper>, C-<right>/C-<left> by word (L7) | 63afe25 |
+| T7 | S5 | worker: granular expand region on the syntax tree (L7) | |
+| T5 | S1-S5 | verify: tests, independent verify, user hands-on check | |
 
 ## Log
 
@@ -87,3 +98,17 @@ Builds on main (M1-M8). Branch: feat/editing-essentials-m9.
   unchanged). The M-x recording was a batch-macro artifact (no minibuffer interaction mid-macro): removed,
   covered by a direct test. GUI Return now sends <return> and falls back to RET when no <return> binding is
   active, like Emacs's function-key translation. Suite exit 0, 237 passed, 2 ignored; smoke 124.
+- L7 (user, 2026-12-12, hands-on check): "C-M-s- should be translated to H-" (screenshot: "C-M-s-E is
+  undefined"); "C-<right> and C-<left> should jump by word"; "Expand region almost almost works as I expect,
+  but, for example in the /tmp/my-emacs-try/demo.rb file if I position myself on line 9 over the `title`
+  local and hit H-e it highlights `title`, but if I press it again it highlight the entire method. I'd expect
+  to first highlight `title`, then `@title = title` then the method content and then the entire method.
+  On line 14, if I stand over `upcase` (the method call) first it higlights `upcase`, then `title.upcase`,
+  then the string content then the string and then the entire method, i'd expect `upcase` -> `title.upcase`
+  -> `#{title.upcase}` then the string content then the entire string then the entire line (without the
+  indentation spaces, then the method content (in this case that's the entire method's content, so we're
+  there (no extra highlighting, so the H-e in this case shouldn't be needed) and then the entire method
+  In other words, I'd like it to be more granular and I'd expect not to have to repeat H-e to highlight the
+  same piece of content." Parent restated the rule (S5); user chose "All highlighted languages". Fixed
+  inline in 63afe25: uppercase letters with C-M-s- translate to H-<Upper> (Shift consumed by the
+  character), C-<right>/C-<left> bound to forward-word/backward-word. 240 passed.
