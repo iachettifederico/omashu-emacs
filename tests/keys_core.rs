@@ -148,3 +148,16 @@ fn save_binding_writes_the_buffer_and_returns_its_echo_message() {
 fn named_key_constructor_is_frontend_independent() {
     assert_eq!(Key::named(KeyBase::Left).to_string(), "<left>");
 }
+
+// editing-essentials-m9 L7 (user): "C-<right> and C-<left> should jump by word" (Emacs: right-word, left-word).
+#[test]
+fn control_arrows_move_by_word() {
+    let mut editor = my_emacs::editor::Editor::new(my_emacs::buffer::Buffer::new()).unwrap();
+    for character in "one two".chars() { editor.handle_key(my_emacs::keys::Key::named(my_emacs::keys::KeyBase::Char(character))); }
+    editor.handle_key("C-<left>".parse().unwrap());
+    assert_eq!(editor.buffer().point_char_index(), 4);
+    editor.handle_key("C-<left>".parse().unwrap());
+    assert_eq!(editor.buffer().point_char_index(), 0);
+    editor.handle_key("C-<right>".parse().unwrap());
+    assert_eq!(editor.buffer().point_char_index(), 3);
+}

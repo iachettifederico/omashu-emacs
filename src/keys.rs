@@ -272,19 +272,21 @@ impl Dispatcher {
 /// (~/.emacs.d/Readme.org, § Global keybindings / Menu key as Hyper).
 const HYPER_CHARS: &str = "abcdefghijklmnopqrstuvwxyz0123456789-=[]\\;',./`!@#$%^&*()_+{}|:\"<>?~";
 
-/// The Menu key holds Super+Alt+Ctrl on the user's Wayland keymap; like their Emacs
-/// config, turn `C-M-s-<key>` into `H-<key>` (Shift is kept: `C-M-s-S-d` is `H-S-d`)
-/// for the keys their config lists. Every other key is returned unchanged.
 /// Applies Emacs's GUI Return fallback after no `<return>` binding matched.
 pub fn gui_return_fallback(mut key: Key) -> Key {
     if key.base == KeyBase::GuiReturn { key.base = KeyBase::Return; }
     key
 }
 
+/// The Menu key holds Super+Alt+Ctrl on the user's Wayland keymap; like their Emacs
+/// config, turn `C-M-s-<key>` into `H-<key>` (Shift is kept: `C-M-s-S-d` is `H-S-d`)
+/// for the keys their config lists. Every other key is returned unchanged.
+/// Shift held with a letter arrives as the uppercase character with Shift consumed
+/// (`C-M-s-E` is `H-E`, the user's er/contract-region binding; milestone 9 L7).
 pub fn translate_hyper(key: Key) -> Key {
     let menu = key.modifiers.ctrl && key.modifiers.meta && key.modifiers.super_key && !key.modifiers.hyper;
     let listed = match key.base {
-        KeyBase::Char(character) => HYPER_CHARS.contains(character),
+        KeyBase::Char(character) => HYPER_CHARS.contains(character) || character.is_ascii_uppercase(),
         KeyBase::Return | KeyBase::GuiReturn | KeyBase::Tab | KeyBase::Backspace | KeyBase::Delete | KeyBase::Escape
         | KeyBase::Left | KeyBase::Right | KeyBase::Up | KeyBase::Down | KeyBase::Home | KeyBase::End
         | KeyBase::PageUp | KeyBase::PageDown => true,
@@ -293,7 +295,8 @@ pub fn translate_hyper(key: Key) -> Key {
     if !(menu && listed) {
         return key;
     }
-    let modifiers = Modifiers { hyper: true, shift: key.modifiers.shift, ..Modifiers::default() };
+    let consumed = matches!(key.base, KeyBase::Char(character) if character.is_ascii_uppercase());
+    let modifiers = Modifiers { hyper: true, shift: key.modifiers.shift && !consumed, ..Modifiers::default() };
     Key::new(modifiers, key.base)
 }
 
@@ -317,6 +320,9 @@ pub fn default_global_keymap() -> Keymap {
         ("C-d", "delete-char"),
         ("M-f", "forward-word"),
         ("M-b", "backward-word"),
+        // Emacs binds C-<right>/C-<left> to right-word/left-word (milestone 9 L7).
+        ("C-<right>", "forward-word"),
+        ("C-<left>", "backward-word"),
         ("C-x C-s", "save-buffer"),
         ("C-x C-x", "exchange-point-and-mark"),
         ("C-SPC", "set-mark-command"),
