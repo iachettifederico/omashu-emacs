@@ -18,7 +18,7 @@ use wgpu::{
 use winit::{
     application::ApplicationHandler,
     dpi::LogicalSize,
-    event::{ElementState, KeyEvent, StartCause, WindowEvent},
+    event::{ElementState, KeyEvent, MouseButton, StartCause, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy},
     keyboard::{Key as WinitKey, ModifiersState, NamedKey},
     window::{Window, WindowId},
@@ -28,6 +28,7 @@ use crate::{
     buffer::Buffer,
     editor::Editor,
     keys::{Key, KeyBase, Modifiers},
+    mouse::{MouseEvent, MouseEventKind, MousePosition},
     minibuffer::MinibufferView,
     theme::{capture_face, Face, Rgb, Theme},
 };
@@ -45,6 +46,14 @@ fn face_attrs(face: &Face) -> Attrs<'static> {
 const FONT_SIZE: f32 = 20.0; // 15pt at 96 DPI.
 const LINE_HEIGHT: f32 = 24.0;
 const PADDING: f32 = 12.0;
+
+/// Converts logical window pixels to the one-based cell coordinates consumed by mouse hit testing.
+/// Both text and the renderer's cell-aligned backgrounds use this same padding and line height.
+pub fn pixel_to_cell(x: f64, y: f64, cell_width: f32) -> MousePosition {
+    let column = ((x - PADDING as f64) / cell_width as f64).floor().max(0.0) as usize + 1;
+    let row = ((y - PADDING as f64) / LINE_HEIGHT as f64).floor().max(0.0) as usize + 1;
+    MousePosition::cell(column, row)
+}
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -596,13 +605,16 @@ struct EditorApplication {
     title: String,
     state: Option<WindowState>,
     failure: Option<String>,
+    cursor_position: (f64, f64),
+    mouse_down: bool,
+    started: std::time::Instant,
 }
 
 impl EditorApplication {
     fn new(mut editor: Editor, title: String, process_proxy: EventLoopProxy<ProcessWake>) -> Self {
         let wake_proxy = process_proxy.clone();
         editor.set_process_wake(Arc::new(move || { let _ = wake_proxy.send_event(ProcessWake::Output); }));
-        Self { editor, modifiers: ModifiersState::default(), title, state: None, failure: None }
+        Self { editor, modifiers: ModifiersState::default(), title, state: None, failure: None, cursor_position: (0.0, 0.0), mouse_down: false, started: std::time::Instant::now() }
     }
 
     fn handle_keyboard_input(&mut self, event_loop: &ActiveEventLoop, input: KeyEvent) {
@@ -616,6 +628,14 @@ impl EditorApplication {
                 state.window.request_redraw();
             }
         }
+    }
+
+    fn handle_mouse(&mut self, kind: MouseEventKind) {
+        let Some(state) = &self.state else { return; };
+        let position = pixel_to_cell(self.cursor_position.0, self.cursor_position.1, state.cell_width);
+        let modifiers = Modifiers { ctrl: self.modifiers.control_key(), meta: self.modifiers.alt_key(), shift: self.modifiers.shift_key(), super_key: self.modifiers.super_key(), hyper: false };
+        self.editor.handle_mouse(MouseEvent::new(kind, position, modifiers, self.started.elapsed()));
+        state.window.request_redraw();
     }
 }
 
@@ -674,6 +694,14 @@ impl ApplicationHandler<ProcessWake> for EditorApplication {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
+            WindowEvent::CursorMoved { position, .. } => {
+                self.cursor_position = (position.x, position.y);
+                if self.mouse_down { self.handle_mouse(MouseEventKind::Drag); }
+            }
+            WindowEvent::MouseInput { state, button: MouseButton::Left, .. } => match state {
+                ElementState::Pressed => { self.mouse_down = true; self.handle_mouse(MouseEventKind::Down); }
+                ElementState::Released => { self.handle_mouse(MouseEventKind::Up); self.mouse_down = false; }
+            },
             WindowEvent::KeyboardInput { event, .. } => self.handle_keyboard_input(event_loop, event),
             WindowEvent::Resized(size) => {
                 if let Some(state) = &mut self.state {

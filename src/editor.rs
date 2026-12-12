@@ -16,7 +16,8 @@ use crate::{
     buffer::Buffer,
     buffers::BufferList,
     clipboard::{Clipboard, SystemClipboard},
-    keys::{default_global_keymap, run_builtin, DispatchOutcome, Dispatcher, Key, KeySequence, Keymap},
+    keys::{default_global_keymap, run_builtin, DispatchOutcome, Dispatcher, Key, KeyBase, KeySequence, Keymap},
+    mouse::{click_count, MouseEvent, MouseEventKind, MouseKey, MousePosition, Press, Tracker},
     killring::KillRing,
     minibuffer::{InputResult, Minibuffer, MinibufferKind, MinibufferView},
     multiple_cursors::Cursor,
@@ -128,6 +129,7 @@ pub struct Editor {
     state: Rc<RefCell<State>>,
     ruby: Ruby,
     processes: ProcessManager,
+    mouse: Tracker,
 }
 
 impl Editor {
@@ -184,7 +186,7 @@ impl Editor {
         let host_state = Rc::clone(&state);
         let mut ruby = Ruby::new(Box::new(move |name, args| host_action(&host_state, name, args)))?;
         ruby.load_editing_runtime()?;
-        Ok(Self { state, ruby, processes: ProcessManager::new() })
+        Ok(Self { state, ruby, processes: ProcessManager::new(), mouse: Tracker::default() })
     }
 
     /// Feeds a front-end-independent key event to the editor.
@@ -239,6 +241,108 @@ impl Editor {
                 state.last_command_was_self_insert = false;
             }
         }
+    }
+
+    /// Handles a GUI mouse event using the rendered line-number gutter.
+    pub fn handle_mouse(&mut self, event: MouseEvent) { self.handle_mouse_with_gutter(event, true); }
+
+    /// Handles a cell event with the gutter state of the frame that produced it.  Replay
+    /// passes the recorded setup's state, while GUI input always uses the renderer's gutter.
+    pub fn handle_mouse_with_gutter(&mut self, event: MouseEvent, gutter_visible: bool) {
+        let modifiers = crate::keys::translate_hyper(Key::new(event.modifiers, KeyBase::Mouse(MouseKey::Mouse1))).modifiers;
+        let Some((window, point)) = self.mouse_target(event.position, gutter_visible) else { return; };
+        match event.kind {
+            MouseEventKind::Down => {
+                if !modifiers.hyper { self.select_mouse_window(window, point); }
+                self.mouse.press = Some(Press { point, dragged: false });
+            }
+            MouseEventKind::Drag => {
+                if let Some(press) = self.mouse.press {
+                    if !modifiers.hyper { self.select_mouse_window(window, point); self.drag_mouse_region(press.point, point); }
+                    self.mouse.press = Some(Press { dragged: true, ..press });
+                }
+            }
+            MouseEventKind::Up => {
+                let Some(press) = self.mouse.press.take() else { return; };
+                if modifiers.hyper {
+                    self.toggle_mouse_cursor(point);
+                } else if press.dragged {
+                    self.select_mouse_window(window, point);
+                    self.drag_mouse_region(press.point, point);
+                } else {
+                    let count = click_count(&mut self.mouse, event.position, event.at);
+                    self.select_mouse_window(window, point);
+                    match count { 2 => self.select_mouse_word(), 3 => self.select_mouse_line(), _ => self.state.borrow_mut().buffers.current_mut().clear_mark() }
+                }
+            }
+        }
+    }
+
+    /// Returns the buffer character position below a cell in the selected frame.
+    pub fn mouse_hit_test(&self, position: MousePosition, gutter_visible: bool) -> Option<usize> {
+        self.mouse_target(position, gutter_visible).map(|(_, point)| point)
+    }
+
+    fn mouse_target(&self, position: MousePosition, gutter_visible: bool) -> Option<(usize, usize)> {
+        let state = self.state.borrow();
+        let (columns, rows) = state.frame_size;
+        let column = position.column.checked_sub(1)?;
+        let snapshots = state.windows.snapshots(columns, rows);
+        let snapshot = snapshots.iter().find(|window| window.edges[0] <= column && column < window.edges[2] && window.edges[1] <= position.row && position.row < window.edges[3])
+            .or_else(|| snapshots.iter().find(|window| window.selected && window.edges[0] <= column && column < window.edges[2]))?;
+        let buffer = state.buffers.get(&snapshot.buffer)?;
+        let body_rows = snapshot.edges[3].saturating_sub(snapshot.edges[1]).saturating_sub(1);
+        // SGR rows are one-based terminal cells while window edges reserve row zero
+        // for the hidden menu bar.  Their shared origin is therefore `edges.top`.
+        let relative_row = position.row.saturating_sub(snapshot.edges[1]);
+        if relative_row >= body_rows { return Some((snapshot.id, buffer.size())); }
+        let line = snapshot.top_line.saturating_add(relative_row);
+        if line >= buffer.line_count() { return Some((snapshot.id, buffer.size())); }
+        let gutter = if gutter_visible { crate::render::line_number_gutter_columns((snapshot.top_line + body_rows).min(buffer.line_count()).max(1)) } else { 0 };
+        let text_column = column.saturating_sub(snapshot.edges[0] + gutter);
+        // Buffer exposes line ends in character offsets; advancing this small number of
+        // viewport lines avoids materializing text and keeps all offsets character-based.
+        let mut offset = 0;
+        for _ in 0..line { offset = buffer.line_end_at(offset).ok()?.saturating_add(1); }
+        let end = buffer.line_end_at(offset).ok()?;
+        Some((snapshot.id, (offset + text_column).min(end)))
+    }
+
+    fn select_mouse_window(&mut self, id: usize, point: usize) {
+        let mut state = self.state.borrow_mut();
+        let old = state.buffers.current().point_char_index();
+        state.windows.save_selected_point(old);
+        if !state.windows.select(id) { return; }
+        let name = state.windows.selected_buffer().to_owned();
+        if state.buffers.switch_to(&name) { let _ = state.buffers.current_mut().set_point(point); state.windows.save_selected_point(point); }
+    }
+
+    fn drag_mouse_region(&mut self, mark: usize, point: usize) {
+        let mut state = self.state.borrow_mut();
+        let buffer = state.buffers.current_mut();
+        let _ = buffer.set_mark_at(mark); let _ = buffer.set_point(point);
+    }
+
+    fn select_mouse_word(&mut self) {
+        let mut state = self.state.borrow_mut(); let buffer = state.buffers.current_mut(); let point = buffer.point_char_index();
+        let word = |character: char| character.is_alphanumeric() || character == '_';
+        let mut start = point.min(buffer.size()); while start > 0 && buffer.char_at(start - 1).is_some_and(word) { start -= 1; }
+        let mut end = point.min(buffer.size()); while buffer.char_at(end).is_some_and(word) { end += 1; }
+        let _ = buffer.set_mark_at(start); let _ = buffer.set_point(end);
+    }
+
+    fn select_mouse_line(&mut self) {
+        let mut state = self.state.borrow_mut(); let buffer = state.buffers.current_mut(); let point = buffer.point_char_index();
+        let start = buffer.line_beginning_at(point).unwrap_or(0); let end = buffer.line_end_at(point).unwrap_or(buffer.size());
+        let end = if end < buffer.size() && buffer.char_at(end) == Some('\n') { end + 1 } else { end };
+        let _ = buffer.set_mark_at(start); let _ = buffer.set_point(end);
+    }
+
+    fn toggle_mouse_cursor(&mut self, point: usize) {
+        let mut state = self.state.borrow_mut(); let name = state.buffers.current().name().to_owned();
+        let existing = state.multiple_cursors.get(&name).and_then(|cursors| cursors.iter().position(|cursor| state.buffers.current().marker_position(cursor.point_marker) == Some(point)));
+        if let Some(index) = existing { let cursor = state.multiple_cursors.get_mut(&name).unwrap().remove(index); state.buffers.current_mut().remove_marker(cursor.point_marker); if let Some(mark) = cursor.mark_marker { state.buffers.current_mut().remove_marker(mark); } }
+        else { let marker = state.buffers.current_mut().create_marker(point); state.multiple_cursors.entry(name).or_default().push(Cursor::new(marker, None, false)); }
     }
 
     /// Installs the GUI wake callback used by reader threads. This does not spawn a process.
@@ -379,6 +483,29 @@ impl Editor {
     pub fn buffer_names(&self) -> Vec<String> {
         self.state.borrow().buffers.names()
     }
+
+    /// Selects an existing buffer or creates it in the selected window.
+    /// This is the public primitive used by fixture setup and embedding hosts.
+    pub fn select_or_create_buffer(&mut self, name: &str) {
+        let mut state = self.state.borrow_mut();
+        let old_point = state.buffers.current().point_char_index();
+        state.windows.save_selected_point(old_point);
+        if !state.buffers.switch_to(name) { state.buffers.get_or_create(name); state.buffers.switch_to(name); }
+        let point = state.buffers.current().point_char_index();
+        state.windows.set_selected_buffer(name, point);
+    }
+
+    /// Erases the selected buffer without changing its window association.
+    pub fn erase_current_buffer(&mut self) -> Result<(), String> {
+        let mut state = self.state.borrow_mut(); let size = state.buffers.current().size();
+        state.buffers.current_mut().delete_range(0, size)?; state.buffers.current_mut().set_point(0)
+    }
+
+    /// Inserts fixture or embedding text at point.
+    pub fn insert_current_text(&mut self, text: &str) { self.state.borrow_mut().buffers.current_mut().insert_str(text); }
+
+    /// Moves point to a zero-based buffer character position.
+    pub fn goto_char(&mut self, position: usize) -> Result<(), String> { self.state.borrow_mut().buffers.current_mut().set_point(position) }
 
     /// Window edges for an arbitrary terminal frame in columns and lines.
     /// Split proportions are retained; new splits require 10 columns or 4 lines per child.
