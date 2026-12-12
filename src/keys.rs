@@ -369,6 +369,12 @@ pub fn default_global_keymap() -> Keymap {
         ("C-c <right>", "winner-redo"),
         ("C-x 4 b", "switch-to-buffer-other-window"),
         ("C-x 4 f", "find-file-other-window"),
+        ("<wheel-up>", "mwheel-scroll"),
+        ("<wheel-down>", "mwheel-scroll"),
+        ("S-<wheel-up>", "mwheel-scroll"),
+        ("S-<wheel-down>", "mwheel-scroll"),
+        ("C-<wheel-up>", "text-scale-increase"),
+        ("C-<wheel-down>", "text-scale-decrease"),
     ] {
         keymap.bind(keys.parse().expect("static key notation is valid"), command);
     }
@@ -467,6 +473,8 @@ fn parse_base(value: &str) -> Result<KeyBase, String> {
             "drag-mouse-1" => Ok(KeyBase::Mouse(MouseKey::DragMouse1)),
             "double-mouse-1" => Ok(KeyBase::Mouse(MouseKey::DoubleMouse1)),
             "triple-mouse-1" => Ok(KeyBase::Mouse(MouseKey::TripleMouse1)),
+            "wheel-up" => Ok(KeyBase::Mouse(MouseKey::WheelUp)),
+            "wheel-down" => Ok(KeyBase::Mouse(MouseKey::WheelDown)),
             _ => Err(format!("unknown named key {value:?}")), 
         };
     }

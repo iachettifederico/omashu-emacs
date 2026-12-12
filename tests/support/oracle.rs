@@ -110,6 +110,58 @@ pub fn replay_mouse() -> Result<ReplayReport, String> {
     Ok(report)
 }
 
+/// Replays SGR wheel recordings from their bytes and snapshots without case-name dispatch.
+pub fn replay_mouse_wheel() -> Result<ReplayReport, String> {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures");
+    let source = fs::read_to_string(root.join("mouse-wheel.cases.el")).map_err(|error| error.to_string())?;
+    let recorded: Vec<serde_json::Value> = serde_json::from_str(&fs::read_to_string(root.join("mouse-wheel.json")).map_err(|error| error.to_string())?).map_err(|error| error.to_string())?;
+    let event_re = Regex::new(r#"\(([0-9.]+)\s+\"([^\"]+)\"\)"#).unwrap();
+    let sgr_re = Regex::new(r"\x1b\[<(\d+);(\d+);(\d+)M").unwrap();
+    let mut report = ReplayReport { skipped: Vec::new(), replayed: 0, divergences: Vec::new(), mismatches: Vec::new() };
+    for form in top_level_case_forms(&source) {
+        let fields = fields(&form); let name = string_field(&fields, ":name")?; let before = string_field(&fields, ":before")?;
+        let mut editor = editor_from_markers(&before)?; editor.set_frame_size(80, 24);
+        let setup = fields.iter().find(|(key, _)| key == ":setup").map(|(_, value)| value.as_str()).unwrap_or("");
+        apply_mouse_setup(&mut editor, setup)?;
+        let actions = fields.iter().find(|(key, _)| key == ":actions").ok_or_else(|| format!("{name}: no actions"))?.1.as_str();
+        let expected = recorded.iter().find(|value| value.get("name").and_then(serde_json::Value::as_str) == Some(&name)).ok_or_else(|| format!("{name}: no JSON"))?;
+        let mut now = Duration::ZERO;
+        for (index, action) in top_level_case_forms(actions).into_iter().enumerate() {
+            for event in event_re.captures_iter(&action) {
+                now += Duration::from_secs_f64(event[1].parse::<f64>().map_err(|error| error.to_string())?);
+                for sgr in sgr_re.captures_iter(event[2].replace("\\e", "\x1b").as_str()) {
+                    let code: u8 = sgr[1].parse().map_err(|error| format!("{name}: SGR button: {error}"))?;
+                    let modifiers = my_emacs::keys::Modifiers { ctrl: code & 16 != 0, shift: code & 4 != 0, ..Default::default() };
+                    let direction = if code & 1 == 0 { my_emacs::mouse::WheelDirection::Up } else { my_emacs::mouse::WheelDirection::Down };
+                    editor.handle_wheel(my_emacs::mouse::WheelEvent::new(direction, my_emacs::mouse::MousePosition::cell(sgr[2].parse().unwrap(), sgr[3].parse().unwrap()), modifiers, now));
+                }
+            }
+            let snapshot = expected.get("snapshots").and_then(serde_json::Value::as_array).and_then(|snapshots| snapshots.get(index)).ok_or_else(|| format!("{name}: missing snapshot {index}"))?;
+            compare(&mut report.mismatches, &name, "after", snapshot.get("after").and_then(serde_json::Value::as_str).ok_or("missing after")?, &render(&editor));
+            compare(&mut report.mismatches, &name, "point", &snapshot.get("point").and_then(serde_json::Value::as_u64).unwrap_or_default().to_string(), &editor.buffer().point_char_index().to_string());
+            if let Some(windows) = snapshot.get("windows").and_then(serde_json::Value::as_array) {
+                let actual = editor.window_layout(80, 24);
+                let offsets = editor.window_scroll_offsets(80, 24);
+                for expected_window in windows {
+                    let edges: [usize; 4] = serde_json::from_value(expected_window.get("edges").cloned().ok_or("wheel window has no edges")?).map_err(|error| error.to_string())?;
+                    let actual_window = actual.iter().find(|window| window.edges == [edges[0], edges[1] + 1, edges[2], edges[3] + 1]).ok_or_else(|| format!("{name}: wheel window missing"))?;
+                    let expected_start = expected_window.get("window_start").and_then(serde_json::Value::as_u64).ok_or("wheel window has no start")? as usize;
+                    let expected_hscroll = expected_window.get("window_hscroll").and_then(serde_json::Value::as_u64).ok_or("wheel window has no hscroll")? as usize;
+                    let (_, actual_start, actual_hscroll) = offsets.iter().find(|(id, _, _)| *id == actual_window.id).ok_or("wheel offset missing")?;
+                    if *actual_start != expected_start { report.mismatches.push(format!("{name}: window_start expected {expected_start}, got {actual_start}")); }
+                    if *actual_hscroll != expected_hscroll { report.mismatches.push(format!("{name}: hscroll expected {expected_hscroll}, got {actual_hscroll}")); }
+                    if expected_window.get("selected").and_then(serde_json::Value::as_bool) == Some(true) {
+                        let expected_scale = expected_window.get("text_scale_mode_amount").and_then(serde_json::Value::as_i64).ok_or("wheel window has no scale")? as i32;
+                        if editor.text_scale_amount() != expected_scale { report.mismatches.push(format!("{name}: text scale expected {expected_scale}, got {}", editor.text_scale_amount())); }
+                    }
+                }
+            }
+        }
+        report.replayed += 1;
+    }
+    Ok(report)
+}
+
 /// Interprets exactly the Emacs setup forms used by the committed mouse fixture.  New forms
 /// deliberately fail rather than becoming an unrecorded or silently skipped setup behavior.
 fn apply_mouse_setup(editor: &mut Editor, source: &str) -> Result<bool, String> {

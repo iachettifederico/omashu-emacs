@@ -17,7 +17,7 @@ use crate::{
     buffers::BufferList,
     clipboard::{Clipboard, SystemClipboard},
     keys::{default_global_keymap, run_builtin, DispatchOutcome, Dispatcher, Key, KeyBase, KeySequence, Keymap},
-    mouse::{click_count, MouseEvent, MouseEventKind, MouseKey, MousePosition, Press, Tracker},
+    mouse::{click_count, MouseEvent, MouseEventKind, MouseKey, MousePosition, Press, Tracker, WheelDirection, WheelEvent},
     killring::KillRing,
     minibuffer::{InputResult, Minibuffer, MinibufferKind, MinibufferView},
     multiple_cursors::Cursor,
@@ -64,6 +64,8 @@ struct State {
     /// Default for newly opened Dired buffers. Each listing retains its own toggle state.
     dired_omit: bool,
     dired_listings: HashMap<String, crate::dired::Listing>,
+    /// User-confirmed divergence (mouse-m10 L4): C-wheel scale is frame-wide.
+    text_scale_amount: i32,
 }
 
 type RustMinibufferCallback = dyn FnOnce(&mut Editor, Option<String>);
@@ -182,6 +184,7 @@ impl Editor {
             yank_preview: None,
             dired_omit: true,
             dired_listings: HashMap::new(),
+            text_scale_amount: 0,
         }));
         let host_state = Rc::clone(&state);
         let mut ruby = Ruby::new(Box::new(move |name, args| host_action(&host_state, name, args)))?;
@@ -277,6 +280,52 @@ impl Editor {
             }
         }
     }
+
+    /// Handles one bindable Emacs-style wheel notch without selecting its target window.
+    pub fn handle_wheel(&mut self, event: WheelEvent) {
+        let Some((window, _)) = self.mouse_target(event.position, true) else { return; };
+        let mouse = match event.direction { WheelDirection::Up => MouseKey::WheelUp, WheelDirection::Down => MouseKey::WheelDown };
+        let key = Key::new(event.modifiers, KeyBase::Mouse(mouse));
+        let command = {
+            let state = self.state.borrow();
+            let sequence = KeySequence::from(key);
+            let mode = state.mode_keymaps.get(state.buffers.current().mode_name());
+            mode.map(|keymap| keymap.lookup(&sequence)).filter(|lookup| !matches!(lookup, crate::keys::Lookup::Unbound))
+                .unwrap_or_else(|| state.keymap.lookup(&sequence))
+        };
+        let crate::keys::Lookup::Command(command) = command else { return; };
+        let mut state = self.state.borrow_mut();
+        let snapshot = state.windows.snapshots(state.frame_size.0, state.frame_size.1).into_iter().find(|snapshot| snapshot.id == window).expect("mouse target window exists");
+        if command == "text-scale-increase" { state.text_scale_amount += 1; return; }
+        if command == "text-scale-decrease" { state.text_scale_amount -= 1; return; }
+        if command != "mwheel-scroll" { return; }
+        if event.modifiers.shift {
+            let hscroll = state.windows.window_hscroll(window);
+            state.windows.set_hscroll(window, match event.direction { WheelDirection::Down => hscroll.saturating_add(1), WheelDirection::Up => hscroll.saturating_sub(1) });
+            return;
+        }
+        let (line_count, point_line) = {
+            let buffer = state.buffers.get(&snapshot.buffer).expect("window buffer exists");
+            (buffer.line_count(), buffer.position(snapshot.point.saturating_sub(1)).map(|position| position.0).unwrap_or(0))
+        };
+        let top = match event.direction { WheelDirection::Down => snapshot.top_line.saturating_add(1).min(line_count.saturating_sub(1)), WheelDirection::Up => snapshot.top_line.saturating_sub(1) };
+        let offset = if event.direction == WheelDirection::Down && point_line < top {
+            let buffer = state.buffers.get(&snapshot.buffer).expect("window buffer exists");
+            let mut offset = 0;
+            for _ in 0..top { offset = buffer.line_end_at(offset).unwrap_or(offset).saturating_add(1); }
+            Some(offset)
+        } else { None };
+        state.windows.set_top_line(window, top);
+        if let Some(offset) = offset {
+            if snapshot.selected { let _ = state.buffers.current_mut().set_point(offset); }
+            state.windows.save_selected_point(offset);
+        }
+    }
+
+    /// Returns the user-confirmed frame-wide C-wheel text-scale amount.
+    pub fn text_scale_amount(&self) -> i32 { self.state.borrow().text_scale_amount }
+    /// Returns the frame's text scale using Emacs's 1.2 step.
+    pub fn text_scale_factor(&self) -> f32 { 1.2_f32.powi(self.text_scale_amount()) }
 
     /// Returns the buffer character position below a cell in the selected frame.
     pub fn mouse_hit_test(&self, position: MousePosition, gutter_visible: bool) -> Option<usize> {
@@ -523,6 +572,17 @@ impl Editor {
     /// Window edges in the recording's 80-column by 24-line frame.
     pub fn window_snapshots(&self) -> Vec<WindowSnapshot> { self.window_layout(80, 24) }
 
+    /// Per-window `(id, window-start character offset, hscroll)` for fixture replay.
+    pub fn window_scroll_offsets(&self, columns: usize, lines: usize) -> Vec<(usize, usize, usize)> {
+        let state = self.state.borrow();
+        state.windows.snapshots(columns, lines).into_iter().filter_map(|window| {
+            let buffer = state.buffers.get(&window.buffer)?;
+            let mut offset = 0;
+            for _ in 0..window.top_line { offset = buffer.line_end_at(offset).ok()?.saturating_add(1); }
+            Some((window.id, offset, window.hscroll))
+        }).collect()
+    }
+
     /// Produces viewport-only buffer snapshots for rendering each window.
     pub fn render_window_inputs(&self, columns: usize, lines: usize) -> Vec<WindowRenderInput> {
         let state = self.state.borrow();
@@ -634,6 +694,15 @@ impl Editor {
         let name = state.buffers.current().name().to_owned();
         let point = state.buffers.current().point_char_index();
         state.windows.set_selected_buffer(name, point);
+        Ok(())
+    }
+
+    /// Binds `keys` globally, replacing an Emacs default wheel binding when requested.
+    pub fn bind_global(&mut self, keys: &str, command: impl Into<String>) -> Result<(), String> {
+        let sequence = KeySequence::from_str(keys)?;
+        let mut state = self.state.borrow_mut();
+        state.keymap.bind(sequence, command);
+        state.dispatcher = Dispatcher::new(state.keymap.clone());
         Ok(())
     }
 

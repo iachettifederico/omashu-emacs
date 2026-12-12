@@ -1,0 +1,361 @@
+[
+  {
+    "name": "wheel down one notch",
+    "before": "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\neleven\ntwelve\nthirteen\nfourteen\nfifteen\nsixteen\nseventeen\neighteen\nnineteen\ntwenty\ntwenty-one\ntwenty-two\ntwenty-three\ntwenty-four\ntwenty-five\ntwenty-six\ntwenty-seven\ntwenty-eight\n",
+    "snapshots": [
+      {
+        "label": "down",
+        "buffer": "*mouse-record*",
+        "after": "one\n▮two\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\neleven\ntwelve\nthirteen\nfourteen\nfifteen\nsixteen\nseventeen\neighteen\nnineteen\ntwenty\ntwenty-one\ntwenty-two\ntwenty-three\ntwenty-four\ntwenty-five\ntwenty-six\ntwenty-seven\ntwenty-eight\n",
+        "point": 4,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null,
+        "windows": [
+          {
+            "buffer": "*mouse-record*",
+            "edges": [
+              0,
+              0,
+              80,
+              23
+            ],
+            "selected": true,
+            "window_start": 4,
+            "window_hscroll": 0,
+            "text_scale_mode_amount": 0
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "wheel progressive rapid down and up",
+    "before": "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\neleven\ntwelve\nthirteen\nfourteen\nfifteen\nsixteen\nseventeen\neighteen\nnineteen\ntwenty\ntwenty-one\ntwenty-two\ntwenty-three\ntwenty-four\ntwenty-five\ntwenty-six\ntwenty-seven\ntwenty-eight\nthirty\nthirty-one\nthirty-two\nthirty-three\nthirty-four\nthirty-five\nthirty-six\nthirty-seven\nthirty-eight\nthirty-nine\nforty\n",
+    "snapshots": [
+      {
+        "label": "rapid-down",
+        "buffer": "*mouse-record*",
+        "after": "one\ntwo\nthree\nfour\n▮five\nsix\nseven\neight\nnine\nten\neleven\ntwelve\nthirteen\nfourteen\nfifteen\nsixteen\nseventeen\neighteen\nnineteen\ntwenty\ntwenty-one\ntwenty-two\ntwenty-three\ntwenty-four\ntwenty-five\ntwenty-six\ntwenty-seven\ntwenty-eight\nthirty\nthirty-one\nthirty-two\nthirty-three\nthirty-four\nthirty-five\nthirty-six\nthirty-seven\nthirty-eight\nthirty-nine\nforty\n",
+        "point": 19,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null,
+        "windows": [
+          {
+            "buffer": "*mouse-record*",
+            "edges": [
+              0,
+              0,
+              80,
+              23
+            ],
+            "selected": true,
+            "window_start": 19,
+            "window_hscroll": 0,
+            "text_scale_mode_amount": 0
+          }
+        ]
+      },
+      {
+        "label": "back-up",
+        "buffer": "*mouse-record*",
+        "after": "one\ntwo\nthree\nfour\n▮five\nsix\nseven\neight\nnine\nten\neleven\ntwelve\nthirteen\nfourteen\nfifteen\nsixteen\nseventeen\neighteen\nnineteen\ntwenty\ntwenty-one\ntwenty-two\ntwenty-three\ntwenty-four\ntwenty-five\ntwenty-six\ntwenty-seven\ntwenty-eight\nthirty\nthirty-one\nthirty-two\nthirty-three\nthirty-four\nthirty-five\nthirty-six\nthirty-seven\nthirty-eight\nthirty-nine\nforty\n",
+        "point": 19,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null,
+        "windows": [
+          {
+            "buffer": "*mouse-record*",
+            "edges": [
+              0,
+              0,
+              80,
+              23
+            ],
+            "selected": true,
+            "window_start": 0,
+            "window_hscroll": 0,
+            "text_scale_mode_amount": 0
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "wheel at buffer boundaries",
+    "before": "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\neleven\ntwelve\nthirteen\nfourteen\nfifteen\nsixteen\nseventeen\neighteen\nnineteen\ntwenty\ntwenty-one\ntwenty-two\ntwenty-three\ntwenty-four\ntwenty-five\ntwenty-six\ntwenty-seven\ntwenty-eight\n",
+    "snapshots": [
+      {
+        "label": "at-start",
+        "buffer": "*mouse-record*",
+        "after": "▮one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\neleven\ntwelve\nthirteen\nfourteen\nfifteen\nsixteen\nseventeen\neighteen\nnineteen\ntwenty\ntwenty-one\ntwenty-two\ntwenty-three\ntwenty-four\ntwenty-five\ntwenty-six\ntwenty-seven\ntwenty-eight\n",
+        "point": 0,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null,
+        "windows": [
+          {
+            "buffer": "*mouse-record*",
+            "edges": [
+              0,
+              0,
+              80,
+              23
+            ],
+            "selected": true,
+            "window_start": 0,
+            "window_hscroll": 0,
+            "text_scale_mode_amount": 0
+          }
+        ]
+      },
+      {
+        "label": "at-end",
+        "buffer": "*mouse-record*",
+        "after": "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\neleven\ntwelve\nthirteen\nfourteen\nfifteen\nsixteen\n▮seventeen\neighteen\nnineteen\ntwenty\ntwenty-one\ntwenty-two\ntwenty-three\ntwenty-four\ntwenty-five\ntwenty-six\ntwenty-seven\ntwenty-eight\n",
+        "point": 97,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null,
+        "windows": [
+          {
+            "buffer": "*mouse-record*",
+            "edges": [
+              0,
+              0,
+              80,
+              23
+            ],
+            "selected": true,
+            "window_start": 97,
+            "window_hscroll": 0,
+            "text_scale_mode_amount": 0
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "wheel non-selected window",
+    "before": "left one\nleft two\nleft three\nleft four\nleft five\nleft six\nleft seven\nleft eight\nleft nine\nleft ten\nleft eleven\nleft twelve\nleft thirteen\nleft fourteen\nleft fifteen\nleft sixteen\nleft seventeen\nleft eighteen\nleft nineteen\nleft twenty\nleft twenty-one\nleft twenty-two\nleft twenty-three\nleft twenty-four\nleft twenty-five\n",
+    "snapshots": [
+      {
+        "label": "other-down",
+        "buffer": "*mouse-record*",
+        "after": "▮left one\nleft two\nleft three\nleft four\nleft five\nleft six\nleft seven\nleft eight\nleft nine\nleft ten\nleft eleven\nleft twelve\nleft thirteen\nleft fourteen\nleft fifteen\nleft sixteen\nleft seventeen\nleft eighteen\nleft nineteen\nleft twenty\nleft twenty-one\nleft twenty-two\nleft twenty-three\nleft twenty-four\nleft twenty-five\n",
+        "point": 0,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          0,
+          40,
+          23
+        ],
+        "fake_cursors": null,
+        "windows": [
+          {
+            "buffer": "*mouse-record*",
+            "edges": [
+              0,
+              0,
+              40,
+              23
+            ],
+            "selected": true,
+            "window_start": 0,
+            "window_hscroll": 0,
+            "text_scale_mode_amount": 0
+          },
+          {
+            "buffer": "*mouse-other*",
+            "edges": [
+              40,
+              0,
+              80,
+              23
+            ],
+            "selected": false,
+            "window_start": 10,
+            "window_hscroll": 0,
+            "text_scale_mode_amount": 0
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "shift wheel hscroll",
+    "before": "01234567890123456789012345678901234567890123456789012345678901234567890123456789\n",
+    "snapshots": [
+      {
+        "label": "right",
+        "buffer": "*mouse-record*",
+        "after": "▮01234567890123456789012345678901234567890123456789012345678901234567890123456789\n",
+        "point": 0,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null,
+        "windows": [
+          {
+            "buffer": "*mouse-record*",
+            "edges": [
+              0,
+              0,
+              80,
+              23
+            ],
+            "selected": true,
+            "window_start": 0,
+            "window_hscroll": 1,
+            "text_scale_mode_amount": 0
+          }
+        ]
+      },
+      {
+        "label": "left",
+        "buffer": "*mouse-record*",
+        "after": "▮01234567890123456789012345678901234567890123456789012345678901234567890123456789\n",
+        "point": 0,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null,
+        "windows": [
+          {
+            "buffer": "*mouse-record*",
+            "edges": [
+              0,
+              0,
+              80,
+              23
+            ],
+            "selected": true,
+            "window_start": 0,
+            "window_hscroll": 0,
+            "text_scale_mode_amount": 0
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "control wheel text scale",
+    "before": "scale me\n",
+    "snapshots": [
+      {
+        "label": "increase",
+        "buffer": "*mouse-record*",
+        "after": "▮scale me\n",
+        "point": 0,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null,
+        "windows": [
+          {
+            "buffer": "*mouse-record*",
+            "edges": [
+              0,
+              0,
+              80,
+              23
+            ],
+            "selected": true,
+            "window_start": 0,
+            "window_hscroll": 0,
+            "text_scale_mode_amount": 1
+          }
+        ]
+      },
+      {
+        "label": "decrease",
+        "buffer": "*mouse-record*",
+        "after": "▮scale me\n",
+        "point": 0,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null,
+        "windows": [
+          {
+            "buffer": "*mouse-record*",
+            "edges": [
+              0,
+              0,
+              80,
+              23
+            ],
+            "selected": true,
+            "window_start": 0,
+            "window_hscroll": 0,
+            "text_scale_mode_amount": 0
+          }
+        ]
+      }
+    ]
+  }
+]
