@@ -78,3 +78,10 @@ Builds on main (M1-M9). Branch: feat/mouse-m10.
   fix squashed into bb26715 before any push; branch history checked clean. Replay harness bug: get-buffer-create selected the buffer.
   Gap: no dedicated pixel tests for mode-line/divider/candidate hit areas (cell-level replays cover them;
   pixel->cell is shared and tested in T2/T3). Suite exit 0; smoke 124.
+- L8: Independent verify (static; isolated copy blocked by tracked .claude/skills symlinks) found: drawn first row
+  hit the second line (row origin off by one between drawing and input) and HiDPI input not converted to
+  logical pixels; resize ignored nested minimums and could panic on small frames; divider drags lost the
+  boundary after the first motion; S-wheel hscroll was state-only (not drawn or hit-tested); same-cell
+  jitter counted as a drag. Fixed in 71e489e; 5 regression tests failed on the old code (parent-run RED),
+  1 HiDPI test new API. Three existing tests encoded the off-by-one and were corrected with comments.
+  Suite exit 0, clippy clean, smoke 124.
