@@ -68,6 +68,73 @@ pub fn replay_group(group: &str) -> Result<ReplayReport, String> {
     replay_group_with(group, |_, expected| expected)
 }
 
+/// Replays the committed SGR mouse recording without case-name dispatch.  The case form supplies
+/// setup (notably whether the terminal recording displayed a number gutter), timings, and bytes.
+pub fn replay_mouse() -> Result<ReplayReport, String> {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures");
+    let source = fs::read_to_string(root.join("mouse.cases.el")).map_err(|error| error.to_string())?;
+    let recorded: Vec<serde_json::Value> = serde_json::from_str(&fs::read_to_string(root.join("mouse.json")).map_err(|error| error.to_string())?).map_err(|error| error.to_string())?;
+    let mut report = ReplayReport { skipped: Vec::new(), replayed: 0, divergences: Vec::new(), mismatches: Vec::new() };
+    let event_re = Regex::new(r#"\(([0-9.]+)\s+\"([^\"]+)\"\)"#).unwrap();
+    let sgr_re = Regex::new(r"\x1b\[<(\d+);(\d+);(\d+)([Mm])").unwrap();
+    for form in top_level_case_forms(&source) {
+        let fields = fields(&form); let name = string_field(&fields, ":name")?; let before = string_field(&fields, ":before")?;
+        let mut editor = editor_from_markers(&before)?; editor.set_frame_size(80, 24);
+        let setup = fields.iter().find(|(key, _)| key == ":setup").map(|(_, value)| value.as_str()).unwrap_or("");
+        let gutter = apply_mouse_setup(&mut editor, setup)?;
+        let actions = fields.iter().find(|(key, _)| key == ":actions").ok_or_else(|| format!("{name}: no actions"))?.1.as_str();
+        let mut now = Duration::ZERO;
+        for event in event_re.captures_iter(actions) {
+            now += Duration::from_secs_f64(event[1].parse::<f64>().map_err(|error| error.to_string())?);
+            let bytes = event[2].replace("\\e", "\x1b");
+            for sgr in sgr_re.captures_iter(&bytes) {
+                let code: u8 = sgr[1].parse().map_err(|error| format!("{name}: SGR button: {error}"))?;
+                let position = my_emacs::mouse::MousePosition::cell(sgr[2].parse().map_err(|error| format!("{name}: SGR column: {error}"))?, sgr[3].parse().map_err(|error| format!("{name}: SGR row: {error}"))?);
+                let kind = if &sgr[4] == "m" { my_emacs::mouse::MouseEventKind::Up } else if code & 32 != 0 { my_emacs::mouse::MouseEventKind::Drag } else { my_emacs::mouse::MouseEventKind::Down };
+                editor.handle_mouse_with_gutter(my_emacs::mouse::MouseEvent::new(kind, position, my_emacs::keys::Modifiers::default(), now), gutter);
+            }
+        }
+        let snapshot = recorded.iter().find(|value| value.get("name").and_then(serde_json::Value::as_str) == Some(&name)).and_then(|value| value.get("snapshots")).and_then(serde_json::Value::as_array).and_then(|items| items.last()).ok_or_else(|| format!("{name}: no recorded snapshot"))?;
+        compare(&mut report.mismatches, &name, "after", snapshot.get("after").and_then(serde_json::Value::as_str).ok_or("missing after")?, &render(&editor));
+        let buffer = editor.buffer();
+        compare(&mut report.mismatches, &name, "point", &snapshot.get("point").and_then(serde_json::Value::as_u64).unwrap_or_default().to_string(), &buffer.point_char_index().to_string());
+        let expected_mark = snapshot.get("mark").and_then(serde_json::Value::as_u64).map(|value| value.to_string());
+        let actual_mark = buffer.mark_char_index().map(|value| value.to_string()); compare_option(&mut report.mismatches, &name, "mark", &expected_mark, &actual_mark);
+        if snapshot.get("active").and_then(serde_json::Value::as_bool) != Some(buffer.region_active()) { report.mismatches.push(format!("{name}: active region differs")); }
+        let expected_region = snapshot.get("region").and_then(serde_json::Value::as_str).map(str::to_owned); compare_option(&mut report.mismatches, &name, "region", &expected_region, &buffer.region_text());
+        drop(buffer);
+        let selected = editor.window_layout(80, 24).into_iter().find(|window| window.selected).map(|window| [window.edges[0], window.edges[1].saturating_sub(1), window.edges[2], window.edges[3].saturating_sub(1)]);
+        if selected.as_ref() != snapshot.get("selected_window").and_then(serde_json::Value::as_array).map(|edges| [edges[0].as_u64().unwrap() as usize, edges[1].as_u64().unwrap() as usize, edges[2].as_u64().unwrap() as usize, edges[3].as_u64().unwrap() as usize]).as_ref() { report.mismatches.push(format!("{name}: selected window differs")); }
+        report.replayed += 1;
+    }
+    Ok(report)
+}
+
+/// Interprets exactly the Emacs setup forms used by the committed mouse fixture.  New forms
+/// deliberately fail rather than becoming an unrecorded or silently skipped setup behavior.
+fn apply_mouse_setup(editor: &mut Editor, source: &str) -> Result<bool, String> {
+    let mut gutter = false;
+    for form in top_level_case_forms(source) {
+        let form = form.trim();
+        if form == "(split-window-right)" { editor.run_command_by_name("split-window-right")?; }
+        else if let Some(argument) = form.strip_prefix("(other-window ").and_then(|value| value.strip_suffix(')')) {
+            let count: isize = argument.parse().map_err(|error| format!("mouse setup {form}: invalid other-window count: {error}"))?;
+            let windows = editor.window_layout(80, 24).len();
+            for _ in 0..count.rem_euclid(windows as isize) { editor.run_command_by_name("other-window")?; }
+        } else if let Some(name) = form.strip_prefix("(switch-to-buffer (get-buffer-create ").and_then(|value| value.strip_suffix("))")) {
+            editor.select_or_create_buffer(&parse_lisp_string(name)?);
+        } else if form == "(erase-buffer)" { editor.erase_current_buffer()?; }
+        else if let Some(value) = form.strip_prefix("(insert ").and_then(|value| value.strip_suffix(')')) { editor.insert_current_text(&parse_lisp_string(value)?); }
+        else if form == "(goto-char (point-min))" { editor.goto_char(0)?; }
+        else if let Some(value) = form.strip_prefix("(goto-char ").and_then(|value| value.strip_suffix(')')) {
+            let position: usize = value.parse().map_err(|error| format!("mouse setup {form}: invalid goto-char: {error}"))?;
+            editor.goto_char(position.saturating_sub(1))?;
+        } else if form == "(display-line-numbers-mode 1)" { gutter = true; }
+        else { return Err(format!("unsupported mouse setup form {form}")); }
+    }
+    Ok(gutter)
+}
+
 /// Replays all recorded Dired interactions.
 pub fn replay_dired() -> Result<ReplayReport, String> {
     let skipped: [(&str, &str); 0] = [];

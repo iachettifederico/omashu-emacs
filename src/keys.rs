@@ -2,7 +2,7 @@
 
 use std::{fmt, str::FromStr};
 
-use crate::buffer::Buffer;
+use crate::{buffer::Buffer, mouse::MouseKey};
 
 /// Modifier state for a key event.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
@@ -35,6 +35,8 @@ pub enum KeyBase {
     PageUp,
     PageDown,
     F(u8),
+    /// Mouse event names participate in keymap notation, while their positions travel separately.
+    Mouse(MouseKey),
 }
 
 /// A front-end-independent key event.
@@ -291,6 +293,7 @@ pub fn translate_hyper(key: Key) -> Key {
         | KeyBase::Left | KeyBase::Right | KeyBase::Up | KeyBase::Down | KeyBase::Home | KeyBase::End
         | KeyBase::PageUp | KeyBase::PageDown => true,
         KeyBase::F(number) => (1..=12).contains(&number),
+        KeyBase::Mouse(_) => true,
     };
     if !(menu && listed) {
         return key;
@@ -459,7 +462,12 @@ fn parse_base(value: &str) -> Result<KeyBase, String> {
             name if name.strip_prefix('f').and_then(|number| number.parse::<u8>().ok()).is_some_and(|number| (1..=12).contains(&number)) => {
                 Ok(KeyBase::F(name[1..].parse().unwrap()))
             }
-            _ => Err(format!("unknown named key {value:?}")),
+            "mouse-1" => Ok(KeyBase::Mouse(MouseKey::Mouse1)),
+            "down-mouse-1" => Ok(KeyBase::Mouse(MouseKey::DownMouse1)),
+            "drag-mouse-1" => Ok(KeyBase::Mouse(MouseKey::DragMouse1)),
+            "double-mouse-1" => Ok(KeyBase::Mouse(MouseKey::DoubleMouse1)),
+            "triple-mouse-1" => Ok(KeyBase::Mouse(MouseKey::TripleMouse1)),
+            _ => Err(format!("unknown named key {value:?}")), 
         };
     }
     let mut characters = value.chars();
@@ -492,5 +500,6 @@ fn display_base(base: &KeyBase, modified: bool) -> String {
         KeyBase::PageUp => "<pageup>".into(),
         KeyBase::PageDown => "<pagedown>".into(),
         KeyBase::F(number) => format!("<f{number}>"),
+        KeyBase::Mouse(mouse) => format!("<{}>", mouse.notation()),
     }
 }

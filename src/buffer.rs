@@ -454,6 +454,9 @@ impl Buffer {
     /// Deactivates the region without removing the mark.
     pub fn deactivate_mark(&mut self) { self.active_region = false; }
 
+    /// Removes the mark after an ordinary mouse click, matching the recorded Emacs state.
+    pub fn clear_mark(&mut self) { self.mark = None; self.active_region = false; }
+
     /// Returns the active region's text without changing the buffer.
     pub fn region_text(&self) -> Option<String> {
         let mark = self.mark?;

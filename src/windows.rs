@@ -66,6 +66,13 @@ impl Windows {
         self.selected = ids[(index + 1) % ids.len()];
     }
 
+    /// Selects a leaf identified by a rendered window layout.
+    pub fn select(&mut self, id: usize) -> bool {
+        if self.leaf(id).is_none() { return false; }
+        self.selected = id;
+        true
+    }
+
     /// Selects the neighbour sharing the requested edge at the cursor's
     /// orthogonal frame coordinate, matching windmove's point-based choice.
     pub fn move_in_direction(&mut self, direction: Direction, width: usize, height: usize, point_coordinate: usize) -> Result<(), String> {

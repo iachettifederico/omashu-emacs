@@ -12,7 +12,8 @@ pub mod editor; // T6
 pub mod icons; // M7 T7: display-only Dired Nerd Font icons
 pub mod keys; // T4
 pub mod killring; // M3 T5: internal kill ring
-pub mod minibuffer; // M2 T4: modal input
+pub mod minibuffer; // M2 T4
+pub mod mouse; // M10 T2: front-end-independent mouse gestures: modal input
 pub mod multiple_cursors; // M9 S3: fake cursor state and marker updates
 pub mod render; // T5
 pub mod project; // M6 T4: Git project discovery
