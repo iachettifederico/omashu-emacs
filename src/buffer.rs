@@ -250,6 +250,24 @@ impl Buffer {
         self.text.len_lines()
     }
 
+    /// Returns the zero-based line containing `char_index`.
+    pub fn line_index_at(&self, char_index: usize) -> Result<usize, String> {
+        if char_index > self.text.len_chars() { return Err(format!("position {char_index} is beyond buffer end")); }
+        Ok(self.text.char_to_line(char_index))
+    }
+
+    /// Returns the character offset at the start of line `index`.
+    pub fn line_start(&self, index: usize) -> Option<usize> {
+        (index < self.text.len_lines()).then(|| self.text.line_to_char(index))
+    }
+
+    /// Returns the character offset after line `index`, including its newline.
+    pub fn line_after(&self, index: usize) -> Option<usize> {
+        if index >= self.text.len_lines() { None }
+        else if index + 1 < self.text.len_lines() { Some(self.text.line_to_char(index + 1)) }
+        else { Some(self.text.len_chars()) }
+    }
+
     /// Returns line `index` without its trailing line feed, if it exists.
     pub fn line_text(&self, index: usize) -> Option<String> {
         if index >= self.text.len_lines() {
