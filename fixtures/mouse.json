@@ -1,0 +1,222 @@
+[
+  {
+    "name": "click in text",
+    "before": "alpha\nbeta\ngamma\n",
+    "snapshots": [
+      {
+        "label": "after-click",
+        "buffer": "*mouse-record*",
+        "after": "alpha\nbeta▮\ngamma\n",
+        "point": 10,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null
+      }
+    ]
+  },
+  {
+    "name": "click past end of line",
+    "before": "alpha\nb\ngamma\n",
+    "snapshots": [
+      {
+        "label": "after-click",
+        "buffer": "*mouse-record*",
+        "after": "alpha\nb▮\ngamma\n",
+        "point": 7,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null
+      }
+    ]
+  },
+  {
+    "name": "click line number gutter",
+    "before": "alpha\nbeta\n",
+    "snapshots": [
+      {
+        "label": "after-click",
+        "buffer": "*mouse-record*",
+        "after": "alpha\n▮beta\n",
+        "point": 6,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null
+      }
+    ]
+  },
+  {
+    "name": "click selects other window and moves its point",
+    "before": "left text\n",
+    "snapshots": [
+      {
+        "label": "after-click",
+        "buffer": "*mouse-other*",
+        "after": "right tex▮t\n",
+        "point": 9,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          40,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null
+      }
+    ]
+  },
+  {
+    "name": "drag within a line",
+    "before": "alpha beta\n",
+    "snapshots": [
+      {
+        "label": "after-drag",
+        "buffer": "*mouse-record*",
+        "after": "alpha ◆beta▮\n",
+        "point": 10,
+        "mark": 6,
+        "active": true,
+        "region": "beta",
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null
+      }
+    ]
+  },
+  {
+    "name": "drag across lines",
+    "before": "alpha\nbeta\ngamma\n",
+    "snapshots": [
+      {
+        "label": "after-drag",
+        "buffer": "*mouse-record*",
+        "after": "alp◆ha\nbeta\nga▮mma\n",
+        "point": 13,
+        "mark": 3,
+        "active": true,
+        "region": "ha\nbeta\nga",
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null
+      }
+    ]
+  },
+  {
+    "name": "drag past window bottom",
+    "before": "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\neleven\ntwelve\nthirteen\nfourteen\nfifteen\nsixteen\nseventeen\neighteen\nnineteen\ntwenty\ntwenty-one\ntwenty-two\ntwenty-three\ntwenty-four\ntwenty-five\n",
+    "snapshots": [
+      {
+        "label": "after-drag",
+        "buffer": "*mouse-record*",
+        "after": "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\neleven\ntwelve\nthirteen\nfourteen\nfifteen\nsixteen\nseventeen\neighteen\nnineteen\nt◆wenty\ntwenty-one\ntwenty-two\ntwenty-three\ntwenty-four\ntwenty-five\n▮",
+        "point": 191,
+        "mark": 126,
+        "active": true,
+        "region": "wenty\ntwenty-one\ntwenty-two\ntwenty-three\ntwenty-four\ntwenty-five\n",
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null
+      }
+    ]
+  },
+  {
+    "name": "double click word",
+    "before": "hello world\n",
+    "snapshots": [
+      {
+        "label": "after-double-click",
+        "buffer": "*mouse-record*",
+        "after": "◆hello▮ world\n",
+        "point": 5,
+        "mark": 0,
+        "active": true,
+        "region": "hello",
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null
+      }
+    ]
+  },
+  {
+    "name": "triple click line",
+    "before": "hello world\nsecond line\n",
+    "snapshots": [
+      {
+        "label": "after-triple-click",
+        "buffer": "*mouse-record*",
+        "after": "◆hello world\n▮second line\n",
+        "point": 12,
+        "mark": 0,
+        "active": true,
+        "region": "hello world\n",
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null
+      }
+    ]
+  },
+  {
+    "name": "click deactivates region",
+    "before": "al◆pha▮\nbeta\n",
+    "snapshots": [
+      {
+        "label": "after-click",
+        "buffer": "*mouse-record*",
+        "after": "alpha\nbeta▮\n",
+        "point": 10,
+        "mark": null,
+        "active": false,
+        "region": null,
+        "selected_window": [
+          0,
+          0,
+          80,
+          23
+        ],
+        "fake_cursors": null
+      }
+    ]
+  }
+]
