@@ -41,3 +41,11 @@ Builds on main (M1-M9). Branch: feat/mouse-m10.
   Emacs -Q defaults printed: mouse-wheel-scroll-amount (1 ((shift) . hscroll) ((meta)) ((control meta) .
   global-text-scale) ((control) . text-scale)), mouse-wheel-progressive-speed t,
   mouse-1-click-follows-link 450, mouse-drag-copy-region nil, select-enable-primary nil.
+- L2: Recording route (5cd3ec4): emacs -nw -Q under script, xterm-mouse-mode on, menu bar off; raw SGR
+  mouse bytes fed through unread-command-events from timers so input-decode-map decodes them with real
+  timestamps (click counts, drags) on the top-level command loop; fresh buffers per case. 10 cases: click,
+  past end of line, line-number gutter, other window, drag within/across lines/past bottom, double, triple,
+  click deactivating a region. Limit: Emacs 31's xterm SGR decoder signals overflow-error on the C-M
+  modifier sequence (backtrace in xterm-mouse--read-number-from-terminal), so mc/add-cursor-on-click
+  cannot be recorded this way (fixtures/mouse-mc.cases.el kept, unrecorded); it will be ported from the mc
+  source with direct tests.
