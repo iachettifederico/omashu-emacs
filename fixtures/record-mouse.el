@@ -13,6 +13,8 @@
 (defvar record-mouse--snapshots nil)
 (defvar record-mouse--target nil)
 (defvar record-mouse--done nil)
+;; Wheel cases opt in so legacy mouse.json retains byte-for-byte stability.
+(defvar record-mouse--capture-window-state nil)
 
 (defun record-mouse--feed (bytes)
   (setq unread-command-events (append unread-command-events (listify-key-sequence bytes))))
@@ -39,16 +41,29 @@
                                        (mc/all-fake-cursors)))
                           (lambda (left right) (< (alist-get 'point left) (alist-get 'point right))))))))
 
+(defun record-mouse--window-state (window)
+  (with-current-buffer (window-buffer window)
+    `((buffer . ,(buffer-name))
+      (edges . ,(vconcat (window-edges window)))
+      (selected . ,(if (eq window (selected-window)) t :json-false))
+      ;; Emacs reports window-start as a one-based buffer position; fixtures use
+      ;; zero-based character offsets like point.
+      (window_start . ,(1- (window-start window)))
+      (window_hscroll . ,(window-hscroll window))
+      (text_scale_mode_amount . ,(if (boundp 'text-scale-mode-amount) text-scale-mode-amount 0)))))
+
 (defun record-mouse--snapshot (label)
   (let* ((window (selected-window)) (buffer (window-buffer window))
-         (region (with-current-buffer buffer (and (region-active-p) (buffer-substring-no-properties (region-beginning) (region-end))))))
-    (push `((label . ,label) (buffer . ,(buffer-name buffer)) (after . ,(record-mouse--render buffer))
-            (point . ,(with-current-buffer buffer (1- (point))))
-            (mark . ,(with-current-buffer buffer (and (region-active-p) (1- (mark)))))
-            (active . ,(with-current-buffer buffer (if (region-active-p) t :json-false)))
-            (region . ,region) (selected_window . ,(vconcat (window-edges window)))
-            (fake_cursors . ,(record-mouse--fake-cursors)))
-          record-mouse--snapshots)))
+         (region (with-current-buffer buffer (and (region-active-p) (buffer-substring-no-properties (region-beginning) (region-end)))))
+         (snapshot `((label . ,label) (buffer . ,(buffer-name buffer)) (after . ,(record-mouse--render buffer))
+                     (point . ,(with-current-buffer buffer (1- (point))))
+                     (mark . ,(with-current-buffer buffer (and (region-active-p) (1- (mark)))))
+                     (active . ,(with-current-buffer buffer (if (region-active-p) t :json-false)))
+                     (region . ,region) (selected_window . ,(vconcat (window-edges window)))
+                     (fake_cursors . ,(record-mouse--fake-cursors)))))
+    (when record-mouse--capture-window-state
+      (setq snapshot (append snapshot `((windows . ,(vconcat (mapcar #'record-mouse--window-state (window-list))))))))
+    (push snapshot record-mouse--snapshots)))
 
 (defun record-mouse--parse-markers (text)
   (let ((point (string-match-p "▮" text)) (mark (string-match-p "◆" text)))
@@ -75,7 +90,8 @@
         (with-temp-file out-file (insert (json-encode (vconcat (nreverse record-mouse--results))) "\n"))
         (kill-emacs 0))
     (let ((case (car cases)) (at 0.35))
-      (setq record-mouse--snapshots nil)
+      (setq record-mouse--snapshots nil
+            record-mouse--capture-window-state (plist-get case :capture-window-state))
       (delete-other-windows) (record-mouse--setup-buffer case)
       (dolist (action (plist-get case :actions))
         (dolist (event (plist-get action :events))

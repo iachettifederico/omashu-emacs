@@ -22,6 +22,13 @@ For multiple-cursor replay, fake-cursor lists are compared after sorting both th
 editor result by `(point, mark)`.  Emacs overlay enumeration order is not semantic when cursors
 share a start position, while those coordinates are.
 
+## Mouse wheel divergence
+
+`mouse-wheel.json` records Emacs's buffer-local `text-scale-mode-amount`. Per user decision
+(mouse-m10 L4), this editor deliberately applies C-wheel's same 1.2-step amount to the whole
+frame. The wheel recordings use one buffer for text scale, so their recorded amount remains the
+fixture oracle; the renderer's changed frame metrics are covered by direct tests.
+
 ## Re-recording
 
 ```sh

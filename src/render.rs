@@ -18,7 +18,7 @@ use wgpu::{
 use winit::{
     application::ApplicationHandler,
     dpi::LogicalSize,
-    event::{ElementState, KeyEvent, MouseButton, StartCause, WindowEvent},
+    event::{ElementState, KeyEvent, MouseButton, MouseScrollDelta, StartCause, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy},
     keyboard::{Key as WinitKey, ModifiersState, NamedKey},
     window::{Window, WindowId},
@@ -28,7 +28,7 @@ use crate::{
     buffer::Buffer,
     editor::Editor,
     keys::{Key, KeyBase, Modifiers},
-    mouse::{MouseEvent, MouseEventKind, MousePosition},
+    mouse::{MouseEvent, MouseEventKind, MousePosition, WheelDirection, WheelEvent},
     minibuffer::MinibufferView,
     theme::{capture_face, Face, Rgb, Theme},
 };
@@ -49,11 +49,17 @@ const PADDING: f32 = 12.0;
 
 /// Converts logical window pixels to the one-based cell coordinates consumed by mouse hit testing.
 /// Both text and the renderer's cell-aligned backgrounds use this same padding and line height.
-pub fn pixel_to_cell(x: f64, y: f64, cell_width: f32) -> MousePosition {
-    let column = ((x - PADDING as f64) / cell_width as f64).floor().max(0.0) as usize + 1;
-    let row = ((y - PADDING as f64) / LINE_HEIGHT as f64).floor().max(0.0) as usize + 1;
+pub fn pixel_to_cell(x: f64, y: f64, cell_width: f32) -> MousePosition { pixel_to_cell_scaled(x, y, cell_width, 1.0) }
+
+/// Pixel hit testing under the frame-wide C-wheel scale.
+pub fn pixel_to_cell_scaled(x: f64, y: f64, cell_width: f32, scale: f32) -> MousePosition {
+    let column = ((x - PADDING as f64) / (cell_width * scale) as f64).floor().max(0.0) as usize + 1;
+    let row = ((y - PADDING as f64) / (LINE_HEIGHT * scale) as f64).floor().max(0.0) as usize + 1;
     MousePosition::cell(column, row)
 }
+
+/// The scale-dependent cell advance used by frame layout and hit testing.
+pub fn scaled_cell_width(cell_width: f32, scale: f32) -> f32 { cell_width * scale }
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -632,9 +638,20 @@ impl EditorApplication {
 
     fn handle_mouse(&mut self, kind: MouseEventKind) {
         let Some(state) = &self.state else { return; };
-        let position = pixel_to_cell(self.cursor_position.0, self.cursor_position.1, state.cell_width);
+        let position = pixel_to_cell_scaled(self.cursor_position.0, self.cursor_position.1, state.cell_width, self.editor.text_scale_factor());
         let modifiers = Modifiers { ctrl: self.modifiers.control_key(), meta: self.modifiers.alt_key(), shift: self.modifiers.shift_key(), super_key: self.modifiers.super_key(), hyper: false };
         self.editor.handle_mouse(MouseEvent::new(kind, position, modifiers, self.started.elapsed()));
+        state.window.request_redraw();
+    }
+
+    fn handle_wheel(&mut self, delta: MouseScrollDelta) {
+        let Some(state) = &self.state else { return; };
+        let vertical = match delta { MouseScrollDelta::LineDelta(_, y) => y, MouseScrollDelta::PixelDelta(position) => position.y as f32 / LINE_HEIGHT };
+        let notches = vertical.abs().round().max(1.0) as usize;
+        let direction = if vertical >= 0.0 { WheelDirection::Up } else { WheelDirection::Down };
+        let position = pixel_to_cell_scaled(self.cursor_position.0, self.cursor_position.1, state.cell_width, self.editor.text_scale_factor());
+        let modifiers = Modifiers { ctrl: self.modifiers.control_key(), meta: self.modifiers.alt_key(), shift: self.modifiers.shift_key(), super_key: self.modifiers.super_key(), hyper: false };
+        for _ in 0..notches { self.editor.handle_wheel(WheelEvent::new(direction, position, modifiers, self.started.elapsed())); }
         state.window.request_redraw();
     }
 }
@@ -702,6 +719,7 @@ impl ApplicationHandler<ProcessWake> for EditorApplication {
                 ElementState::Pressed => { self.mouse_down = true; self.handle_mouse(MouseEventKind::Down); }
                 ElementState::Released => { self.handle_mouse(MouseEventKind::Up); self.mouse_down = false; }
             },
+            WindowEvent::MouseWheel { delta, .. } => self.handle_wheel(delta),
             WindowEvent::KeyboardInput { event, .. } => self.handle_keyboard_input(event_loop, event),
             WindowEvent::Resized(size) => {
                 if let Some(state) = &mut self.state {
@@ -863,8 +881,9 @@ impl WindowState {
         let scale = self.window.scale_factor() as f32;
         let logical_width = self.config.width as f32 / scale;
         let logical_height = self.config.height as f32 / scale;
-        let frame_rows = ((logical_height - PADDING * 2.0) / LINE_HEIGHT).floor().max(1.0) as usize;
-        let columns = ((logical_width - PADDING * 2.0) / self.cell_width).floor().max(1.0) as usize;
+        let text_scale = editor.text_scale_factor();
+        let frame_rows = ((logical_height - PADDING * 2.0) / (LINE_HEIGHT * text_scale)).floor().max(1.0) as usize;
+        let columns = ((logical_width - PADDING * 2.0) / scaled_cell_width(self.cell_width, text_scale)).floor().max(1.0) as usize;
         let (bottom, frame_layout) = frame_stats::measure(&mut stats, frame_stats::Phase::LayoutInputs, || {
             let bottom = bottom_area_layout(frame_rows, echo, minibuffer);
             // Splits, balance and windmove must use the real frame size (windows-m4 L7).

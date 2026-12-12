@@ -12,14 +12,24 @@ impl MousePosition { pub fn cell(column: usize, row: usize) -> Self { Self { col
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MouseEventKind { Down, Up, Drag }
 
+/// The semantic direction of a bindable wheel event.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum WheelDirection { Up, Down }
+
+/// One normalized wheel notch. Pixel deltas are reduced to notches by the front end.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WheelEvent { pub direction: WheelDirection, pub position: MousePosition, pub modifiers: Modifiers, pub at: Duration }
+impl WheelEvent { pub fn new(direction: WheelDirection, position: MousePosition, modifiers: Modifiers, at: Duration) -> Self { Self { direction, position, modifiers, at } } }
+
 /// The bindable Emacs mouse event names produced from a button-one gesture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum MouseKey { DownMouse1, Mouse1, DragMouse1, DoubleMouse1, TripleMouse1 }
+pub enum MouseKey { DownMouse1, Mouse1, DragMouse1, DoubleMouse1, TripleMouse1, WheelUp, WheelDown }
 
 impl MouseKey {
     pub fn notation(self) -> &'static str { match self {
         Self::DownMouse1 => "down-mouse-1", Self::Mouse1 => "mouse-1", Self::DragMouse1 => "drag-mouse-1",
         Self::DoubleMouse1 => "double-mouse-1", Self::TripleMouse1 => "triple-mouse-1",
+        Self::WheelUp => "wheel-up", Self::WheelDown => "wheel-down",
     } }
 }
 
