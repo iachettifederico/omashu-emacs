@@ -32,7 +32,7 @@ Builds on main (M1-M9). Branch: feat/mouse-m10.
 | T3 | S2 | 3 workers: wheel scrolling, hscroll, bindable wheel; whole-frame C-wheel scale | 31d1909, f3db337 |
 | T4 | S3 | worker: middle click (primary selection) and right click extend/kill | 897399f |
 | T5 | S4 | workers + parent recorder fixes: dired click, candidates, mode-line/divider resize | 55a20c0, bb26715, 0fc22ee |
-| T6 | S1-S5 | verify: tests, independent verify, user hands-on check | |
+| T6 | S1-S5 | verify: 268 tests, independent verify + fixes, min/max sizes, user hands-on check passed | done |
 
 ## Log
 
@@ -93,3 +93,4 @@ Builds on main (M1-M9). Branch: feat/mouse-m10.
 - L10 (user, 2026-12-12): "now's better, but we should limit the biggest font as well because it can grow too
   much". Fixed in d9a71d2: C-wheel up stops at MAX_FONT_SIZE 72 px (7 steps above 20 px); the minimum window
   size grows with the font, so an unbounded font could also demand a window larger than the screen.
+- L11 (user, 2026-12-12): "good". Milestone 10 closed; features.org: Multiple cursors DONE (click to add cursor).

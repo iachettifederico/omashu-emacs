@@ -203,9 +203,8 @@ Core capabilities the features below implicitly depend on. Build these first.
    - Does: grow selection semantically (word -> expression -> block -> defun) or shrink it.
    - Keys: =H-e= expand; =H-E= contract.
 
-** IN-PROGRESS Multiple cursors
-   - Done (milestone 9): all keyboard commands. Not yet: H-<mouse-1> / C-M-s-<mouse-1> add cursor on
-     click (the editor has no mouse-click-to-position support yet).
+** DONE Multiple cursors
+   - Done: keyboard commands (milestone 9); H-<mouse-1> / C-M-s-<mouse-1> add cursor on click (milestone 10).
    - Package: =multiple-cursors= — § Multiple cursors
    - Does: simultaneous editing at several points.
    - Keys: =C-c a= mark all like this; =C-c C-a= / =C-M-<return>= edit lines;
