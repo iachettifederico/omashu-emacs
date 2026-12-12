@@ -42,7 +42,7 @@ Builds on main (M1-M8). Branch: feat/editing-essentials-m9.
 | T4b | S4 | worker: draw fake cursors and regions | b0ef7dd |
 | T6 | S3 | inline: C-M-s-<Upper> -> H-<Upper>, C-<right>/C-<left> by word (L7) | 63afe25 |
 | T7 | S5 | worker: granular expand region on the syntax tree (L7) | a318b18 |
-| T5 | S1-S5 | verify: tests, independent verify, user hands-on check | |
+| T5 | S1-S5 | verify: 243 tests, independent verify + fixes, user hands-on check passed | done |
 
 ## Log
 
@@ -121,3 +121,5 @@ Builds on main (M1-M8). Branch: feat/editing-essentials-m9.
   the full condition, the next expansion should be the keyword instead of the entire line. It might be useful
   if I want to remove the entire condition". Done in 28151bc: tree-sitter *_modifier nodes offer the clause from
   the keyword through the end (`if number.positive?`), before the line. Suite exit 0.
+- L10 (user, 2026-12-12): "perfect, yes, you can cmp". Milestone 9 closed; features.org: Electric pairs and
+  Expand region DONE, Multiple cursors IN-PROGRESS (mouse add-cursor-on-click remains).
