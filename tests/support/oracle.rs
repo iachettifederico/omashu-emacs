@@ -202,8 +202,7 @@ fn setup_mouse_s4(editor: &mut Editor, setup: &str, targets: bool, dired_root: &
         else if targets && form == "(split-window-below)" { editor.run_command_by_name("split-window-below")?; }
         else if targets && form == "(split-window-right)" { editor.run_command_by_name("split-window-right")?; }
         // Loading ivy only configures the recording Emacs; the editor's minibuffer is ivy-style already.
-        else if !targets && (matches!(form, "(require 'package)" | "(package-initialize)" | "(require 'ivy)" | "(ivy-mode 1)") || form.starts_with("(setq package-user-dir ")) { }
-        else if !targets && form.starts_with("(setq default-directory ") { }
+        else if !targets && (matches!(form, "(require 'package)" | "(package-initialize)" | "(require 'ivy)" | "(ivy-mode 1)") || form.starts_with("(setq package-user-dir ") || form.starts_with("(setq default-directory ")) { }
         else if !targets && form.starts_with("(get-buffer-create ") {
             let name = parse_lisp_string(form.trim_start_matches("(get-buffer-create ").trim_end_matches(')'))?;
             editor.get_or_create_buffer(&name);
