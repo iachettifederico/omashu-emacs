@@ -92,3 +92,57 @@ fn double_click_publishes_immediately_and_middle_click_yanks_this_editors_primar
     editor.handle_mouse_with_gutter(MouseEvent::with_button(my_emacs::mouse::MouseButton::Middle, MouseEventKind::Up, click, Default::default(), at + Duration::from_millis(21)), false);
     assert_eq!(editor.buffer().contents(), "alpha alpha");
 }
+
+// User report (L13): "I could paste into the new app, but not from it (using middle click)".
+// End to end against the real Wayland primary selection; opt-in like the M6 clipboard round trip:
+//   devenv shell -- cargo test --test primary_selection -- --ignored
+#[test]
+#[ignore = "needs a Wayland session with wl-clipboard"]
+fn keyboard_region_reaches_the_system_primary_selection() {
+    let mut buffer = my_emacs::buffer::Buffer::new();
+    buffer.insert_str("probe-primary-xyz rest");
+    let mut editor = Editor::with_system_clipboard(buffer).unwrap();
+    press(&mut editor, "M-<");
+    press(&mut editor, "C-SPC");
+    for _ in 0.."probe-primary-xyz".len() { press(&mut editor, "C-f"); }
+    publish_when_idle(&mut editor);
+    std::thread::sleep(Duration::from_millis(300));
+    let output = std::process::Command::new("wl-paste").args(["--primary", "--no-newline"]).output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "probe-primary-xyz", "stderr: {}", String::from_utf8_lossy(&output.stderr));
+}
+
+// L13: the running editor kept clearing the system PRIMARY: an active but EMPTY region (C-SPC alone)
+// was published as "", and unchanged regions were published again. Emacs's select-active-regions only
+// publishes when use-region-p holds (a non-empty region) and the text changed.
+#[test]
+fn an_empty_active_region_never_clears_primary() {
+    let (mut editor, clipboard) = editor_with_primary("alpha beta");
+    clipboard.set_primary_text("from another app");
+    press(&mut editor, "C-a C-SPC");
+    if let Some(deadline) = editor.next_deadline() { editor.tick(deadline); }
+    assert_eq!(clipboard.primary_text().as_deref(), Some("from another app"), "an empty region must not replace PRIMARY");
+    assert_eq!(clipboard.primary_set_count(), 0);
+}
+
+#[test]
+fn an_unchanged_region_is_published_once() {
+    let (mut editor, clipboard) = editor_with_primary("alpha beta");
+    press(&mut editor, "C-a C-SPC C-f C-f");
+    publish_when_idle(&mut editor);
+    assert_eq!(clipboard.primary_set_count(), 1);
+    press(&mut editor, "C-f C-b"); // the region moves and comes back to the same text
+    if let Some(deadline) = editor.next_deadline() { editor.tick(deadline); }
+    assert_eq!(clipboard.primary_text().as_deref(), Some("al"));
+    assert_eq!(clipboard.primary_set_count(), 1, "the same text is not published again");
+}
+
+#[test]
+fn reselecting_the_same_text_after_another_app_publishes_again() {
+    let (mut editor, clipboard) = editor_with_primary("alpha beta");
+    press(&mut editor, "C-a C-SPC C-f C-f");
+    publish_when_idle(&mut editor);
+    clipboard.set_primary_text("from another app");
+    press(&mut editor, "C-g C-a C-SPC C-f C-f");
+    publish_when_idle(&mut editor);
+    assert_eq!(clipboard.primary_text().as_deref(), Some("al"), "a fresh selection wins over the other app's");
+}

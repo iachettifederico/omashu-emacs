@@ -51,6 +51,8 @@ struct State {
     clipboard_failure_reported: bool,
     /// An active keyboard-created region awaiting lazy PRIMARY publication.
     primary_selection_due: Option<Instant>,
+    /// Text last published to PRIMARY, so an unchanged region is not published again.
+    last_primary_text: Option<String>,
     last_yank: Option<YankState>,
     last_command_was_kill: bool,
     last_command_was_self_insert: bool,
@@ -177,6 +179,7 @@ impl Editor {
             last_clipboard_text: None,
             clipboard_failure_reported: false,
             primary_selection_due: None,
+            last_primary_text: None,
             last_yank: None,
             last_command_was_kill: false,
             last_command_was_self_insert: false,
@@ -404,11 +407,13 @@ impl Editor {
     /// Mouse-completed regions are stable at button release and therefore publish at once.
     fn publish_active_region_to_primary(&mut self) {
         let mut state = self.state.borrow_mut();
-        let text = state.buffers.current().region_text();
-        if let Some(text) = text
-            && let Err(error) = clipboard_set_primary(&mut state, text)
-        {
-            report_clipboard_failure(&mut state, error);
+        // Like select-active-regions: only a non-empty region (use-region-p) is published, and only
+        // when its text changed; an empty region would otherwise clear every other app's selection.
+        let Some(text) = state.buffers.current().region_text().filter(|text| !text.is_empty()) else { return; };
+        if state.last_primary_text.as_deref() == Some(text.as_str()) { return; }
+        match clipboard_set_primary(&mut state, text.clone()) {
+            Ok(()) => state.last_primary_text = Some(text),
+            Err(error) => report_clipboard_failure(&mut state, error),
         }
     }
 
@@ -417,6 +422,8 @@ impl Editor {
     /// happens once from `tick`, never on every extension keystroke.
     fn schedule_primary_selection(&mut self) {
         let mut state = self.state.borrow_mut();
+        // A new selection always publishes, even if it has the same text as the previous one.
+        if !state.buffers.current().region_active() { state.last_primary_text = None; }
         state.primary_selection_due = state.buffers.current().region_active()
             .then(|| Instant::now() + Duration::from_millis(200));
     }
