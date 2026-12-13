@@ -48,3 +48,28 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   "Branches and stash") plus, verbatim: "rebase, revert, ignore (local and regular)".
   Magit 20261024 with magit-section, with-editor, llama, cond-let, dash copied to .cache/magit-elpa (the
   gitignored cache, so workers stay inside the repository); transient is built into Emacs 31.1; git 2.56.1.
+- L2: The user's Magit configuration (~/.emacs.d/Readme.org § Magit), verbatim, for recordings:
+  ```elisp
+  ;; Magit reads this minor-mode variable while initializing its status buffer.
+  (require 'hi-lock)
+  (defun fiachetti/magit-status-show-level-2 (&rest _)
+    "Expand all magit status sections to level 2."
+    (when (derived-mode-p 'magit-status-mode)
+      (magit-section-show-level-2-all)))
+  (defun fiachetti/magit-quit-session (&optional kill-buffer)
+    "Restore the previous window configuration, killing status buffers.
+  Other magit buffers are only buried unless KILL-BUFFER is non-nil."
+    (magit-restore-window-configuration
+     (or kill-buffer (derived-mode-p 'magit-status-mode))))
+  (use-package magit
+    :bind (("C-c g" . magit-status)
+           ("C-c C-g" . magit-status))
+    :custom
+    (magit-display-buffer-function #'magit-display-buffer-fullframe-status-v1)
+    (magit-bury-buffer-function #'fiachetti/magit-quit-session)
+    (git-commit-fill-column 1000)
+    (git-commit-finish-query-functions nil)
+    (git-commit-summary-max-length 1000)
+    :config
+    (advice-add 'magit-status :after #'fiachetti/magit-status-show-level-2))
+  ```
