@@ -4,6 +4,8 @@ A personal editor rebuilt from the user's Emacs configuration: Rust core, mruby
 (Ruby) for configuration, desktop window first. `features.org` is the feature
 inventory and status tracker; `~/.emacs.d/Readme.org` is the source config (read-only).
 
+See `HANDOFF.md` for the current state and new-machine setup.
+
 ## Project skills
 
 | Skill | Use for | Path |
