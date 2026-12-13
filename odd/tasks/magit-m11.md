@@ -1,0 +1,50 @@
+# Magit — milestone 11
+
+Git integration modelled on the user's Magit setup, recorded from their Emacs.
+Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
+
+## Specs
+
+- S1: Status, staging, commit. User scope (L1): "C-c g full-frame status (head, untracked, unstaged,
+  staged, stashes, unpushed), TAB folding, n/p, s/u/k on files and hunks, RET visits, g refresh, q restores
+  windows; c c commit message buffer with C-c C-c / C-c C-k." User config (§ Magit): `C-c g` and `C-c C-g`
+  run magit-status; magit-display-buffer-fullframe-status-v1; status sections expanded to level 2
+  (fiachetti/magit-status-show-level-2); `q` restores the previous window configuration and kills status
+  buffers (fiachetti/magit-quit-session); git-commit-fill-column 1000, git-commit-summary-max-length 1000,
+  git-commit-finish-query-functions nil.
+- S2: Push, pull, fetch. User scope: "The P, F and f transients: push/pull to upstream or pushremote,
+  fetch; progress and errors shown like Magit."
+- S3: Log and diff. User scope: "l l log with commit details on RET, d d diffs, and diff/commit buffers."
+- S4: Branches and stash. User scope: "b b checkout, b c create, z z stash and z p pop."
+- S5: User addition (verbatim): "rebase, revert, ignore (local and regular)".
+- S6: Transient menus (the popup Magit shows for c, P, F, f, l, d, b, z, r, V, i) drawn and driven like
+  transient: keys, infix arguments shown, C-g quits.
+- S7: Git never blocks the UI: git runs as asynchronous processes (status refresh, push/pull/fetch,
+  commits), with output/errors in a process buffer like magit-process; large repositories stay usable.
+- S8: Behavior recorded from real Emacs with the user's Magit version (package copy in .cache/magit-elpa)
+  against deterministic throwaway repositories (fixed author, dates, branch names); diverge only with
+  user confirmation.
+
+## Tasks
+
+| ID | Specs | Route | Commit |
+|---|---|---|---|
+| T1 | — | inline: branch, feature document, mirror, package copy | |
+| T2 | S8 | worker: magit recording route + deterministic repo builder (recordings first) | |
+| T3 | S7 | worker: async git process layer + process buffer | |
+| T4 | S1 | worker: status buffer, sections, folding, navigation, visit, refresh, quit | |
+| T5 | S1 | worker: staging (files and hunks), discard | |
+| T6 | S1, S6 | worker: transient engine; commit message buffer | |
+| T7 | S2, S6 | worker: push, pull, fetch | |
+| T8 | S3 | worker: log and diff buffers | |
+| T9 | S4 | worker: branches and stash | |
+| T10 | S5 | worker: rebase, revert, ignore | |
+| T11 | S1-S8 | verify: tests, independent verify, user hands-on check | |
+
+## Log
+
+- L1 (user, 2026-12-13): "continue from where we left off"; next milestone chosen: "Magit". Scope question
+  answered with all four offered groups ("Status, staging, commit", "Push, pull, fetch", "Log and diff",
+  "Branches and stash") plus, verbatim: "rebase, revert, ignore (local and regular)".
+  Magit 20261024 with magit-section, with-editor, llama, cond-let, dash copied to .cache/magit-elpa (the
+  gitignored cache, so workers stay inside the repository); transient is built into Emacs 31.1; git 2.56.1.
