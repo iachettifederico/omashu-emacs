@@ -95,3 +95,10 @@ Builds on main (M1-M9). Branch: feat/mouse-m10.
   size grows with the font, so an unbounded font could also demand a window larger than the screen.
 - L11 (user, 2026-12-12): "good". Milestone 10 closed; features.org: Multiple cursors DONE (click to add cursor).
 - L12 (user, 2026-12-12): "middle click should work as linux does that it pastes the latest selected thing from anywhere. I don't know how that works, but I use it all the time". PRIMARY publication now covers keyboard-created active buffer regions: it is debounced for 200 ms through `next_deadline`/`tick`, with one background clipboard write after a stable burst and an immediate publish before `C-w` removes the selected text. `C-x h` and `H-e` participate. Mouse-completed regions continue to publish immediately at button release, as their selection is stable; middle click yanks PRIMARY, including text this editor just published.
+- L13 (user, 2026-12-12): "I could paste into the new app, but not from it (using middle click)". Diagnosis: an
+  active but EMPTY region (e.g. after C-SPC) was published as "", clearing the system PRIMARY, and unchanged
+  regions were republished after every command (mouse motion included), so a running editor kept wiping
+  other selections. Fixed in e392c81 like select-active-regions/use-region-p: only non-empty regions, only when
+  the text changed (a new selection always publishes). Also wl-copy no longer inherits stdout/stderr (its
+  long-lived server held launching terminals/test pipes open). Opt-in end-to-end Wayland test added
+  (cargo test --test primary_selection -- --ignored); it needs no other editor instance running.
