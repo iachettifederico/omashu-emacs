@@ -114,7 +114,9 @@ pub fn wayland_set_primary_text(text: &str) -> Result<(), String> {
 }
 
 fn wayland_set_text_with_args(text: &str, args: &[&str]) -> Result<(), String> {
-    let mut child = Command::new("wl-copy").args(args).stdin(Stdio::piped()).spawn()
+    // wl-copy forks a long-lived server that owns the selection; it must not inherit our stdout/stderr
+    // (it would hold a launching terminal or test harness pipe open for as long as it serves).
+    let mut child = Command::new("wl-copy").args(args).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()
         .map_err(|error| format!("could not start wl-copy: {error}"))?;
     let mut stdin = child.stdin.take().ok_or_else(|| "wl-copy has no stdin".to_owned())?;
     let bytes = text.as_bytes().to_vec();
