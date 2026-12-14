@@ -244,9 +244,12 @@ impl StatusData {
         } else {
             let recent = self.outputs.get("recent").map(String::as_str).unwrap_or_default().lines().filter(|line| !line.is_empty()).map(|line| {
                 let mut fields = line.split('\0'); let hash = fields.next().unwrap_or_default();
-                let refs = fields.next().unwrap_or_default().replace("HEAD -> ", "").replace(',', "");
+                let refs = fields.next().unwrap_or_default().split(", ").filter(|reference| !reference.is_empty()).map(|reference| {
+                    let reference = reference.strip_prefix("HEAD -> ").unwrap_or(reference);
+                    reference.strip_prefix("refs/heads/").unwrap_or(reference).to_owned()
+                }).collect::<Vec<_>>();
                 let subject = fields.next().unwrap_or_default();
-                [hash, refs.trim(), subject].into_iter().filter(|field| !field.is_empty()).collect::<Vec<_>>().join(" ")
+                ([hash, &refs.join(" "), subject].into_iter().filter(|field| !field.is_empty()).collect::<Vec<_>>().join(" "), refs)
             }).collect::<Vec<_>>();
             if !recent.is_empty() { sections.push(recent_group(recent)); }
         }
@@ -296,11 +299,13 @@ pub struct Section {
     text: String,
     body: String,
     patch: Option<String>,
+    /// Ref labels on a recent-commit row, retained separately from its normalized text.
+    refs: Vec<String>,
 }
 
 impl Section {
     fn new(section_type: &str, value: impl Into<String>, text: String) -> Self {
-        Self { section_type: section_type.into(), value: value.into(), start: 0, end: 0, heading: 0..0, children: Vec::new(), hidden: false, text, body: String::new(), patch: None }
+        Self { section_type: section_type.into(), value: value.into(), start: 0, end: 0, heading: 0..0, children: Vec::new(), hidden: false, text, body: String::new(), patch: None, refs: Vec::new() }
     }
 }
 
@@ -521,14 +526,15 @@ fn status_faces(section: &Section, current_branch: &str, faces: &mut Vec<(usize,
         "file" => faces.push((section.start, section.heading.end.saturating_sub(1), "magit-diff-file-heading".into())),
         "hunk" => faces.push((section.start, section.heading.end, "magit-diff-hunk-heading".into())), 
         "commit" => {
-            let text = section.text.trim_end();
-            let mut fields = text.split_whitespace();
-            if let Some(hash) = fields.next() {
+            let hash = section.text.split_whitespace().next().unwrap_or_default();
+            if !hash.is_empty() {
                 let hash_end = section.start + hash.chars().count();
                 faces.push((section.start, hash_end, "magit-hash".into()));
-                if let Some(branch) = fields.next() {
-                    faces.push((hash_end + 1, hash_end + 1 + branch.chars().count(),
+                let mut start = hash_end + 1;
+                for branch in &section.refs {
+                    faces.push((start, start + branch.chars().count(),
                         if branch == current_branch { "magit-branch-current" } else { "magit-branch-local" }.into()));
+                    start += branch.chars().count() + 1;
                 }
             }
         }
@@ -554,9 +560,13 @@ fn group(section_type: &str, heading: &str, children: Vec<Section>) -> Section {
 }
 
 fn leaf(section_type: &str, value: String, text: String) -> Section { Section::new(section_type, value, text) }
-fn recent_group(commits: Vec<String>) -> Section {
+fn recent_group(commits: Vec<(String, Vec<String>)>) -> Section {
     let mut section = Section::new("recent", "nil", "Recent commits\n".into());
-    section.children = commits.into_iter().map(|commit| leaf("commit", commit.clone(), format!("{commit}\n"))).collect();
+    section.children = commits.into_iter().map(|(commit, refs)| {
+        let mut section = leaf("commit", commit.clone(), format!("{commit}\n"));
+        section.refs = refs;
+        section
+    }).collect();
     section.body = "\n".into(); section
 }
 

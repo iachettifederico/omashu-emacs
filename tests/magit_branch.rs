@@ -6,15 +6,15 @@ use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 use serde_json::Value;
 use support::git_repo::MagitReplayRepo;
 
-fn recorded() -> Value {
+fn recorded(name: &str) -> Value {
     serde_json::from_str::<Vec<Value>>(
         &fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/magit-branch.json"))
             .expect("read branch recording"),
     )
     .expect("parse branch recording")
     .into_iter()
-    .find(|case| case["name"] == "checkout feature branch")
-    .expect("checkout case")
+    .find(|case| case["name"] == name)
+    .expect("branch case")
 }
 
 fn key(editor: &mut Editor, notation: &str) {
@@ -61,7 +61,7 @@ fn assert_snapshot(editor: &Editor, snapshot: &Value) {
 
 #[test]
 fn recorded_checkout_replays_prompt_and_checked_out_status() {
-    let case = recorded();
+    let case = recorded("checkout feature branch");
     let snapshots = case["snapshots"].as_array().expect("snapshots");
     let snapshot = |label| snapshots.iter().find(|snapshot| snapshot["label"] == label).expect("snapshot label");
     let prompt = snapshot("checkout-prompt");
@@ -89,4 +89,61 @@ fn recorded_checkout_replays_prompt_and_checked_out_status() {
 
     assert_snapshot(&editor, checked_out);
     assert_eq!(editor.echo_message(), expected_messages[2]);
+}
+
+#[test]
+fn recorded_create_and_checkout_replays_prompts_and_created_status() {
+    let case = recorded("create topic branch");
+    let snapshots = case["snapshots"].as_array().expect("snapshots");
+    let snapshot = |label| snapshots.iter().find(|snapshot| snapshot["label"] == label).expect("snapshot label");
+    let start_prompt = snapshot("start-prompt");
+    let name_prompt = snapshot("name-prompt");
+    let created = snapshot("created");
+    let repository = MagitReplayRepo::from_setup_commands(start_prompt["setup_commands"].as_array().expect("setup commands")).expect("replay repository");
+    let mut buffer = Buffer::new();
+    buffer.set_default_directory(Some(repository.root().to_path_buf()));
+    let mut editor = Editor::new(buffer).expect("editor");
+    editor.set_process_environment(repository.environment());
+
+    key(&mut editor, "C-c");
+    key(&mut editor, "g");
+    wait_for_status(&mut editor);
+    key(&mut editor, "b");
+    wait_for_branch_popup(&mut editor);
+    key(&mut editor, "c");
+
+    assert_eq!(editor.minibuffer().expect("starting-point prompt").display_prompt, start_prompt["display_prompt"].as_str().expect("start prompt"));
+    assert_eq!(editor.window_snapshots().iter().map(|window| (window.buffer.as_str(), window.edges, window.selected, window.point)).collect::<Vec<_>>(), vec![("magit: branch-create", [0, 1, 80, 24], false, 25)]);
+    key(&mut editor, "RET");
+    assert_eq!(editor.minibuffer().expect("branch-name prompt").display_prompt, name_prompt["display_prompt"].as_str().expect("name prompt"));
+    for notation in ["t", "o", "p", "i", "c", "RET"] { key(&mut editor, notation); }
+    let expected_messages = case["messages"].as_array().expect("messages").iter().filter_map(Value::as_str).filter(|message| message.starts_with("Running git") || *message == "Git finished").collect::<Vec<_>>();
+    assert_eq!(expected_messages, ["Running git checkout -b topic main", "Running git checkout -b topic main", "Git finished"]);
+    assert_eq!(editor.echo_message(), expected_messages[0]);
+    wait_for_status(&mut editor);
+
+    assert_snapshot(&editor, created);
+    assert_eq!(editor.echo_message(), expected_messages[2]);
+}
+
+#[test]
+fn create_and_checkout_empty_or_invalid_name_leaves_the_current_branch_unchanged() {
+    let case = recorded("create topic branch");
+    let start_prompt = case["snapshots"].as_array().expect("snapshots").iter().find(|snapshot| snapshot["label"] == "start-prompt").expect("start prompt");
+    for name in [Vec::new(), vec!["b", "a", "d", "SPC", "n", "a", "m", "e"]] {
+        let repository = MagitReplayRepo::from_setup_commands(start_prompt["setup_commands"].as_array().expect("setup commands")).expect("replay repository");
+        let mut buffer = Buffer::new();
+        buffer.set_default_directory(Some(repository.root().to_path_buf()));
+        let mut editor = Editor::new(buffer).expect("editor");
+        editor.set_process_environment(repository.environment());
+
+        key(&mut editor, "C-c"); key(&mut editor, "g"); wait_for_status(&mut editor);
+        key(&mut editor, "b"); wait_for_branch_popup(&mut editor); key(&mut editor, "c"); key(&mut editor, "RET");
+        for notation in name.into_iter().chain(["RET"]) { key(&mut editor, notation); }
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while editor.git_live_count() > 0 && Instant::now() < deadline { editor.poll_processes(); thread::sleep(Duration::from_millis(5)); }
+        assert_eq!(editor.git_live_count(), 0, "invalid branch command did not finish");
+        assert!(editor.echo_message().starts_with("Git error:"), "invalid branch name should be rejected by git: {}", editor.echo_message());
+        assert!(editor.buffer().contents().starts_with("Head:     main initial"), "failed branch creation must not refresh or change HEAD");
+    }
 }
