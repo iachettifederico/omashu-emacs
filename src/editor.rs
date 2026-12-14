@@ -339,7 +339,13 @@ impl Editor {
                 } else {
                     self.record_edit(false, |editor| editor.insert_at_all_cursors(character));
                 }
-                self.state.borrow_mut().last_command_was_self_insert = true;
+                // Rendering takes its cursor and mode-line position from the selected
+                // window's saved point, so keep that per-window state current after
+                // edits as well as after dispatched commands and window switches.
+                let mut state = self.state.borrow_mut();
+                let point = state.buffers.current().point_char_index();
+                state.windows.save_selected_point(point);
+                state.last_command_was_self_insert = true;
             }
             DispatchOutcome::Pending(message) | DispatchOutcome::Undefined(message) => {
                 let mut state = self.state.borrow_mut();

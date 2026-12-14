@@ -2,8 +2,9 @@ mod support;
 
 use std::{fs, str::FromStr};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use my_emacs::{buffer::Buffer, editor::Editor, keys::Key, render::convert_key};
 use serde_json::Value;
+use winit::keyboard::{Key as WinitKey, ModifiersState, SmolStr};
 use support::git_repo::{GitRepo, MagitReplayRepo};
 
 fn recorded() -> Vec<Value> {
@@ -119,6 +120,23 @@ fn open_live_status(repository: &GitRepo) -> Editor {
     editor.run_command_by_name("magit-status").expect("open status");
     wait_for_magit(&mut editor);
     editor
+}
+
+#[test]
+fn gui_control_c_g_opens_status_from_a_gemfile_for_linux_text_payloads() {
+    let repository = GitRepo::new();
+    let gemfile = repository.root().join("Gemfile");
+    fs::write(&gemfile, "source 'https://rubygems.org'\n").expect("write Gemfile");
+
+    for text in [Some("c"), None, Some("\u{3}")] {
+        let mut editor = Editor::new(Buffer::open(&gemfile).expect("open Gemfile")).expect("editor");
+        let control_c = convert_key(&WinitKey::Character(SmolStr::new("c")), text, ModifiersState::CONTROL).expect("convert Ctrl+C");
+        let g = convert_key(&WinitKey::Character(SmolStr::new("g")), Some("g"), ModifiersState::empty()).expect("convert g");
+        editor.handle_key(control_c);
+        editor.handle_key(g);
+
+        assert!(editor.buffer().name().starts_with("magit: "), "text payload {text:?}: echo {:?}, prompt {:?}", editor.echo_message(), editor.minibuffer().map(|view| view.display_prompt));
+    }
 }
 
 #[test]

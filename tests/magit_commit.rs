@@ -1,6 +1,6 @@
 mod support;
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use my_emacs::{buffer::Buffer, editor::Editor, keys::Key, render::{bottom_area_layout, layout_frame_windows}};
 use serde_json::Value;
 use std::{
     fs,
@@ -51,6 +51,32 @@ fn staged_repo() -> GitRepo {
     std::fs::write(repo.root().join("file"), "two\n").unwrap();
     repo.git(&["add", "file"]);
     repo
+}
+
+/// The desktop uses these two public rendering boundaries to position the selected
+/// window cursor and its mode-line line number.
+fn selected_drawn_point(editor: &Editor) -> (usize, usize) {
+    let bottom = bottom_area_layout(24, "", None);
+    let frame = layout_frame_windows(80, 24, &bottom, editor.render_window_inputs(80, bottom.buffer_rows));
+    let window = frame.windows.into_iter().find(|window| window.selected).expect("selected rendered window");
+    let (row, column, _) = window.cursor.expect("selected window cursor");
+    (row - window.edges[1], column - window.gutter_columns)
+}
+
+#[test]
+fn commit_message_cursor_tracks_typing_through_the_rendering_boundary() {
+    let repo = staged_repo();
+    let mut editor = editor_at(&repo);
+    open_commit_buffer(&mut editor);
+    keys(&mut editor, "abc");
+
+    assert_eq!(selected_drawn_point(&editor), (0, 3), "COMMIT_EDITMSG cursor is on line 1, column 3");
+
+    let mut control = Editor::new(Buffer::new()).expect("plain editor");
+    keys(&mut control, "abc");
+    assert_eq!(selected_drawn_point(&control), (0, 3), "plain buffers keep the selected window point synchronized");
+    key(&mut editor, "C-c"); key(&mut editor, "C-k");
+    wait_for_git(&mut editor);
 }
 
 #[test]
