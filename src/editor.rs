@@ -81,6 +81,7 @@ struct MagitStatusSession {
     request_id: u64,
     pending: usize,
     data: crate::magit::StatusData,
+    document: Option<crate::magit::StatusDocument>,
 }
 
 type RustMinibufferCallback = dyn FnOnce(&mut Editor, Option<String>);
@@ -995,6 +996,33 @@ impl Editor {
         state.multiple_cursors.get(state.buffers.current().name()).map_or(0, Vec::len)
     }
 
+    /// Returns the type and value of the innermost rendered Magit section at point.
+    pub fn magit_section_at_point(&self) -> Option<(String, String)> {
+        let state = self.state.borrow();
+        let point = state.buffers.current().point_char_index();
+        let session = state.magit_status.as_ref()?;
+        (state.buffers.current().name() == session.buffer_name).then(|| session.document.as_ref()?.section_at(point)
+            .map(|section| (section.section_type.clone(), section.value.clone())))?
+    }
+
+    /// Correlation id for the current asynchronous Magit status gather.
+    pub fn magit_status_request_id(&self) -> Option<u64> { self.state.borrow().magit_status.as_ref().map(|session| session.request_id) }
+
+    /// Delivers one correlated status result through the same public editor handoff used by
+    /// asynchronous Git completions. Embedders can use this to marshal process results.
+    pub fn deliver_magit_status_result(&mut self, request_id: u64, key: &str, output: String) {
+        self.finish_magit_status_result(request_id, key, output);
+    }
+
+    /// Moves point to a rendered Magit section, for fixture replay and embedding hosts.
+    pub fn goto_magit_section(&mut self, section_type: &str, value: &str) -> Option<()> {
+        let mut state = self.state.borrow_mut();
+        let point = state.magit_status.as_ref()?.document.as_ref()?.goto(section_type, value)?;
+        state.buffers.current_mut().set_point(point).ok()?;
+        state.windows.save_selected_point(point);
+        Some(())
+    }
+
     /// Returns the current echo-area message.
     pub fn echo_message(&self) -> String {
         self.state.borrow().echo_message.clone()
@@ -1283,6 +1311,9 @@ impl Editor {
             "find-file" => { self.start_find_file(self.current_directory()); return; }
             "dired" => { self.start_dired(); return; }
             "magit-status" => { self.start_magit_status(); return; }
+            "magit-section-forward" => { self.magit_move_section(true); return; }
+            "magit-section-backward" => { self.magit_move_section(false); return; }
+            "magit-section-toggle" => { self.magit_toggle_section(); return; }
             "dired-toggle-details" => { self.toggle_dired_details(); return; }
             "dired-omit-mode" => { self.toggle_dired_omit(); return; }
             "dired-narrow" => { self.start_dired_narrow(); return; }
@@ -1768,6 +1799,9 @@ impl Editor {
 
     /// Opens a full-frame status buffer immediately, then fills it as independent Git reads finish.
     fn start_magit_status(&mut self) {
+        for (keys, command) in [("n", "magit-section-forward"), ("p", "magit-section-backward"), ("TAB", "magit-section-toggle")] {
+            self.bind_in_mode("magit-status-mode", keys, command).expect("static Magit section binding is valid");
+        }
         let repository = self.current_directory();
         let name = format!("magit: {}", repository.file_name().unwrap_or_default().to_string_lossy());
         let request_id;
@@ -1790,7 +1824,7 @@ impl Editor {
             state.windows.delete_other_windows();
             state.magit_status = Some(MagitStatusSession {
                 repository: repository.clone(), buffer_name: name,
-                request_id, pending: 7, data: crate::magit::StatusData::default(),
+                request_id, pending: 7, data: crate::magit::StatusData::default(), document: None,
             });
         }
         for (key, arguments) in [
@@ -1811,18 +1845,66 @@ impl Editor {
         }
     }
 
+    fn magit_move_section(&mut self, forward: bool) {
+        let result = {
+            let state = self.state.borrow();
+            let point = state.buffers.current().point_char_index();
+            state.magit_status.as_ref().and_then(|session| session.document.as_ref())
+                .ok_or("No section").and_then(|document| if forward { document.forward(point) } else { document.backward(point) })
+        };
+        match result {
+            Ok(point) => {
+                let mut state = self.state.borrow_mut();
+                let _ = state.buffers.current_mut().set_point(point);
+                state.windows.save_selected_point(point);
+            }
+            Err(error) => self.command_error(error.into()),
+        }
+    }
+
+    fn magit_toggle_section(&mut self) {
+        let update = {
+            let mut state = self.state.borrow_mut();
+            let point = state.buffers.current().point_char_index();
+            let session = state.magit_status.as_mut().and_then(|session| session.document.as_mut());
+            session.and_then(|document| document.toggle_and_render(point))
+        };
+        let Some((contents, point)) = update else { self.command_error("No section".into()); return; };
+        let mut state = self.state.borrow_mut();
+        let buffer = state.buffers.current_mut();
+        buffer.set_read_only(false);
+        let size = buffer.size();
+        let _ = buffer.delete_range(0, size);
+        buffer.insert_str(&contents);
+        buffer.set_read_only(true);
+        let _ = buffer.set_point(point);
+        state.windows.save_selected_point(point);
+    }
+
     fn receive_magit_completion(&mut self, completion: &crate::git::GitCompletion) {
         let Some(key) = completion.tag.as_deref().and_then(|tag| tag.strip_prefix("magit-status:")) else { return; };
+        let Some(request_id) = completion.request_id else { return; };
+        let repository_matches = self.state.borrow().magit_status.as_ref().is_some_and(|session| completion.repository.as_ref() == Some(&session.repository));
+        if repository_matches { self.finish_magit_status_result(request_id, key, completion.stdout.clone()); }
+    }
 
+    fn finish_magit_status_result(&mut self, request_id: u64, key: &str, output: String) {
         let rendered = {
             let mut state = self.state.borrow_mut();
             let Some(session) = state.magit_status.as_mut() else { return; };
-            if completion.repository.as_ref() != Some(&session.repository) || completion.request_id != Some(session.request_id) { return; }
-            session.data.insert(key, completion.stdout.clone());
+            if request_id != session.request_id { return; }
+            session.data.insert(key, output);
             session.pending = session.pending.saturating_sub(1);
-            (session.pending == 0).then(|| (session.buffer_name.clone(), session.data.render()))
+            (session.pending == 0).then(|| {
+                let mut document = session.data.document();
+                if let Some(previous) = session.document.as_ref() { document.inherit_visibility(previous); }
+                let contents = document.render();
+                let point = document.sections.first().map(|section| section.start).unwrap_or(0);
+                session.document = Some(document);
+                (session.buffer_name.clone(), contents, point)
+            })
         };
-        if let Some((name, contents)) = rendered {
+        if let Some((name, contents, point)) = rendered {
             let mut state = self.state.borrow_mut();
             if let Some(buffer) = state.buffers.get_mut(&name) {
                 buffer.set_read_only(false);
@@ -1830,6 +1912,8 @@ impl Editor {
                 let _ = buffer.delete_range(0, size);
                 buffer.insert_str(&contents);
                 buffer.set_read_only(true);
+                let _ = buffer.set_point(point);
+                state.windows.save_selected_point(point);
             }
         }
     }
