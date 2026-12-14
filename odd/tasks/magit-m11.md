@@ -36,7 +36,7 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
 | T5 | S1 | workers + parent review: staging (files and hunks), discard | 6fd8b8c, 081808e |
 | T6 | S1, S6 | workers + parent (inline after quota): transient engine; commit message buffer | 90486e1, fd5c362, a90e561, 54368ba |
 | T7 | S2, S6 | worker runs + parent review and fixes: push, pull, fetch | f69e90d, 3298a62, 983464c, 09917e8, 9da5ffe, a1be693, 9d39799, 0345f21, d7dcb92, cc5ff4d |
-| T8 | S3 | worker: log and diff buffers | |
+| T8 | S3 | worker runs + parent review: log, revision, diff buffers | 6723bc7, d0a2e15, f237ba2, a3d0c95, afedf40, f4c2be4 |
 | T9 | S4 | worker: branches and stash | |
 | T10 | S5 | worker: rebase, revert, ignore | |
 | T11 | S1-S8 | verify: tests, independent verify, user hands-on check | |
@@ -205,3 +205,9 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   width (git --stat-width plus --numstat), and revision diffs reuse src/magit.rs's shared diff helpers
   (diff_file_path now also accepts --no-prefix paths; status replays still green). The long-name expectation is
   derived from Magit's source, not recorded.
+- L19: T8 closed. afedf40: q in log and revision buffers restores the previous windows and buries them (only status
+  is killed, per L2). f4c2be4: d d (magit-diff-dwim, unstaged in status) opens magit-diff below status, replaying the
+  recorded "unstaged-diff" label exactly; q and RET-on-hunk work there; the commit message's diff window now shows
+  the staged diff (ignored if the commit was already released). All diff rendering goes through the shared
+  RevisionData/diff helpers. Open: the status-restored replay can't compare status face spans (no accessor yet);
+  diff forms beyond the recordings (renames, binary, deletions) are untested.
