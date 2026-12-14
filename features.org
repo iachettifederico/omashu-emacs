@@ -344,9 +344,10 @@ easier to understand. The current packages work well; ivy/swiper felt simpler.
      details hidden, colored entries, icons, quiet auto-refresh.
    - Keys: =a= open in same buffer; =/= fuzzy narrow.
 
-** DONE Dired top/bottom
-   - Source: =fiachetti/dired-top=, =fiachetti/dired-bottom= — § Dired / Jump to top and bottom
-   - Does: =M-<= / =M->= jump to first / last real entry (remapped).
+** DONE Beginning/end of buffer and Dired top/bottom
+   - Source: =beginning-of-buffer=, =end-of-buffer=, =fiachetti/dired-top=, =fiachetti/dired-bottom= — § Dired / Jump to top and bottom
+   - Keys: =C-<= / =C->= and =M-<= / =M->= move to the beginning / end of the buffer.
+   - Does: Dired remaps those commands to the first / last real entry.
 
 ** TODO File commands
    - Source: =fiachetti/delete-file-and-buffer=, =fiachetti/rename-current-file=,

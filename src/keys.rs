@@ -182,6 +182,7 @@ pub enum Lookup {
 #[derive(Debug, Clone, Default)]
 pub struct Keymap {
     bindings: Vec<(KeySequence, String)>,
+    remappings: Vec<(String, String)>,
 }
 
 impl Keymap {
@@ -195,6 +196,19 @@ impl Keymap {
             !starts_with(existing.keys(), sequence.keys()) && !starts_with(sequence.keys(), existing.keys())
         });
         self.bindings.push((sequence, command.into()));
+    }
+
+    /// Remaps a command inherited from a less-specific map.  This models
+    /// Emacs's `[remap COMMAND]` entries without copying every global key into
+    /// a major-mode map.
+    pub fn remap(&mut self, command: impl Into<String>, replacement: impl Into<String>) {
+        let command = command.into();
+        self.remappings.retain(|(existing, _)| existing != &command);
+        self.remappings.push((command, replacement.into()));
+    }
+
+    fn remap_command(&self, command: &str) -> Option<String> {
+        self.remappings.iter().find(|(existing, _)| existing == command).map(|(_, replacement)| replacement.clone())
     }
 
     pub fn lookup(&self, sequence: &KeySequence) -> Lookup {
@@ -317,6 +331,10 @@ pub fn default_global_keymap() -> Keymap {
         ("C-n", "next-line"),
         ("C-a", "move-beginning-of-line"),
         ("C-e", "move-end-of-line"),
+        ("C-<", "beginning-of-buffer"),
+        ("C->", "end-of-buffer"),
+        ("M-<", "beginning-of-buffer"),
+        ("M->", "end-of-buffer"),
         ("RET", "newline"),
         ("DEL", "delete-backward-char"),
         ("<delete>", "delete-forward-char"),
@@ -390,7 +408,7 @@ pub fn command_names() -> Vec<String> {
     [
         "backward-char", "consult-line", "consult-yank-pop", "delete-backward-char", "delete-char", "delete-forward-char",
         "dired", "dired-find-alternate-file", "dired-find-file", "dired-narrow", "dired-next-line", "dired-omit-mode", "dired-previous-line", "dired-toggle-details", "dired-up-directory", "execute-extended-command", "fiachetti/consult-ripgrep-dir", "fiachetti/consult-ripgrep-project", "fiachetti/dired-bottom", "fiachetti/dired-top", "find-file", "forward-char", "keyboard-quit", "magit-status", "project-find-file", "revert-buffer",
-        "move-beginning-of-line", "move-end-of-line", "newline", "next-line", "forward-word", "backward-word",
+        "beginning-of-buffer", "end-of-buffer", "move-beginning-of-line", "move-end-of-line", "newline", "next-line", "forward-word", "backward-word",
         "previous-line", "save-buffer", "save-buffers-kill-terminal", "switch-to-buffer",
         "split-window-below", "split-window-right", "delete-window", "delete-other-windows", "other-window",
         "windmove-left", "windmove-right", "windmove-up", "windmove-down", "balance-windows", "winner-undo", "winner-redo",
@@ -429,9 +447,16 @@ pub fn run_builtin(name: &str, buffer: &mut Buffer) -> Option<Result<Option<Stri
 
 fn lookup_keymaps(keymaps: &[&Keymap], sequence: &KeySequence) -> Lookup {
     let mut prefix = false;
-    for keymap in keymaps {
+    for (index, keymap) in keymaps.iter().enumerate() {
         match keymap.lookup(sequence) {
-            Lookup::Command(command) => return Lookup::Command(command),
+            Lookup::Command(mut command) => {
+                // A local `[remap COMMAND]` transforms a command found in a
+                // less-specific map; a direct local binding has already won.
+                for remapping_map in keymaps[..index].iter() {
+                    if let Some(remapped) = remapping_map.remap_command(&command) { command = remapped; break; }
+                }
+                return Lookup::Command(command);
+            }
             Lookup::Prefix => prefix = true,
             Lookup::Unbound => {}
         }
