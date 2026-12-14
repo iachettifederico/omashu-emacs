@@ -2,7 +2,7 @@ mod support;
 
 use std::{fs, str::FromStr, thread, time::{Duration, Instant}};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use my_emacs::{buffer::Buffer, editor::Editor, keys::Key, magit::RevisionData};
 use serde_json::Value;
 use support::git_repo::MagitReplayRepo;
 
@@ -15,6 +15,15 @@ fn recorded_log() -> Value {
     .into_iter()
     .find(|case| case["name"] == "log opens revision and returns to status")
     .expect("recorded log case")
+}
+
+fn revision_data(diff: String) -> RevisionData {
+    RevisionData {
+        headers: "0123456789012345678901234567890123456789\x1fTest Author <test@example.invalid>\x1fSat Feb 3 04:05:06 2001 +0000\x1fTest Author <test@example.invalid>\x1fSat Feb 3 04:05:06 2001 +0000\x1fsubject\n".into(),
+        contained: "* main\n".into(),
+        diff,
+        stat_width: 0,
+    }
 }
 
 fn recorded_graph_log() -> Value {
@@ -52,6 +61,36 @@ fn wait_for_log(editor: &mut Editor) {
     panic!("log did not finish: {}", editor.echo_message());
 }
 
+fn wait_for_revision(editor: &mut Editor) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < deadline {
+        editor.poll_processes();
+        if editor.git_live_count() == 0 && editor.buffer().name().starts_with("magit-revision: ") { return; }
+        thread::sleep(Duration::from_millis(5));
+    }
+    panic!("revision did not finish: {}", editor.echo_message());
+}
+
+fn assert_snapshot(editor: &Editor, snapshot: &Value) {
+    assert_eq!(editor.buffer().contents(), snapshot["contents"].as_str().expect("contents"));
+    let windows = snapshot["windows"].as_array().expect("windows");
+    let actual_windows = editor.window_snapshots();
+    assert_eq!(actual_windows.len(), windows.len());
+    for (actual, expected) in actual_windows.iter().zip(windows) {
+        assert_eq!(actual.buffer, expected["buffer"].as_str().expect("window buffer"));
+        let expected_edges = expected["edges"].as_array().expect("edges").iter().map(|edge| edge.as_u64().unwrap() as usize).collect::<Vec<_>>();
+        assert_eq!(actual.edges, [expected_edges[0], expected_edges[1], expected_edges[2], expected_edges[3]]);
+        assert_eq!(actual.selected, expected["selected"].as_bool().expect("selected"));
+        assert_eq!(actual.point, expected["point"].as_u64().expect("point") as usize);
+    }
+    assert_eq!(editor.buffer().point_char_index(), 0);
+    assert_eq!(editor.magit_section_at_point(), Some((snapshot["section"]["type"].as_str().unwrap().into(), snapshot["section"]["value"].as_str().unwrap().into())));
+    let expected_faces: Vec<(usize, usize, String)> = snapshot["buffer_faces"]["faces"].as_array().expect("faces").iter().map(|face| {
+        (face[0].as_u64().unwrap() as usize, face[1].as_u64().unwrap() as usize, face[2].as_str().unwrap().to_owned())
+    }).collect();
+    assert_eq!(editor.magit_buffer_faces(), expected_faces);
+}
+
 #[test]
 fn recorded_log_snapshot_replays_exactly() {
     let case = recorded_log();
@@ -71,23 +110,50 @@ fn recorded_log_snapshot_replays_exactly() {
     wait_for_log(&mut editor);
 
     assert_eq!(editor.buffer().name(), format!("magit-log: {}", repository.root().file_name().unwrap().to_string_lossy()));
-    assert_eq!(editor.buffer().contents(), snapshot["contents"].as_str().expect("contents"));
-    let windows = snapshot["windows"].as_array().expect("windows");
-    let actual_windows = editor.window_snapshots();
-    assert_eq!(actual_windows.len(), windows.len());
-    for (actual, expected) in actual_windows.iter().zip(windows) {
-        assert_eq!(actual.buffer, expected["buffer"].as_str().expect("window buffer"));
-        let expected_edges = expected["edges"].as_array().expect("edges").iter().map(|edge| edge.as_u64().unwrap() as usize).collect::<Vec<_>>();
-        assert_eq!(actual.edges, [expected_edges[0], expected_edges[1], expected_edges[2], expected_edges[3]]);
-        assert_eq!(actual.selected, expected["selected"].as_bool().expect("selected"));
-        assert_eq!(actual.point, expected["point"].as_u64().expect("point") as usize);
-    }
-    assert_eq!(editor.buffer().point_char_index(), 0);
-    assert_eq!(editor.magit_section_at_point(), Some(("commit".into(), "a1a1aa2".into())));
-    let expected_faces: Vec<(usize, usize, String)> = snapshot["buffer_faces"]["faces"].as_array().expect("faces").iter().map(|face| {
-        (face[0].as_u64().unwrap() as usize, face[1].as_u64().unwrap() as usize, face[2].as_str().unwrap().to_owned())
-    }).collect();
-    assert_eq!(editor.magit_buffer_faces(), expected_faces);
+    assert_snapshot(&editor, snapshot);
+
+    let revision = case["snapshots"].as_array().expect("snapshots").iter()
+        .find(|snapshot| snapshot["label"] == "revision").expect("revision snapshot");
+    key(&mut editor, "n");
+    key(&mut editor, "n");
+    key(&mut editor, "RET");
+    wait_for_revision(&mut editor);
+    assert_snapshot(&editor, revision);
+}
+
+#[test]
+fn revision_diffstat_preserves_git_computed_columns_for_long_names() {
+    // `magit-diff-wash-diffstat` preserves Git's matched `file sep count`
+    // fields after decoding instead of assigning a name width.  This is the
+    // stat layout Git supplied at this width: the long name makes its shorter
+    // sibling's separator wider than the previous fixture's 26-column width.
+    let diff = " short.txt | 1 +\n a-filename-longer-than-twenty-six.txt | 1 +\n 2 files changed, 2 insertions(+)\n\n\
+diff --git short.txt short.txt\n\
+new file mode 100644\n\
+--- /dev/null\n\
++++ short.txt\n\
+@@ -0,0 +1 @@\n\
++short\n".to_owned();
+    let mut data = revision_data(diff);
+    data.stat_width = 100;
+    let (mut document, _) = data.document();
+    assert!(document.render().contains(&format!("2 files changed, 2 insertions(+)\n{:<46} | 1 +\n{:<46} | 1 +\n\n", "short.txt", "a-filename-longer-than-twenty-six.txt")));
+}
+
+#[test]
+fn revision_decodes_quoted_file_headings_with_shared_diff_helpers() {
+    let diff = r#"1 file changed, 1 insertion(+)
+
+diff --git "a \"b\".txt" "a \"b\".txt"
+new file mode 100644
+index 0000000..587be6b
+--- /dev/null
++++ "a \"b\".txt"
+@@ -0,0 +1 @@
++contents
+"#.to_owned();
+    let (mut document, _) = revision_data(diff).document();
+    assert!(document.render().contains("new file   a \"b\".txt\n"));
 }
 
 #[test]

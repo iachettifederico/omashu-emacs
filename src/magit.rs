@@ -12,6 +12,103 @@ pub struct LogData {
     pub output: String,
 }
 
+/// Completed asynchronous reads that Magit combines into a revision buffer.
+#[derive(Default)]
+pub struct RevisionData {
+    pub headers: String,
+    pub contained: String,
+    pub diff: String,
+    /// Git's `--stat-width`, supplied from the visible revision window.
+    pub stat_width: usize,
+}
+
+impl RevisionData {
+    /// Renders the sections inserted by `magit-insert-revision-headers`,
+    /// `magit-insert-revision-message`, and `magit-insert-revision-diff`.
+    pub fn document(&self) -> (StatusDocument, Vec<(usize, usize, String)>) {
+        let fields = self.headers.splitn(6, '\x1f').collect::<Vec<_>>();
+        let field = |index: usize| fields.get(index).copied().unwrap_or_default().trim_end();
+        let hash = field(0);
+        let header = format!("{hash}\nAuthor:     {}\nAuthorDate: {}\nCommit:     {}\nCommitDate: {}\n\n", field(1), field(2), field(3), field(4));
+        let contained = self.contained.lines().map(|line| line.trim_start_matches("* ").trim()).filter(|line| !line.is_empty()).collect::<Vec<_>>().join(" ");
+        let related = if contained.is_empty() { String::new() } else { format!("Contained:  {contained}\n\n") };
+        let message = format!("{}\n\n", field(5));
+        let mut sections = vec![leaf("headers", "nil".into(), format!("{header}{related}")), leaf("commit-message", hash.into(), message.clone())];
+        let mut faces = vec![(0, hash.chars().count(), "magit-hash".into())];
+        let mut offset = header.chars().count();
+        if !contained.is_empty() {
+            let branch_start = offset + "Contained:  ".chars().count();
+            faces.push((branch_start, branch_start + contained.chars().count(), "magit-branch-local".into()));
+            offset += related.chars().count();
+        }
+        let summary_end = offset + message.lines().next().unwrap_or_default().chars().count() + 1;
+        faces.push((offset, summary_end, "(magit-diff-revision-summary)".into()));
+        offset += message.chars().count();
+
+        let split = self.diff.find("diff --git ").unwrap_or(self.diff.len());
+        // `magit-insert-revision-diff` requests `--numstat` alongside `--stat`;
+        // Magit consumes those tab-delimited rows to associate diffstat files.
+        let mut lines = self.diff[..split].lines().filter(|line| !line.is_empty() && line.matches('\t').count() < 2).map(|line| line.trim_start().to_owned()).collect::<Vec<_>>();
+        let blocks = diff_blocks(&self.diff[split..]);
+        if !lines.is_empty() {
+            let summary = lines.iter().position(|line| line.contains(" changed")).map(|index| lines.remove(index));
+            if let Some(summary) = summary { lines.insert(0, summary); }
+            // `magit-diff-use-window-width-as-stat-width` delegates column
+            // sizing to Git.  Git's stat graph and count area reserve 54
+            // columns, so its name area is the remaining visible width.
+            if self.stat_width > 0 {
+                let name_width = self.stat_width.saturating_sub(54);
+                lines = lines.into_iter().map(|line| match line.split_once(" | ") {
+                    Some((file, changes)) => format!("{file:<name_width$} | {changes}"),
+                    None => line,
+                }).collect();
+            }
+            let mut stat = String::new();
+            for line in &lines { stat.push_str(line); stat.push('\n'); }
+            let stat_start = offset;
+            for line in &lines {
+                let line_start = offset;
+                let filename = line.split(" | ").next().unwrap_or_default().trim_end();
+                if line.contains(" changed") { faces.push((line_start, line_start + line.chars().count() + 1, "magit-diff-file-heading".into())); }
+                else if line.contains(" | ") {
+                    faces.push((line_start, line_start + filename.chars().count(), "magit-filename".into()));
+                    if let Some(plus) = line.rfind('+') { let plus = line[..plus].chars().count(); faces.push((line_start + plus, line_start + plus + 1, "magit-diffstat-added".into())); }
+                }
+                offset += line.chars().count() + 1;
+            }
+            stat.push('\n');
+            offset += 1;
+            sections.push(leaf("diffstat", "nil".into(), stat));
+            debug_assert_eq!(stat_start + sections.last().expect("diffstat").text.chars().count(), offset);
+        }
+        let block_count = blocks.len();
+        for (block_index, block) in blocks.into_iter().enumerate() {
+            let Some(path) = diff_block_path(&block) else { continue; };
+            let kind = if block.lines().any(|line| line.starts_with("new file mode")) { "new file" } else { "modified" };
+            let heading = format!("{kind}   {path}\n");
+            faces.push((offset, offset + heading.trim_end().chars().count(), "magit-diff-file-heading".into()));
+            offset += heading.chars().count();
+            let mut file = leaf("file", path, heading);
+            file.children = diff_hunks(&block);
+            for hunk in &mut file.children {
+                hunk.hidden = false;
+                faces.push((offset, offset + hunk.text.chars().count(), "magit-diff-hunk-heading".into()));
+                offset += hunk.text.chars().count();
+                for line in hunk.body.split_inclusive('\n') {
+                    let face = if line.starts_with('+') { "magit-diff-added" } else if line.starts_with('-') { "magit-diff-removed" } else { "magit-diff-context" };
+                    faces.push((offset, offset + line.chars().count(), face.into()));
+                    offset += line.chars().count();
+                }
+            }
+            if block_index + 1 == block_count { file.body = "\n".into(); }
+            sections.push(file);
+        }
+        let mut document = StatusDocument { prefix: String::new(), sections };
+        let _ = document.render();
+        (document, faces)
+    }
+}
+
 impl LogData {
     /// Renders the default `magit-log-current` graph.  Git supplies graph prefixes and
     /// full ref decorations; Magit places the complete graph prefix after the abbreviated
@@ -404,7 +501,9 @@ fn diff_header_path(header: &str) -> Option<String> {
 fn diff_file_path(line: &str) -> Option<String> {
     let path = line.strip_prefix("+++ ")?;
     let path = if path.starts_with('"') { git_path_token(path)?.0 } else { path.trim_end_matches('\t').to_owned() };
-    path.strip_prefix("b/").map(str::to_owned)
+    // Revision buffers request `--no-prefix`, whereas status diffs retain
+    // Git's `b/` paths.  Decode both through this one shared path helper.
+    Some(path.strip_prefix("b/").unwrap_or(&path).to_owned())
 }
 
 /// Decodes one Git pathname token.  Quoted tokens use Git's C-style escapes;
@@ -446,16 +545,24 @@ fn git_path_token(input: &str) -> Option<(String, &str)> {
     None
 }
 
-fn diff_for_file(diff: &str, file: &str) -> String {
+/// Splits Git's complete diff stream into its file blocks once.  Status and revision
+/// renderers both use the same path and hunk parsers on these blocks.
+fn diff_blocks(diff: &str) -> Vec<String> {
+    let mut blocks = Vec::new();
     let mut current = String::new();
     for line in diff.split_inclusive('\n') {
         if line.starts_with("diff --git ") && !current.is_empty() {
-            if diff_block_path(&current).as_deref() == Some(file) { return current; }
-            current.clear();
+            blocks.push(current);
+            current = String::new();
         }
         current.push_str(line);
     }
-    if diff_block_path(&current).as_deref() == Some(file) { current } else { String::new() }
+    if !current.is_empty() { blocks.push(current); }
+    blocks
+}
+
+fn diff_for_file(diff: &str, file: &str) -> String {
+    diff_blocks(diff).into_iter().find(|block| diff_block_path(block).as_deref() == Some(file)).unwrap_or_default()
 }
 
 /// Git's `+++ b/<name>` is unambiguous for a complete diff block.  The
