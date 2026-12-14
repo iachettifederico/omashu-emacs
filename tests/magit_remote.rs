@@ -27,7 +27,7 @@ fn open_status(repository: &MagitReplayRepo) -> Editor {
     editor.set_process_environment(repository.environment());
     for key_name in ["C-c", "g"] { key(&mut editor, key_name); }
     let request = editor.magit_status_request_id().expect("request");
-    for (name, arguments) in [("status", &["-c", "core.quotepath=false", "status", "--porcelain=v1", "--branch"][..]), ("subject", &["log", "-1", "--format=%s"][..]), ("upstream-subject", &["log", "-1", "--format=%s", "@{upstream}"][..]), ("unstaged-diff", &["-c", "core.quotepath=false", "diff", "--no-ext-diff", "--unified=3"][..]), ("staged-diff", &["-c", "core.quotepath=false", "diff", "--cached", "--no-ext-diff", "--unified=3"][..]), ("stashes", &["stash", "list", "--format=%gd %s"][..]), ("unpushed", &["log", "--format=%h %s", "@{upstream}..HEAD"][..]), ("recent", &["log", "-10", "--format=%h %D %s"][..])] {
+    for (name, arguments) in [("status", &["-c", "core.quotepath=false", "status", "--porcelain=v1", "--branch"][..]), ("subject", &["log", "-1", "--format=%s"][..]), ("upstream-subject", &["log", "-1", "--format=%s", "@{upstream}"][..]), ("unstaged-diff", &["-c", "core.quotepath=false", "diff", "--no-ext-diff", "--unified=3"][..]), ("staged-diff", &["-c", "core.quotepath=false", "diff", "--cached", "--no-ext-diff", "--unified=3"][..]), ("stashes", &["stash", "list", "--format=%gd %s"][..]), ("unpushed", &["log", "--format=%h %s", "@{upstream}..HEAD"][..]), ("recent", &["log", "-10", "--format=%h%x00%D%x00%s"][..])] {
         editor.deliver_magit_status_result(request, name, repository.git_output(arguments));
     }
     editor
@@ -57,4 +57,22 @@ fn recorded_remote_cases_replay_popup_quit_and_successful_operation() {
         assert_eq!(editor.echo_message(), "Git finished", "{name}: finish echo");
         assert_eq!(editor.buffer().contents(), visible(snapshot("finished")), "{name}: refreshed status");
     }
+}
+
+/// Recent commits keep commas inside subjects; only the ref decorations are normalized.
+#[test]
+fn recent_commits_keep_commas_in_subjects() {
+    let repo = support::git_repo::GitRepo::new();
+    fs::write(repo.root().join("file"), "one\n").unwrap();
+    repo.git(&["add", "file"]);
+    repo.git(&["commit", "-m", "fix a, b, and c"]);
+    let mut buffer = Buffer::new();
+    buffer.set_default_directory(Some(repo.root().to_path_buf()));
+    let mut editor = Editor::new(buffer).unwrap();
+    editor.set_process_environment(repo.environment());
+    editor.run_command_by_name("magit-status").unwrap();
+    wait(&mut editor);
+    let hash = repo.git_output(&["rev-parse", "--short", "HEAD"]);
+    let hash = hash.trim();
+    assert!(editor.buffer().contents().contains(&format!("Recent commits\n{hash} main fix a, b, and c\n")), "{}", editor.buffer().contents());
 }

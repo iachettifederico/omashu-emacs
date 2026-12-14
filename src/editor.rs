@@ -2123,7 +2123,7 @@ impl Editor {
             ("staged-diff", vec!["-c", "core.quotepath=false", "diff", "--cached", "--no-ext-diff", "--unified=3"]),
             ("stashes", vec!["stash", "list", "--format=%gd %s"]),
             ("unpushed", vec!["log", "--format=%h %s", "@{upstream}..HEAD"]),
-            ("recent", vec!["log", "-10", "--format=%h %D %s"]),
+            ("recent", vec!["log", "-10", "--format=%h%x00%D%x00%s"]),
         ] {
             let arguments = arguments.into_iter().map(str::to_owned).collect();
             let command = GitCommand::new(&repository, arguments, crate::git::GitCommandKind::Read)

@@ -30,7 +30,7 @@ fn open_status(repository: &MagitReplayRepo) -> Editor {
         ("staged-diff", &["-c", "core.quotepath=false", "diff", "--cached", "--no-ext-diff", "--unified=3"][..]),
         ("stashes", &["stash", "list", "--format=%gd %s"][..]),
         ("unpushed", &["log", "--format=%h %s", "@{upstream}..HEAD"][..]),
-        ("recent", &["log", "-10", "--format=%h %D %s"][..]),
+        ("recent", &["log", "-10", "--format=%h%x00%D%x00%s"][..]),
     ] {
         editor.deliver_magit_status_result(request_id, key, repository.git_output(arguments));
     }
@@ -54,7 +54,7 @@ fn deliver_status_from_repository(editor: &mut Editor, repository: &MagitReplayR
         ("staged-diff", &["-c", "core.quotepath=false", "diff", "--cached", "--no-ext-diff", "--unified=3"][..]),
         ("stashes", &["stash", "list", "--format=%gd %s"][..]),
         ("unpushed", &["log", "--format=%h %s", "@{upstream}..HEAD"][..]),
-        ("recent", &["log", "-10", "--format=%h %D %s"][..]),
+        ("recent", &["log", "-10", "--format=%h%x00%D%x00%s"][..]),
     ] {
         editor.deliver_magit_status_result(request_id, key, repository.git_output(arguments));
     }
