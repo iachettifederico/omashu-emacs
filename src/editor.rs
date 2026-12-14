@@ -73,11 +73,23 @@ struct State {
     text_scale_amount: i32,
     magit_status: Option<MagitStatusSession>,
     next_magit_request_id: u64,
+    magit_remote_context: Option<MagitRemoteContext>,
     transient: Option<TransientSession>,
     magit_commit: Option<MagitCommitSession>,
     /// Base environment for Git processes that need one (Emacs's `process-environment`);
     /// None inherits the editor's own environment.
     process_environment: Option<Vec<(std::ffi::OsString, std::ffi::OsString)>>,
+}
+
+#[derive(Clone)]
+struct MagitRemoteContext {
+    request_id: u64,
+    repository: PathBuf,
+    key: char,
+    branch: String,
+    pending: usize,
+    values: HashMap<String, String>,
+    queued_keys: Vec<Key>,
 }
 
 struct TransientSession {
@@ -231,6 +243,7 @@ impl Editor {
             text_scale_amount: 0,
             magit_status: None,
             next_magit_request_id: 1,
+            magit_remote_context: None,
             transient: None,
             magit_commit: None,
             process_environment: None,
@@ -714,7 +727,7 @@ impl Editor {
             }
             // Status reads fail normally (no upstream, no stash) and Magit ignores them; a commit
             // whose editor was cancelled exits non-zero by design.
-            let quiet = completion.tag.as_deref().is_some_and(|tag| tag.starts_with("magit-status:"))
+            let quiet = completion.tag.as_deref().is_some_and(|tag| tag.starts_with("magit-status:") || tag.starts_with("magit-remote-context:"))
                 || (completion.tag.as_deref() == Some("magit-commit")
                     && self.state.borrow().magit_commit.as_ref().is_some_and(|session| session.outcome == Some(1)));
             self.receive_magit_completion(&completion);
@@ -1852,7 +1865,15 @@ impl Editor {
     /// Consumes keys while a transient popup is displayed.  The popup is non-selected,
     /// so its bindings must be intercepted before the selected status buffer's keymap.
     fn handle_transient_key(&mut self, key: &Key) -> bool {
-        if self.state.borrow().transient.is_none() { return false; }
+        if self.state.borrow().transient.is_none() {
+            let cancel = *key == Key::from_str("C-g").expect("static transient quit key is valid");
+            let mut state = self.state.borrow_mut();
+            if state.magit_remote_context.as_ref().is_some_and(|context| context.pending > 0) {
+                if cancel { state.magit_remote_context = None; } else { state.magit_remote_context.as_mut().expect("pending context").queued_keys.push(key.clone()); }
+                return true;
+            }
+            return false;
+        }
         if *key == Key::from_str("C-g").expect("static transient quit key is valid") {
             self.close_magit_transient();
             return true;
@@ -1891,12 +1912,37 @@ impl Editor {
     }
 
     fn start_magit_transient(&mut self, key: char) {
-        let menu = if matches!(key, 'P' | 'F' | 'f') {
-            let (branch, upstream) = self.state.borrow().magit_status.as_ref()
-                .map(|session| session.data.branch_and_upstream()).unwrap_or_else(|| ("HEAD".into(), String::new()));
-            crate::transient::remote_menu(key, &branch, &upstream)
-        } else { crate::transient::menu(key) };
-        let Some(menu) = menu else { return; };
+        if matches!(key, 'P' | 'F' | 'f') { self.start_magit_remote_context(key); return; }
+        if let Some(menu) = crate::transient::menu(key) { self.open_magit_transient(menu); }
+    }
+
+    fn start_magit_remote_context(&mut self, key: char) {
+        let Some((repository, branch)) = self.state.borrow().magit_status.as_ref().map(|session| {
+            (session.repository.clone(), session.data.branch_and_upstream().0)
+        }) else { self.command_error("No Magit status".into()); return; };
+        let (request_id, commands) = {
+            let mut state = self.state.borrow_mut();
+            let request_id = state.next_magit_request_id; state.next_magit_request_id += 1;
+            let commands = vec![
+                ("rebase", vec!["config".into(), "--get".into(), format!("branch.{branch}.rebase")]),
+                ("pull-rebase", vec!["config".into(), "--get".into(), "pull.rebase".into()]),
+                ("push-remote", vec!["config".into(), "--get".into(), format!("branch.{branch}.pushRemote")]),
+                ("push-default", vec!["config".into(), "--get".into(), "remote.pushDefault".into()]),
+                ("remote", vec!["config".into(), "--get".into(), format!("branch.{branch}.remote")]),
+                ("merge", vec!["config".into(), "--get".into(), format!("branch.{branch}.merge")]),
+                ("remotes", vec!["remote".into()]),
+            ];
+            state.magit_remote_context = Some(MagitRemoteContext { request_id, repository: repository.clone(), key, branch: branch.clone(), pending: commands.len(), values: HashMap::new(), queued_keys: Vec::new() });
+            (request_id, commands)
+        };
+        for (name, args) in commands {
+            let command = GitCommand::new(&repository, args, crate::git::GitCommandKind::Read)
+                .with_request_id(request_id).with_tag(format!("magit-remote-context:{name}"));
+            let _ = self.run_git(command);
+        }
+    }
+
+    fn open_magit_transient(&mut self, menu: crate::transient::Menu) {
         let mut state = self.state.borrow_mut();
         if state.transient.is_some() {
             return;
@@ -2213,11 +2259,13 @@ impl Editor {
     /// Starts remote Git work as a serialized mutation.  The status gather has already
     /// obtained branch/upstream metadata, so dispatch never waits for Git.
     fn start_magit_remote(&mut self, prefix: char, suffix: &str, arguments: Vec<String>) {
-        let Some((repository, branch, upstream)) = self.state.borrow().magit_status.as_ref().map(|session| {
-            let (branch, upstream) = session.data.branch_and_upstream();
-            (session.repository.clone(), branch, upstream)
-        })
-        else { self.command_error("No Magit status".into()); return; };
+        let Some((repository, branch, upstream)) = self.state.borrow().magit_remote_context.as_ref().filter(|context| context.pending == 0).map(|context| {
+            let upstream = match (context.values.get("remote"), context.values.get("merge")) {
+                (Some(remote), Some(merge)) if !remote.is_empty() && !merge.is_empty() => format!("{remote}/{}", merge.strip_prefix("refs/heads/").unwrap_or(merge)),
+                _ => String::new(),
+            };
+            (context.repository.clone(), context.branch.clone(), upstream)
+        }) else { self.command_error("No remote context".into()); return; };
         let Some((remote, merge)) = upstream.split_once('/').map(|(remote, merge)| (remote.to_owned(), merge.to_owned())) else {
             self.command_error(format!("Cannot {} {branch}: no upstream is configured", if prefix == 'P' { "push" } else { "pull" }));
             return;
@@ -2322,6 +2370,28 @@ impl Editor {
                 state.buffers.remove_noncurrent("COMMIT_EDITMSG");
             }
             if self.state.borrow().magit_status.is_some() { self.start_magit_status(); }
+            return;
+        }
+        if let Some(key) = completion.tag.as_deref().and_then(|tag| tag.strip_prefix("magit-remote-context:")) {
+            let ready = {
+                let mut state = self.state.borrow_mut();
+                let Some(context) = state.magit_remote_context.as_mut() else { return; };
+                if completion.request_id != Some(context.request_id) || completion.repository.as_ref() != Some(&context.repository) { return; }
+                context.values.insert(key.into(), completion.stdout.trim().into());
+                context.pending = context.pending.saturating_sub(1);
+                (context.pending == 0).then(|| context.clone())
+            };
+            if let Some(context) = ready {
+                let queued_keys = context.queued_keys.clone();
+                let upstream = match (context.values.get("remote"), context.values.get("merge")) {
+                    (Some(remote), Some(merge)) if !remote.is_empty() && !merge.is_empty() => format!("{remote}/{}", merge.strip_prefix("refs/heads/").unwrap_or(merge)),
+                    _ => String::new(),
+                };
+                if let Some(menu) = crate::transient::remote_menu(context.key, &context.branch, &upstream, context.values.get("rebase").map(String::as_str).unwrap_or("")) {
+                    self.open_magit_transient(menu);
+                    for key in queued_keys { self.handle_transient_key(&key); }
+                }
+            }
             return;
         }
         let Some(key) = completion.tag.as_deref().and_then(|tag| tag.strip_prefix("magit-status:")) else { return; };

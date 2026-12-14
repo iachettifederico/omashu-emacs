@@ -25,6 +25,15 @@ fn strip_ansi(text: &str) -> String {
     }
     output
 }
+fn wait_popup(editor: &mut Editor) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < deadline {
+        editor.poll_processes();
+        if editor.transient_popup().is_some() { return; }
+        thread::sleep(Duration::from_millis(5));
+    }
+    panic!("remote popup did not open: {}", editor.echo_message());
+}
 fn wait(editor: &mut Editor) {
     let deadline = Instant::now() + Duration::from_secs(5);
     while Instant::now() < deadline {
@@ -58,13 +67,13 @@ fn recorded_remote_cases_replay_popup_quit_and_successful_operation() {
         let repository = MagitReplayRepo::from_setup_commands(popup["setup_commands"].as_array().expect("setup")).expect("replay repo");
         let mut editor = open_status(&repository);
         let prefix = if name.starts_with("push") { "P" } else if name.starts_with("pull") { "F" } else { "f" };
-        key(&mut editor, prefix);
+        key(&mut editor, prefix); wait_popup(&mut editor);
         let (text, faces) = editor.transient_popup().expect("popup");
         assert_eq!(text, popup["transient"]["text"].as_str().expect("popup text"), "{name}");
         assert_eq!(faces.len(), popup["transient"]["faces"].as_array().expect("faces").len(), "{name}: faces");
         key(&mut editor, "C-g");
         assert!(editor.transient_popup().is_none(), "{name}: C-g");
-        key(&mut editor, prefix); key(&mut editor, "u");
+        key(&mut editor, prefix); wait_popup(&mut editor); key(&mut editor, "u");
         let running = case["messages"].as_array().expect("messages").iter().filter_map(Value::as_str)
             .find(|message| message.starts_with("Running git ")).expect("running message");
         assert_eq!(editor.echo_message(), running, "{name}: running echo");
@@ -84,7 +93,7 @@ fn no_upstream_remote_popups_replay_without_inventing_origin() {
     let mut editor = Editor::new(buffer).expect("editor"); editor.set_process_environment(repository.environment());
     editor.run_command_by_name("magit-status").expect("status"); wait(&mut editor);
     for (key_name, label) in [("P", "push-popup"), ("F", "pull-popup"), ("f", "fetch-popup")] {
-        key(&mut editor, key_name);
+        key(&mut editor, key_name); wait_popup(&mut editor);
         let (text, faces) = editor.transient_popup().expect("popup");
         let expected = snapshot(label);
         assert_eq!(text, expected["transient"]["text"].as_str().expect("text"), "{label}");
@@ -154,6 +163,74 @@ fn recent_commits_keep_commas_in_subjects() {
     assert!(editor.buffer().contents().contains(&format!("Recent commits\n{hash} main fix a, b, and c\n")), "{}", editor.buffer().contents());
 }
 
+fn repo_with_upstream() -> (support::git_repo::GitRepo, tempfile::TempDir, std::path::PathBuf) {
+    use std::process::Command;
+    let repo = support::git_repo::GitRepo::new();
+    let bare_parent = tempfile::tempdir().expect("bare parent");
+    let bare = bare_parent.path().join("origin.git");
+    assert!(Command::new("git").args(["init", "--bare", bare.to_str().unwrap()]).env_clear().envs(repo.environment()).status().expect("init bare").success());
+    repo.git(&["remote", "add", "origin", bare.to_str().unwrap()]);
+    fs::write(repo.root().join("file"), "one\n").unwrap(); repo.git(&["add", "file"]); repo.git(&["commit", "-m", "initial"]);
+    repo.git(&["push", "-u", "origin", "main"]);
+    (repo, bare_parent, bare)
+}
+
+fn status_editor(repo: &support::git_repo::GitRepo) -> Editor {
+    let mut buffer = Buffer::new(); buffer.set_default_directory(Some(repo.root().to_path_buf()));
+    let mut editor = Editor::new(buffer).unwrap(); editor.set_process_environment(repo.environment());
+    editor.run_command_by_name("magit-status").unwrap(); wait(&mut editor);
+    editor
+}
+
+/// The F popup shows the repository's own branch.<name>.rebase, read asynchronously before it opens.
+#[test]
+fn pull_popup_shows_the_configured_rebase_value() {
+    let (repo, _bare_parent, _bare) = repo_with_upstream();
+    repo.git(&["config", "branch.main.rebase", "true"]);
+    let mut editor = status_editor(&repo);
+    key(&mut editor, "F");
+    wait_popup(&mut editor);
+    let (text, faces) = editor.transient_popup().expect("F popup");
+    let line = text.find("branch.main.rebase [").expect("rebase line");
+    let chars = |byte: usize| text[..byte].chars().count();
+    let true_start = chars(line + "branch.main.rebase [".len());
+    let default_start = chars(line + text[line..].find("default:false").expect("default choice"));
+    let face_at = |start: usize| faces.iter().find(|run| run.start <= start && start < run.end).map(|run| run.face);
+    assert_eq!(face_at(true_start), Some("transient-value"), "true is the active value");
+    assert_eq!(face_at(default_start), Some("transient-inactive-value"), "default:false is inactive");
+}
+
+/// Keys typed while the popup's context is still loading go to the popup, in order: `P u` typed
+/// back to back pushes and never reaches the status buffer as `u` (unstage).
+#[test]
+fn keys_typed_before_the_popup_opens_go_to_it() {
+    use std::process::Command;
+    let (repo, _bare_parent, bare) = repo_with_upstream();
+    fs::write(repo.root().join("file"), "two\n").unwrap(); repo.git(&["add", "file"]); repo.git(&["commit", "-m", "second"]);
+    fs::write(repo.root().join("staged"), "s\n").unwrap(); repo.git(&["add", "staged"]);
+    let mut editor = status_editor(&repo);
+    key(&mut editor, "P"); key(&mut editor, "u");
+    wait(&mut editor); wait(&mut editor);
+    let head = repo.git_output(&["rev-parse", "HEAD"]);
+    let origin = Command::new("git").args(["--git-dir", bare.to_str().unwrap(), "rev-parse", "main"]).output().expect("origin main");
+    assert_eq!(String::from_utf8(origin.stdout).unwrap().trim(), head.trim(), "P u pushed");
+    assert_eq!(repo.git_output(&["diff", "--cached", "--name-only"]).trim(), "staged", "nothing was unstaged");
+    assert!(editor.transient_popup().is_none());
+}
+
+/// C-g while the popup's context loads cancels it: no popup opens when the context arrives.
+#[test]
+fn quit_while_the_popup_loads_cancels_it() {
+    let (repo, _bare_parent, _bare) = repo_with_upstream();
+    fs::write(repo.root().join("staged"), "s\n").unwrap(); repo.git(&["add", "staged"]);
+    let mut editor = status_editor(&repo);
+    key(&mut editor, "P"); key(&mut editor, "C-g");
+    wait(&mut editor);
+    for _ in 0..20 { editor.poll_processes(); std::thread::sleep(Duration::from_millis(5)); }
+    assert!(editor.transient_popup().is_none(), "no popup opens after C-g");
+    assert_eq!(repo.git_output(&["rev-list", "--count", "origin/main..HEAD"]).trim(), "0");
+}
+
 /// With no upstream, `P u` and `F u` refuse with a message instead of using an invented remote.
 #[test]
 fn upstream_actions_without_upstream_report_and_touch_nothing() {
@@ -168,7 +245,7 @@ fn upstream_actions_without_upstream_report_and_touch_nothing() {
     let mut editor = Editor::new(buffer).unwrap(); editor.set_process_environment(repo.environment());
     editor.run_command_by_name("magit-status").unwrap(); wait(&mut editor);
     for (prefix, verb) in [("P", "push"), ("F", "pull")] {
-        key(&mut editor, prefix); key(&mut editor, "u"); wait(&mut editor);
+        key(&mut editor, prefix); wait_popup(&mut editor); key(&mut editor, "u"); wait(&mut editor);
         assert_eq!(editor.echo_message(), format!("Cannot {verb} main: no upstream is configured"));
         assert!(editor.transient_popup().is_none(), "{prefix} u closed the popup");
     }

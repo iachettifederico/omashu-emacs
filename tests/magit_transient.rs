@@ -82,6 +82,12 @@ fn recorded_static_popups_replay_text_faces_and_windows() {
             .unwrap_or_else(|error| panic!("{name}: {error}"));
         let mut editor = open_status(&repository);
         key(&mut editor, prefix);
+        // P, F and f read their repository context asynchronously before the popup opens.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while editor.transient_popup().is_none() && std::time::Instant::now() < deadline {
+            editor.poll_processes();
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
         let (text, faces) = editor.transient_popup().unwrap_or_else(|| panic!("{name}: popup open"));
         assert_eq!(text, popup["transient"]["text"].as_str().expect("recorded popup text"), "{name}: popup text");
         let faces: Vec<_> = faces.into_iter().map(|run| (run.start, run.end, run.face.to_owned())).collect();
