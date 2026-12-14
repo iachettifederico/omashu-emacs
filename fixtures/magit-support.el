@@ -213,6 +213,24 @@ Other magit buffers are only buried unless KILL-BUFFER is non-nil."
         (magit-record-populate-status))
     (setq magit-record-capturing-setup nil)))
 
+(defun magit-record-prepare-branch (case)
+  "Build CASE with main and feature branches plus staged and unstaged changes."
+  (setq magit-record-captured-git-log nil
+        magit-record-setup-commands nil
+        magit-record-capturing-setup t)
+  (unwind-protect
+      (progn
+        (magit-record-configure)
+        (magit-record-make-repo case)
+        (magit-record--call magit-record-repo "checkout" "-b" "feature")
+        (magit-record-write "feature.txt" "feature\n")
+        (magit-record-commit "feature commit")
+        (magit-record--call magit-record-repo "checkout" "main")
+        (magit-record-write "tracked.txt" "base\nunstaged line\n")
+        (magit-record-write "staged.txt" "staged line\n")
+        (magit-record--call magit-record-repo "add" "staged.txt"))
+    (setq magit-record-capturing-setup nil)))
+
 (defun magit-record-prepare-transient (case category &optional remote)
   "Prepare CASE and attach CATEGORY to each recorded transient snapshot."
   (setq magit-record-data-category category)
