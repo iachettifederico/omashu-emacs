@@ -32,7 +32,7 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
 | T1 | — | inline: branch, feature document, mirror, package copy | |
 | T2 | S8 | worker + parent diagnosis: magit recording route + repo builder | c8fee55 |
 | T3 | S7 | worker: async git process layer + process buffer | 3f23c71 |
-| T4 | S1 | worker: status buffer, sections, folding, navigation, visit, refresh, quit | |
+| T4 | S1 | workers + parent fixes: status buffer, sections, folding, navigation, visit, refresh, quit | eeb635e, 83e7bc4, 9ee2b10 |
 | T5 | S1 | worker: staging (files and hunks), discard | |
 | T6 | S1, S6 | worker: transient engine; commit message buffer | |
 | T7 | S2, S6 | worker: push, pull, fetch | |
@@ -93,3 +93,7 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   by label; one case step lacked a snapshot, so the recording gained "unstaged" snapshots (existing 22
   snapshots identical). Open for T6: the two commit cases re-record differently run to run (likely the
   new commit hash: Magit's git commit may not get the builder's fixed dates).
+- L6: T4c (9ee2b10): RET visits a file or the hunk line (new-file line from the @@ header), g re-gathers
+  keeping visibility and point, q restores the pre-status window configuration and kills the buffer. 4 cases
+  replayed (full frame + quit, visit file, visit hunk line, refresh after external change); the replay checks
+  each case's final snapshot (not intermediate ones).
