@@ -11,6 +11,7 @@
 (defvar magit-record-setup-commands nil)
 (defvar magit-record-capturing-setup nil)
 (defvar magit-record-data-category nil)
+(defvar magit-record-write-directory nil)
 
 (defun magit-record--environment ()
   "Return the isolated environment shared by every recorded builder command."
@@ -60,7 +61,9 @@
 (defun magit-record-write (name contents)
   (let ((path (expand-file-name name magit-record-repo)))
     (when magit-record-capturing-setup
-      (push `((kind . "write") (path . ,name) (contents . ,contents))
+      (push (append `((kind . "write") (path . ,name) (contents . ,contents))
+                    (when magit-record-write-directory
+                      `((directory . ,(magit-record--directory-name magit-record-repo)))))
             magit-record-setup-commands))
     (make-directory (file-name-directory path) t)
     (with-temp-file path (insert contents))
@@ -167,6 +170,28 @@ Other magit buffers are only buried unless KILL-BUFFER is non-nil."
   "Prepare CASE and attach CATEGORY to each recorded transient snapshot."
   (setq magit-record-data-category category)
   (magit-record-prepare case remote))
+
+(defun magit-record-prepare-rejected-push (case category)
+  "Prepare CASE with an origin commit unknown to the local worktree."
+  (magit-record-prepare-transient case category t)
+  (let* ((origin (expand-file-name (concat case "-origin.git") magit-record-root))
+         (other (expand-file-name (concat case "-other") magit-record-root)))
+    (setq magit-record-capturing-setup t)
+    (unwind-protect
+        (progn
+          (magit-record--call magit-record-root "clone" origin other)
+          (let ((magit-record-repo other)
+                (magit-record-write-directory t))
+            (magit-record-write "remote.txt" "remote\n")
+            (magit-record-commit "remote commit")
+            (magit-record--call other "push" "origin" "main")))
+      (setq magit-record-capturing-setup nil))
+    (setq magit-record-capturing-setup t)
+    (unwind-protect
+        (progn
+          (magit-record-write "local.txt" "local\n")
+          (magit-record-commit "local commit"))
+      (setq magit-record-capturing-setup nil))))
 
 (defun magit-record-transient-popup-data ()
   "Return the live transient popup's text and face runs, or nil without a popup."

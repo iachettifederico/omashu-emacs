@@ -11,6 +11,20 @@ fn recorded() -> Vec<Value> {
 }
 fn key(editor: &mut Editor, notation: &str) { editor.handle_key(Key::from_str(notation).expect("key")); }
 fn visible(snapshot: &Value) -> String { snapshot["buffer"].as_str().expect("buffer").replace(['▮', '◆'], "") }
+fn non_progress_process_lines(text: &str) -> String {
+    const PROGRESS: [&str; 6] = ["Enumerating objects", "Counting objects", "Delta compression", "Compressing objects", "Writing objects", "Total "];
+    text.lines().filter(|line| !PROGRESS.iter().any(|prefix| line.starts_with(prefix))).collect::<Vec<_>>().join("\n")
+}
+fn push_process(text: &str) -> &str { text.rfind("  1 git … push").map(|index| &text[index..]).unwrap_or(text) }
+fn strip_ansi(text: &str) -> String {
+    let mut output = String::new(); let mut escape = false;
+    for character in text.chars() {
+        if escape { if character == 'm' { escape = false; } }
+        else if character == '\u{1b}' { escape = true; }
+        else { output.push(character); }
+    }
+    output
+}
 fn wait(editor: &mut Editor) {
     let deadline = Instant::now() + Duration::from_secs(5);
     while Instant::now() < deadline {
@@ -35,7 +49,7 @@ fn open_status(repository: &MagitReplayRepo) -> Editor {
 
 #[test]
 fn recorded_remote_cases_replay_popup_quit_and_successful_operation() {
-    for case in recorded() {
+    for case in recorded().into_iter().filter(|case| case["name"] != "push rejected non-fast-forward") {
         let name = case["name"].as_str().expect("case");
         let snapshots = case["snapshots"].as_array().expect("snapshots");
         let snapshot = |label| snapshots.iter().find(|snapshot| snapshot["label"] == label).expect("label");
@@ -57,6 +71,25 @@ fn recorded_remote_cases_replay_popup_quit_and_successful_operation() {
         assert_eq!(editor.echo_message(), "Git finished", "{name}: finish echo");
         assert_eq!(editor.buffer().contents(), visible(snapshot("finished")), "{name}: refreshed status");
     }
+}
+
+#[test]
+fn rejected_push_replays_error_status_and_process_buffer() {
+    let case = recorded().into_iter().find(|case| case["name"] == "push rejected non-fast-forward").expect("rejected case");
+    let snapshots = case["snapshots"].as_array().expect("snapshots");
+    let failed = snapshots.iter().find(|snapshot| snapshot["label"] == "failed").expect("failed snapshot");
+    let repository = MagitReplayRepo::from_setup_commands(failed["setup_commands"].as_array().expect("setup")).expect("replay repo");
+    let mut editor = open_status(&repository);
+    let status_before = editor.buffer().contents();
+    assert!(status_before.contains("unpushed commit"), "fixture begins with the unpushed commit");
+    key(&mut editor, "P"); key(&mut editor, "u"); wait(&mut editor);
+    let origin = repository.root().parent().expect("fixture root").join("remote-rejected-origin.git");
+    assert_eq!(editor.echo_message(), format!("Git error: failed to push some refs to '{}' [Type $ to see #<buffer magit-process: remote-rejected> for details]", origin.display()));
+    assert_eq!(editor.buffer().contents(), status_before, "status stays unchanged after rejected push");
+    assert!(editor.switch_to_buffer("magit-process: remote-rejected"));
+    let root = repository.root().parent().expect("fixture root").display().to_string();
+    let expected = non_progress_process_lines(&strip_ansi(failed["process_buffer"].as_str().expect("process buffer"))).replace("<MAGIT-REPOS>", &root);
+    assert_eq!(non_progress_process_lines(push_process(&editor.buffer().contents())).trim(), expected.trim(), "process buffer");
 }
 
 #[test]

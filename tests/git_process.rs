@@ -48,7 +48,7 @@ fn failure_is_logged_in_magit_process_format_and_reported_to_echo_area() {
     let mut editor = Editor::new(Buffer::new()).unwrap();
     editor.run_git(command(&repo, &["rev-parse", "--verify", "missing"], GitCommandKind::Read)).unwrap();
     poll_editor_until(&mut editor);
-    assert_eq!(editor.echo_message(), "Git error: Needed a single revision [See \"magit-process: repository\" for details]");
+    assert_eq!(editor.echo_message(), "Git error: Needed a single revision [Type $ to see #<buffer magit-process: repository> for details]");
     assert!(editor.switch_to_buffer("magit-process: repository"));
     assert_eq!(editor.buffer().contents(), "\n128 git … rev-parse --verify missing\nfatal: Needed a single revision\n");
 }

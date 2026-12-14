@@ -33,7 +33,9 @@ impl MagitReplayRepo {
                 Some("write") => {
                     let path = command.get("path").and_then(serde_json::Value::as_str).ok_or("write has no path")?;
                     let contents = command.get("contents").and_then(serde_json::Value::as_str).ok_or("write has no contents")?;
-                    let path = checked_relative(&repository, path)?;
+                    let directory = command.get("directory").and_then(serde_json::Value::as_str)
+                        .map(|directory| checked_relative(&root, directory)).transpose()?.unwrap_or_else(|| repository.clone());
+                    let path = checked_relative(&directory, path)?;
                     if let Some(parent) = path.parent() { fs::create_dir_all(parent).map_err(|error| format!("create write parent: {error}"))?; }
                     fs::write(path, contents).map_err(|error| format!("write recorded file: {error}"))?;
                 }
