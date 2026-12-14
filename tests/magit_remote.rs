@@ -238,6 +238,48 @@ fn push_remote_defaults_and_unset_never_fall_back_to_upstream() {
     assert!(editor.transient_popup().is_none());
 }
 
+#[test]
+fn branch_push_remote_overrides_push_default() {
+    use std::process::Command;
+    let (repo, bare_parent, origin) = repo_with_upstream();
+    let other = bare_parent.path().join("other.git");
+    assert!(Command::new("git").args(["init", "--bare", other.to_str().unwrap()]).env_clear().envs(repo.environment()).status().expect("init other").success());
+    repo.git(&["remote", "add", "other", other.to_str().unwrap()]);
+    repo.git(&["config", "remote.pushDefault", "origin"]); repo.git(&["config", "branch.main.pushRemote", "other"]);
+    fs::write(repo.root().join("file"), "two\n").unwrap(); repo.git(&["add", "file"]); repo.git(&["commit", "-m", "second"]);
+    let mut editor = status_editor(&repo); key(&mut editor, "P"); wait_popup(&mut editor); key(&mut editor, "p"); wait(&mut editor);
+    let head = repo.git_output(&["rev-parse", "HEAD"]);
+    let other_head = Command::new("git").args(["--git-dir", other.to_str().unwrap(), "rev-parse", "main"]).output().expect("other main");
+    assert_eq!(String::from_utf8(other_head.stdout).unwrap().trim(), head.trim());
+    let origin_head = Command::new("git").args(["--git-dir", origin.to_str().unwrap(), "rev-parse", "main"]).output().expect("origin main");
+    assert_ne!(String::from_utf8(origin_head.stdout).unwrap().trim(), head.trim());
+}
+
+/// With remote.pushDefault=origin, `f p` fetches origin and `F p` pulls origin's branch
+/// (magit-pull-from-pushremote runs `git pull <remote> <branch>`).
+#[test]
+fn fetch_and_pull_from_the_push_remote() {
+    use std::process::Command;
+    let (repo, bare_parent, origin) = repo_with_upstream();
+    repo.git(&["config", "remote.pushDefault", "origin"]);
+    let clone = bare_parent.path().join("clone");
+    let git = |directory: &std::path::Path, arguments: &[&str]| {
+        assert!(Command::new("git").args(arguments).current_dir(directory).env_clear().envs(repo.environment()).status().expect("clone git").success(), "{arguments:?}");
+    };
+    git(bare_parent.path(), &["clone", "-b", "main", origin.to_str().unwrap(), clone.to_str().unwrap()]);
+    fs::write(clone.join("file"), "remote\n").unwrap();
+    git(&clone, &["-c", "user.name=Remote", "-c", "user.email=remote@example.invalid", "commit", "-am", "remote change"]);
+    git(&clone, &["push", "origin", "main"]);
+    let remote_head = String::from_utf8(Command::new("git").args(["--git-dir", origin.to_str().unwrap(), "rev-parse", "main"]).output().unwrap().stdout).unwrap();
+    let mut editor = status_editor(&repo);
+    key(&mut editor, "f"); wait_popup(&mut editor); key(&mut editor, "p"); wait(&mut editor); wait(&mut editor);
+    assert_eq!(repo.git_output(&["rev-parse", "refs/remotes/origin/main"]).trim(), remote_head.trim(), "f p fetched origin");
+    assert_ne!(repo.git_output(&["rev-parse", "HEAD"]).trim(), remote_head.trim(), "fetch did not merge");
+    key(&mut editor, "F"); wait_popup(&mut editor); key(&mut editor, "p"); wait(&mut editor); wait(&mut editor);
+    assert_eq!(repo.git_output(&["rev-parse", "HEAD"]).trim(), remote_head.trim(), "F p pulled origin main");
+    assert_eq!(repo.git_output(&["show", "HEAD:file"]).trim(), "remote");
+}
+
 /// C-g while the popup's context loads cancels it: no popup opens when the context arrives.
 #[test]
 fn quit_while_the_popup_loads_cancels_it() {

@@ -2282,7 +2282,7 @@ impl Editor {
         command.extend(arguments);
         match prefix {
             'P' => { command.push(remote.clone()); command.push(format!("{branch}:refs/heads/{merge}")); }
-            'F' => { command.push(remote.clone()); command.push(format!("refs/heads/{merge}")); }
+            'F' => { command.push(remote.clone()); command.push(if suffix == "p" { merge.clone() } else { format!("refs/heads/{merge}") }); }
             'f' if suffix != "a" => command.push(remote.clone()),
             _ => {}
         }
