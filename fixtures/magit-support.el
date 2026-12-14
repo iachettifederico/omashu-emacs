@@ -171,6 +171,16 @@ Other magit buffers are only buried unless KILL-BUFFER is non-nil."
   (setq magit-record-data-category category)
   (magit-record-prepare case remote))
 
+(defun magit-record-prepare-no-upstream (case category)
+  "Prepare CASE with origin configured but no branch upstream."
+  (magit-record-prepare-transient case category t)
+  (setq magit-record-capturing-setup t)
+  (unwind-protect
+      (progn
+        (magit-record--call magit-record-repo "config" "--unset-all" "branch.main.remote")
+        (magit-record--call magit-record-repo "config" "--unset-all" "branch.main.merge"))
+    (setq magit-record-capturing-setup nil)))
+
 (defun magit-record-prepare-rejected-push (case category)
   "Prepare CASE with an origin commit unknown to the local worktree."
   (magit-record-prepare-transient case category t)

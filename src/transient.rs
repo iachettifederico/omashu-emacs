@@ -193,7 +193,8 @@ impl Active {
             return;
         }
         for (prefix, suffix) in [("Push ", " to"), ("Pull into ", " from")] {
-            if let Some(branch) = heading.strip_prefix(prefix).and_then(|text| text.strip_suffix(suffix)) {
+            // Magit prints a missing branch as a plain `nil` inside the heading face.
+            if let Some(branch) = heading.strip_prefix(prefix).and_then(|text| text.strip_suffix(suffix)).filter(|branch| *branch != "nil") {
                 out.push(prefix, Some("transient-heading"));
                 out.push(branch, Some("magit-branch-local"));
                 out.push(suffix, Some("transient-heading"));
@@ -229,7 +230,9 @@ impl Active {
                 let stack = *stack || ((*key == "C" || (*key == "m" && self.menu.key == 'f')) && matches!(self.menu.key, 'P' | 'F' | 'f'));
                 out.push(key, Some(if stack { "transient-key-stack" } else { "transient-key-exit" }));
                 out.push(" ", None);
-                if matches!(self.menu.key, 'P' | 'F' | 'f') && *key == "p" {
+                // A remote not configured yet is a bold placeholder followed by what the suffix
+                // will do about it ("pushRemote, setting that", "@{upstream}, creating it").
+                if matches!(self.menu.key, 'P' | 'F' | 'f') && (*key == "p" || (*key == "u" && description.starts_with("@{upstream},"))) {
                     let (remote, rest) = description.split_once(',').unwrap_or((description, ""));
                     out.push(remote, Some("bold"));
                     if !rest.is_empty() { out.push(",", None); }
@@ -306,19 +309,23 @@ fn dynamic(text: String) -> &'static str { Box::leak(text.into_boxed_str()) }
 /// established the checked-out branch and its upstream.
 pub fn remote_menu(key: char, branch: &str, upstream: &str) -> Option<Menu> {
     let branch = dynamic(branch.to_owned());
+    let no_upstream = upstream.is_empty();
     let upstream = dynamic(upstream.to_owned());
     let remote = upstream.split_once('/').map(|(remote, _)| remote).unwrap_or("origin");
+    let push_upstream = if no_upstream { "@{upstream}, creating it" } else { upstream };
+    let pull_upstream = if no_upstream { "@{upstream}, setting that" } else { upstream };
+    let pull_target = if no_upstream { "nil" } else { upstream };
     let menu = match key {
         'P' => Menu { key, defaults: &[], groups: vec![
             column("Arguments", vec![switch("-f", "Force with lease", "--force-with-lease"), switch("-F", "Force", "--force"), switch("-h", "Disable hooks", "--no-verify"), switch("-n", "Dry run", "--dry-run"), switch("-T", "Include all tags", "--tags"), switch("-t", "Include related annotated tags", "--follow-tags")]),
-            column(dynamic(format!("Push {branch} to")), vec![suffix("p", "pushRemote, setting that"), suffix("u", upstream), suffix("e", "elsewhere")]),
+            column(dynamic(format!("Push {branch} to")), vec![suffix("p", "pushRemote, setting that"), suffix("u", push_upstream), suffix("e", "elsewhere")]),
             Group::Columns { heading: Some("Push"), columns: vec![bare(vec![suffix("o", "another branch"), suffix("r", "explicit refspecs"), suffix("m", "matching branches")]), bare(vec![suffix("T", "a tag"), suffix("t", "all tags")])] },
             column("Configure", vec![suffix("C", "Set variables...")]),
         ]},
         'F' => Menu { key, defaults: &[], groups: vec![
             column("Arguments", vec![switch("-f", "Fast-forward only", "--ff-only"), option("-r", "Rebase local commits", "--rebase="), switch("-F", "Force", "--force")]),
-            column(dynamic(format!("Pull into {branch} from")), vec![suffix("p", "pushRemote, setting that"), suffix("u", upstream), suffix("e", "elsewhere")]),
-            column(dynamic(format!("Pull into {upstream} from")), vec![]),
+            column(dynamic(format!("Pull into {branch} from")), vec![suffix("p", "pushRemote, setting that"), suffix("u", pull_upstream), suffix("e", "elsewhere")]),
+            column(dynamic(format!("Pull into {pull_target} from")), vec![]),
             column("Configure", vec![Item::Config { key: "r", description: dynamic(format!("branch.{branch}.rebase")), choices: "true|merges|interactive|false", value: "default:false" }, suffix("C", "variables...")]),
         ]},
         'f' => Menu { key, defaults: &[], groups: vec![

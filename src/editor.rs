@@ -1893,7 +1893,7 @@ impl Editor {
     fn start_magit_transient(&mut self, key: char) {
         let menu = if matches!(key, 'P' | 'F' | 'f') {
             let (branch, upstream) = self.state.borrow().magit_status.as_ref()
-                .map(|session| session.data.branch_and_upstream()).unwrap_or_else(|| ("HEAD".into(), "origin".into()));
+                .map(|session| session.data.branch_and_upstream()).unwrap_or_else(|| ("HEAD".into(), String::new()));
             crate::transient::remote_menu(key, &branch, &upstream)
         } else { crate::transient::menu(key) };
         let Some(menu) = menu else { return; };
@@ -2218,8 +2218,10 @@ impl Editor {
             (session.repository.clone(), branch, upstream)
         })
         else { self.command_error("No Magit status".into()); return; };
-        let (remote, merge) = upstream.split_once('/').map(|(remote, merge)| (remote.to_owned(), merge.to_owned()))
-            .unwrap_or_else(|| ("origin".into(), branch.clone()));
+        let Some((remote, merge)) = upstream.split_once('/').map(|(remote, merge)| (remote.to_owned(), merge.to_owned())) else {
+            self.command_error(format!("Cannot {} {branch}: no upstream is configured", if prefix == 'P' { "push" } else { "pull" }));
+            return;
+        };
         let mut command = match (prefix, suffix) {
             ('P', "u" | "p") => vec!["push".into(), "-v".into()],
             ('F', "u" | "p") => vec!["pull".into()],
