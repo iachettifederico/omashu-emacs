@@ -19,7 +19,7 @@
   :setup ((load (expand-file-name "magit-support.el" (file-name-directory capture-interactive--cases-file)))
           (magit-record-prepare "folding" t))
   :no-ivy t :normalize magit-record-normalize :visible-text t :capture-buffer t :capture-section t :snapshot-data magit-record-snapshot-data
-  :recursive-edit t :start (magit-record-open) :actions ((:command magit-record-goto-file :snapshot "file") (:keys "TAB" :snapshot "file-folded") (:command magit-record-goto-unstaged) (:keys "TAB" :snapshot "section-folded")))
+  :recursive-edit t :start (magit-record-open) :actions ((:command magit-record-goto-file :snapshot "file") (:keys "TAB" :snapshot "file-folded") (:command magit-record-goto-unstaged :snapshot "unstaged") (:keys "TAB" :snapshot "section-folded")))
  (:name "stage and unstage file"
   :setup ((load (expand-file-name "magit-support.el" (file-name-directory capture-interactive--cases-file)))
           (magit-record-prepare "stage-file" t))
