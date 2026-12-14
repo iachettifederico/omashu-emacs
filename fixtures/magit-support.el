@@ -10,6 +10,7 @@
 (defvar magit-record-captured-git-log nil)
 (defvar magit-record-setup-commands nil)
 (defvar magit-record-capturing-setup nil)
+(defvar magit-record-data-category nil)
 
 (defun magit-record--environment ()
   "Return the isolated environment shared by every recorded builder command."
@@ -29,6 +30,11 @@
     ("GIT_CONFIG_VALUE_1" . "false")
     ("GIT_CONFIG_KEY_2" . "core.hooksPath")
     ("GIT_CONFIG_VALUE_2" . "/dev/null")))
+
+(defun magit-record--install-environment ()
+  "Make all Magit subprocesses inherit the deterministic builder environment."
+  (dolist (entry (magit-record--environment))
+    (setenv (car entry) (cdr entry))))
 
 (defun magit-record--directory-name (directory)
   "Return DIRECTORY's stable replay location relative to the recording root."
@@ -108,6 +114,7 @@
 ;; Mechanical translation of Log L2's use-package form: use-package is absent under -Q.
 ;; Values and ordering are exactly its :bind, :custom, then :config clauses.
 (defun magit-record-configure ()
+  (magit-record--install-environment)
   (require 'hi-lock) ; Magit reads this minor-mode variable while initializing status.
   (require 'server)
   (setq server-socket-dir (expand-file-name "server" magit-record-root)
@@ -156,11 +163,43 @@ Other magit buffers are only buried unless KILL-BUFFER is non-nil."
         (magit-record-populate-status))
     (setq magit-record-capturing-setup nil)))
 
+(defun magit-record-prepare-transient (case category &optional remote)
+  "Prepare CASE and attach CATEGORY to each recorded transient snapshot."
+  (setq magit-record-data-category category)
+  (magit-record-prepare case remote))
+
+(defun magit-record-transient-snapshot-data ()
+  "Return common oracle data for a transient snapshot."
+  (append (magit-record-snapshot-data)
+          `((category . ,magit-record-data-category))))
+
+(defun magit-record-commit-summary-snapshot-data ()
+  "Record the configured commit limit and the face after the 60th summary column."
+  (append (magit-record-transient-snapshot-data)
+          `((commit_summary_max_length . ,git-commit-summary-max-length)
+            (summary_face_at_column_60
+             . ,(save-excursion
+                  (goto-char (point-min))
+                  (move-to-column 60)
+                  (format "%S" (get-text-property (point) 'face)))))))
+
+(defun magit-record-toggle-commit-all ()
+  "Toggle Magit's two-event -a commit infix without recorder markers in between."
+  (interactive)
+  (execute-kbd-macro (kbd "-a")))
+
 (defun magit-record-open ()
   (let ((default-directory magit-record-repo))
     (magit-status magit-record-repo))
   (setq capture-interactive--target-buffer (current-buffer))
   (recursive-edit))
+
+(defun magit-record-dismiss-warnings ()
+  "Remove the recorder's asynchronous *Warnings* display before layout capture."
+  (interactive)
+  (let ((window (get-buffer-window "*Warnings*" (selected-frame))))
+    (when window
+      (delete-window window))))
 
 (defun magit-record-split-window ()
   (switch-to-buffer (get-buffer-create " *magit-left*"))

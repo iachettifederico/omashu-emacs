@@ -25,10 +25,21 @@ share a start position, while those coordinates are.
 ## Magit recordings
 
 `magit-status.cases.el` / `.json` records Magit M11 S1/S8: full-frame status,
-sections, staging, discard, visits, refresh, and commit/abort.  Run it with:
+sections, staging, discard, visits, refresh, and commit/abort.
+`magit-transient.cases.el` / `.json` records M11 S6's `c`, `P`, `F`, `f`, `l`,
+`d`, `b`, `z`, `r`, `V`, and `i` popups, their window layouts, and `C-g`
+returns to unchanged status.  It additionally records commit's `-a`/`--all`
+infix as active and the `c c` COMMIT_EDITMSG template with its staged-diff
+window.  Every transient snapshot has a `category` data field (`magit-transient-popup`
+or `magit-commit-editor`) for data-selecting replay tests.  The commit editor
+records `git-commit-summary-max-length` as 1000 and the face at summary column
+60; the long-summary snapshot is `git-commit-summary`, not a too-long warning.
+
+Run the status fixture (the no-argument default) or another case/output pair:
 
 ```sh
 bash fixtures/record-magit.sh
+bash fixtures/record-magit.sh fixtures/magit-transient.cases.el fixtures/magit-transient.json
 ```
 
 The wrapper runs every case in a fresh `emacs -nw -Q` command loop.  It uses only
@@ -40,7 +51,11 @@ inspection.
 `magit-support.el` builds each case's throwaway repository below that case's
 `.cache/magit-repos/<case>/`, plus a local bare origin when required.  Every Git
 invocation ignores global and system configuration, uses a private cache-home,
-fixed identity and dates, `main`, no signing, and no hooks.  It builds untracked,
+fixed identity and dates, `main`, no signing, and no hooks.  The same isolated
+fixed environment is installed in recording Emacs's `process-environment`, so
+Magit's asynchronous `git commit` inherits the fixed author and committer dates;
+without that, its created commit hash made the two commit recordings vary between
+runs.  It builds untracked,
 unstaged, staged, stash, and ahead-commit state through Git, rather than fixture
 text.  Its normalizer replaces repository and machine-specific paths with stable
 tokens.  Snapshots contain visible buffer text, point line/column, current Magit

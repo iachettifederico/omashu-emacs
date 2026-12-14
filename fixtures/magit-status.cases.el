@@ -9,7 +9,7 @@
   :setup ((load (expand-file-name "magit-support.el" (file-name-directory capture-interactive--cases-file)))
           (magit-record-prepare "quit" t) (magit-record-split-window))
   :no-ivy t :normalize magit-record-normalize :visible-text t :capture-buffer t :capture-selected t :capture-windows t :capture-section t :snapshot-data magit-record-snapshot-data
-  :recursive-edit t :start (magit-record-open) :actions ((:snapshot "full-frame") (:keys "q" :snapshot "restored")))
+  :recursive-edit t :start (magit-record-open) :actions ((:snapshot "full-frame") (:keys "q") (:command magit-record-dismiss-warnings :snapshot "restored")))
  (:name "next and previous status sections"
   :setup ((load (expand-file-name "magit-support.el" (file-name-directory capture-interactive--cases-file)))
           (magit-record-prepare "navigation" t))
@@ -54,10 +54,10 @@
   :setup ((load (expand-file-name "magit-support.el" (file-name-directory capture-interactive--cases-file)))
           (magit-record-prepare "commit" t))
   :no-ivy t :normalize magit-record-normalize :visible-text t :capture-buffer t :capture-selected t :capture-section t :snapshot-data magit-record-snapshot-data
-  :recursive-edit t :start (magit-record-open) :actions ((:keys "c c" :snapshot "message-buffer") (:keys "recorded SPC commit" :snapshot "typed") (:keys "C-c C-c" :wait 1 :snapshot "committed")))
+  :recursive-edit t :start (magit-record-open) :actions ((:keys "c c" :wait 1 :snapshot "message-buffer") (:keys "recorded SPC commit" :snapshot "typed") (:keys "C-c C-c" :wait 1 :snapshot "committed")))
  (:name "commit message aborts"
   :diverge "recording artifact: in the emacs -nw recorder C-c C-k still commits; the user confirmed their Emacs cancels (magit-m11 L3)"
   :setup ((load (expand-file-name "magit-support.el" (file-name-directory capture-interactive--cases-file)))
           (magit-record-prepare "abort" t))
   :no-ivy t :normalize magit-record-normalize :visible-text t :capture-buffer t :capture-selected t :capture-section t :snapshot-data magit-record-snapshot-data
-  :recursive-edit t :start (magit-record-open) :actions ((:keys "c c" :snapshot "message-buffer") (:keys "aborted SPC commit" :snapshot "typed") (:keys "C-c C-k") (:command magit-record-wait-for-git :snapshot "aborted"))))
+  :recursive-edit t :end-delay 1 :start (magit-record-open) :actions ((:keys "c c" :wait 1 :snapshot "message-buffer") (:keys "aborted SPC commit" :snapshot "typed") (:keys "C-c C-k") (:command magit-record-wait-for-git :snapshot "aborted"))))
