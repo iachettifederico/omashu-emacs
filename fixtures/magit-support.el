@@ -168,10 +168,26 @@ Other magit buffers are only buried unless KILL-BUFFER is non-nil."
   (setq magit-record-data-category category)
   (magit-record-prepare case remote))
 
+(defun magit-record-transient-popup-data ()
+  "Return the live transient popup's text and face runs, or nil without a popup."
+  (let ((buffer (get-buffer " *transient*")))
+    (when (and buffer (get-buffer-window buffer))
+      (with-current-buffer buffer
+        (let ((runs nil) (position (point-min)))
+          (while (< position (point-max))
+            (let ((next (next-single-property-change position 'face nil (point-max)))
+                  (face (get-text-property position 'face)))
+              (when face
+                (push (vector (1- position) (1- next) (format "%S" face)) runs))
+              (setq position next)))
+          `((text . ,(buffer-substring-no-properties (point-min) (point-max)))
+            (faces . ,(vconcat (nreverse runs)))))))))
+
 (defun magit-record-transient-snapshot-data ()
-  "Return common oracle data for a transient snapshot."
+  "Return common oracle data for a transient snapshot, including the popup it shows."
   (append (magit-record-snapshot-data)
-          `((category . ,magit-record-data-category))))
+          `((category . ,magit-record-data-category)
+            (transient . ,(magit-record-transient-popup-data)))))
 
 (defun magit-record-commit-summary-snapshot-data ()
   "Record the configured commit limit and the face after the 60th summary column."

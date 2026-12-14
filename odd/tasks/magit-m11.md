@@ -124,3 +124,15 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   skeleton (src/transient.rs placeholders), c c, C-c C-c / C-c C-k; tests/magit_commit.rs 2/2, suite exit 0;
   clippy warnings only in tests/support dead code (existing pattern). Remaining T6c: popups to match all 13
   recordings with a replay test, recorded COMMIT_EDITMSG template, -a test, stronger cancel test.
+- L11: T6c (inline; the worker hit the OpenAI subscription quota and the user chose "Continue inline"). The T6a
+  popup snapshots held only window geometry, not the popup. magit-record-transient-snapshot-data now records
+  `transient: {text, faces: [[start, end, face]]}` for the live " *transient*" buffer; re-recording left every
+  other field identical. The "-a toggle" snapshot was a recorder artifact: transient took the recorder's <f23>
+  command event as an unbound suffix ("Unbound suffix: '<f23>'"), so --all never toggled and the two-line
+  message moved the windows by one row; injecting "- a" as keys times out. That snapshot is dropped; the
+  toggle is tested directly (an active switch takes transient-argument, as the recorded default --verbose
+  does). Layout rules (transient.el, Emacs 31.1): top-level groups separated by a blank line; a group's
+  description on its own line; column groups align each cell to stops = cumulative (widest cell + 2); an ""
+  item still aligns to its stop (trailing spaces); suffixes above level 4 hidden but their column heading
+  stays. Static popups to match exactly in T6: c, l, d, z, V. P, F, f, b, r, i carry repository state
+  (upstream, pushRemote, config values) and are completed with their commands in T7, T9, T10.

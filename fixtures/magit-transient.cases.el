@@ -11,8 +11,8 @@
           (magit-record-prepare-transient "transient-commit-all" "magit-transient-popup" t))
   :no-ivy t :normalize magit-record-normalize :visible-text t :capture-buffer t :capture-selected t :capture-windows t :capture-section t :snapshot-data magit-record-transient-snapshot-data
   :recursive-edit t :start (magit-record-open)
-  ;; Execute the two-event -a infix as one command, without recorder markers in it.
-  :actions ((:keys "c" :snapshot "popup") (:command magit-record-toggle-commit-all) (:snapshot "all-active") (:keys "C-g" :snapshot "closed")))
+  ;; The two-event -a infix cannot be injected here (a recorder event in between is an unbound transient suffix); the toggle is tested directly.
+  :actions ((:keys "c" :snapshot "popup") (:keys "C-g" :snapshot "closed")))
  (:name "commit editor template and summary limit"
   :setup ((load (expand-file-name "magit-support.el" (file-name-directory capture-interactive--cases-file)))
           (magit-record-prepare-transient "transient-commit-editor" "magit-commit-editor" t))
