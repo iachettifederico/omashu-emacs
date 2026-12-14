@@ -25,6 +25,15 @@ fn strip_ansi(text: &str) -> String {
     }
     output
 }
+/// Compares every face run (start, end, face) with the recording, not just their count.
+fn assert_faces(faces: &[my_emacs::transient::FaceRun], transient: &Value, context: &str) {
+    let actual: Vec<(u64, u64, String)> = faces.iter().map(|run| (run.start as u64, run.end as u64, run.face.to_string())).collect();
+    let expected: Vec<(u64, u64, String)> = transient["faces"].as_array().expect("recorded faces").iter().map(|run| {
+        (run[0].as_u64().unwrap(), run[1].as_u64().unwrap(), run[2].as_str().unwrap().to_owned())
+    }).collect();
+    assert_eq!(actual, expected, "{context}");
+}
+
 fn wait_popup(editor: &mut Editor) {
     let deadline = Instant::now() + Duration::from_secs(5);
     while Instant::now() < deadline {
@@ -59,7 +68,7 @@ fn open_status(repository: &MagitReplayRepo) -> Editor {
 #[test]
 fn recorded_remote_cases_replay_popup_quit_and_successful_operation() {
     // The rejected-push and no-upstream cases have dedicated tests below.
-    for case in recorded().into_iter().filter(|case| case["name"] != "push rejected non-fast-forward" && case["name"] != "remote configured without upstream") {
+    for case in recorded().into_iter().filter(|case| case["name"] != "push rejected non-fast-forward" && case["name"] != "remote configured without upstream" && case["name"] != "configured push remote popups") {
         let name = case["name"].as_str().expect("case");
         let snapshots = case["snapshots"].as_array().expect("snapshots");
         let snapshot = |label| snapshots.iter().find(|snapshot| snapshot["label"] == label).expect("label");
@@ -70,7 +79,7 @@ fn recorded_remote_cases_replay_popup_quit_and_successful_operation() {
         key(&mut editor, prefix); wait_popup(&mut editor);
         let (text, faces) = editor.transient_popup().expect("popup");
         assert_eq!(text, popup["transient"]["text"].as_str().expect("popup text"), "{name}");
-        assert_eq!(faces.len(), popup["transient"]["faces"].as_array().expect("faces").len(), "{name}: faces");
+        assert_faces(&faces, &popup["transient"], &format!("{name}: faces"));
         key(&mut editor, "C-g");
         assert!(editor.transient_popup().is_none(), "{name}: C-g");
         key(&mut editor, prefix); wait_popup(&mut editor); key(&mut editor, "u");
@@ -80,6 +89,22 @@ fn recorded_remote_cases_replay_popup_quit_and_successful_operation() {
         wait(&mut editor);
         assert_eq!(editor.echo_message(), "Git finished", "{name}: finish echo");
         assert_eq!(editor.buffer().contents(), visible(snapshot("finished")), "{name}: refreshed status");
+    }
+}
+
+#[test]
+fn configured_push_remote_popups_replay() {
+    let case = recorded().into_iter().find(|case| case["name"] == "configured push remote popups").expect("push remote case");
+    let snapshots = case["snapshots"].as_array().expect("snapshots");
+    let snapshot = |label| snapshots.iter().find(|snapshot| snapshot["label"] == label).expect("snapshot");
+    let repository = MagitReplayRepo::from_setup_commands(snapshot("status")["setup_commands"].as_array().expect("setup")).expect("repo");
+    let mut editor = open_status(&repository);
+    for (prefix, label) in [("P", "popup"), ("F", "pull-popup"), ("f", "fetch-popup")] {
+        key(&mut editor, prefix); wait_popup(&mut editor);
+        let (text, faces) = editor.transient_popup().expect("popup"); let expected = snapshot(label);
+        assert_eq!(text, expected["transient"]["text"].as_str().expect("text"), "{label}");
+        assert_faces(&faces, &expected["transient"], &format!("{label}: faces"));
+        key(&mut editor, "C-g");
     }
 }
 
@@ -97,7 +122,7 @@ fn no_upstream_remote_popups_replay_without_inventing_origin() {
         let (text, faces) = editor.transient_popup().expect("popup");
         let expected = snapshot(label);
         assert_eq!(text, expected["transient"]["text"].as_str().expect("text"), "{label}");
-        assert_eq!(faces.len(), expected["transient"]["faces"].as_array().expect("faces").len(), "{label}: faces");
+        assert_faces(&faces, &expected["transient"], &format!("{label}: faces"));
         assert_eq!(editor.window_snapshots().len(), expected["windows"].as_array().expect("windows").len(), "{label}: windows");
         key(&mut editor, "C-g");
     }
@@ -226,7 +251,7 @@ fn push_remote_defaults_and_unset_never_fall_back_to_upstream() {
     fs::write(repo.root().join("file"), "two\n").unwrap(); repo.git(&["add", "file"]); repo.git(&["commit", "-m", "second"]);
     let mut editor = status_editor(&repo);
     key(&mut editor, "P"); wait_popup(&mut editor);
-    assert!(editor.transient_popup().expect("P popup").0.contains(" p origin\n"));
+    assert!(editor.transient_popup().expect("P popup").0.contains(" p origin/main\n"));
     key(&mut editor, "p"); wait(&mut editor);
     let head = repo.git_output(&["rev-parse", "HEAD"]);
     let pushed = Command::new("git").args(["--git-dir", origin.to_str().unwrap(), "rev-parse", "main"]).output().expect("origin main");

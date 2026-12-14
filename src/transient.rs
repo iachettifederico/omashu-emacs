@@ -249,13 +249,13 @@ impl Active {
                 out.push(" ", None);
                 // A remote not configured yet is a bold placeholder followed by what the suffix
                 // will do about it ("pushRemote, setting that", "@{upstream}, creating it").
-                if matches!(self.menu.key, 'P' | 'F' | 'f') && (*key == "p" || (*key == "u" && description.starts_with("@{upstream},"))) {
+                if matches!(self.menu.key, 'P' | 'F' | 'f') && matches!(&**key, "p" | "u") && description.contains(", ") {
                     let (remote, rest) = description.split_once(',').unwrap_or((description, ""));
                     out.push(remote, Some("bold"));
                     if !rest.is_empty() { out.push(",", None); }
                     out.push(rest, None);
                 } else {
-                    let face = (matches!(self.menu.key, 'P' | 'F' | 'f') && *key == "u").then_some("magit-branch-remote");
+                    let face = (matches!(self.menu.key, 'P' | 'F' | 'f') && matches!(&**key, "p" | "u")).then_some("magit-branch-remote");
                     out.push(description, face);
                 }
             }
@@ -327,7 +327,7 @@ pub fn remote_menu(key: char, branch: &str, upstream: &str, rebase: &str, push_r
     let no_upstream = upstream.is_empty();
     let upstream = upstream.to_owned();
     let remote = upstream.split_once('/').map(|(remote, _)| remote.to_owned()).unwrap_or_else(|| "origin".into());
-    let push_remote: Text = if push_remote.is_empty() { "pushRemote, setting that".into() } else { push_remote.to_owned().into() };
+    let push_remote: Text = if push_remote.is_empty() { "pushRemote, setting that".into() } else if key == 'f' { push_remote.to_owned().into() } else { format!("{push_remote}/{branch}").into() };
     let push_upstream: Text = if no_upstream { "@{upstream}, creating it".into() } else { upstream.clone().into() };
     let pull_upstream: Text = if no_upstream { "@{upstream}, setting that".into() } else { upstream.clone().into() };
     let pull_target: Text = if no_upstream { "nil".into() } else { upstream.into() };
@@ -340,13 +340,13 @@ pub fn remote_menu(key: char, branch: &str, upstream: &str, rebase: &str, push_r
         ]},
         'F' => Menu { key, defaults: &[], groups: vec![
             column("Arguments", vec![switch("-f", "Fast-forward only", "--ff-only"), option("-r", "Rebase local commits", "--rebase="), switch("-F", "Force", "--force")]),
-            column(format!("Pull into {branch} from"), vec![suffix("p", "pushRemote, setting that"), suffix("u", pull_upstream), suffix("e", "elsewhere")]),
+            column(format!("Pull into {branch} from"), vec![suffix("p", push_remote.clone()), suffix("u", pull_upstream), suffix("e", "elsewhere")]),
             column(format!("Pull into {pull_target} from"), vec![]),
             column("Configure", vec![Item::Config { key: "r".into(), description: format!("branch.{branch}.rebase").into(), choices: "true|merges|interactive|false".into(), value: rebase.to_owned().into() }, suffix("C", "variables...")]),
         ]},
         'f' => Menu { key, defaults: &[], groups: vec![
             column("Arguments", vec![switch("-p", "Prune deleted branches", "--prune"), switch("-t", "Fetch all tags", "--tags"), switch("-F", "Force", "--force")]),
-            column("Fetch from", vec![suffix("p", "pushRemote, setting that"), suffix("u", remote), suffix("e", "elsewhere"), suffix("a", "all remotes")]),
+            column("Fetch from", vec![suffix("p", push_remote), suffix("u", remote), suffix("e", "elsewhere"), suffix("a", "all remotes")]),
             column("Fetch", vec![suffix("o", "another branch"), suffix("r", "explicit refspec"), suffix("m", "submodules")]),
             column("Configure", vec![suffix("C", "variables...")]),
         ]},
