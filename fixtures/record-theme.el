@@ -25,6 +25,14 @@
 ;; their faces only exist once the libraries are loaded.
 (require 'markdown-mode)
 (require 'web-mode)
+;; Magit is deliberately loaded from the repository cache, not the user's ELPA
+;; tree, so these are the faces used by the recorded M11 oracle.
+(let ((magit-cache (expand-file-name ".cache/magit-elpa" default-directory)))
+  (dolist (package '("magit-20261024.1444" "magit-section-20261024.1048"
+                     "with-editor-20260101.1848" "llama-20261001.1538"
+                     "cond-let-20261001.1537" "dash-20250312.1307"))
+    (add-to-list 'load-path (expand-file-name package magit-cache))))
+(require 'magit)
 (setq doom-themes-enable-bold t
       doom-themes-enable-italic t)
 (load-theme 'doom-ir-black t)
@@ -66,7 +74,14 @@
     markdown-list-face markdown-blockquote-face markdown-code-face markdown-inline-code-face
     markdown-pre-face markdown-url-face markdown-plain-url-face markdown-link-face
     markdown-reference-face markdown-link-title-face markdown-italic-face markdown-bold-face
-    markdown-language-keyword-face web-mode-block-delimiter-face)
+    markdown-language-keyword-face web-mode-block-delimiter-face
+    magit-section-heading magit-section-highlight magit-branch-local magit-branch-remote
+    magit-hash magit-filename magit-diff-context magit-diff-context-highlight
+    magit-diff-added magit-diff-added-highlight magit-diff-removed
+    magit-diff-removed-highlight magit-diff-file-heading
+    magit-diff-file-heading-selection magit-diff-hunk-heading
+    magit-diff-hunk-heading-highlight magit-diff-lines-heading
+    magit-diffstat-added magit-diffstat-removed)
   "Faces the editor maps tree-sitter captures and UI elements to.")
 
 (defun record-theme--value (face attribute)

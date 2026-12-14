@@ -8,21 +8,44 @@
 (defvar magit-record-package-dir nil)
 (defvar magit-record-repo nil)
 (defvar magit-record-captured-git-log nil)
+(defvar magit-record-setup-commands nil)
+(defvar magit-record-capturing-setup nil)
+
+(defun magit-record--environment ()
+  "Return the isolated environment shared by every recorded builder command."
+  `(("GIT_CONFIG_GLOBAL" . "/dev/null")
+    ("GIT_CONFIG_NOSYSTEM" . "1")
+    ("HOME" . ,magit-record-home)
+    ("GIT_AUTHOR_NAME" . "Magit Recorder")
+    ("GIT_AUTHOR_EMAIL" . "magit@example.test")
+    ("GIT_COMMITTER_NAME" . "Magit Recorder")
+    ("GIT_COMMITTER_EMAIL" . "magit@example.test")
+    ("GIT_AUTHOR_DATE" . "2026-01-02T03:04:05+0000")
+    ("GIT_COMMITTER_DATE" . "2026-01-02T03:04:05+0000")
+    ("GIT_CONFIG_COUNT" . "3")
+    ("GIT_CONFIG_KEY_0" . "init.defaultBranch")
+    ("GIT_CONFIG_VALUE_0" . "main")
+    ("GIT_CONFIG_KEY_1" . "commit.gpgSign")
+    ("GIT_CONFIG_VALUE_1" . "false")
+    ("GIT_CONFIG_KEY_2" . "core.hooksPath")
+    ("GIT_CONFIG_VALUE_2" . "/dev/null")))
+
+(defun magit-record--directory-name (directory)
+  "Return DIRECTORY's stable replay location relative to the recording root."
+  (file-relative-name directory magit-record-root))
 
 (defun magit-record--call (directory &rest args)
-  "Run git ARGS in DIRECTORY with no user or system configuration."
-  (let ((process-environment
-         (append (list "GIT_CONFIG_GLOBAL=/dev/null" "GIT_CONFIG_NOSYSTEM=1"
-                       (concat "HOME=" magit-record-home)
-                       "GIT_AUTHOR_NAME=Magit Recorder" "GIT_AUTHOR_EMAIL=magit@example.test"
-                       "GIT_COMMITTER_NAME=Magit Recorder" "GIT_COMMITTER_EMAIL=magit@example.test"
-                       "GIT_AUTHOR_DATE=2026-01-02T03:04:05+0000"
-                       "GIT_COMMITTER_DATE=2026-01-02T03:04:05+0000"
-                       "GIT_CONFIG_COUNT=3" "GIT_CONFIG_KEY_0=init.defaultBranch"
-                       "GIT_CONFIG_VALUE_0=main" "GIT_CONFIG_KEY_1=commit.gpgSign"
-                       "GIT_CONFIG_VALUE_1=false" "GIT_CONFIG_KEY_2=core.hooksPath"
-                       "GIT_CONFIG_VALUE_2=/dev/null")
-                 process-environment)))
+  "Run git ARGS in DIRECTORY with no user or system configuration and record it."
+  (let* ((environment (magit-record--environment))
+         (process-environment
+          (append (mapcar (lambda (entry) (concat (car entry) "=" (cdr entry))) environment)
+                  process-environment)))
+    (when magit-record-capturing-setup
+      (push `((kind . "git")
+              (directory . ,(magit-record--directory-name directory))
+              (args . ,(vconcat args))
+              (env . ,environment))
+            magit-record-setup-commands))
     (with-temp-buffer
       (let ((status (apply #'process-file "git" nil t nil "-C" directory args)))
         (unless (zerop status) (error "git %s: %s" (string-join args " ") (buffer-string)))
@@ -30,6 +53,9 @@
 
 (defun magit-record-write (name contents)
   (let ((path (expand-file-name name magit-record-repo)))
+    (when magit-record-capturing-setup
+      (push `((kind . "write") (path . ,name) (contents . ,contents))
+            magit-record-setup-commands))
     (make-directory (file-name-directory path) t)
     (with-temp-file path (insert contents))
     path))
@@ -120,10 +146,15 @@ Other magit buffers are only buried unless KILL-BUFFER is non-nil."
    (or kill-buffer (derived-mode-p 'magit-status-mode))))
 
 (defun magit-record-prepare (case &optional remote)
-  (setq magit-record-captured-git-log nil)
-  (magit-record-configure)
-  (magit-record-make-repo case remote)
-  (magit-record-populate-status))
+  (setq magit-record-captured-git-log nil
+        magit-record-setup-commands nil
+        magit-record-capturing-setup t)
+  (unwind-protect
+      (progn
+        (magit-record-configure)
+        (magit-record-make-repo case remote)
+        (magit-record-populate-status))
+    (setq magit-record-capturing-setup nil)))
 
 (defun magit-record-open ()
   (let ((default-directory magit-record-repo))
@@ -186,7 +217,10 @@ Other magit buffers are only buried unless KILL-BUFFER is non-nil."
 (defun magit-record-log ()
   (string-trim-right (magit-record--call magit-record-repo "log" "--format=%s")))
 (defun magit-record-snapshot-data ()
-  `((git_log . ,(magit-record-log))))
+  `((git_log . ,(magit-record-log))
+    ;; Stored with every snapshot so the generic recorder needs no Magit-only case
+    ;; format.  Replayers consume the first snapshot's immutable builder transcript.
+    (setup_commands . ,(vconcat (reverse magit-record-setup-commands)))))
 (defun magit-record-snapshot-data-cached ()
   `((git_log . ,magit-record-captured-git-log)))
 
