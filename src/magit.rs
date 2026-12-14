@@ -14,8 +14,8 @@ pub struct LogData {
 
 impl LogData {
     /// Renders the default `magit-log-current` graph.  Git supplies graph prefixes and
-    /// full ref decorations; Magit places the graph marker after the abbreviated hash
-    /// and shortens local branch names before inserting its commit sections.
+    /// full ref decorations; Magit places the complete graph prefix after the abbreviated
+    /// hash and formats each decoration as a separately faced ref label.
     pub fn document(&self) -> (StatusDocument, Vec<(usize, usize, String)>) {
         let mut sections = Vec::new();
         let mut faces = Vec::new();
@@ -23,30 +23,33 @@ impl LogData {
         for line in self.output.lines().filter(|line| !line.is_empty()) {
             let mut fields = line.split('\x0c');
             let graph_hash = fields.next().unwrap_or_default();
+            let Some(hash_start) = graph_hash.find(|character: char| character.is_ascii_hexdigit()) else {
+                // `git log --graph` emits continuation rows such as `|\\` without a
+                // commit.  Magit retains these, aligning them below the hash column.
+                let text = format!("{}{}\n", " ".repeat(8), graph_hash);
+                offset += text.chars().count();
+                sections.push(leaf("graph", graph_hash.to_owned(), text));
+                continue;
+            };
             let refs = fields.next().unwrap_or_default();
             // The format reserves author and date fields for margins, which are disabled
             // in the recorded terminal setup.
             let _author = fields.next();
             let _date = fields.next();
             let subject = fields.next().unwrap_or_default();
-            let hash_start = graph_hash.find(|character: char| character.is_ascii_hexdigit()).unwrap_or(0);
             let hash = graph_hash[hash_start..].split_whitespace().next().unwrap_or_default();
             if hash.is_empty() { continue; }
-            let local = refs.split(',').map(str::trim).find_map(|reference| {
-                reference.strip_prefix("HEAD -> ").or(Some(reference)).and_then(|reference| reference.strip_prefix("refs/heads/"))
-            });
-            let mut text = format!("{hash} ");
-            // Magit's graph washer moves Git's leading graph marker after the hash.
-            if graph_hash[..hash_start].contains('*') { text.push_str("* "); }
-            if let Some(local) = local {
+
+            let mut text = format!("{hash} {}", &graph_hash[..hash_start]);
+            faces.push((offset, offset + hash.chars().count(), "magit-hash".into()));
+            for (label, face) in log_ref_labels(refs) {
                 let start = offset + text.chars().count();
-                text.push_str(local);
-                faces.push((start, start + local.chars().count(), "magit-branch-current".into()));
+                text.push_str(&label);
+                faces.push((start, start + label.chars().count(), face));
                 text.push(' ');
             }
             text.push_str(subject);
             text.push('\n');
-            faces.insert(faces.len().saturating_sub(usize::from(local.is_some())), (offset, offset + hash.chars().count(), "magit-hash".into()));
             offset += text.chars().count();
             sections.push(leaf("commit", hash.to_owned(), text));
         }
@@ -54,6 +57,25 @@ impl LogData {
         let _ = document.render();
         (document, faces)
     }
+}
+
+/// The subset of `magit-format-ref-labels` used by the log's full decorations.
+/// Decorations are ordered as Git supplied them, with `HEAD ->` deciding whether a
+/// local branch gets the current-branch face rather than the ordinary local face.
+fn log_ref_labels(refs: &str) -> Vec<(String, String)> {
+    refs.split(", ").filter_map(|reference| {
+        let (reference, current) = match reference.strip_prefix("HEAD -> ") {
+            Some(reference) => (reference, true),
+            None => (reference, false),
+        };
+        if let Some(name) = reference.strip_prefix("refs/heads/") {
+            Some((name.to_owned(), if current { "magit-branch-current" } else { "magit-branch-local" }.into()))
+        } else if let Some(name) = reference.strip_prefix("refs/remotes/") {
+            Some((name.to_owned(), "magit-branch-remote".into()))
+        } else {
+            reference.strip_prefix("tag: refs/tags/").map(|name| (name.to_owned(), "magit-tag".into()))
+        }
+    }).collect()
 }
 
 impl StatusData {

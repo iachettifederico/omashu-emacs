@@ -17,6 +17,17 @@ fn recorded_log() -> Value {
     .expect("recorded log case")
 }
 
+fn recorded_graph_log() -> Value {
+    serde_json::from_str::<Vec<Value>>(
+        &fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/magit-log.json"))
+            .expect("read Magit log recording"),
+    )
+    .expect("parse Magit log recording")
+    .into_iter()
+    .find(|case| case["name"] == "log graph shows every ref")
+    .expect("recorded graph log case")
+}
+
 fn key(editor: &mut Editor, notation: &str) {
     editor.handle_key(Key::from_str(notation).expect("recorded key"));
 }
@@ -73,6 +84,32 @@ fn recorded_log_snapshot_replays_exactly() {
     }
     assert_eq!(editor.buffer().point_char_index(), 0);
     assert_eq!(editor.magit_section_at_point(), Some(("commit".into(), "a1a1aa2".into())));
+    let expected_faces: Vec<(usize, usize, String)> = snapshot["buffer_faces"]["faces"].as_array().expect("faces").iter().map(|face| {
+        (face[0].as_u64().unwrap() as usize, face[1].as_u64().unwrap() as usize, face[2].as_str().unwrap().to_owned())
+    }).collect();
+    assert_eq!(editor.magit_buffer_faces(), expected_faces);
+}
+
+#[test]
+fn recorded_graph_log_snapshot_replays_exactly() {
+    let case = recorded_graph_log();
+    let snapshot = case["snapshots"].as_array().expect("snapshots").iter()
+        .find(|snapshot| snapshot["label"] == "graph-log").expect("graph-log snapshot");
+    let repository = MagitReplayRepo::from_setup_commands(snapshot["setup_commands"].as_array().expect("setup"))
+        .expect("replay repository");
+    let mut buffer = Buffer::new();
+    buffer.set_default_directory(Some(repository.root().to_path_buf()));
+    let mut editor = Editor::new(buffer).expect("editor");
+    editor.set_process_environment(repository.environment());
+
+    for notation in ["C-c", "g"] { key(&mut editor, notation); }
+    wait_for_status(&mut editor);
+    key(&mut editor, "l");
+    key(&mut editor, "l");
+    wait_for_log(&mut editor);
+
+    assert_eq!(editor.buffer().name(), format!("magit-log: {}", repository.root().file_name().unwrap().to_string_lossy()));
+    assert_eq!(editor.buffer().contents(), snapshot["contents"].as_str().expect("contents"));
     let expected_faces: Vec<(usize, usize, String)> = snapshot["buffer_faces"]["faces"].as_array().expect("faces").iter().map(|face| {
         (face[0].as_u64().unwrap() as usize, face[1].as_u64().unwrap() as usize, face[2].as_str().unwrap().to_owned())
     }).collect();

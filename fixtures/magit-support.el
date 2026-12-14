@@ -124,6 +124,29 @@
         (magit-record-write "tracked.txt" "base\ncommit detail\nunstaged line\n"))
     (setq magit-record-capturing-setup nil)))
 
+(defun magit-record-prepare-graph-log (case)
+  "Build CASE with a merge, tag, local branch, and remote-tracking ref for S3."
+  (setq magit-record-captured-git-log nil
+        magit-record-setup-commands nil
+        magit-record-capturing-setup t)
+  (unwind-protect
+      (progn
+        (magit-record-configure)
+        (magit-record-make-repo case t)
+        ;; Keep v1.0 on the oldest commit so the graph has a non-HEAD tag.
+        (magit-record--call magit-record-repo "tag" "v1.0")
+        (magit-record--call magit-record-repo "checkout" "-b" "feature")
+        (magit-record-write "feature.txt" "feature one\n")
+        (magit-record-commit "feature one")
+        (magit-record-write "feature.txt" "feature one\nfeature two\n")
+        (magit-record-commit "feature two")
+        (magit-record--call magit-record-repo "checkout" "main")
+        (magit-record-write "main.txt" "main work\n")
+        (magit-record-commit "main work")
+        (magit-record--call magit-record-repo "merge" "--no-ff" "feature" "-m" "merge feature")
+        (magit-record--call magit-record-repo "push" "origin" "main"))
+    (setq magit-record-capturing-setup nil)))
+
 (defun magit-record-normalize (value)
   "Replace throwaway repository paths in recorder output."
   (when value
