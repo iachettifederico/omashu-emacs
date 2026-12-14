@@ -410,7 +410,177 @@
             "contents": "untracked café\n"
           }
         ],
-        "category": "magit-transient-popup"
+        "category": "magit-transient-popup",
+        "transient": {
+          "text": "Arguments\n -a Stage all modified and deleted files (--all)\n -e Allow empty commit (--allow-empty)\n -v Show diff of changes to be committed (--verbose)\n -n Disable hooks (--no-verify)\n -R Claim authorship and reset author date (--reset-author)\n -A Override the author (--author)\n -C Reuse commit message (--reuse-message)\n -c Reedit commit message (--reedit-message)\n\nCreate     Edit HEAD  Edit        Edit and rebase    Spread across commits\n c Commit   e Extend   f Fixup     F Instant fixup\n                       s Squash    S Instant squash\n            a Amend    A Alter    \n                       n Augment  \n            w Reword   W Revise\n",
+          "faces": [
+            [
+              0,
+              9,
+              "transient-heading"
+            ],
+            [
+              11,
+              13,
+              "transient-key-stay"
+            ],
+            [
+              52,
+              57,
+              "transient-inactive-argument"
+            ],
+            [
+              60,
+              62,
+              "transient-key-stay"
+            ],
+            [
+              83,
+              96,
+              "transient-inactive-argument"
+            ],
+            [
+              99,
+              101,
+              "transient-key-stay"
+            ],
+            [
+              140,
+              149,
+              "transient-argument"
+            ],
+            [
+              152,
+              154,
+              "transient-key-stay"
+            ],
+            [
+              170,
+              181,
+              "transient-inactive-argument"
+            ],
+            [
+              184,
+              186,
+              "transient-key-stay"
+            ],
+            [
+              227,
+              241,
+              "transient-inactive-argument"
+            ],
+            [
+              244,
+              246,
+              "transient-key-stay"
+            ],
+            [
+              268,
+              276,
+              "transient-inactive-argument"
+            ],
+            [
+              279,
+              281,
+              "transient-key-stay"
+            ],
+            [
+              304,
+              319,
+              "transient-inactive-argument"
+            ],
+            [
+              322,
+              324,
+              "transient-key-stay"
+            ],
+            [
+              348,
+              364,
+              "transient-inactive-argument"
+            ],
+            [
+              367,
+              373,
+              "transient-heading"
+            ],
+            [
+              378,
+              387,
+              "transient-heading"
+            ],
+            [
+              389,
+              393,
+              "transient-heading"
+            ],
+            [
+              401,
+              416,
+              "transient-heading"
+            ],
+            [
+              420,
+              441,
+              "transient-heading"
+            ],
+            [
+              443,
+              444,
+              "transient-key-exit"
+            ],
+            [
+              454,
+              455,
+              "transient-key-exit"
+            ],
+            [
+              465,
+              466,
+              "transient-key-exit"
+            ],
+            [
+              477,
+              478,
+              "transient-key-exit"
+            ],
+            [
+              516,
+              517,
+              "transient-key-exit"
+            ],
+            [
+              528,
+              529,
+              "transient-key-exit"
+            ],
+            [
+              557,
+              558,
+              "transient-key-exit"
+            ],
+            [
+              568,
+              569,
+              "transient-key-exit"
+            ],
+            [
+              603,
+              604,
+              "transient-key-exit"
+            ],
+            [
+              627,
+              628,
+              "transient-key-exit"
+            ],
+            [
+              638,
+              639,
+              "transient-key-exit"
+            ]
+          ]
+        }
       },
       {
         "label": "closed",
@@ -800,7 +970,8 @@
             "contents": "untracked café\n"
           }
         ],
-        "category": "magit-transient-popup"
+        "category": "magit-transient-popup",
+        "transient": null
       }
     ]
   },
@@ -813,8 +984,7 @@
       "Loading <HOME> (source)...",
       "Loading <HOME> (source)...done",
       "Loading <HOME> (source)...done",
-      "Mark set",
-      "Unbound suffix: ‘<f23>’ (Use ‘C-g’ to abort, ‘?’ for help) [capture-interactive--run-scheduled-command]"
+      "Mark set"
     ],
     "snapshots": [
       {
@@ -1216,408 +1386,177 @@
             "contents": "untracked café\n"
           }
         ],
-        "category": "magit-transient-popup"
-      },
-      {
-        "label": "all-active",
-        "prompt": null,
-        "display_prompt": "",
-        "contents": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\nStaged changes (1)\nnew file   staged.txt\n@@ -0,0 +1 @@\n+staged line\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
-        "minibuffer_text": "",
-        "candidate_lines": [
-          "Merge:    origin/main initial",
-          "",
-          "Untracked files (1)",
-          "untracked-ß.txt",
-          "",
-          "Unstaged changes (1)",
-          "modified   tracked.txt",
-          "@@ -1 +1,2 @@",
-          " base",
-          "+unstaged line",
-          "",
-          "Staged changes (1)",
-          "new file   staged.txt",
-          "@@ -0,0 +1 @@",
-          "+staged line",
-          "",
-          "Stashes (1)",
-          "stash@{0} On main: recorded stash",
-          "",
-          "Unmerged into origin/main (1)",
-          "427f8c2 main unpushed commit",
-          "",
-          ""
-        ],
-        "selected_index": null,
-        "selected": null,
-        "ivy_height": null,
-        "buffer": "Head:     main unpushed commit\nMerge:    origin/main initial\n\n▮◆Untracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n\nStaged changes (1)\nnew file   staged.txt\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
-        "windows": [
-          {
-            "buffer": "magit: transient-commit-all",
-            "edges": [
+        "category": "magit-transient-popup",
+        "transient": {
+          "text": "Arguments\n -a Stage all modified and deleted files (--all)\n -e Allow empty commit (--allow-empty)\n -v Show diff of changes to be committed (--verbose)\n -n Disable hooks (--no-verify)\n -R Claim authorship and reset author date (--reset-author)\n -A Override the author (--author)\n -C Reuse commit message (--reuse-message)\n -c Reedit commit message (--reedit-message)\n\nCreate     Edit HEAD  Edit        Edit and rebase    Spread across commits\n c Commit   e Extend   f Fixup     F Instant fixup\n                       s Squash    S Instant squash\n            a Amend    A Alter    \n                       n Augment  \n            w Reword   W Revise\n",
+          "faces": [
+            [
               0,
-              1,
-              80,
-              7
+              9,
+              "transient-heading"
             ],
-            "selected": true,
-            "point": 63
-          },
-          {
-            "buffer": " *transient*",
-            "edges": [
-              0,
-              7,
-              80,
-              23
+            [
+              11,
+              13,
+              "transient-key-stay"
             ],
-            "selected": false,
-            "point": 1
-          }
-        ],
-        "point": {
-          "line": 4,
-          "column": 0
-        },
-        "section": {
-          "type": "untracked",
-          "value": "nil"
-        },
-        "git_log": "unpushed commit\ninitial",
-        "setup_commands": [
-          {
-            "kind": "git",
-            "directory": "transient-commit-all",
-            "args": [
-              "init"
+            [
+              52,
+              57,
+              "transient-inactive-argument"
             ],
-            "env": {
-              "GIT_CONFIG_GLOBAL": "/dev/null",
-              "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-REPOS>/home",
-              "GIT_AUTHOR_NAME": "Magit Recorder",
-              "GIT_AUTHOR_EMAIL": "magit@example.test",
-              "GIT_COMMITTER_NAME": "Magit Recorder",
-              "GIT_COMMITTER_EMAIL": "magit@example.test",
-              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
-              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
-              "GIT_CONFIG_COUNT": "3",
-              "GIT_CONFIG_KEY_0": "init.defaultBranch",
-              "GIT_CONFIG_VALUE_0": "main",
-              "GIT_CONFIG_KEY_1": "commit.gpgSign",
-              "GIT_CONFIG_VALUE_1": "false",
-              "GIT_CONFIG_KEY_2": "core.hooksPath",
-              "GIT_CONFIG_VALUE_2": "/dev/null"
-            }
-          },
-          {
-            "kind": "write",
-            "path": "tracked.txt",
-            "contents": "base\n"
-          },
-          {
-            "kind": "write",
-            "path": "café-λ.txt",
-            "contents": "olá λ\n"
-          },
-          {
-            "kind": "git",
-            "directory": "transient-commit-all",
-            "args": [
-              "add",
-              "-A"
+            [
+              60,
+              62,
+              "transient-key-stay"
             ],
-            "env": {
-              "GIT_CONFIG_GLOBAL": "/dev/null",
-              "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-REPOS>/home",
-              "GIT_AUTHOR_NAME": "Magit Recorder",
-              "GIT_AUTHOR_EMAIL": "magit@example.test",
-              "GIT_COMMITTER_NAME": "Magit Recorder",
-              "GIT_COMMITTER_EMAIL": "magit@example.test",
-              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
-              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
-              "GIT_CONFIG_COUNT": "3",
-              "GIT_CONFIG_KEY_0": "init.defaultBranch",
-              "GIT_CONFIG_VALUE_0": "main",
-              "GIT_CONFIG_KEY_1": "commit.gpgSign",
-              "GIT_CONFIG_VALUE_1": "false",
-              "GIT_CONFIG_KEY_2": "core.hooksPath",
-              "GIT_CONFIG_VALUE_2": "/dev/null"
-            }
-          },
-          {
-            "kind": "git",
-            "directory": "transient-commit-all",
-            "args": [
-              "commit",
-              "-m",
-              "initial"
+            [
+              83,
+              96,
+              "transient-inactive-argument"
             ],
-            "env": {
-              "GIT_CONFIG_GLOBAL": "/dev/null",
-              "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-REPOS>/home",
-              "GIT_AUTHOR_NAME": "Magit Recorder",
-              "GIT_AUTHOR_EMAIL": "magit@example.test",
-              "GIT_COMMITTER_NAME": "Magit Recorder",
-              "GIT_COMMITTER_EMAIL": "magit@example.test",
-              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
-              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
-              "GIT_CONFIG_COUNT": "3",
-              "GIT_CONFIG_KEY_0": "init.defaultBranch",
-              "GIT_CONFIG_VALUE_0": "main",
-              "GIT_CONFIG_KEY_1": "commit.gpgSign",
-              "GIT_CONFIG_VALUE_1": "false",
-              "GIT_CONFIG_KEY_2": "core.hooksPath",
-              "GIT_CONFIG_VALUE_2": "/dev/null"
-            }
-          },
-          {
-            "kind": "git",
-            "directory": ".",
-            "args": [
-              "init",
-              "--bare",
-              "<MAGIT-REPOS>/transient-commit-all-origin.git"
+            [
+              99,
+              101,
+              "transient-key-stay"
             ],
-            "env": {
-              "GIT_CONFIG_GLOBAL": "/dev/null",
-              "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-REPOS>/home",
-              "GIT_AUTHOR_NAME": "Magit Recorder",
-              "GIT_AUTHOR_EMAIL": "magit@example.test",
-              "GIT_COMMITTER_NAME": "Magit Recorder",
-              "GIT_COMMITTER_EMAIL": "magit@example.test",
-              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
-              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
-              "GIT_CONFIG_COUNT": "3",
-              "GIT_CONFIG_KEY_0": "init.defaultBranch",
-              "GIT_CONFIG_VALUE_0": "main",
-              "GIT_CONFIG_KEY_1": "commit.gpgSign",
-              "GIT_CONFIG_VALUE_1": "false",
-              "GIT_CONFIG_KEY_2": "core.hooksPath",
-              "GIT_CONFIG_VALUE_2": "/dev/null"
-            }
-          },
-          {
-            "kind": "git",
-            "directory": "transient-commit-all",
-            "args": [
-              "remote",
-              "add",
-              "origin",
-              "<MAGIT-REPOS>/transient-commit-all-origin.git"
+            [
+              140,
+              149,
+              "transient-argument"
             ],
-            "env": {
-              "GIT_CONFIG_GLOBAL": "/dev/null",
-              "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-REPOS>/home",
-              "GIT_AUTHOR_NAME": "Magit Recorder",
-              "GIT_AUTHOR_EMAIL": "magit@example.test",
-              "GIT_COMMITTER_NAME": "Magit Recorder",
-              "GIT_COMMITTER_EMAIL": "magit@example.test",
-              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
-              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
-              "GIT_CONFIG_COUNT": "3",
-              "GIT_CONFIG_KEY_0": "init.defaultBranch",
-              "GIT_CONFIG_VALUE_0": "main",
-              "GIT_CONFIG_KEY_1": "commit.gpgSign",
-              "GIT_CONFIG_VALUE_1": "false",
-              "GIT_CONFIG_KEY_2": "core.hooksPath",
-              "GIT_CONFIG_VALUE_2": "/dev/null"
-            }
-          },
-          {
-            "kind": "git",
-            "directory": "transient-commit-all",
-            "args": [
-              "push",
-              "-u",
-              "origin",
-              "main"
+            [
+              152,
+              154,
+              "transient-key-stay"
             ],
-            "env": {
-              "GIT_CONFIG_GLOBAL": "/dev/null",
-              "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-REPOS>/home",
-              "GIT_AUTHOR_NAME": "Magit Recorder",
-              "GIT_AUTHOR_EMAIL": "magit@example.test",
-              "GIT_COMMITTER_NAME": "Magit Recorder",
-              "GIT_COMMITTER_EMAIL": "magit@example.test",
-              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
-              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
-              "GIT_CONFIG_COUNT": "3",
-              "GIT_CONFIG_KEY_0": "init.defaultBranch",
-              "GIT_CONFIG_VALUE_0": "main",
-              "GIT_CONFIG_KEY_1": "commit.gpgSign",
-              "GIT_CONFIG_VALUE_1": "false",
-              "GIT_CONFIG_KEY_2": "core.hooksPath",
-              "GIT_CONFIG_VALUE_2": "/dev/null"
-            }
-          },
-          {
-            "kind": "write",
-            "path": "unpushed.txt",
-            "contents": "unpushed\n"
-          },
-          {
-            "kind": "git",
-            "directory": "transient-commit-all",
-            "args": [
-              "add",
-              "-A"
+            [
+              170,
+              181,
+              "transient-inactive-argument"
             ],
-            "env": {
-              "GIT_CONFIG_GLOBAL": "/dev/null",
-              "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-REPOS>/home",
-              "GIT_AUTHOR_NAME": "Magit Recorder",
-              "GIT_AUTHOR_EMAIL": "magit@example.test",
-              "GIT_COMMITTER_NAME": "Magit Recorder",
-              "GIT_COMMITTER_EMAIL": "magit@example.test",
-              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
-              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
-              "GIT_CONFIG_COUNT": "3",
-              "GIT_CONFIG_KEY_0": "init.defaultBranch",
-              "GIT_CONFIG_VALUE_0": "main",
-              "GIT_CONFIG_KEY_1": "commit.gpgSign",
-              "GIT_CONFIG_VALUE_1": "false",
-              "GIT_CONFIG_KEY_2": "core.hooksPath",
-              "GIT_CONFIG_VALUE_2": "/dev/null"
-            }
-          },
-          {
-            "kind": "git",
-            "directory": "transient-commit-all",
-            "args": [
-              "commit",
-              "-m",
-              "unpushed commit"
+            [
+              184,
+              186,
+              "transient-key-stay"
             ],
-            "env": {
-              "GIT_CONFIG_GLOBAL": "/dev/null",
-              "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-REPOS>/home",
-              "GIT_AUTHOR_NAME": "Magit Recorder",
-              "GIT_AUTHOR_EMAIL": "magit@example.test",
-              "GIT_COMMITTER_NAME": "Magit Recorder",
-              "GIT_COMMITTER_EMAIL": "magit@example.test",
-              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
-              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
-              "GIT_CONFIG_COUNT": "3",
-              "GIT_CONFIG_KEY_0": "init.defaultBranch",
-              "GIT_CONFIG_VALUE_0": "main",
-              "GIT_CONFIG_KEY_1": "commit.gpgSign",
-              "GIT_CONFIG_VALUE_1": "false",
-              "GIT_CONFIG_KEY_2": "core.hooksPath",
-              "GIT_CONFIG_VALUE_2": "/dev/null"
-            }
-          },
-          {
-            "kind": "write",
-            "path": "stash.txt",
-            "contents": "stash me\n"
-          },
-          {
-            "kind": "git",
-            "directory": "transient-commit-all",
-            "args": [
-              "add",
-              "stash.txt"
+            [
+              227,
+              241,
+              "transient-inactive-argument"
             ],
-            "env": {
-              "GIT_CONFIG_GLOBAL": "/dev/null",
-              "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-REPOS>/home",
-              "GIT_AUTHOR_NAME": "Magit Recorder",
-              "GIT_AUTHOR_EMAIL": "magit@example.test",
-              "GIT_COMMITTER_NAME": "Magit Recorder",
-              "GIT_COMMITTER_EMAIL": "magit@example.test",
-              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
-              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
-              "GIT_CONFIG_COUNT": "3",
-              "GIT_CONFIG_KEY_0": "init.defaultBranch",
-              "GIT_CONFIG_VALUE_0": "main",
-              "GIT_CONFIG_KEY_1": "commit.gpgSign",
-              "GIT_CONFIG_VALUE_1": "false",
-              "GIT_CONFIG_KEY_2": "core.hooksPath",
-              "GIT_CONFIG_VALUE_2": "/dev/null"
-            }
-          },
-          {
-            "kind": "git",
-            "directory": "transient-commit-all",
-            "args": [
-              "stash",
-              "push",
-              "-m",
-              "recorded stash"
+            [
+              244,
+              246,
+              "transient-key-stay"
             ],
-            "env": {
-              "GIT_CONFIG_GLOBAL": "/dev/null",
-              "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-REPOS>/home",
-              "GIT_AUTHOR_NAME": "Magit Recorder",
-              "GIT_AUTHOR_EMAIL": "magit@example.test",
-              "GIT_COMMITTER_NAME": "Magit Recorder",
-              "GIT_COMMITTER_EMAIL": "magit@example.test",
-              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
-              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
-              "GIT_CONFIG_COUNT": "3",
-              "GIT_CONFIG_KEY_0": "init.defaultBranch",
-              "GIT_CONFIG_VALUE_0": "main",
-              "GIT_CONFIG_KEY_1": "commit.gpgSign",
-              "GIT_CONFIG_VALUE_1": "false",
-              "GIT_CONFIG_KEY_2": "core.hooksPath",
-              "GIT_CONFIG_VALUE_2": "/dev/null"
-            }
-          },
-          {
-            "kind": "write",
-            "path": "tracked.txt",
-            "contents": "base\nunstaged line\n"
-          },
-          {
-            "kind": "write",
-            "path": "staged.txt",
-            "contents": "staged line\n"
-          },
-          {
-            "kind": "git",
-            "directory": "transient-commit-all",
-            "args": [
-              "add",
-              "staged.txt"
+            [
+              268,
+              276,
+              "transient-inactive-argument"
             ],
-            "env": {
-              "GIT_CONFIG_GLOBAL": "/dev/null",
-              "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-REPOS>/home",
-              "GIT_AUTHOR_NAME": "Magit Recorder",
-              "GIT_AUTHOR_EMAIL": "magit@example.test",
-              "GIT_COMMITTER_NAME": "Magit Recorder",
-              "GIT_COMMITTER_EMAIL": "magit@example.test",
-              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
-              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
-              "GIT_CONFIG_COUNT": "3",
-              "GIT_CONFIG_KEY_0": "init.defaultBranch",
-              "GIT_CONFIG_VALUE_0": "main",
-              "GIT_CONFIG_KEY_1": "commit.gpgSign",
-              "GIT_CONFIG_VALUE_1": "false",
-              "GIT_CONFIG_KEY_2": "core.hooksPath",
-              "GIT_CONFIG_VALUE_2": "/dev/null"
-            }
-          },
-          {
-            "kind": "write",
-            "path": "untracked-ß.txt",
-            "contents": "untracked café\n"
-          }
-        ],
-        "category": "magit-transient-popup"
+            [
+              279,
+              281,
+              "transient-key-stay"
+            ],
+            [
+              304,
+              319,
+              "transient-inactive-argument"
+            ],
+            [
+              322,
+              324,
+              "transient-key-stay"
+            ],
+            [
+              348,
+              364,
+              "transient-inactive-argument"
+            ],
+            [
+              367,
+              373,
+              "transient-heading"
+            ],
+            [
+              378,
+              387,
+              "transient-heading"
+            ],
+            [
+              389,
+              393,
+              "transient-heading"
+            ],
+            [
+              401,
+              416,
+              "transient-heading"
+            ],
+            [
+              420,
+              441,
+              "transient-heading"
+            ],
+            [
+              443,
+              444,
+              "transient-key-exit"
+            ],
+            [
+              454,
+              455,
+              "transient-key-exit"
+            ],
+            [
+              465,
+              466,
+              "transient-key-exit"
+            ],
+            [
+              477,
+              478,
+              "transient-key-exit"
+            ],
+            [
+              516,
+              517,
+              "transient-key-exit"
+            ],
+            [
+              528,
+              529,
+              "transient-key-exit"
+            ],
+            [
+              557,
+              558,
+              "transient-key-exit"
+            ],
+            [
+              568,
+              569,
+              "transient-key-exit"
+            ],
+            [
+              603,
+              604,
+              "transient-key-exit"
+            ],
+            [
+              627,
+              628,
+              "transient-key-exit"
+            ],
+            [
+              638,
+              639,
+              "transient-key-exit"
+            ]
+          ]
+        }
       },
       {
         "label": "closed",
@@ -2007,7 +1946,8 @@
             "contents": "untracked café\n"
           }
         ],
-        "category": "magit-transient-popup"
+        "category": "magit-transient-popup",
+        "transient": null
       }
     ]
   },
@@ -2439,6 +2379,7 @@
           }
         ],
         "category": "magit-commit-editor",
+        "transient": null,
         "commit_summary_max_length": 1000,
         "summary_face_at_column_60": "nil"
       },
@@ -2844,6 +2785,7 @@
           }
         ],
         "category": "magit-commit-editor",
+        "transient": null,
         "commit_summary_max_length": 1000,
         "summary_face_at_column_60": "git-commit-summary"
       },
@@ -3232,6 +3174,7 @@
           }
         ],
         "category": "magit-commit-editor",
+        "transient": null,
         "commit_summary_max_length": 1000,
         "summary_face_at_column_60": "nil"
       }
@@ -3648,7 +3591,157 @@
             "contents": "untracked café\n"
           }
         ],
-        "category": "magit-transient-popup"
+        "category": "magit-transient-popup",
+        "transient": {
+          "text": "Arguments\n -f Force with lease (--force-with-lease)\n -F Force (--force)\n -h Disable hooks (--no-verify)\n -n Dry run (--dry-run)\n -T Include all tags (--tags)\n -t Include related annotated tags (--follow-tags)\n\nPush main to\n p pushRemote, setting that\n u origin/main\n e elsewhere\n\nPush\n o another branch      T a tag\n r explicit refspecs   t all tags\n m matching branches\n\nConfigure\n C Set variables...\n",
+          "faces": [
+            [
+              0,
+              9,
+              "transient-heading"
+            ],
+            [
+              11,
+              13,
+              "transient-key-stay"
+            ],
+            [
+              32,
+              50,
+              "transient-inactive-argument"
+            ],
+            [
+              53,
+              55,
+              "transient-key-stay"
+            ],
+            [
+              63,
+              70,
+              "transient-inactive-argument"
+            ],
+            [
+              73,
+              75,
+              "transient-key-stay"
+            ],
+            [
+              91,
+              102,
+              "transient-inactive-argument"
+            ],
+            [
+              105,
+              107,
+              "transient-key-stay"
+            ],
+            [
+              117,
+              126,
+              "transient-inactive-argument"
+            ],
+            [
+              129,
+              131,
+              "transient-key-stay"
+            ],
+            [
+              150,
+              156,
+              "transient-inactive-argument"
+            ],
+            [
+              159,
+              161,
+              "transient-key-stay"
+            ],
+            [
+              194,
+              207,
+              "transient-inactive-argument"
+            ],
+            [
+              210,
+              215,
+              "transient-heading"
+            ],
+            [
+              215,
+              219,
+              "magit-branch-local"
+            ],
+            [
+              219,
+              222,
+              "transient-heading"
+            ],
+            [
+              224,
+              225,
+              "transient-key-exit"
+            ],
+            [
+              226,
+              236,
+              "bold"
+            ],
+            [
+              252,
+              253,
+              "transient-key-exit"
+            ],
+            [
+              254,
+              265,
+              "magit-branch-remote"
+            ],
+            [
+              267,
+              268,
+              "transient-key-exit"
+            ],
+            [
+              280,
+              284,
+              "transient-heading"
+            ],
+            [
+              286,
+              287,
+              "transient-key-exit"
+            ],
+            [
+              308,
+              309,
+              "transient-key-exit"
+            ],
+            [
+              317,
+              318,
+              "transient-key-exit"
+            ],
+            [
+              339,
+              340,
+              "transient-key-exit"
+            ],
+            [
+              351,
+              352,
+              "transient-key-exit"
+            ],
+            [
+              372,
+              381,
+              "transient-heading"
+            ],
+            [
+              383,
+              384,
+              "transient-key-stack"
+            ]
+          ]
+        }
       },
       {
         "label": "closed",
@@ -4038,7 +4131,8 @@
             "contents": "untracked café\n"
           }
         ],
-        "category": "magit-transient-popup"
+        "category": "magit-transient-popup",
+        "transient": null
       }
     ]
   },
@@ -4453,7 +4547,132 @@
             "contents": "untracked café\n"
           }
         ],
-        "category": "magit-transient-popup"
+        "category": "magit-transient-popup",
+        "transient": {
+          "text": "Arguments\n -f Fast-forward only (--ff-only)\n -r Rebase local commits (--rebase)\n -F Force (--force)\n\nPull into main from\n p pushRemote, setting that\n u origin/main\n e elsewhere\n\nPull into origin/main from\n\nConfigure\n r branch.main.rebase [true|merges|interactive|false|default:false]\n C variables...\n",
+          "faces": [
+            [
+              0,
+              9,
+              "transient-heading"
+            ],
+            [
+              11,
+              13,
+              "transient-key-stay"
+            ],
+            [
+              33,
+              42,
+              "transient-inactive-argument"
+            ],
+            [
+              45,
+              47,
+              "transient-key-stay"
+            ],
+            [
+              70,
+              78,
+              "transient-inactive-argument"
+            ],
+            [
+              81,
+              83,
+              "transient-key-stay"
+            ],
+            [
+              91,
+              98,
+              "transient-inactive-argument"
+            ],
+            [
+              101,
+              111,
+              "transient-heading"
+            ],
+            [
+              111,
+              115,
+              "magit-branch-local"
+            ],
+            [
+              115,
+              120,
+              "transient-heading"
+            ],
+            [
+              122,
+              123,
+              "transient-key-exit"
+            ],
+            [
+              124,
+              134,
+              "bold"
+            ],
+            [
+              150,
+              151,
+              "transient-key-exit"
+            ],
+            [
+              152,
+              163,
+              "magit-branch-remote"
+            ],
+            [
+              165,
+              166,
+              "transient-key-exit"
+            ],
+            [
+              178,
+              188,
+              "transient-heading"
+            ],
+            [
+              188,
+              199,
+              "magit-branch-remote"
+            ],
+            [
+              199,
+              204,
+              "transient-heading"
+            ],
+            [
+              206,
+              215,
+              "transient-heading"
+            ],
+            [
+              217,
+              218,
+              "transient-key-stay"
+            ],
+            [
+              238,
+              269,
+              "transient-inactive-value"
+            ],
+            [
+              269,
+              282,
+              "transient-value"
+            ],
+            [
+              282,
+              283,
+              "transient-inactive-value"
+            ],
+            [
+              285,
+              286,
+              "transient-key-stack"
+            ]
+          ]
+        }
       },
       {
         "label": "closed",
@@ -4843,7 +5062,8 @@
             "contents": "untracked café\n"
           }
         ],
-        "category": "magit-transient-popup"
+        "category": "magit-transient-popup",
+        "transient": null
       }
     ]
   },
@@ -5258,7 +5478,112 @@
             "contents": "untracked café\n"
           }
         ],
-        "category": "magit-transient-popup"
+        "category": "magit-transient-popup",
+        "transient": {
+          "text": "Arguments\n -p Prune deleted branches (--prune)\n -t Fetch all tags (--tags)\n -F Force (--force)\n\nFetch from\n p pushRemote, setting that\n u origin\n e elsewhere\n a all remotes\n\nFetch\n o another branch\n r explicit refspec\n m submodules\n\nConfigure\n C variables...\n",
+          "faces": [
+            [
+              0,
+              9,
+              "transient-heading"
+            ],
+            [
+              11,
+              13,
+              "transient-key-stay"
+            ],
+            [
+              38,
+              45,
+              "transient-inactive-argument"
+            ],
+            [
+              48,
+              50,
+              "transient-key-stay"
+            ],
+            [
+              67,
+              73,
+              "transient-inactive-argument"
+            ],
+            [
+              76,
+              78,
+              "transient-key-stay"
+            ],
+            [
+              86,
+              93,
+              "transient-inactive-argument"
+            ],
+            [
+              96,
+              106,
+              "transient-heading"
+            ],
+            [
+              108,
+              109,
+              "transient-key-exit"
+            ],
+            [
+              110,
+              120,
+              "bold"
+            ],
+            [
+              136,
+              137,
+              "transient-key-exit"
+            ],
+            [
+              138,
+              144,
+              "magit-branch-remote"
+            ],
+            [
+              146,
+              147,
+              "transient-key-exit"
+            ],
+            [
+              159,
+              160,
+              "transient-key-exit"
+            ],
+            [
+              174,
+              179,
+              "transient-heading"
+            ],
+            [
+              181,
+              182,
+              "transient-key-exit"
+            ],
+            [
+              199,
+              200,
+              "transient-key-exit"
+            ],
+            [
+              219,
+              220,
+              "transient-key-stack"
+            ],
+            [
+              233,
+              242,
+              "transient-heading"
+            ],
+            [
+              244,
+              245,
+              "transient-key-stack"
+            ]
+          ]
+        }
       },
       {
         "label": "closed",
@@ -5648,7 +5973,8 @@
             "contents": "untracked café\n"
           }
         ],
-        "category": "magit-transient-popup"
+        "category": "magit-transient-popup",
+        "transient": null
       }
     ]
   },
@@ -6063,7 +6389,322 @@
             "contents": "untracked café\n"
           }
         ],
-        "category": "magit-transient-popup"
+        "category": "magit-transient-popup",
+        "transient": {
+          "text": "Commit limiting\n -n Limit number of commits (-n256)\n -A Limit to author (--author)\n -F Search messages (--grep)\n -G Search changes (-G)\n -S Search occurrences (-S)\n -L Trace line evolution (-L)\n\nHistory simplification\n -D Simplify by decoration (--simplify-by-decoration)\n -- Limit to files (--)\n -f Follow renames when showing single-file log (--follow)\n\nCommit ordering\n -o Order commits by (--[topo|author-date|date]-order)\n -r Reverse order (--reverse)\n\nFormatting\n -g Show graph (--graph)\n -c Show graph in color (--color)\n -d Show refnames (--decorate)\n =S Show signatures (--show-signature)\n -h Show header (++header)\n -p Show diffs (--patch)\n -s Show diffstats (--stat)\n\nLog                            Reflog      Other\n l current   L local branches   r current   s shortlog\n o other     b all branches     O other\n u related   a all references   H HEAD\n",
+          "faces": [
+            [
+              0,
+              15,
+              "transient-heading"
+            ],
+            [
+              17,
+              19,
+              "transient-key-stay"
+            ],
+            [
+              45,
+              47,
+              "transient-argument"
+            ],
+            [
+              47,
+              50,
+              "transient-value"
+            ],
+            [
+              53,
+              55,
+              "transient-key-stay"
+            ],
+            [
+              73,
+              81,
+              "transient-inactive-argument"
+            ],
+            [
+              84,
+              86,
+              "transient-key-stay"
+            ],
+            [
+              104,
+              110,
+              "transient-inactive-argument"
+            ],
+            [
+              113,
+              115,
+              "transient-key-stay"
+            ],
+            [
+              132,
+              134,
+              "transient-inactive-argument"
+            ],
+            [
+              137,
+              139,
+              "transient-key-stay"
+            ],
+            [
+              160,
+              162,
+              "transient-inactive-argument"
+            ],
+            [
+              165,
+              167,
+              "transient-key-stay"
+            ],
+            [
+              190,
+              192,
+              "transient-inactive-argument"
+            ],
+            [
+              195,
+              217,
+              "transient-heading"
+            ],
+            [
+              219,
+              221,
+              "transient-key-stay"
+            ],
+            [
+              246,
+              270,
+              "transient-inactive-argument"
+            ],
+            [
+              273,
+              275,
+              "transient-key-stay"
+            ],
+            [
+              292,
+              294,
+              "transient-inactive-argument"
+            ],
+            [
+              297,
+              299,
+              "transient-key-stay"
+            ],
+            [
+              345,
+              353,
+              "transient-inactive-argument"
+            ],
+            [
+              356,
+              371,
+              "transient-heading"
+            ],
+            [
+              373,
+              375,
+              "transient-key-stay"
+            ],
+            [
+              394,
+              396,
+              "transient-inactive-argument"
+            ],
+            [
+              396,
+              397,
+              "transient-delimiter"
+            ],
+            [
+              397,
+              401,
+              "transient-inactive-value"
+            ],
+            [
+              401,
+              402,
+              "transient-delimiter"
+            ],
+            [
+              402,
+              413,
+              "transient-inactive-value"
+            ],
+            [
+              413,
+              414,
+              "transient-delimiter"
+            ],
+            [
+              414,
+              418,
+              "transient-inactive-value"
+            ],
+            [
+              418,
+              419,
+              "transient-delimiter"
+            ],
+            [
+              419,
+              425,
+              "transient-inactive-argument"
+            ],
+            [
+              428,
+              430,
+              "transient-key-stay"
+            ],
+            [
+              446,
+              455,
+              "transient-inactive-argument"
+            ],
+            [
+              458,
+              468,
+              "transient-heading"
+            ],
+            [
+              470,
+              472,
+              "transient-key-stay"
+            ],
+            [
+              485,
+              492,
+              "transient-argument"
+            ],
+            [
+              495,
+              497,
+              "transient-key-stay"
+            ],
+            [
+              519,
+              526,
+              "transient-inactive-argument"
+            ],
+            [
+              529,
+              531,
+              "transient-key-stay"
+            ],
+            [
+              547,
+              557,
+              "transient-argument"
+            ],
+            [
+              560,
+              562,
+              "transient-key-stay"
+            ],
+            [
+              580,
+              596,
+              "transient-inactive-argument"
+            ],
+            [
+              599,
+              601,
+              "transient-key-stay"
+            ],
+            [
+              615,
+              623,
+              "transient-inactive-argument"
+            ],
+            [
+              626,
+              628,
+              "transient-key-stay"
+            ],
+            [
+              641,
+              648,
+              "transient-inactive-argument"
+            ],
+            [
+              651,
+              653,
+              "transient-key-stay"
+            ],
+            [
+              670,
+              676,
+              "transient-inactive-argument"
+            ],
+            [
+              679,
+              682,
+              "transient-heading"
+            ],
+            [
+              710,
+              716,
+              "transient-heading"
+            ],
+            [
+              722,
+              727,
+              "transient-heading"
+            ],
+            [
+              729,
+              730,
+              "transient-key-exit"
+            ],
+            [
+              741,
+              742,
+              "transient-key-exit"
+            ],
+            [
+              760,
+              761,
+              "transient-key-exit"
+            ],
+            [
+              772,
+              773,
+              "transient-key-stack"
+            ],
+            [
+              784,
+              785,
+              "transient-key-exit"
+            ],
+            [
+              796,
+              797,
+              "transient-key-exit"
+            ],
+            [
+              815,
+              816,
+              "transient-key-exit"
+            ],
+            [
+              824,
+              825,
+              "transient-key-exit"
+            ],
+            [
+              836,
+              837,
+              "transient-key-exit"
+            ],
+            [
+              855,
+              856,
+              "transient-key-exit"
+            ]
+          ]
+        }
       },
       {
         "label": "closed",
@@ -6453,7 +7094,8 @@
             "contents": "untracked café\n"
           }
         ],
-        "category": "magit-transient-popup"
+        "category": "magit-transient-popup",
+        "transient": null
       }
     ]
   },
@@ -6868,7 +7510,192 @@
             "contents": "untracked café\n"
           }
         ],
-        "category": "magit-transient-popup"
+        "category": "magit-transient-popup",
+        "transient": {
+          "text": "Limit arguments\n -- Limit to files (--)\n -i Ignore submodules (--ignore-submodules)\n -b Ignore whitespace changes (--ignore-space-change)\n -w Ignore all whitespace (--ignore-all-space)\n\nContext arguments\n -U Context lines (-U)\n -W Show surrounding functions (--function-context)\n\nTune arguments\n -A Diff algorithm (--diff-algorithm)\n -X Diff merges (--diff-merges)\n -M Detect renames (-M)\n -x Disallow external diff drivers (--no-ext-diff)\n -s Show stats (--stat)\n =g Show signature (--show-signature)\n\nActions\n d Dwim         u Diff unstaged   c Show commit\n r Diff range   s Diff staged     t Show stash\n p Diff paths   w Diff worktree\n",
+          "faces": [
+            [
+              0,
+              15,
+              "transient-heading"
+            ],
+            [
+              17,
+              19,
+              "transient-key-stay"
+            ],
+            [
+              36,
+              38,
+              "transient-inactive-argument"
+            ],
+            [
+              41,
+              43,
+              "transient-key-stay"
+            ],
+            [
+              63,
+              82,
+              "transient-inactive-argument"
+            ],
+            [
+              85,
+              87,
+              "transient-key-stay"
+            ],
+            [
+              115,
+              136,
+              "transient-inactive-argument"
+            ],
+            [
+              139,
+              141,
+              "transient-key-stay"
+            ],
+            [
+              165,
+              183,
+              "transient-inactive-argument"
+            ],
+            [
+              186,
+              203,
+              "transient-heading"
+            ],
+            [
+              205,
+              207,
+              "transient-key-stay"
+            ],
+            [
+              223,
+              225,
+              "transient-inactive-argument"
+            ],
+            [
+              228,
+              230,
+              "transient-key-stay"
+            ],
+            [
+              259,
+              277,
+              "transient-inactive-argument"
+            ],
+            [
+              280,
+              294,
+              "transient-heading"
+            ],
+            [
+              296,
+              298,
+              "transient-key-stay"
+            ],
+            [
+              315,
+              331,
+              "transient-inactive-argument"
+            ],
+            [
+              334,
+              336,
+              "transient-key-stay"
+            ],
+            [
+              350,
+              363,
+              "transient-inactive-argument"
+            ],
+            [
+              366,
+              368,
+              "transient-key-stay"
+            ],
+            [
+              385,
+              387,
+              "transient-inactive-argument"
+            ],
+            [
+              390,
+              392,
+              "transient-key-stay"
+            ],
+            [
+              425,
+              438,
+              "transient-argument"
+            ],
+            [
+              441,
+              443,
+              "transient-key-stay"
+            ],
+            [
+              456,
+              462,
+              "transient-argument"
+            ],
+            [
+              465,
+              467,
+              "transient-key-stay"
+            ],
+            [
+              484,
+              500,
+              "transient-inactive-argument"
+            ],
+            [
+              503,
+              510,
+              "transient-heading"
+            ],
+            [
+              512,
+              513,
+              "transient-key-exit"
+            ],
+            [
+              527,
+              528,
+              "transient-key-exit"
+            ],
+            [
+              545,
+              546,
+              "transient-key-exit"
+            ],
+            [
+              560,
+              561,
+              "transient-key-exit"
+            ],
+            [
+              575,
+              576,
+              "transient-key-exit"
+            ],
+            [
+              593,
+              594,
+              "transient-key-exit"
+            ],
+            [
+              607,
+              608,
+              "transient-key-exit"
+            ],
+            [
+              622,
+              623,
+              "transient-key-exit"
+            ]
+          ]
+        }
       },
       {
         "label": "closed",
@@ -7258,7 +8085,8 @@
             "contents": "untracked café\n"
           }
         ],
-        "category": "magit-transient-popup"
+        "category": "magit-transient-popup",
+        "transient": null
       }
     ]
   },
@@ -7673,7 +8501,187 @@
             "contents": "untracked café\n"
           }
         ],
-        "category": "magit-transient-popup"
+        "category": "magit-transient-popup",
+        "transient": {
+          "text": "Configure main\n d branch.main.description unset\n u branch.main.merge refs/heads/main\n   branch.main.remote origin\n r branch.main.rebase [true|merges|interactive|false|default:false]\n p branch.main.pushRemote [origin]\n\nConfigure repository defaults\n R pull.rebase [true|merges|interactive|false|default:false]\n P remote.pushDefault [origin]\n B Update default branch\n\nArguments\n\nCheckout                             Create           Do               \n b branch/revision   c new branch     n new branch     C configure...\n l local branch      s new spin-off   S new spin-out   m rename\n                                                       x reset\n                                                       k delete\n",
+          "faces": [
+            [
+              0,
+              10,
+              "transient-heading"
+            ],
+            [
+              10,
+              14,
+              "magit-branch-local"
+            ],
+            [
+              16,
+              17,
+              "transient-key-exit"
+            ],
+            [
+              42,
+              47,
+              "transient-inactive-value"
+            ],
+            [
+              49,
+              50,
+              "transient-key-stay"
+            ],
+            [
+              69,
+              84,
+              "transient-argument"
+            ],
+            [
+              107,
+              113,
+              "transient-argument"
+            ],
+            [
+              115,
+              116,
+              "transient-key-stay"
+            ],
+            [
+              136,
+              167,
+              "transient-inactive-value"
+            ],
+            [
+              167,
+              180,
+              "transient-value"
+            ],
+            [
+              180,
+              181,
+              "transient-inactive-value"
+            ],
+            [
+              183,
+              184,
+              "transient-key-stay"
+            ],
+            [
+              208,
+              216,
+              "transient-inactive-value"
+            ],
+            [
+              218,
+              247,
+              "transient-heading"
+            ],
+            [
+              249,
+              250,
+              "transient-key-stay"
+            ],
+            [
+              263,
+              294,
+              "transient-inactive-value"
+            ],
+            [
+              294,
+              307,
+              "transient-value"
+            ],
+            [
+              307,
+              308,
+              "transient-inactive-value"
+            ],
+            [
+              310,
+              311,
+              "transient-key-stay"
+            ],
+            [
+              331,
+              339,
+              "transient-inactive-value"
+            ],
+            [
+              341,
+              342,
+              "transient-key-exit"
+            ],
+            [
+              366,
+              375,
+              "transient-heading"
+            ],
+            [
+              377,
+              385,
+              "transient-heading"
+            ],
+            [
+              414,
+              420,
+              "transient-heading"
+            ],
+            [
+              431,
+              433,
+              "transient-heading"
+            ],
+            [
+              450,
+              451,
+              "transient-key-exit"
+            ],
+            [
+              470,
+              471,
+              "transient-key-exit"
+            ],
+            [
+              487,
+              488,
+              "transient-key-exit"
+            ],
+            [
+              504,
+              505,
+              "transient-key-stack"
+            ],
+            [
+              520,
+              521,
+              "transient-key-exit"
+            ],
+            [
+              540,
+              541,
+              "transient-key-exit"
+            ],
+            [
+              557,
+              558,
+              "transient-key-exit"
+            ],
+            [
+              574,
+              575,
+              "transient-key-exit"
+            ],
+            [
+              638,
+              639,
+              "transient-key-exit"
+            ],
+            [
+              701,
+              702,
+              "transient-key-exit"
+            ]
+          ]
+        }
       },
       {
         "label": "closed",
@@ -8063,7 +9071,8 @@
             "contents": "untracked café\n"
           }
         ],
-        "category": "magit-transient-popup"
+        "category": "magit-transient-popup",
+        "transient": null
       }
     ]
   },
@@ -8478,7 +9487,142 @@
             "contents": "untracked café\n"
           }
         ],
-        "category": "magit-transient-popup"
+        "category": "magit-transient-popup",
+        "transient": {
+          "text": "Arguments\n -u Also save untracked files (--include-untracked)\n -a Also save untracked and ignored files (--all)\n\nStash             Snapshot       Use       Inspect  Transform\n z both            Z both         a Apply   l List   b Branch\n i index           I index        p Pop     v Show   B Branch here\n w worktree        W worktree     k Drop             f Format patch\n x keeping index   r to wip ref\n",
+          "faces": [
+            [
+              0,
+              9,
+              "transient-heading"
+            ],
+            [
+              11,
+              13,
+              "transient-key-stay"
+            ],
+            [
+              41,
+              60,
+              "transient-inactive-argument"
+            ],
+            [
+              63,
+              65,
+              "transient-key-stay"
+            ],
+            [
+              105,
+              110,
+              "transient-inactive-argument"
+            ],
+            [
+              113,
+              118,
+              "transient-heading"
+            ],
+            [
+              131,
+              139,
+              "transient-heading"
+            ],
+            [
+              146,
+              149,
+              "transient-heading"
+            ],
+            [
+              156,
+              163,
+              "transient-heading"
+            ],
+            [
+              165,
+              174,
+              "transient-heading"
+            ],
+            [
+              176,
+              177,
+              "transient-key-exit"
+            ],
+            [
+              194,
+              195,
+              "transient-key-exit"
+            ],
+            [
+              209,
+              210,
+              "transient-key-exit"
+            ],
+            [
+              219,
+              220,
+              "transient-key-exit"
+            ],
+            [
+              228,
+              229,
+              "transient-key-exit"
+            ],
+            [
+              238,
+              239,
+              "transient-key-exit"
+            ],
+            [
+              256,
+              257,
+              "transient-key-exit"
+            ],
+            [
+              271,
+              272,
+              "transient-key-exit"
+            ],
+            [
+              281,
+              282,
+              "transient-key-exit"
+            ],
+            [
+              290,
+              291,
+              "transient-key-exit"
+            ],
+            [
+              305,
+              306,
+              "transient-key-exit"
+            ],
+            [
+              323,
+              324,
+              "transient-key-exit"
+            ],
+            [
+              338,
+              339,
+              "transient-key-exit"
+            ],
+            [
+              357,
+              358,
+              "transient-key-exit"
+            ],
+            [
+              373,
+              374,
+              "transient-key-exit"
+            ],
+            [
+              391,
+              392,
+              "transient-key-exit"
+            ]
+          ]
+        }
       },
       {
         "label": "closed",
@@ -8868,7 +10012,8 @@
             "contents": "untracked café\n"
           }
         ],
-        "category": "magit-transient-popup"
+        "category": "magit-transient-popup",
+        "transient": null
       }
     ]
   },
@@ -9283,7 +10428,182 @@
             "contents": "untracked café\n"
           }
         ],
-        "category": "magit-transient-popup"
+        "category": "magit-transient-popup",
+        "transient": {
+          "text": "Arguments\n -k Keep empty commits (--keep-empty)\n -r Rebase merges (--rebase-merges)\n -u Update branches (--update-refs)\n -d Use author date as committer date (--committer-date-is-author-date)\n -t Use current time as author date (--ignore-date)\n -a Autosquash (--autosquash)\n -A Autostash (--autostash)\n -i Interactive (--interactive)\n -h Disable hooks (--no-verify)\n\nRebase main onto\n p pushRemote, setting that\n u origin/main\n e elsewhere\n\nRebase\n i interactively   m to modify a commit   f to autosquash\n s a subset        w to reword a commit\n                   k to remove a commit\n",
+          "faces": [
+            [
+              0,
+              9,
+              "transient-heading"
+            ],
+            [
+              11,
+              13,
+              "transient-key-stay"
+            ],
+            [
+              34,
+              46,
+              "transient-inactive-argument"
+            ],
+            [
+              49,
+              51,
+              "transient-key-stay"
+            ],
+            [
+              67,
+              82,
+              "transient-inactive-argument"
+            ],
+            [
+              85,
+              87,
+              "transient-key-stay"
+            ],
+            [
+              105,
+              118,
+              "transient-inactive-argument"
+            ],
+            [
+              121,
+              123,
+              "transient-key-stay"
+            ],
+            [
+              159,
+              190,
+              "transient-inactive-argument"
+            ],
+            [
+              193,
+              195,
+              "transient-key-stay"
+            ],
+            [
+              229,
+              242,
+              "transient-inactive-argument"
+            ],
+            [
+              245,
+              247,
+              "transient-key-stay"
+            ],
+            [
+              260,
+              272,
+              "transient-inactive-argument"
+            ],
+            [
+              275,
+              277,
+              "transient-key-stay"
+            ],
+            [
+              289,
+              300,
+              "transient-argument"
+            ],
+            [
+              303,
+              305,
+              "transient-key-stay"
+            ],
+            [
+              319,
+              332,
+              "transient-inactive-argument"
+            ],
+            [
+              335,
+              337,
+              "transient-key-stay"
+            ],
+            [
+              353,
+              364,
+              "transient-inactive-argument"
+            ],
+            [
+              367,
+              374,
+              "transient-heading"
+            ],
+            [
+              374,
+              378,
+              "magit-branch-local"
+            ],
+            [
+              378,
+              383,
+              "transient-heading"
+            ],
+            [
+              385,
+              386,
+              "transient-key-exit"
+            ],
+            [
+              387,
+              397,
+              "bold"
+            ],
+            [
+              413,
+              414,
+              "transient-key-exit"
+            ],
+            [
+              415,
+              426,
+              "magit-branch-remote"
+            ],
+            [
+              428,
+              429,
+              "transient-key-exit"
+            ],
+            [
+              441,
+              447,
+              "transient-heading"
+            ],
+            [
+              449,
+              450,
+              "transient-key-exit"
+            ],
+            [
+              467,
+              468,
+              "transient-key-exit"
+            ],
+            [
+              490,
+              491,
+              "transient-key-exit"
+            ],
+            [
+              507,
+              508,
+              "transient-key-exit"
+            ],
+            [
+              525,
+              526,
+              "transient-key-exit"
+            ],
+            [
+              565,
+              566,
+              "transient-key-exit"
+            ]
+          ]
+        }
       },
       {
         "label": "closed",
@@ -9673,7 +10993,8 @@
             "contents": "untracked café\n"
           }
         ],
-        "category": "magit-transient-popup"
+        "category": "magit-transient-popup",
+        "transient": null
       }
     ]
   },
@@ -10088,7 +11409,72 @@
             "contents": "untracked café\n"
           }
         ],
-        "category": "magit-transient-popup"
+        "category": "magit-transient-popup",
+        "transient": {
+          "text": "Arguments\n -m Replay merge relative to parent (--mainline)\n -e Edit commit message (--edit)\n -E Don't edit commit message (--no-edit)\n =s Strategy (--strategy)\n\nActions\n V Revert commit(s)\n v Revert changes\n",
+          "faces": [
+            [
+              0,
+              9,
+              "transient-heading"
+            ],
+            [
+              11,
+              13,
+              "transient-key-stay"
+            ],
+            [
+              47,
+              57,
+              "transient-inactive-argument"
+            ],
+            [
+              60,
+              62,
+              "transient-key-stay"
+            ],
+            [
+              84,
+              90,
+              "transient-argument"
+            ],
+            [
+              93,
+              95,
+              "transient-key-stay"
+            ],
+            [
+              123,
+              132,
+              "transient-inactive-argument"
+            ],
+            [
+              135,
+              137,
+              "transient-key-stay"
+            ],
+            [
+              148,
+              158,
+              "transient-inactive-argument"
+            ],
+            [
+              161,
+              168,
+              "transient-heading"
+            ],
+            [
+              170,
+              171,
+              "transient-key-exit"
+            ],
+            [
+              190,
+              191,
+              "transient-key-exit"
+            ]
+          ]
+        }
       },
       {
         "label": "closed",
@@ -10478,7 +11864,8 @@
             "contents": "untracked café\n"
           }
         ],
-        "category": "magit-transient-popup"
+        "category": "magit-transient-popup",
+        "transient": null
       }
     ]
   },
@@ -10893,7 +12280,52 @@
             "contents": "untracked café\n"
           }
         ],
-        "category": "magit-transient-popup"
+        "category": "magit-transient-popup",
+        "transient": {
+          "text": "Gitignore\n t shared at toplevel (.gitignore)\n s shared in subdirectory (path/to/.gitignore)\n p privately (.git/info/exclude)\n g privately for all repositories (core.excludesfile is not set)\n\nSkip worktree\n\nAssume unchanged\n",
+          "faces": [
+            [
+              0,
+              9,
+              "transient-heading"
+            ],
+            [
+              11,
+              12,
+              "transient-key-exit"
+            ],
+            [
+              46,
+              47,
+              "transient-key-exit"
+            ],
+            [
+              93,
+              94,
+              "transient-key-exit"
+            ],
+            [
+              126,
+              127,
+              "transient-key-noop"
+            ],
+            [
+              128,
+              189,
+              "transient-inapt-suffix"
+            ],
+            [
+              191,
+              204,
+              "transient-heading"
+            ],
+            [
+              206,
+              222,
+              "transient-heading"
+            ]
+          ]
+        }
       },
       {
         "label": "closed",
@@ -11283,7 +12715,8 @@
             "contents": "untracked café\n"
           }
         ],
-        "category": "magit-transient-popup"
+        "category": "magit-transient-popup",
+        "transient": null
       }
     ]
   }
