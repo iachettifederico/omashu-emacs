@@ -73,3 +73,8 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
     :config
     (advice-add 'magit-status :after #'fiachetti/magit-status-show-level-2))
   ```
+- L3 (user, 2026-12-14): in the recording environment (emacs -nw, with or without a private server) C-c C-k in
+  the commit buffer still ends with git committing the typed message ("Commit canceled. Message saved", then
+  COMMIT_EDITMSG saved and the client released). Asked whether the user's real Emacs does this; answer: "No,
+  it cancels". So the abort recording is an environment artifact: that case is marked :diverge (reason cites
+  L3), the editor implements cancel = no commit, covered by direct tests.
