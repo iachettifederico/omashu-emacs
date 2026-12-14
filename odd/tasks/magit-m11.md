@@ -188,3 +188,12 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   clippy clean outside tests/support. Open (later tasks): Magit's unset-pushRemote prompt (choose a remote, set
   it, push) needs minibuffer completion; buffers have no face properties, so popup and status faces are computed
   and tested but not drawn in the GUI.
+- L17: T8a (6723bc7): fixtures/magit-log.{cases.el,json} record l l (log), n n RET (revision below the log),
+  q (log-restored), q (status-restored), and d d (unstaged-diff below status), with buffer face spans; two
+  recordings cmp-identical. T8b (log buffer, checkpoint): async `git log --graph --decorate=full -n256
+  --format=%h^L%D^L%aN^L%at^L%s` rendered as commit sections with hash/branch faces; tests/magit_log.rs replays
+  the "log" label exactly. Parent review, open: the renderer fits the linear single-ref fixture. (a) graph-only
+  lines (merges: `| \`) are dropped and only `*` is kept (Magit keeps the full graph after the hash); (b) only
+  one local ref is shown and every local branch gets magit-branch-current (should be current only for
+  `HEAD -> `; others magit-branch-local, remotes magit-branch-remote, tags magit-tag); (c) face ordering via an
+  index insert. Next: record a merge history with several refs and a tag, then fix against it.

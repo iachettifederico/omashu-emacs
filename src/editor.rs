@@ -72,6 +72,7 @@ struct State {
     /// User-confirmed divergence (mouse-m10 L4): C-wheel scale is frame-wide.
     text_scale_amount: i32,
     magit_status: Option<MagitStatusSession>,
+    magit_log: Option<MagitLogSession>,
     next_magit_request_id: u64,
     magit_remote_context: Option<MagitRemoteContext>,
     transient: Option<TransientSession>,
@@ -107,6 +108,14 @@ struct MagitCommitSession {
     file: Option<PathBuf>,
     /// The editor's exit status once C-c C-c (0) or C-c C-k (1) released it.
     outcome: Option<i32>,
+}
+
+struct MagitLogSession {
+    repository: PathBuf,
+    buffer_name: String,
+    request_id: u64,
+    document: Option<crate::magit::StatusDocument>,
+    faces: Vec<(usize, usize, String)>,
 }
 
 struct MagitStatusSession {
@@ -242,6 +251,7 @@ impl Editor {
             dired_listings: HashMap::new(),
             text_scale_amount: 0,
             magit_status: None,
+            magit_log: None,
             next_magit_request_id: 1,
             magit_remote_context: None,
             transient: None,
@@ -1052,13 +1062,20 @@ impl Editor {
     pub fn magit_section_at_point(&self) -> Option<(String, String)> {
         let state = self.state.borrow();
         let point = state.buffers.current().point_char_index();
-        let session = state.magit_status.as_ref()?;
-        (state.buffers.current().name() == session.buffer_name).then(|| session.document.as_ref()?.section_at(point)
-            .map(|section| (section.section_type.clone(), section.value.clone())))?
+        let document = state.magit_status.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name)
+            .and_then(|session| session.document.as_ref())
+            .or_else(|| state.magit_log.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name)
+                .and_then(|session| session.document.as_ref()))?;
+        document.section_at(point).map(|section| (section.section_type.clone(), section.value.clone()))
     }
 
     /// Correlation id for the current asynchronous Magit status gather.
     pub fn magit_status_request_id(&self) -> Option<u64> { self.state.borrow().magit_status.as_ref().map(|session| session.request_id) }
+
+    /// Exact face spans assigned by the active Magit buffer's presentation layer.
+    pub fn magit_buffer_faces(&self) -> Vec<(usize, usize, String)> { self.state.borrow().magit_log.as_ref()
+        .filter(|session| self.state.borrow().buffers.current().name() == session.buffer_name)
+        .map(|session| session.faces.clone()).unwrap_or_default() }
 
     /// Delivers one correlated status result through the same public editor handoff used by
     /// asynchronous Git completions. Embedders can use this to marshal process results.
@@ -1894,6 +1911,7 @@ impl Editor {
             crate::transient::KeyResult::Suffix(suffix) => {
                 let arguments = self.close_magit_transient();
                 if (prefix, suffix.as_ref()) == ('c', "c") { self.start_magit_commit(arguments); }
+                else if (prefix, suffix.as_ref()) == ('l', "l") { self.start_magit_log(arguments); }
                 else if matches!(prefix, 'P' | 'F' | 'f') && matches!(suffix.as_ref(), "u" | "p" | "a") { self.start_magit_remote(prefix, suffix.as_ref(), arguments); }
             }
             crate::transient::KeyResult::Pending | crate::transient::KeyResult::Unbound => {}
@@ -2180,11 +2198,48 @@ impl Editor {
         }
     }
 
+    /// Starts `magit-log-current` after the log transient closes.  The process is a read,
+    /// so it runs concurrently with the UI and installs its document only on completion.
+    fn start_magit_log(&mut self, arguments: Vec<String>) {
+        for (keys, command) in [("n", "magit-section-forward"), ("p", "magit-section-backward")] {
+            self.bind_in_mode("magit-log-mode", keys, command).expect("static Magit log binding is valid");
+        }
+        let repository = self.state.borrow().magit_status.as_ref().map(|session| session.repository.clone()).unwrap_or_else(|| self.current_directory());
+        let name = format!("magit-log: {}", repository.file_name().unwrap_or_default().to_string_lossy());
+        let request_id = {
+            let mut state = self.state.borrow_mut();
+            let request_id = state.next_magit_request_id;
+            state.next_magit_request_id += 1;
+            let buffer = state.buffers.get_or_create(&name);
+            buffer.set_mode_name("magit-log-mode");
+            buffer.set_default_directory(Some(repository.clone()));
+            buffer.set_read_only(false);
+            let size = buffer.size();
+            let _ = buffer.delete_range(0, size);
+            buffer.insert_str("Loading log...\n");
+            buffer.set_read_only(true);
+            state.buffers.switch_to(&name);
+            state.windows.set_selected_buffer(&name, 0);
+            state.windows.delete_other_windows();
+            state.magit_log = Some(MagitLogSession { repository: repository.clone(), buffer_name: name, request_id, document: None, faces: Vec::new() });
+            request_id
+        };
+        let mut command = vec!["log".into(), "--format=%h%x0c%D%x0c%aN%x0c%at%x0c%s".into()];
+        command.extend(arguments.into_iter().map(|argument| if argument == "--decorate" { "--decorate=full".into() } else { argument }));
+        command.extend(["--use-mailmap".into(), "--no-prefix".into(), "HEAD".into(), "--".into()]);
+        let environment = self.state.borrow().process_environment.clone();
+        let mut git = GitCommand::new(&repository, command, crate::git::GitCommandKind::Read)
+            .with_request_id(request_id).with_tag("magit-log");
+        if let Some(environment) = environment { git = git.with_environment(environment); }
+        if let Err(error) = self.run_git(git) { self.state.borrow_mut().echo_message = error; }
+    }
+
     fn magit_move_section(&mut self, forward: bool) {
         let result = {
             let state = self.state.borrow();
             let point = state.buffers.current().point_char_index();
-            state.magit_status.as_ref().and_then(|session| session.document.as_ref())
+            state.magit_status.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name).and_then(|session| session.document.as_ref())
+                .or_else(|| state.magit_log.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name).and_then(|session| session.document.as_ref()))
                 .ok_or("No section").and_then(|document| if forward { document.forward(point) } else { document.backward(point) })
         };
         match result {
@@ -2372,6 +2427,36 @@ impl Editor {
                 state.buffers.remove_noncurrent("COMMIT_EDITMSG");
             }
             if self.state.borrow().magit_status.is_some() { self.start_magit_status(); }
+            return;
+        }
+        if completion.tag.as_deref() == Some("magit-log") {
+            let rendered = {
+                let mut state = self.state.borrow_mut();
+                let Some(session) = state.magit_log.as_mut() else { return; };
+                if completion.status != 0 || completion.request_id != Some(session.request_id) || completion.repository.as_ref() != Some(&session.repository) { return; }
+                let (document, faces) = crate::magit::LogData { output: completion.stdout.clone() }.document();
+                let contents = document.sections.first().map(|section| section.start).is_some().then(|| {
+                    let mut document = document;
+                    let contents = document.render();
+                    (document, contents, faces)
+                });
+                contents.map(|(document, contents, faces)| {
+                    session.document = Some(document);
+                    session.faces = faces;
+                    (session.buffer_name.clone(), contents)
+                })
+            };
+            if let Some((name, contents)) = rendered {
+                let mut state = self.state.borrow_mut();
+                let buffer = state.buffers.get_mut(&name).expect("log buffer exists");
+                buffer.set_read_only(false);
+                let size = buffer.size();
+                let _ = buffer.delete_range(0, size);
+                buffer.insert_str(&contents);
+                buffer.set_read_only(true);
+                let _ = buffer.set_point(0);
+                state.windows.save_selected_point(0);
+            }
             return;
         }
         if let Some(key) = completion.tag.as_deref().and_then(|tag| tag.strip_prefix("magit-remote-context:")) {
