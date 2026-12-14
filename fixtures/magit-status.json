@@ -1,0 +1,1246 @@
+[
+  {
+    "name": "status layout level two",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "opened",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\nStaged changes (1)\nnew file   staged.txt\n@@ -0,0 +1 @@\n+staged line\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "Merge:    origin/main initial",
+          "",
+          "Untracked files (1)",
+          "untracked-ß.txt",
+          "",
+          "Unstaged changes (1)",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          "Staged changes (1)",
+          "new file   staged.txt",
+          "@@ -0,0 +1 @@",
+          "+staged line",
+          "",
+          "Stashes (1)",
+          "stash@{0} On main: recorded stash",
+          "",
+          "Unmerged into origin/main (1)",
+          "427f8c2 main unpushed commit",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "Head:     main unpushed commit\nMerge:    origin/main initial\n\n▮◆Untracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n\nStaged changes (1)\nnew file   staged.txt\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "windows": [
+          {
+            "buffer": "magit: layout",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 63
+          }
+        ],
+        "point": {
+          "line": 4,
+          "column": 0
+        },
+        "section": {
+          "type": "untracked",
+          "value": "nil"
+        },
+        "git_log": "unpushed commit\ninitial"
+      }
+    ]
+  },
+  {
+    "name": "full frame status and quit restores split",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "full-frame",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\nStaged changes (1)\nnew file   staged.txt\n@@ -0,0 +1 @@\n+staged line\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "Merge:    origin/main initial",
+          "",
+          "Untracked files (1)",
+          "untracked-ß.txt",
+          "",
+          "Unstaged changes (1)",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          "Staged changes (1)",
+          "new file   staged.txt",
+          "@@ -0,0 +1 @@",
+          "+staged line",
+          "",
+          "Stashes (1)",
+          "stash@{0} On main: recorded stash",
+          "",
+          "Unmerged into origin/main (1)",
+          "427f8c2 main unpushed commit",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "Head:     main unpushed commit\nMerge:    origin/main initial\n\n▮◆Untracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n\nStaged changes (1)\nnew file   staged.txt\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "windows": [
+          {
+            "buffer": "magit: quit",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 63
+          }
+        ],
+        "point": {
+          "line": 4,
+          "column": 0
+        },
+        "section": {
+          "type": "untracked",
+          "value": "nil"
+        },
+        "git_log": "unpushed commit\ninitial"
+      },
+      {
+        "label": "restored",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "▮",
+        "windows": [
+          {
+            "buffer": " *magit-left*",
+            "edges": [
+              0,
+              1,
+              40,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          },
+          {
+            "buffer": " *magit-right*",
+            "edges": [
+              40,
+              1,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ],
+        "point": {
+          "line": 1,
+          "column": 0
+        },
+        "section": null,
+        "git_log": "unpushed commit\ninitial"
+      }
+    ]
+  },
+  {
+    "name": "next and previous status sections",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "open",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\nStaged changes (1)\nnew file   staged.txt\n@@ -0,0 +1 @@\n+staged line\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "Merge:    origin/main initial",
+          "",
+          "Untracked files (1)",
+          "untracked-ß.txt",
+          "",
+          "Unstaged changes (1)",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          "Staged changes (1)",
+          "new file   staged.txt",
+          "@@ -0,0 +1 @@",
+          "+staged line",
+          "",
+          "Stashes (1)",
+          "stash@{0} On main: recorded stash",
+          "",
+          "Unmerged into origin/main (1)",
+          "427f8c2 main unpushed commit",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "Head:     main unpushed commit\nMerge:    origin/main initial\n\n▮◆Untracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n\nStaged changes (1)\nnew file   staged.txt\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "point": {
+          "line": 4,
+          "column": 0
+        },
+        "section": {
+          "type": "untracked",
+          "value": "nil"
+        },
+        "git_log": "unpushed commit\ninitial"
+      },
+      {
+        "label": "next",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\nStaged changes (1)\nnew file   staged.txt\n@@ -0,0 +1 @@\n+staged line\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "Merge:    origin/main initial",
+          "",
+          "Untracked files (1)",
+          "untracked-ß.txt",
+          "",
+          "Unstaged changes (1)",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          "Staged changes (1)",
+          "new file   staged.txt",
+          "@@ -0,0 +1 @@",
+          "+staged line",
+          "",
+          "Stashes (1)",
+          "stash@{0} On main: recorded stash",
+          "",
+          "Unmerged into origin/main (1)",
+          "427f8c2 main unpushed commit",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "Head:     main unpushed commit\nMerge:    origin/main initial\n\n◆Untracked files (1)\n▮untracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n\nStaged changes (1)\nnew file   staged.txt\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "point": {
+          "line": 5,
+          "column": 0
+        },
+        "section": {
+          "type": "file",
+          "value": "untracked-ß.txt"
+        },
+        "git_log": "unpushed commit\ninitial"
+      },
+      {
+        "label": "previous",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\nStaged changes (1)\nnew file   staged.txt\n@@ -0,0 +1 @@\n+staged line\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "Merge:    origin/main initial",
+          "",
+          "Untracked files (1)",
+          "untracked-ß.txt",
+          "",
+          "Unstaged changes (1)",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          "Staged changes (1)",
+          "new file   staged.txt",
+          "@@ -0,0 +1 @@",
+          "+staged line",
+          "",
+          "Stashes (1)",
+          "stash@{0} On main: recorded stash",
+          "",
+          "Unmerged into origin/main (1)",
+          "427f8c2 main unpushed commit",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "Head:     main unpushed commit\nMerge:    origin/main initial\n\n▮◆Untracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n\nStaged changes (1)\nnew file   staged.txt\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "point": {
+          "line": 4,
+          "column": 0
+        },
+        "section": {
+          "type": "untracked",
+          "value": "nil"
+        },
+        "git_log": "unpushed commit\ninitial"
+      }
+    ]
+  },
+  {
+    "name": "tab folds file and section",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "file",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\nStaged changes (1)\nnew file   staged.txt\n@@ -0,0 +1 @@\n+staged line\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "Merge:    origin/main initial",
+          "",
+          "Untracked files (1)",
+          "untracked-ß.txt",
+          "",
+          "Unstaged changes (1)",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          "Staged changes (1)",
+          "new file   staged.txt",
+          "@@ -0,0 +1 @@",
+          "+staged line",
+          "",
+          "Stashes (1)",
+          "stash@{0} On main: recorded stash",
+          "",
+          "Unmerged into origin/main (1)",
+          "427f8c2 main unpushed commit",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "Head:     main unpushed commit\nMerge:    origin/main initial\n\n◆Untracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt▮\n\nStaged changes (1)\nnew file   staged.txt\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "point": {
+          "line": 8,
+          "column": 22
+        },
+        "section": {
+          "type": "file",
+          "value": "tracked.txt"
+        },
+        "git_log": "unpushed commit\ninitial"
+      },
+      {
+        "label": "file-folded",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\nStaged changes (1)\nnew file   staged.txt\n@@ -0,0 +1 @@\n+staged line\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "Merge:    origin/main initial",
+          "",
+          "Untracked files (1)",
+          "untracked-ß.txt",
+          "",
+          "Unstaged changes (1)",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          "Staged changes (1)",
+          "new file   staged.txt",
+          "@@ -0,0 +1 @@",
+          "+staged line",
+          "",
+          "Stashes (1)",
+          "stash@{0} On main: recorded stash",
+          "",
+          "Unmerged into origin/main (1)",
+          "427f8c2 main unpushed commit",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt▮\n@@ -1 +1,2 @@\n base\n+unstaged line\n\nStaged changes (1)\nnew file   staged.txt\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "point": {
+          "line": 8,
+          "column": 22
+        },
+        "section": {
+          "type": "file",
+          "value": "tracked.txt"
+        },
+        "git_log": "unpushed commit\ninitial"
+      },
+      {
+        "label": "section-folded",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\nStaged changes (1)\nnew file   staged.txt\n@@ -0,0 +1 @@\n+staged line\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "Merge:    origin/main initial",
+          "",
+          "Untracked files (1)",
+          "untracked-ß.txt",
+          "",
+          "Unstaged changes (1)",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          "Staged changes (1)",
+          "new file   staged.txt",
+          "@@ -0,0 +1 @@",
+          "+staged line",
+          "",
+          "Stashes (1)",
+          "stash@{0} On main: recorded stash",
+          "",
+          "Unmerged into origin/main (1)",
+          "427f8c2 main unpushed commit",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\nUnstaged changes▮ (1)\nStaged changes (1)\nnew file   staged.txt\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "point": {
+          "line": 7,
+          "column": 16
+        },
+        "section": {
+          "type": "unstaged",
+          "value": "nil"
+        },
+        "git_log": "unpushed commit\ninitial"
+      }
+    ]
+  },
+  {
+    "name": "stage and unstage file",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "staged",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\nStaged changes (2)\nnew file   staged.txt\n@@ -0,0 +1 @@\n+staged line\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "Merge:    origin/main initial",
+          "",
+          "Untracked files (1)",
+          "untracked-ß.txt",
+          "",
+          "Staged changes (2)",
+          "new file   staged.txt",
+          "@@ -0,0 +1 @@",
+          "+staged line",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          "Stashes (1)",
+          "stash@{0} On main: recorded stash",
+          "",
+          "Unmerged into origin/main (1)",
+          "427f8c2 main unpushed commit",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\n▮Staged changes (2)\nnew file   staged.txt\nmodified   tracked.txt\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "point": {
+          "line": 7,
+          "column": 0
+        },
+        "section": {
+          "type": "staged",
+          "value": "nil"
+        },
+        "git_log": "unpushed commit\ninitial"
+      },
+      {
+        "label": "unstaged",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (2)\nstaged.txt\nuntracked-ß.txt\n\nStaged changes (1)\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "Merge:    origin/main initial",
+          "",
+          "Untracked files (2)",
+          "staged.txt",
+          "untracked-ß.txt",
+          "",
+          "Staged changes (1)",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          "Stashes (1)",
+          "stash@{0} On main: recorded stash",
+          "",
+          "Unmerged into origin/main (1)",
+          "427f8c2 main unpushed commit",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (2)\nstaged.txt\nuntracked-ß.txt\n\nStaged changes (1)\n▮modified   tracked.txt\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "point": {
+          "line": 9,
+          "column": 0
+        },
+        "section": {
+          "type": "file",
+          "value": "tracked.txt"
+        },
+        "git_log": "unpushed commit\ninitial"
+      }
+    ]
+  },
+  {
+    "name": "stage and unstage hunk",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "hunk",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\nStaged changes (1)\nnew file   staged.txt\n@@ -0,0 +1 @@\n+staged line\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "Merge:    origin/main initial",
+          "",
+          "Untracked files (1)",
+          "untracked-ß.txt",
+          "",
+          "Unstaged changes (1)",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          "Staged changes (1)",
+          "new file   staged.txt",
+          "@@ -0,0 +1 @@",
+          "+staged line",
+          "",
+          "Stashes (1)",
+          "stash@{0} On main: recorded stash",
+          "",
+          "Unmerged into origin/main (1)",
+          "427f8c2 main unpushed commit",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n@@ -1▮ +1,2 @@\n base\n+unstaged line\n\nStaged changes (1)\nnew file   staged.txt\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "point": {
+          "line": 9,
+          "column": 5
+        },
+        "section": {
+          "type": "hunk",
+          "value": "(nil (1 1) (1 2))"
+        },
+        "git_log": "unpushed commit\ninitial"
+      },
+      {
+        "label": "staged",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\nStaged changes (2)\nnew file   staged.txt\n@@ -0,0 +1 @@\n+staged line\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "Merge:    origin/main initial",
+          "",
+          "Untracked files (1)",
+          "untracked-ß.txt",
+          "",
+          "Staged changes (2)",
+          "new file   staged.txt",
+          "@@ -0,0 +1 @@",
+          "+staged line",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          "Stashes (1)",
+          "stash@{0} On main: recorded stash",
+          "",
+          "Unmerged into origin/main (1)",
+          "427f8c2 main unpushed commit",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\n▮Staged changes (2)\nnew file   staged.txt\nmodified   tracked.txt\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "point": {
+          "line": 7,
+          "column": 0
+        },
+        "section": {
+          "type": "staged",
+          "value": "nil"
+        },
+        "git_log": "unpushed commit\ninitial"
+      },
+      {
+        "label": "unstaged",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (2)\nstaged.txt\nuntracked-ß.txt\n\nStaged changes (1)\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "Merge:    origin/main initial",
+          "",
+          "Untracked files (2)",
+          "staged.txt",
+          "untracked-ß.txt",
+          "",
+          "Staged changes (1)",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          "Stashes (1)",
+          "stash@{0} On main: recorded stash",
+          "",
+          "Unmerged into origin/main (1)",
+          "427f8c2 main unpushed commit",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (2)\nstaged.txt\nuntracked-ß.txt\n\nStaged changes (1)\n▮modified   tracked.txt\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "point": {
+          "line": 9,
+          "column": 0
+        },
+        "section": {
+          "type": "file",
+          "value": "tracked.txt"
+        },
+        "git_log": "unpushed commit\ninitial"
+      }
+    ]
+  },
+  {
+    "name": "discard unstaged file confirmation",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Loading <HOME> (source)...done",
+      "Mark set",
+      "Discard unstaged changes in \"tracked.txt\"? (y or n) y",
+      "Discard unstaged changes in \"tracked.txt\"? (y or n) y"
+    ],
+    "snapshots": [
+      {
+        "label": "confirm",
+        "prompt": "Discard unstaged changes in \"tracked.txt\"? (y or n) ",
+        "display_prompt": "Discard unstaged changes in \"tracked.txt\"? (y or n) ",
+        "contents": "",
+        "minibuffer_text": "Discard unstaged changes in \"tracked.txt\"? (y or n) ",
+        "candidate_lines": [],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "Head:     main unpushed commit\nMerge:    origin/main initial\n\n◆Untracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt▮\n\nStaged changes (1)\nnew file   staged.txt\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "point": {
+          "line": 8,
+          "column": 22
+        },
+        "section": {
+          "type": "file",
+          "value": "tracked.txt"
+        },
+        "git_log": "unpushed commit\ninitial"
+      },
+      {
+        "label": "discarded",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\nStaged changes (1)\nnew file   staged.txt\n@@ -0,0 +1 @@\n+staged line\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "Merge:    origin/main initial",
+          "",
+          "Untracked files (1)",
+          "untracked-ß.txt",
+          "",
+          "Staged changes (1)",
+          "new file   staged.txt",
+          "@@ -0,0 +1 @@",
+          "+staged line",
+          "",
+          "Stashes (1)",
+          "stash@{0} On main: recorded stash",
+          "",
+          "Unmerged into origin/main (1)",
+          "427f8c2 main unpushed commit",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\n▮Staged changes (1)\nnew file   staged.txt\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "point": {
+          "line": 7,
+          "column": 0
+        },
+        "section": {
+          "type": "staged",
+          "value": "nil"
+        },
+        "git_log": "unpushed commit\ninitial"
+      }
+    ]
+  },
+  {
+    "name": "return visits file",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "visited",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "base\nunstaged line\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "unstaged line",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "base\nunstaged line\n▮",
+        "point": {
+          "line": 3,
+          "column": 0
+        },
+        "section": null,
+        "git_log": "unpushed commit\ninitial"
+      }
+    ]
+  },
+  {
+    "name": "return visits hunk line",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "visited",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "base\nunstaged line\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "unstaged line",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "base\nunstaged line\n▮",
+        "point": {
+          "line": 3,
+          "column": 0
+        },
+        "section": null,
+        "git_log": "unpushed commit\ninitial"
+      }
+    ]
+  },
+  {
+    "name": "refresh shows external change",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "refreshed",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (2)\nexternal.txt\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\nStaged changes (1)\nnew file   staged.txt\n@@ -0,0 +1 @@\n+staged line\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "Merge:    origin/main initial",
+          "",
+          "Untracked files (2)",
+          "external.txt",
+          "untracked-ß.txt",
+          "",
+          "Unstaged changes (1)",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          "Staged changes (1)",
+          "new file   staged.txt",
+          "@@ -0,0 +1 @@",
+          "+staged line",
+          "",
+          "Stashes (1)",
+          "stash@{0} On main: recorded stash",
+          "",
+          "Unmerged into origin/main (1)",
+          "427f8c2 main unpushed commit",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "Head:     main unpushed commit\nMerge:    origin/main initial\n\n▮Untracked files (2)\nexternal.txt\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n\nStaged changes (1)\nnew file   staged.txt\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "point": {
+          "line": 4,
+          "column": 0
+        },
+        "section": {
+          "type": "untracked",
+          "value": "nil"
+        },
+        "git_log": "unpushed commit\ninitial"
+      }
+    ]
+  },
+  {
+    "name": "commit message completes",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Loading <HOME> (source)...done",
+      "Mark set",
+      "Running git commit --verbose",
+      "Running git commit --verbose",
+      "Only whitespace and/or comments; message not saved",
+      "Diffing changes to be committed (C-g to abort diffing)",
+      "Diffing changes to be committed (C-g to abort diffing)",
+      "When done with a buffer, type C-c C-c",
+      "Type C-c C-c to finish, C-c C-k to cancel, and M-p and M-n to recover older messages",
+      "Message saved",
+      "Saving file <MAGIT-REPOS>/commit/.git/COMMIT_EDITMSG...",
+      "Git finished",
+      "Git finished"
+    ],
+    "snapshots": [
+      {
+        "label": "message-buffer",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\nStaged changes (1)\nnew file   staged.txt\n@@ -0,0 +1 @@\n+staged line\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "Merge:    origin/main initial",
+          "",
+          "Untracked files (1)",
+          "untracked-ß.txt",
+          "",
+          "Unstaged changes (1)",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          "Staged changes (1)",
+          "new file   staged.txt",
+          "@@ -0,0 +1 @@",
+          "+staged line",
+          "",
+          "Stashes (1)",
+          "stash@{0} On main: recorded stash",
+          "",
+          "Unmerged into origin/main (1)",
+          "427f8c2 main unpushed commit",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "▮\n\n# Please enter the commit message for your changes. Lines starting\n# with '#' will be ignored, and an empty message aborts the commit.\n#\n# On branch main\n# Your branch is ahead of 'origin/main' by 1 commit.\n#   (use \"git push\" to publish your local commits)\n#\n# Changes to be committed:\n#\tnew file:   staged.txt\n#\n# Changes not staged for commit:\n#\tmodified:   tracked.txt\n#\n# Untracked files:\n#\t\"untracked-\\303\\237.txt\"\n#\n# ------------------------ >8 ------------------------",
+        "point": {
+          "line": 1,
+          "column": 0
+        },
+        "section": null,
+        "git_log": "unpushed commit\ninitial"
+      },
+      {
+        "label": "typed",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "recorded commit\n\n# Please enter the commit message for your changes. Lines starting\n# with '#' will be ignored, and an empty message aborts the commit.\n#\n# On branch main\n# Your branch is ahead of 'origin/main' by 1 commit.\n#   (use \"git push\" to publish your local commits)\n#\n# Changes to be committed:\n#\tnew file:   staged.txt\n#\n# Changes not staged for commit:\n#\tmodified:   tracked.txt\n#\n# Untracked files:\n#\t\"untracked-\\303\\237.txt\"\n#\n# ------------------------ >8 ------------------------\n# Do not modify or remove the line above.\n# Everything below it will be ignored.\ndiff --git a/staged.txt b/staged.txt\nnew file mode 100644\nindex 0000000..be5661a\n--- /dev/null\n+++ b/staged.txt\n@@ -0,0 +1 @@\n+staged line\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "",
+          "# Please enter the commit message for your changes. Lines starting",
+          "# with '#' will be ignored, and an empty message aborts the commit.",
+          "#",
+          "# On branch main",
+          "# Your branch is ahead of 'origin/main' by 1 commit.",
+          "#   (use \"git push\" to publish your local commits)",
+          "#",
+          "# Changes to be committed:",
+          "#\tnew file:   staged.txt",
+          "#",
+          "# Changes not staged for commit:",
+          "#\tmodified:   tracked.txt",
+          "#",
+          "# Untracked files:",
+          "#\t\"untracked-\\303\\237.txt\"",
+          "#",
+          "# ------------------------ >8 ------------------------",
+          "# Do not modify or remove the line above.",
+          "# Everything below it will be ignored.",
+          "diff --git a/staged.txt b/staged.txt",
+          "new file mode 100644",
+          "index 0000000..be5661a",
+          "--- /dev/null",
+          "+++ b/staged.txt",
+          "@@ -0,0 +1 @@",
+          "+staged line",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "recorded commit▮\n\n# Please enter the commit message for your changes. Lines starting\n# with '#' will be ignored, and an empty message aborts the commit.\n#\n# On branch main\n# Your branch is ahead of 'origin/main' by 1 commit.\n#   (use \"git push\" to publish your local commits)\n#\n# Changes to be committed:\n#\tnew file:   staged.txt\n#\n# Changes not staged for commit:\n#\tmodified:   tracked.txt\n#\n# Untracked files:\n#\t\"untracked-\\303\\237.txt\"\n#\n# ------------------------ >8 ------------------------",
+        "point": {
+          "line": 1,
+          "column": 15
+        },
+        "section": null,
+        "git_log": "unpushed commit\ninitial"
+      },
+      {
+        "label": "committed",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     main recorded commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (2)\nac6e451 main recorded commit\n427f8c2 unpushed commit\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "Merge:    origin/main initial",
+          "",
+          "Untracked files (1)",
+          "untracked-ß.txt",
+          "",
+          "Unstaged changes (1)",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          "Stashes (1)",
+          "stash@{0} On main: recorded stash",
+          "",
+          "Unmerged into origin/main (2)",
+          "ac6e451 main recorded commit",
+          "427f8c2 unpushed commit",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "Head:     main recorded commit\nMerge:    origin/main initial\n\n▮Untracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (2)\nac6e451 main recorded commit\n427f8c2 unpushed commit\n\n",
+        "point": {
+          "line": 4,
+          "column": 0
+        },
+        "section": {
+          "type": "untracked",
+          "value": "nil"
+        },
+        "git_log": "recorded commit\nunpushed commit\ninitial"
+      }
+    ]
+  },
+  {
+    "name": "commit message aborts",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Loading <HOME> (source)...done",
+      "Mark set",
+      "Running git commit --verbose",
+      "Running git commit --verbose",
+      "Only whitespace and/or comments; message not saved",
+      "Diffing changes to be committed (C-g to abort diffing)",
+      "Diffing changes to be committed (C-g to abort diffing)",
+      "When done with a buffer, type C-c C-c",
+      "Type C-c C-c to finish, C-c C-k to cancel, and M-p and M-n to recover older messages",
+      "Commit canceled.  Message saved to ‘log-edit-comment-ring’",
+      "Message saved",
+      "Saving file <MAGIT-REPOS>/abort/.git/COMMIT_EDITMSG...",
+      "client #<process magit-record <1>>",
+      "Commit canceled.  Message saved to ‘log-edit-comment-ring’",
+      "Git finished",
+      "Git finished"
+    ],
+    "snapshots": [
+      {
+        "label": "message-buffer",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\nStaged changes (1)\nnew file   staged.txt\n@@ -0,0 +1 @@\n+staged line\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "Merge:    origin/main initial",
+          "",
+          "Untracked files (1)",
+          "untracked-ß.txt",
+          "",
+          "Unstaged changes (1)",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          "Staged changes (1)",
+          "new file   staged.txt",
+          "@@ -0,0 +1 @@",
+          "+staged line",
+          "",
+          "Stashes (1)",
+          "stash@{0} On main: recorded stash",
+          "",
+          "Unmerged into origin/main (1)",
+          "427f8c2 main unpushed commit",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "▮\n\n# Please enter the commit message for your changes. Lines starting\n# with '#' will be ignored, and an empty message aborts the commit.\n#\n# On branch main\n# Your branch is ahead of 'origin/main' by 1 commit.\n#   (use \"git push\" to publish your local commits)\n#\n# Changes to be committed:\n#\tnew file:   staged.txt\n#\n# Changes not staged for commit:\n#\tmodified:   tracked.txt\n#\n# Untracked files:\n#\t\"untracked-\\303\\237.txt\"\n#\n# ------------------------ >8 ------------------------",
+        "point": {
+          "line": 1,
+          "column": 0
+        },
+        "section": null,
+        "git_log": "unpushed commit\ninitial"
+      },
+      {
+        "label": "typed",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "aborted commit\n\n# Please enter the commit message for your changes. Lines starting\n# with '#' will be ignored, and an empty message aborts the commit.\n#\n# On branch main\n# Your branch is ahead of 'origin/main' by 1 commit.\n#   (use \"git push\" to publish your local commits)\n#\n# Changes to be committed:\n#\tnew file:   staged.txt\n#\n# Changes not staged for commit:\n#\tmodified:   tracked.txt\n#\n# Untracked files:\n#\t\"untracked-\\303\\237.txt\"\n#\n# ------------------------ >8 ------------------------\n# Do not modify or remove the line above.\n# Everything below it will be ignored.\ndiff --git a/staged.txt b/staged.txt\nnew file mode 100644\nindex 0000000..be5661a\n--- /dev/null\n+++ b/staged.txt\n@@ -0,0 +1 @@\n+staged line\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "",
+          "# Please enter the commit message for your changes. Lines starting",
+          "# with '#' will be ignored, and an empty message aborts the commit.",
+          "#",
+          "# On branch main",
+          "# Your branch is ahead of 'origin/main' by 1 commit.",
+          "#   (use \"git push\" to publish your local commits)",
+          "#",
+          "# Changes to be committed:",
+          "#\tnew file:   staged.txt",
+          "#",
+          "# Changes not staged for commit:",
+          "#\tmodified:   tracked.txt",
+          "#",
+          "# Untracked files:",
+          "#\t\"untracked-\\303\\237.txt\"",
+          "#",
+          "# ------------------------ >8 ------------------------",
+          "# Do not modify or remove the line above.",
+          "# Everything below it will be ignored.",
+          "diff --git a/staged.txt b/staged.txt",
+          "new file mode 100644",
+          "index 0000000..be5661a",
+          "--- /dev/null",
+          "+++ b/staged.txt",
+          "@@ -0,0 +1 @@",
+          "+staged line",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "aborted commit▮\n\n# Please enter the commit message for your changes. Lines starting\n# with '#' will be ignored, and an empty message aborts the commit.\n#\n# On branch main\n# Your branch is ahead of 'origin/main' by 1 commit.\n#   (use \"git push\" to publish your local commits)\n#\n# Changes to be committed:\n#\tnew file:   staged.txt\n#\n# Changes not staged for commit:\n#\tmodified:   tracked.txt\n#\n# Untracked files:\n#\t\"untracked-\\303\\237.txt\"\n#\n# ------------------------ >8 ------------------------",
+        "point": {
+          "line": 1,
+          "column": 14
+        },
+        "section": null,
+        "git_log": "unpushed commit\ninitial"
+      },
+      {
+        "label": "aborted",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     main aborted commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (2)\n0237108 main aborted commit\n427f8c2 unpushed commit\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "Merge:    origin/main initial",
+          "",
+          "Untracked files (1)",
+          "untracked-ß.txt",
+          "",
+          "Unstaged changes (1)",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          "Stashes (1)",
+          "stash@{0} On main: recorded stash",
+          "",
+          "Unmerged into origin/main (2)",
+          "0237108 main aborted commit",
+          "427f8c2 unpushed commit",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "Head:     main aborted commit\nMerge:    origin/main initial\n\n▮Untracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (2)\n0237108 main aborted commit\n427f8c2 unpushed commit\n\n",
+        "point": {
+          "line": 4,
+          "column": 0
+        },
+        "section": {
+          "type": "untracked",
+          "value": "nil"
+        },
+        "git_log": "aborted commit\nunpushed commit\ninitial"
+      }
+    ]
+  }
+]

@@ -14,9 +14,11 @@ root=$(pwd)
 here=$(dirname "$(realpath "$0")")
 recorder="$here/capture-interactive.el"
 timeout_s=${CASE_TIMEOUT:-30}
-run_base="$root/.cache/run/$(basename "$cases" .cases.el)"
+run_base=${RECORD_INTERACTIVE_RUN_BASE:-"$root/.cache/run/$(basename "$cases" .cases.el)"}
+package_cache=${RECORD_INTERACTIVE_PACKAGE_DIR:-.cache/ivy-elpa}
+package_cache=${package_cache#./}
 
-[ -d "$root/.cache/ivy-elpa" ] || { echo "missing .cache/ivy-elpa (install ivy first)" >&2; exit 1; }
+[ -d "$root/$package_cache" ] || { echo "missing $package_cache" >&2; exit 1; }
 
 # Deterministic fixture files used by the find-file and quit cases.
 make_fixtures() {
@@ -29,13 +31,20 @@ make_fixtures() {
 
 count=$(emacs --batch -Q --eval "(princ (length (with-temp-buffer (insert-file-contents \"$cases\") (read (current-buffer)))))")
 
-rm -rf "$run_base"
+if [ -z "${RECORD_INTERACTIVE_RUN_BASE:-}" ]; then
+  rm -rf "$run_base"
+else
+  [ -d "$run_base" ] && [ -z "$(find "$run_base" -mindepth 1 -maxdepth 1 -print -quit)" ] || {
+    echo "RECORD_INTERACTIVE_RUN_BASE must be an empty directory" >&2; exit 1;
+  }
+fi
 for ((i = 0; i < count; i++)); do
   dir="$run_base/$i"
   mkdir -p "$dir/.cache"
   make_fixtures "$dir/.cache/ivy-files"
-  ln -s "$root/.cache/ivy-elpa" "$dir/.cache/ivy-elpa"
-  cmd="cd '$dir' && TERM=xterm-256color emacs -nw -Q --eval '(set-frame-size (selected-frame) 80 24)' -l '$recorder' '$cases' '$dir/out.json' $i"
+  mkdir -p "$(dirname "$dir/$package_cache")"
+  ln -s "$root/$package_cache" "$dir/$package_cache"
+  cmd="cd '$dir' && TERM=xterm-256color RECORD_INTERACTIVE_PACKAGE_DIR='$package_cache' emacs -nw -Q --eval '(set-frame-size (selected-frame) 80 24)' -l '$recorder' '$cases' '$dir/out.json' $i"
   if ! timeout "$timeout_s" script -qec "$cmd" /dev/null > "$dir/terminal.log" 2>&1 || [ ! -s "$dir/out.json" ]; then
     emacs --batch -Q --eval "(let* ((cs (with-temp-buffer (insert-file-contents \"$cases\") (read (current-buffer)))) (name (plist-get (nth $i cs) :name))) (require 'json) (with-temp-file \"$dir/out.json\" (insert (json-encode (vector (list (cons 'name name) (cons 'outcome \"timeout\")))))))"
   fi
