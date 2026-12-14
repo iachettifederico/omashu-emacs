@@ -7,6 +7,55 @@ pub struct StatusData {
     pub outputs: BTreeMap<String, String>,
 }
 
+/// The completed asynchronous `git log` stream and its Magit presentation.
+pub struct LogData {
+    pub output: String,
+}
+
+impl LogData {
+    /// Renders the default `magit-log-current` graph.  Git supplies graph prefixes and
+    /// full ref decorations; Magit places the graph marker after the abbreviated hash
+    /// and shortens local branch names before inserting its commit sections.
+    pub fn document(&self) -> (StatusDocument, Vec<(usize, usize, String)>) {
+        let mut sections = Vec::new();
+        let mut faces = Vec::new();
+        let mut offset = 0;
+        for line in self.output.lines().filter(|line| !line.is_empty()) {
+            let mut fields = line.split('\x0c');
+            let graph_hash = fields.next().unwrap_or_default();
+            let refs = fields.next().unwrap_or_default();
+            // The format reserves author and date fields for margins, which are disabled
+            // in the recorded terminal setup.
+            let _author = fields.next();
+            let _date = fields.next();
+            let subject = fields.next().unwrap_or_default();
+            let hash_start = graph_hash.find(|character: char| character.is_ascii_hexdigit()).unwrap_or(0);
+            let hash = graph_hash[hash_start..].split_whitespace().next().unwrap_or_default();
+            if hash.is_empty() { continue; }
+            let local = refs.split(',').map(str::trim).find_map(|reference| {
+                reference.strip_prefix("HEAD -> ").or(Some(reference)).and_then(|reference| reference.strip_prefix("refs/heads/"))
+            });
+            let mut text = format!("{hash} ");
+            // Magit's graph washer moves Git's leading graph marker after the hash.
+            if graph_hash[..hash_start].contains('*') { text.push_str("* "); }
+            if let Some(local) = local {
+                let start = offset + text.chars().count();
+                text.push_str(local);
+                faces.push((start, start + local.chars().count(), "magit-branch-current".into()));
+                text.push(' ');
+            }
+            text.push_str(subject);
+            text.push('\n');
+            faces.insert(faces.len().saturating_sub(usize::from(local.is_some())), (offset, offset + hash.chars().count(), "magit-hash".into()));
+            offset += text.chars().count();
+            sections.push(leaf("commit", hash.to_owned(), text));
+        }
+        let mut document = StatusDocument { prefix: String::new(), sections };
+        let _ = document.render();
+        (document, faces)
+    }
+}
+
 impl StatusData {
     pub fn insert(&mut self, key: impl Into<String>, output: String) { self.outputs.insert(key.into(), output); }
 
