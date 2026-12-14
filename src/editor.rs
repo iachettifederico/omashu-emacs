@@ -83,6 +83,7 @@ struct MagitStatusSession {
     pending: usize,
     data: crate::magit::StatusData,
     document: Option<crate::magit::StatusDocument>,
+    point_before_refresh: Option<crate::magit::SectionPosition>,
 }
 
 type RustMinibufferCallback = dyn FnOnce(&mut Editor, Option<String>);
@@ -1318,6 +1319,9 @@ impl Editor {
             "magit-visit-thing" => { self.magit_visit_thing(); return; }
             "magit-refresh" => { self.start_magit_status(); return; }
             "magit-quit-session" => { self.magit_quit_session(); return; }
+            "magit-stage" => { self.magit_stage(); return; }
+            "magit-unstage" => { self.magit_unstage(); return; }
+            "magit-discard" => { self.magit_discard(); return; }
             "dired-toggle-details" => { self.toggle_dired_details(); return; }
             "dired-omit-mode" => { self.toggle_dired_omit(); return; }
             "dired-narrow" => { self.start_dired_narrow(); return; }
@@ -1803,7 +1807,7 @@ impl Editor {
 
     /// Opens a full-frame status buffer immediately, then fills it as independent Git reads finish.
     fn start_magit_status(&mut self) {
-        for (keys, command) in [("n", "magit-section-forward"), ("p", "magit-section-backward"), ("TAB", "magit-section-toggle"), ("RET", "magit-visit-thing"), ("g", "magit-refresh"), ("q", "magit-quit-session")] {
+        for (keys, command) in [("n", "magit-section-forward"), ("p", "magit-section-backward"), ("TAB", "magit-section-toggle"), ("RET", "magit-visit-thing"), ("g", "magit-refresh"), ("q", "magit-quit-session"), ("s", "magit-stage"), ("u", "magit-unstage"), ("k", "magit-discard")] {
             self.bind_in_mode("magit-status-mode", keys, command).expect("static Magit section binding is valid");
         }
         let repository = self.current_directory();
@@ -1815,7 +1819,10 @@ impl Editor {
             state.next_magit_request_id += 1;
             let refreshing = state.magit_status.as_ref().is_some_and(|session| session.repository == repository && session.buffer_name == name);
             if refreshing {
+                let point = state.buffers.current().point_char_index();
+                let contents = state.buffers.current().contents().to_owned();
                 let session = state.magit_status.as_mut().expect("active Magit status session");
+                session.point_before_refresh = session.document.as_ref().and_then(|document| document.capture_position(point, &contents));
                 session.request_id = request_id;
                 session.pending = 7;
                 session.data = crate::magit::StatusData::default();
@@ -1836,7 +1843,7 @@ impl Editor {
                 state.windows.delete_other_windows();
                 state.magit_status = Some(MagitStatusSession {
                     repository: repository.clone(), buffer_name: name, saved_windows,
-                    request_id, pending: 7, data: crate::magit::StatusData::default(), document: None,
+                    request_id, pending: 7, data: crate::magit::StatusData::default(), document: None, point_before_refresh: None,
                 });
             }
         }
@@ -1919,6 +1926,52 @@ impl Editor {
         }
     }
 
+    fn magit_change_at_point(&self) -> Result<(PathBuf, String, String, Option<String>), String> {
+        let state = self.state.borrow();
+        let point = state.buffers.current().point_char_index();
+        let session = state.magit_status.as_ref().ok_or("No Magit status")?;
+        let document = session.document.as_ref().ok_or("No section")?;
+        let (change, file, patch) = document.change_at(point).ok_or("No file at point")?;
+        Ok((session.repository.clone(), change.to_owned(), file.value.clone(), patch.map(str::to_owned)))
+    }
+
+    fn run_magit_mutation(&mut self, repository: PathBuf, arguments: Vec<String>, stdin: Option<String>) {
+        let mut command = GitCommand::new(repository, arguments, crate::git::GitCommandKind::Mutation).with_tag("magit-mutation");
+        if let Some(stdin) = stdin { command = command.with_stdin(stdin); }
+        if let Err(error) = self.run_git(command) { self.state.borrow_mut().echo_message = error; }
+    }
+
+    fn magit_stage(&mut self) {
+        let (repository, change, file, patch) = match self.magit_change_at_point() { Ok(change) => change, Err(error) => { self.command_error(error); return; } };
+        if change != "unstaged" && change != "untracked" { self.command_error("Already staged".into()); return; }
+        match patch {
+            Some(patch) => self.run_magit_mutation(repository, vec!["apply".into(), "--cached".into()], Some(patch)),
+            None => self.run_magit_mutation(repository, vec!["add".into(), "--".into(), file], None),
+        }
+    }
+
+    fn magit_unstage(&mut self) {
+        let (repository, change, file, patch) = match self.magit_change_at_point() { Ok(change) => change, Err(error) => { self.command_error(error); return; } };
+        if change != "staged" { self.command_error("Already unstaged".into()); return; }
+        match patch {
+            Some(patch) => self.run_magit_mutation(repository, vec!["apply".into(), "--cached".into(), "--reverse".into()], Some(patch)),
+            None => self.run_magit_mutation(repository, vec!["reset".into(), "-q".into(), "--".into(), file], None),
+        }
+    }
+
+    fn magit_discard(&mut self) {
+        let (repository, change, file, patch) = match self.magit_change_at_point() { Ok(change) => change, Err(error) => { self.command_error(error); return; } };
+        if change != "unstaged" { self.command_error("Cannot discard this change".into()); return; }
+        let prompt = format!("Discard unstaged changes in \"{file}\"?");
+        self.start_minibuffer(prompt, MinibufferKind::YesOrNo, MinibufferCallback::Rust(Box::new(move |editor, answer| {
+            if answer.as_deref() != Some("y") { return; }
+            match patch {
+                Some(patch) => editor.run_magit_mutation(repository, vec!["apply".into(), "--reverse".into()], Some(patch)),
+                None => editor.run_magit_mutation(repository, vec!["checkout".into(), "--".into(), file], None),
+            }
+        })));
+    }
+
     fn magit_quit_session(&mut self) {
         let mut state = self.state.borrow_mut();
         let Some(session) = state.magit_status.take() else { state.last_command_error = Some("No Magit status".into()); return; };
@@ -1933,6 +1986,10 @@ impl Editor {
     }
 
     fn receive_magit_completion(&mut self, completion: &crate::git::GitCompletion) {
+        if completion.tag.as_deref() == Some("magit-mutation") {
+            if completion.status == 0 { self.start_magit_status(); }
+            return;
+        }
         let Some(key) = completion.tag.as_deref().and_then(|tag| tag.strip_prefix("magit-status:")) else { return; };
         let Some(request_id) = completion.request_id else { return; };
         let repository_matches = self.state.borrow().magit_status.as_ref().is_some_and(|session| completion.repository.as_ref() == Some(&session.repository));
@@ -1950,7 +2007,8 @@ impl Editor {
                 let mut document = session.data.document();
                 if let Some(previous) = session.document.as_ref() { document.inherit_visibility(previous); }
                 let contents = document.render();
-                let point = document.sections.first().map(|section| section.start).unwrap_or(0);
+                let point = session.point_before_refresh.take().and_then(|saved| document.goto_successor(&saved, &contents))
+                    .or_else(|| document.sections.first().map(|section| section.start)).unwrap_or(0);
                 session.document = Some(document);
                 (session.buffer_name.clone(), contents, point)
             })

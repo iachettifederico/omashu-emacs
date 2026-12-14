@@ -65,12 +65,23 @@ pub struct Section {
     pub hidden: bool,
     text: String,
     body: String,
+    patch: Option<String>,
 }
 
 impl Section {
     fn new(section_type: &str, value: impl Into<String>, text: String) -> Self {
-        Self { section_type: section_type.into(), value: value.into(), start: 0, end: 0, heading: 0..0, children: Vec::new(), hidden: false, text, body: String::new() }
+        Self { section_type: section_type.into(), value: value.into(), start: 0, end: 0, heading: 0..0, children: Vec::new(), hidden: false, text, body: String::new(), patch: None }
     }
+}
+
+/// Point information captured before a status refresh.  The identity is the
+/// root-to-leaf `(type, value)` lineage used by `magit-section-ident`.
+#[derive(Clone, Debug)]
+pub(crate) struct SectionPosition {
+    identity: Vec<(String, String)>,
+    next: Vec<Vec<(String, String)>>,
+    line: usize,
+    column: usize,
 }
 
 /// Parsed Magit status sections. Ranges are Unicode scalar offsets in its current visible text.
@@ -99,6 +110,13 @@ impl StatusDocument {
         self.sections.iter().find_map(|section| file_at(section, point))
     }
 
+    pub fn change_at(&self, point: usize) -> Option<(&str, &Section, Option<&str>)> {
+        let group = self.sections.iter().find(|section| point >= section.start && point < section.end)?;
+        let file = file_at(group, point)?;
+        let patch = section_at(group, point).and_then(|section| (section.section_type == "hunk").then_some(section.patch.as_deref()).flatten());
+        Some((&group.section_type, file, patch))
+    }
+
     pub fn toggle_at(&mut self, point: usize) -> Option<usize> {
         let path = self.section_path_at(point)?;
         let section = section_mut_at(&mut self.sections, &path)?;
@@ -109,6 +127,29 @@ impl StatusDocument {
     /// Keeps each section's visibility across a refresh, matching sections by type and value
     /// among siblings, like magit-section's cached visibility (a refresh must not undo TAB).
     pub fn inherit_visibility(&mut self, old: &StatusDocument) { inherit(&mut self.sections, &old.sections); }
+
+    /// Captures the current section identity and relative line/column before a refresh.
+    /// This mirrors `magit-section-get-relative-position` and preserves the old tree's
+    /// sibling relationships for `magit-section-goto-successor` fallback.
+    pub(crate) fn capture_position(&self, point: usize, contents: &str) -> Option<SectionPosition> {
+        let path = self.section_path_at(point)?;
+        let section = section_at_path(&self.sections, &path)?;
+        let before = contents.chars().skip(section.start).take(point.saturating_sub(section.start)).collect::<String>();
+        let line = before.chars().filter(|character| *character == '\n').count();
+        let column = before.chars().rev().take_while(|character| *character != '\n').count();
+        let mut next = Vec::new();
+        self.related_identities(&path, &mut next);
+        Some(SectionPosition { identity: self.identity_at_path(&path), next, line, column })
+    }
+
+    /// Implements magit-section-goto-successor: same identity at the old relative
+    /// position, then a status related section, next sibling, previous sibling, or parent.
+    pub(crate) fn goto_successor(&self, saved: &SectionPosition, contents: &str) -> Option<usize> {
+        if let Some(section) = self.section_for_identity(&saved.identity) {
+            return Some(relative_point(contents, section, saved.line, saved.column));
+        }
+        saved.next.iter().find_map(|identity| self.section_for_identity(identity).map(|section| section.start))
+    }
 
     pub fn toggle_and_render(&mut self, point: usize) -> Option<(String, usize)> {
         let path = self.section_path_at(point)?;
@@ -152,6 +193,69 @@ impl StatusDocument {
         for (index, section) in self.sections.iter().enumerate() { collect_visible_paths(section, vec![index], &mut paths); }
         paths
     }
+
+    fn identity_at_path(&self, path: &[usize]) -> Vec<(String, String)> {
+        let mut sections = &self.sections;
+        let mut identity = Vec::with_capacity(path.len());
+        for index in path {
+            let section = &sections[*index];
+            identity.push((section.section_type.clone(), section.value.clone()));
+            sections = &section.children;
+        }
+        identity
+    }
+
+    fn section_for_identity(&self, identity: &[(String, String)]) -> Option<&Section> {
+        let (first, rest) = identity.split_first()?;
+        let section = self.sections.iter().find(|section| section.section_type == first.0 && section.value == first.1)?;
+        section_for_identity(section, rest)
+    }
+
+    fn related_identities(&self, path: &[usize], related: &mut Vec<Vec<(String, String)>>) {
+        let section = section_at_path(&self.sections, path).expect("captured section exists");
+        if let Some(other) = match section.section_type.as_str() {
+            "staged" => Some("unstaged"),
+            "unstaged" => Some("staged"),
+            _ => None,
+        } {
+            related.push(vec![(other.into(), "nil".into())]);
+        }
+        let (index, parent) = path.split_last().expect("section path is nonempty");
+        let siblings = if parent.is_empty() { &self.sections } else { &section_at_path(&self.sections, parent).expect("parent exists").children };
+        if let Some(sibling) = siblings.get(index + 1) {
+            let mut identity = self.identity_at_path(parent);
+            identity.push((sibling.section_type.clone(), sibling.value.clone()));
+            related.push(identity);
+        }
+        if let Some(index) = index.checked_sub(1) {
+            let sibling = &siblings[index];
+            let mut identity = self.identity_at_path(parent);
+            identity.push((sibling.section_type.clone(), sibling.value.clone()));
+            related.push(identity);
+        }
+        if !parent.is_empty() {
+            related.push(self.identity_at_path(parent));
+            self.related_identities(parent, related);
+        }
+    }
+}
+
+fn section_for_identity<'a>(section: &'a Section, identity: &[(String, String)]) -> Option<&'a Section> {
+    let Some((first, rest)) = identity.split_first() else { return Some(section); };
+    let child = section.children.iter().find(|child| child.section_type == first.0 && child.value == first.1)?;
+    section_for_identity(child, rest)
+}
+
+fn relative_point(contents: &str, section: &Section, line: usize, column: usize) -> usize {
+    let characters = contents.chars().collect::<Vec<_>>();
+    let mut point = section.start;
+    for _ in 0..line {
+        let newline = characters[point..section.end].iter().position(|character| *character == '\n');
+        let Some(newline) = newline else { return section.end.saturating_sub(1); };
+        point += newline + 1;
+    }
+    let line_end = characters[point..section.end].iter().position(|character| *character == '\n').map(|offset| point + offset).unwrap_or(section.end);
+    (point + column).min(line_end).min(section.end.saturating_sub(1))
 }
 
 fn group(section_type: &str, heading: &str, children: Vec<Section>) -> Section {
@@ -167,8 +271,9 @@ fn change_group(section_type: &str, heading: &str, entries: Vec<(&str, &str)>, d
     let mut children = entries.into_iter().map(|entry| {
         let label = if section_type == "unstaged" { worktree_label(entry.0) } else { index_label(entry.0) };
         let mut file = leaf("file", entry.1.to_owned(), format!("{label}   {}\n", entry.1));
-        file.children = diff_hunks(diff);
-        file.body = visible_diff(diff);
+        let diff = file_diff(diff.unwrap_or_default(), entry.1);
+        file.children = diff_hunks(&diff);
+        file.body = visible_diff(Some(&diff));
         file.hidden = !file.body.is_empty();
         file
     }).collect::<Vec<_>>();
@@ -188,22 +293,54 @@ fn visible_diff(diff: Option<&str>) -> String {
     visible
 }
 
-fn diff_hunks(diff: Option<&str>) -> Vec<Section> {
+fn file_diff(diff: &str, file: &str) -> String {
+    let marker = format!(" b/{file}");
+    let mut selected = false;
+    let mut result = String::new();
+    for line in diff.split_inclusive('\n') {
+        if line.starts_with("diff --git ") {
+            if selected { break; }
+            selected = line.trim_end().ends_with(&marker);
+        }
+        if selected { result.push_str(line); }
+    }
+    result
+}
+
+fn diff_hunks(diff: &str) -> Vec<Section> {
     let mut hunks = Vec::new();
+    let mut header = String::new();
     let mut current: Option<Section> = None;
-    for line in diff.unwrap_or_default().lines() {
+    for line in diff.split_inclusive('\n') {
         if line.starts_with("@@") {
             if let Some(section) = current.take() { hunks.push(section); }
-            let mut section = Section::new("hunk", line.to_owned(), format!("{line}\n"));
+            let mut section = Section::new("hunk", hunk_value(line), line.to_owned());
             section.hidden = true;
+            section.patch = Some(format!("{header}{line}"));
             current = Some(section);
         } else if let Some(section) = current.as_mut() {
             section.body.push_str(line);
-            section.body.push('\n');
+            section.patch.as_mut().expect("hunk has patch").push_str(line);
+        } else {
+            header.push_str(line);
         }
     }
     if let Some(section) = current { hunks.push(section); }
     hunks
+}
+
+fn hunk_value(line: &str) -> String {
+    let mut ranges = line.split_whitespace().filter(|part| part.starts_with('-') || part.starts_with('+'));
+    match (ranges.next(), ranges.next()) {
+        (Some(old), Some(new)) => {
+            let old = &old[1..];
+            let new = &new[1..];
+            let (old_start, old_count) = old.split_once(',').unwrap_or((old, "1"));
+            let (new_start, new_count) = new.split_once(',').unwrap_or((new, "1"));
+            format!("(nil ({old_start} {old_count}) ({new_start} {new_count}))")
+        }
+        _ => line.trim_end().to_owned(),
+    }
 }
 
 fn render_section(section: &mut Section, text: &mut String) {
@@ -217,13 +354,26 @@ fn render_section(section: &mut Section, text: &mut String) {
             if child.hidden && child.section_type == "hunk" { continue; }
             render_section(child, text);
         }
+        let body_start = text.chars().count();
         text.push_str(&section.body);
+        // Folded hunk sections are represented by the file's diff body at status
+        // level two, but still need accurate character ranges for commands at point.
+        if section.section_type == "file" {
+            let mut offset = 0;
+            for hunk in &mut section.children {
+                let length = hunk.text.chars().count() + hunk.body.chars().count();
+                hunk.start = body_start + offset;
+                hunk.heading = hunk.start..hunk.start + hunk.text.chars().count();
+                hunk.end = hunk.start + length;
+                offset += length;
+            }
+        }
     }
     section.end = text.chars().count();
 }
 
 fn section_at(section: &Section, point: usize) -> Option<&Section> {
-    if point < section.start || point > section.end { return None; }
+    if point < section.start || point >= section.end { return None; }
     section.children.iter().find_map(|child| section_at(child, point)).or(Some(section))
 }
 
@@ -233,14 +383,14 @@ fn find_section<'a>(section: &'a Section, section_type: &str, value: &str) -> Op
 }
 
 fn file_at(section: &Section, point: usize) -> Option<&Section> {
-    if point < section.start || point > section.end { return None; }
+    if point < section.start || point >= section.end { return None; }
     section.children.iter().find_map(|child| file_at(child, point))
         .or_else(|| (section.section_type == "file").then_some(section))
 }
 
 fn path_at(sections: &[Section], point: usize, prefix: &mut Vec<usize>) -> Option<Vec<usize>> {
     for (index, section) in sections.iter().enumerate() {
-        if point < section.start || point > section.end { continue; }
+        if point < section.start || point >= section.end { continue; }
         prefix.push(index);
         if let Some(path) = path_at(&section.children, point, prefix) { return Some(path); }
         return Some(prefix.clone());
