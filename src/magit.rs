@@ -29,21 +29,28 @@ impl RevisionData {
         let fields = self.headers.splitn(6, '\x1f').collect::<Vec<_>>();
         let field = |index: usize| fields.get(index).copied().unwrap_or_default().trim_end();
         let hash = field(0);
-        let header = format!("{hash}\nAuthor:     {}\nAuthorDate: {}\nCommit:     {}\nCommitDate: {}\n\n", field(1), field(2), field(3), field(4));
-        let contained = self.contained.lines().map(|line| line.trim_start_matches("* ").trim()).filter(|line| !line.is_empty()).collect::<Vec<_>>().join(" ");
-        let related = if contained.is_empty() { String::new() } else { format!("Contained:  {contained}\n\n") };
-        let message = format!("{}\n\n", field(5));
-        let mut sections = vec![leaf("headers", "nil".into(), format!("{header}{related}")), leaf("commit-message", hash.into(), message.clone())];
-        let mut faces = vec![(0, hash.chars().count(), "magit-hash".into())];
-        let mut offset = header.chars().count();
-        if !contained.is_empty() {
-            let branch_start = offset + "Contained:  ".chars().count();
-            faces.push((branch_start, branch_start + contained.chars().count(), "magit-branch-local".into()));
-            offset += related.chars().count();
-        }
-        let summary_end = offset + message.lines().next().unwrap_or_default().chars().count() + 1;
-        faces.push((offset, summary_end, "(magit-diff-revision-summary)".into()));
-        offset += message.chars().count();
+        // The status `d d` and commit-diff buffers reuse this renderer with no
+        // revision headers; their document begins directly with the diffstat.
+        let (mut sections, mut faces, mut offset) = if self.headers.is_empty() {
+            (Vec::new(), Vec::new(), 0)
+        } else {
+            let header = format!("{hash}\nAuthor:     {}\nAuthorDate: {}\nCommit:     {}\nCommitDate: {}\n\n", field(1), field(2), field(3), field(4));
+            let contained = self.contained.lines().map(|line| line.trim_start_matches("* ").trim()).filter(|line| !line.is_empty()).collect::<Vec<_>>().join(" ");
+            let related = if contained.is_empty() { String::new() } else { format!("Contained:  {contained}\n\n") };
+            let message = format!("{}\n\n", field(5));
+            let sections = vec![leaf("headers", "nil".into(), format!("{header}{related}")), leaf("commit-message", hash.into(), message.clone())];
+            let mut faces = vec![(0, hash.chars().count(), "magit-hash".into())];
+            let mut offset = header.chars().count();
+            if !contained.is_empty() {
+                let branch_start = offset + "Contained:  ".chars().count();
+                faces.push((branch_start, branch_start + contained.chars().count(), "magit-branch-local".into()));
+                offset += related.chars().count();
+            }
+            let summary_end = offset + message.lines().next().unwrap_or_default().chars().count() + 1;
+            faces.push((offset, summary_end, "(magit-diff-revision-summary)".into()));
+            offset += message.chars().count();
+            (sections, faces, offset)
+        };
 
         let split = self.diff.find("diff --git ").unwrap_or(self.diff.len());
         // `magit-insert-revision-diff` requests `--numstat` alongside `--stat`;
@@ -105,7 +112,16 @@ impl RevisionData {
         }
         let mut document = StatusDocument { prefix: String::new(), sections };
         let _ = document.render();
-        (document, faces)
+        // Adjacent patch lines with one face are one Emacs face property span.
+        let mut merged_faces: Vec<(usize, usize, String)> = Vec::new();
+        for (start, end, face) in faces {
+            if let Some((_, previous_end, previous_face)) = merged_faces.last_mut()
+                && *previous_end == start && *previous_face == face
+            {
+                *previous_end = end;
+            } else { merged_faces.push((start, end, face)); }
+        }
+        (document, merged_faces)
     }
 }
 

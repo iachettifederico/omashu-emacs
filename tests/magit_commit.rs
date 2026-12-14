@@ -74,6 +74,28 @@ fn commit_cancel_never_creates_a_commit() {
 }
 
 #[test]
+fn commit_diff_window_shows_staged_changes() {
+    let repo = staged_repo();
+    let mut editor = editor_at(&repo);
+    open_commit_buffer(&mut editor);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < deadline {
+        editor.poll_processes();
+        let diff = editor.window_snapshots().into_iter().find(|window| window.buffer.starts_with("magit-diff: "))
+            .map(|window| { editor.select_or_create_buffer(&window.buffer); editor.buffer().contents().to_owned() });
+        if let Some(diff) = diff.filter(|diff| diff.starts_with("1 file changed")) {
+            assert_eq!(diff, "1 file changed, 1 insertion(+), 1 deletion(-)\nfile | 2 +-\n\nmodified   file\n@@ -1 +1 @@\n-one\n+two\n\n");
+            editor.select_or_create_buffer("COMMIT_EDITMSG");
+            key(&mut editor, "C-c"); key(&mut editor, "C-k");
+            wait_for_git(&mut editor);
+            return;
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    panic!("commit diff did not finish: {}", editor.echo_message());
+}
+
+#[test]
 fn commit_finishes_asynchronously_and_refreshes_status() {
     let repo = staged_repo();
     let mut editor = editor_at(&repo);
