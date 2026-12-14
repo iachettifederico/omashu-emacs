@@ -221,8 +221,23 @@ impl Active {
         match item {
             Item::Config { key, description, choices, value } => {
                 out.push(" ", None); out.push(key, Some("transient-key-stay")); out.push(" ", None); out.push(description, None);
-                out.push(" ", None); out.push(&format!("[{choices}|"), Some("transient-inactive-value"));
-                out.push(value, Some("transient-value")); out.push("]", Some("transient-inactive-value"));
+                // magit--git-variable:choices: `[c1|c2|...|default:X]`, where the configured choice
+                // (or the default when unset) is active and everything else, brackets included, is
+                // one inactive run per stretch.
+                out.push(" ", None);
+                let default = "default:false";
+                let active = if value.is_empty() || *value == default { default } else { value };
+                let mut inactive = String::from("[");
+                for (index, choice) in choices.split('|').chain(std::iter::once(default)).enumerate() {
+                    if index > 0 { inactive.push('|'); }
+                    if choice == active {
+                        out.push(&inactive, Some("transient-inactive-value"));
+                        inactive.clear();
+                        out.push(choice, Some("transient-value"));
+                    } else { inactive.push_str(choice); }
+                }
+                inactive.push(']');
+                out.push(&inactive, Some("transient-inactive-value"));
             }
             Item::Blank => {}
             Item::Suffix { key, description, stack } => {
@@ -307,7 +322,7 @@ fn dynamic(text: String) -> &'static str { Box::leak(text.into_boxed_str()) }
 
 /// Builds the repository-dependent remote menus after the asynchronous status gather has
 /// established the checked-out branch and its upstream.
-pub fn remote_menu(key: char, branch: &str, upstream: &str) -> Option<Menu> {
+pub fn remote_menu(key: char, branch: &str, upstream: &str, rebase: &str) -> Option<Menu> {
     let branch = dynamic(branch.to_owned());
     let no_upstream = upstream.is_empty();
     let upstream = dynamic(upstream.to_owned());
@@ -326,7 +341,7 @@ pub fn remote_menu(key: char, branch: &str, upstream: &str) -> Option<Menu> {
             column("Arguments", vec![switch("-f", "Fast-forward only", "--ff-only"), option("-r", "Rebase local commits", "--rebase="), switch("-F", "Force", "--force")]),
             column(dynamic(format!("Pull into {branch} from")), vec![suffix("p", "pushRemote, setting that"), suffix("u", pull_upstream), suffix("e", "elsewhere")]),
             column(dynamic(format!("Pull into {pull_target} from")), vec![]),
-            column("Configure", vec![Item::Config { key: "r", description: dynamic(format!("branch.{branch}.rebase")), choices: "true|merges|interactive|false", value: "default:false" }, suffix("C", "variables...")]),
+            column("Configure", vec![Item::Config { key: "r", description: dynamic(format!("branch.{branch}.rebase")), choices: "true|merges|interactive|false", value: dynamic(rebase.into()) }, suffix("C", "variables...")]),
         ]},
         'f' => Menu { key, defaults: &[], groups: vec![
             column("Arguments", vec![switch("-p", "Prune deleted branches", "--prune"), switch("-t", "Fetch all tags", "--tags"), switch("-F", "Force", "--force")]),
