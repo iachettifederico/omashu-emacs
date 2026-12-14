@@ -858,6 +858,10 @@ pub fn convert_key(logical_key: &WinitKey, text: Option<&str>, modifiers: Modifi
     let base = match logical_key {
         WinitKey::Named(named) => named_key(*named)?,
         WinitKey::Character(character) => {
+            // Wayland may put the Ctrl+C control character (U+0003) in `text`.
+            // It is text-input data, not the logical key that keymap lookup needs;
+            // retain the logical `c` so multi-key bindings such as C-c g work.
+            let text = text.filter(|text| text.chars().count() == 1 && !text.chars().next().is_some_and(char::is_control));
             let character = text.unwrap_or(character).chars().collect::<Vec<_>>();
             if character.len() != 1 {
                 return None;
