@@ -211,3 +211,10 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   the staged diff (ignored if the commit was already released). All diff rendering goes through the shared
   RevisionData/diff helpers. Open: the status-restored replay can't compare status face spans (no accessor yet);
   diff forms beyond the recordings (renames, binary, deletions) are untested.
+- L20: f4c2be4 went in with a failing full suite: the parent's gate chained `echo TEST_EXIT` before the commit, so the
+  commit ran even though the tests had failed. The failure was a real race, not T8's: upstream_push_uses_the_tracked_merge_ref
+  failed about 1 in 6 full-binary runs (never in isolation). GitManager decremented its live count after sending the
+  completion, so live_count() could read 0 while results still sat undelivered in the channel; the tests' wait()
+  then returned before the queued `P u` replayed. Fixed in src/git.rs: the count drops when poll() delivers the
+  completion (or when the send fails). 25 stress runs of magit_remote clean; suite exit 0. Parent gate from now on:
+  commit only when the test command's own exit code is 0.
