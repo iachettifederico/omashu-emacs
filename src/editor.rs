@@ -38,6 +38,9 @@ struct State {
     mode_keymaps: HashMap<String, Keymap>,
     dispatcher: Dispatcher,
     echo_message: String,
+    /// Echo text visible before the current dispatched key cleared the area.
+    /// Commands with no message can retain it, as Emacs's command loop does.
+    previous_echo_message: String,
     last_command_error: Option<String>,
     ruby_commands: Vec<String>,
     winner_enabled: bool,
@@ -251,6 +254,7 @@ impl Editor {
             keymap,
             mode_keymaps: HashMap::new(),
             echo_message: String::new(),
+            previous_echo_message: String::new(),
             last_command_error: None,
             ruby_commands: Vec::new(),
             winner_enabled: false,
@@ -311,6 +315,8 @@ impl Editor {
         }
         let outcome = {
             let mut state = self.state.borrow_mut();
+            let previous_echo_message = state.echo_message.clone();
+            state.previous_echo_message = previous_echo_message;
             state.echo_message.clear();
             state.last_command_error = None;
             let mode_keymap = state.mode_keymaps.get(state.buffers.current().mode_name()).cloned();
@@ -1054,6 +1060,12 @@ impl Editor {
         Ok(())
     }
 
+    /// Remaps an inherited command in a major-mode keymap, matching Emacs's
+    /// `[remap COMMAND]` entries without rebinding each inherited key.
+    pub fn remap_in_mode(&mut self, mode: impl Into<String>, command: impl Into<String>, replacement: impl Into<String>) {
+        self.state.borrow_mut().mode_keymaps.entry(mode.into()).or_default().remap(command, replacement);
+    }
+
     /// Selects whether subsequently opened Dired listings hide the configured omit pattern.
     /// The interactive toggle changes only the current listing.
     pub fn set_dired_omit(&mut self, omit: bool) { self.state.borrow_mut().dired_omit = omit; }
@@ -1096,15 +1108,31 @@ impl Editor {
     pub fn magit_section_at_point(&self) -> Option<(String, String)> {
         let state = self.state.borrow();
         let point = state.buffers.current().point_char_index();
-        let document = state.magit_status.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name)
+        if let Some(session) = state.magit_status.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name)
+            && let Some(document) = session.document.as_ref()
+        {
+            return document.section_at(point).map(|section| (section.section_type.clone(), section.value.clone())).or_else(|| {
+                if point == 0 {
+                    state.buffers.current().contents().lines().next().and_then(|line| line.strip_prefix("Head:     "))
+                        .map(|line| ("branch".into(), line.split_whitespace().next().unwrap_or("HEAD").into()))
+                } else { Some(("status".into(), "nil".into())) }
+            });
+        }
+        if let Some(session) = state.magit_log.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name)
+            && let Some(document) = session.document.as_ref()
+        {
+            return document.section_at(point).map(|section| (section.section_type.clone(), section.value.clone()))
+                .or(Some(("logbuf".into(), "nil".into())));
+        }
+        if let Some(session) = state.magit_revision.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name)
+            && let Some(document) = session.document.as_ref()
+        {
+            return document.section_at(point).map(|section| (section.section_type.clone(), section.value.clone()));
+        }
+        state.magit_diff.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name)
             .and_then(|session| session.document.as_ref())
-            .or_else(|| state.magit_log.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name)
-                .and_then(|session| session.document.as_ref()))
-            .or_else(|| state.magit_revision.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name)
-                .and_then(|session| session.document.as_ref()))
-            .or_else(|| state.magit_diff.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name)
-                .and_then(|session| session.document.as_ref()))?;
-        document.section_at(point).map(|section| (section.section_type.clone(), section.value.clone()))
+            .and_then(|document| document.section_at(point).map(|section| (section.section_type.clone(), section.value.clone()))
+                .or(Some(("diffbuf".into(), "nil".into()))))
     }
 
     /// Correlation id for the current asynchronous Magit status gather.
@@ -1423,6 +1451,8 @@ impl Editor {
             "find-file" => { self.start_find_file(self.current_directory()); return; }
             "dired" => { self.start_dired(); return; }
             "magit-status" => { self.start_magit_status(); return; }
+            "beginning-of-buffer" => { self.move_to_buffer_end(true); return; }
+            "end-of-buffer" => { self.move_to_buffer_end(false); return; }
             "magit-section-forward" => { self.magit_move_section(true); return; }
             "magit-section-backward" => { self.magit_move_section(false); return; }
             "magit-section-toggle" => { self.magit_toggle_section(); return; }
@@ -2752,14 +2782,15 @@ impl Editor {
         for (keys, command) in [
             ("(", "dired-toggle-details"), (".", "dired-omit-mode"), ("/", "dired-narrow"),
             ("n", "dired-next-line"), ("p", "dired-previous-line"),
-            ("C-n", "dired-next-line"), ("C-p", "dired-previous-line"), ("M-<", "fiachetti/dired-top"),
-            ("M->", "fiachetti/dired-bottom"), ("RET", "dired-find-file"), ("^", "dired-up-directory"),
+            ("C-n", "dired-next-line"), ("C-p", "dired-previous-line"), ("RET", "dired-find-file"), ("^", "dired-up-directory"),
             ("a", "dired-find-alternate-file"), ("g", "revert-buffer"),
             ("m", "dired-mark"), ("u", "dired-unmark"), ("U", "dired-unmark-all-marks"),
             ("d", "dired-flag-file-deletion"), ("x", "dired-do-flagged-delete"),
             ("D", "dired-do-delete"), ("+", "dired-create-directory"),
             ("R", "dired-do-rename"), ("C", "dired-do-copy"),
         ] { self.bind_in_mode("dired-mode", keys, command).expect("static Dired key binding is valid"); }
+        self.remap_in_mode("dired-mode", "beginning-of-buffer", "fiachetti/dired-top");
+        self.remap_in_mode("dired-mode", "end-of-buffer", "fiachetti/dired-bottom");
         let omit = self.state.borrow().dired_omit;
         match crate::dired::read_directory(directory, omit) {
             Ok(listing) => self.show_dired_listing(listing),
@@ -2853,15 +2884,39 @@ impl Editor {
         self.dired_move_to_filename();
     }
 
+    /// Implements `beginning-of-buffer` / `end-of-buffer` without a prefix
+    /// argument.  The command pushes the old position only when the region is
+    /// inactive, then leaves a visible `Mark set` echo like `push-mark`.
+    fn move_to_buffer_end(&mut self, beginning: bool) {
+        let mut state = self.state.borrow_mut();
+        let marked = {
+            let buffer = state.buffers.current_mut();
+            let marked = !buffer.region_active();
+            if marked { buffer.push_mark(); }
+            let point = if beginning { 0 } else { buffer.size() };
+            let _ = buffer.set_point(point);
+            marked
+        };
+        if marked { state.echo_message = "Mark set".into(); }
+        else { state.echo_message = state.previous_echo_message.clone(); }
+    }
+
     fn dired_top(&mut self) {
         let _ = self.state.borrow_mut().buffers.current_mut().set_point(0);
         self.dired_move_line(2);
+        self.restore_previous_echo();
     }
 
     fn dired_bottom(&mut self) {
         let end = self.state.borrow().buffers.current().size();
         let _ = self.state.borrow_mut().buffers.current_mut().set_point(end);
         self.dired_move_line(-1);
+        self.restore_previous_echo();
+    }
+
+    fn restore_previous_echo(&mut self) {
+        let mut state = self.state.borrow_mut();
+        state.echo_message = state.previous_echo_message.clone();
     }
 
     fn dired_entry_at_point(&self) -> Option<(crate::dired::Listing, crate::dired::Entry)> {

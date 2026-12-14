@@ -434,6 +434,10 @@ impl Buffer {
     /// Sets mark at point and activates the region.
     pub fn set_mark(&mut self) { self.mark = Some(self.point); self.active_region = true; }
 
+    /// Pushes the current point as the mark without activating a region, as
+    /// `push-mark` does in a buffer using Transient Mark mode.
+    pub fn push_mark(&mut self) { self.mark = Some(self.point); self.active_region = false; }
+
     /// Sets mark at `char_index` and activates the region.
     pub fn set_mark_at(&mut self, char_index: usize) -> Result<(), String> {
         if char_index > self.text.len_chars() { return Err(format!("mark {char_index} is beyond buffer end")); }
