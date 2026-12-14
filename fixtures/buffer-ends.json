@@ -1,0 +1,936 @@
+[
+  {
+    "name": "plain buffer C-> then C-<",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "C-> end",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "first line\nsecond line\nthird line\nfourth line\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "second line",
+          "third line",
+          "fourth line",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "first line\nsecond line\nthi◆rd line\nfourth line\n▮",
+        "windows": [
+          {
+            "buffer": " *buffer-ends-plain*",
+            "edges": [
+              0,
+              1,
+              80,
+              17
+            ],
+            "selected": true,
+            "point": 47
+          },
+          {
+            "buffer": "*Warnings*",
+            "edges": [
+              0,
+              17,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 190
+          }
+        ],
+        "point": {
+          "line": 5,
+          "column": 0
+        },
+        "section": null,
+        "mark": {
+          "position": 27,
+          "line": 3,
+          "column": 3
+        },
+        "messages": [
+          "Loading <HOME> (source)...",
+          "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
+          "Loading <HOME> (source)...done",
+          "Mark set"
+        ]
+      },
+      {
+        "label": "C-< beginning",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "first line\nsecond line\nthird line\nfourth line\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "second line",
+          "third line",
+          "fourth line",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "▮first line\nsecond line\nthi◆rd line\nfourth line\n",
+        "windows": [
+          {
+            "buffer": " *buffer-ends-plain*",
+            "edges": [
+              0,
+              1,
+              80,
+              17
+            ],
+            "selected": true,
+            "point": 1
+          },
+          {
+            "buffer": "*Warnings*",
+            "edges": [
+              0,
+              17,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 190
+          }
+        ],
+        "point": {
+          "line": 1,
+          "column": 0
+        },
+        "section": null,
+        "mark": {
+          "position": 27,
+          "line": 3,
+          "column": 3
+        },
+        "messages": [
+          "Loading <HOME> (source)...",
+          "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
+          "Loading <HOME> (source)...done",
+          "Mark set"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "dired C-> then C-< follows remaps",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Loading <HOME> (source)...",
+      "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "C-> dired bottom",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 3 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 alpha-link -> alpha.txt\n  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 3 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 alpha-link -> alpha.txt",
+          "  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt",
+          "  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt",
+          "  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "  <RUN>/fixture:\n  ..\n  ◆alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  alpha.txt\n  beta.txt\n  ▮run.sh\n",
+        "windows": [
+          {
+            "buffer": "fixture",
+            "edges": [
+              0,
+              1,
+              80,
+              17
+            ],
+            "selected": true,
+            "point": 512
+          },
+          {
+            "buffer": "*Warnings*",
+            "edges": [
+              0,
+              17,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 190
+          }
+        ],
+        "point": {
+          "line": 9,
+          "column": 2
+        },
+        "section": null,
+        "mark": {
+          "position": 170,
+          "line": 3,
+          "column": 2
+        },
+        "messages": [
+          "Loading <HOME> (source)...",
+          "Loading <HOME> (source)...done",
+          "Loading <HOME> (source)...",
+          "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
+          "Loading <HOME> (source)...done",
+          "Mark set"
+        ]
+      },
+      {
+        "label": "C-< dired top",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 3 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 alpha-link -> alpha.txt\n  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 3 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 alpha-link -> alpha.txt",
+          "  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt",
+          "  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt",
+          "  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "  <RUN>/fixture:\n  ..\n  ▮◆alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  alpha.txt\n  beta.txt\n  run.sh\n",
+        "windows": [
+          {
+            "buffer": "fixture",
+            "edges": [
+              0,
+              1,
+              80,
+              17
+            ],
+            "selected": true,
+            "point": 170
+          },
+          {
+            "buffer": "*Warnings*",
+            "edges": [
+              0,
+              17,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 190
+          }
+        ],
+        "point": {
+          "line": 3,
+          "column": 2
+        },
+        "section": null,
+        "mark": {
+          "position": 170,
+          "line": 3,
+          "column": 2
+        },
+        "messages": [
+          "Loading <HOME> (source)...",
+          "Loading <HOME> (source)...done",
+          "Loading <HOME> (source)...",
+          "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
+          "Loading <HOME> (source)...done",
+          "Mark set"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "magit status C and M buffer ends",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
+      "Loading <HOME> (source)...done",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "C-> status end",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\nStaged changes (1)\nnew file   staged.txt\n@@ -0,0 +1 @@\n+staged line\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "Merge:    origin/main initial",
+          "",
+          "Untracked files (1)",
+          "untracked-ß.txt",
+          "",
+          "Unstaged changes (1)",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          "Staged changes (1)",
+          "new file   staged.txt",
+          "@@ -0,0 +1 @@",
+          "+staged line",
+          "",
+          "Stashes (1)",
+          "stash@{0} On main: recorded stash",
+          "",
+          "Unmerged into origin/main (1)",
+          "427f8c2 main unpushed commit",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "Head:     main unpushed commit\nMerge:    origin/main initial\n\n◆Untracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n\nStaged changes (1)\nnew file   staged.txt\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n▮",
+        "windows": [
+          {
+            "buffer": "magit: buffer-ends-status",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 356
+          }
+        ],
+        "point": {
+          "line": 24,
+          "column": 0
+        },
+        "section": {
+          "type": "status",
+          "value": "nil"
+        },
+        "mark": {
+          "position": 63,
+          "line": 4,
+          "column": 0
+        },
+        "messages": [
+          "Loading <HOME> (source)...",
+          "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
+          "Loading <HOME> (source)...done",
+          "Loading <HOME> (source)...done",
+          "Mark set"
+        ]
+      },
+      {
+        "label": "C-< status beginning",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\nStaged changes (1)\nnew file   staged.txt\n@@ -0,0 +1 @@\n+staged line\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "Merge:    origin/main initial",
+          "",
+          "Untracked files (1)",
+          "untracked-ß.txt",
+          "",
+          "Unstaged changes (1)",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          "Staged changes (1)",
+          "new file   staged.txt",
+          "@@ -0,0 +1 @@",
+          "+staged line",
+          "",
+          "Stashes (1)",
+          "stash@{0} On main: recorded stash",
+          "",
+          "Unmerged into origin/main (1)",
+          "427f8c2 main unpushed commit",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "▮Head:     main unpushed commit\nMerge:    origin/main initial\n\n◆Untracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n\nStaged changes (1)\nnew file   staged.txt\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "windows": [
+          {
+            "buffer": "magit: buffer-ends-status",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          }
+        ],
+        "point": {
+          "line": 1,
+          "column": 0
+        },
+        "section": {
+          "type": "branch",
+          "value": "main"
+        },
+        "mark": {
+          "position": 63,
+          "line": 4,
+          "column": 0
+        },
+        "messages": [
+          "Loading <HOME> (source)...",
+          "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
+          "Loading <HOME> (source)...done",
+          "Loading <HOME> (source)...done",
+          "Mark set"
+        ]
+      },
+      {
+        "label": "M-> status end",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\nStaged changes (1)\nnew file   staged.txt\n@@ -0,0 +1 @@\n+staged line\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "Merge:    origin/main initial",
+          "",
+          "Untracked files (1)",
+          "untracked-ß.txt",
+          "",
+          "Unstaged changes (1)",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          "Staged changes (1)",
+          "new file   staged.txt",
+          "@@ -0,0 +1 @@",
+          "+staged line",
+          "",
+          "Stashes (1)",
+          "stash@{0} On main: recorded stash",
+          "",
+          "Unmerged into origin/main (1)",
+          "427f8c2 main unpushed commit",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "Head:     main unpushed commit\nMerge:    origin/main initial\n\n◆Untracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n\nStaged changes (1)\nnew file   staged.txt\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n▮",
+        "windows": [
+          {
+            "buffer": "magit: buffer-ends-status",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 356
+          }
+        ],
+        "point": {
+          "line": 24,
+          "column": 0
+        },
+        "section": {
+          "type": "status",
+          "value": "nil"
+        },
+        "mark": {
+          "position": 63,
+          "line": 4,
+          "column": 0
+        },
+        "messages": [
+          "Loading <HOME> (source)...",
+          "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
+          "Loading <HOME> (source)...done",
+          "Loading <HOME> (source)...done",
+          "Mark set"
+        ]
+      },
+      {
+        "label": "M-< status beginning",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\nStaged changes (1)\nnew file   staged.txt\n@@ -0,0 +1 @@\n+staged line\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "Merge:    origin/main initial",
+          "",
+          "Untracked files (1)",
+          "untracked-ß.txt",
+          "",
+          "Unstaged changes (1)",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          "Staged changes (1)",
+          "new file   staged.txt",
+          "@@ -0,0 +1 @@",
+          "+staged line",
+          "",
+          "Stashes (1)",
+          "stash@{0} On main: recorded stash",
+          "",
+          "Unmerged into origin/main (1)",
+          "427f8c2 main unpushed commit",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "▮Head:     main unpushed commit\nMerge:    origin/main initial\n\n◆Untracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n\nStaged changes (1)\nnew file   staged.txt\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "windows": [
+          {
+            "buffer": "magit: buffer-ends-status",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          }
+        ],
+        "point": {
+          "line": 1,
+          "column": 0
+        },
+        "section": {
+          "type": "branch",
+          "value": "main"
+        },
+        "mark": {
+          "position": 63,
+          "line": 4,
+          "column": 0
+        },
+        "messages": [
+          "Loading <HOME> (source)...",
+          "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
+          "Loading <HOME> (source)...done",
+          "Loading <HOME> (source)...done",
+          "Mark set"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "magit log C-> then C-<",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
+      "Loading <HOME> (source)...done",
+      "Loading <HOME> (source)...done",
+      "Mark set",
+      "Mark set",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "log opened",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "427f8c2 * main unpushed commit\nef7a2a3 * origin/main initial\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "ef7a2a3 * origin/main initial",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "▮427f8c2 * main unpushed commit\nef7a2a3 * origin/main initial\n",
+        "windows": [
+          {
+            "buffer": "magit-log: buffer-ends-log",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          }
+        ],
+        "point": {
+          "line": 1,
+          "column": 0
+        },
+        "section": {
+          "type": "commit",
+          "value": "427f8c2"
+        },
+        "mark": null,
+        "messages": [
+          "Loading <HOME> (source)...",
+          "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
+          "Loading <HOME> (source)...done",
+          "Loading <HOME> (source)...done",
+          "Mark set"
+        ]
+      },
+      {
+        "label": "C-> log end",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "427f8c2 * main unpushed commit\nef7a2a3 * origin/main initial\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "ef7a2a3 * origin/main initial",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "427f8c2 * main unpushed commit\nef7a2a3 * origin/main initial\n▮",
+        "windows": [
+          {
+            "buffer": "magit-log: buffer-ends-log",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 62
+          }
+        ],
+        "point": {
+          "line": 3,
+          "column": 0
+        },
+        "section": {
+          "type": "logbuf",
+          "value": "nil"
+        },
+        "mark": {
+          "position": 1,
+          "line": 1,
+          "column": 0
+        },
+        "messages": [
+          "Loading <HOME> (source)...",
+          "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
+          "Loading <HOME> (source)...done",
+          "Loading <HOME> (source)...done",
+          "Mark set",
+          "Mark set"
+        ]
+      },
+      {
+        "label": "C-< log beginning",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "427f8c2 * main unpushed commit\nef7a2a3 * origin/main initial\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "ef7a2a3 * origin/main initial",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "▮427f8c2 * main unpushed commit\nef7a2a3 * origin/main initial\n",
+        "windows": [
+          {
+            "buffer": "magit-log: buffer-ends-log",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          }
+        ],
+        "point": {
+          "line": 1,
+          "column": 0
+        },
+        "section": {
+          "type": "commit",
+          "value": "427f8c2"
+        },
+        "mark": {
+          "position": 62,
+          "line": 3,
+          "column": 0
+        },
+        "messages": [
+          "Loading <HOME> (source)...",
+          "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
+          "Loading <HOME> (source)...done",
+          "Loading <HOME> (source)...done",
+          "Mark set",
+          "Mark set",
+          "Mark set"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "magit diff C-> then C-<",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
+      "Loading <HOME> (source)...done",
+      "Loading <HOME> (source)...done",
+      "Mark set",
+      "Mark set",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "diff opened",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "1 file changed, 1 insertion(+)\ntracked.txt | 1 +\n\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "tracked.txt | 1 +",
+          "",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "▮1 file changed, 1 insertion(+)\ntracked.txt | 1 +\n\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\n",
+        "windows": [
+          {
+            "buffer": "magit: buffer-ends-diff",
+            "edges": [
+              0,
+              1,
+              80,
+              13
+            ],
+            "selected": false,
+            "point": 143
+          },
+          {
+            "buffer": "magit-diff: buffer-ends-diff",
+            "edges": [
+              0,
+              13,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          }
+        ],
+        "point": {
+          "line": 1,
+          "column": 0
+        },
+        "section": {
+          "type": "diffstat",
+          "value": "nil"
+        },
+        "mark": null,
+        "messages": [
+          "Loading <HOME> (source)...",
+          "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
+          "Loading <HOME> (source)...done",
+          "Loading <HOME> (source)...done",
+          "Mark set"
+        ]
+      },
+      {
+        "label": "C-> diff end",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "1 file changed, 1 insertion(+)\ntracked.txt | 1 +\n\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "tracked.txt | 1 +",
+          "",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "1 file changed, 1 insertion(+)\ntracked.txt | 1 +\n\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\n▮",
+        "windows": [
+          {
+            "buffer": "magit: buffer-ends-diff",
+            "edges": [
+              0,
+              1,
+              80,
+              13
+            ],
+            "selected": false,
+            "point": 143
+          },
+          {
+            "buffer": "magit-diff: buffer-ends-diff",
+            "edges": [
+              0,
+              13,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 110
+          }
+        ],
+        "point": {
+          "line": 9,
+          "column": 0
+        },
+        "section": {
+          "type": "diffbuf",
+          "value": "nil"
+        },
+        "mark": {
+          "position": 1,
+          "line": 1,
+          "column": 0
+        },
+        "messages": [
+          "Loading <HOME> (source)...",
+          "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
+          "Loading <HOME> (source)...done",
+          "Loading <HOME> (source)...done",
+          "Mark set",
+          "Mark set"
+        ]
+      },
+      {
+        "label": "C-< diff beginning",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "1 file changed, 1 insertion(+)\ntracked.txt | 1 +\n\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "tracked.txt | 1 +",
+          "",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "▮1 file changed, 1 insertion(+)\ntracked.txt | 1 +\n\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\n",
+        "windows": [
+          {
+            "buffer": "magit: buffer-ends-diff",
+            "edges": [
+              0,
+              1,
+              80,
+              13
+            ],
+            "selected": false,
+            "point": 143
+          },
+          {
+            "buffer": "magit-diff: buffer-ends-diff",
+            "edges": [
+              0,
+              13,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          }
+        ],
+        "point": {
+          "line": 1,
+          "column": 0
+        },
+        "section": {
+          "type": "diffstat",
+          "value": "nil"
+        },
+        "mark": {
+          "position": 110,
+          "line": 9,
+          "column": 0
+        },
+        "messages": [
+          "Loading <HOME> (source)...",
+          "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
+          "Loading <HOME> (source)...done",
+          "Loading <HOME> (source)...done",
+          "Mark set",
+          "Mark set",
+          "Mark set"
+        ]
+      }
+    ]
+  }
+]

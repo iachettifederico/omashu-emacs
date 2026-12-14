@@ -184,6 +184,9 @@
                                                (error "matching emacsclient unavailable")))
   (global-set-key (kbd "C-c g") #'magit-status)
   (global-set-key (kbd "C-c C-g") #'magit-status)
+  ;; M11 S9: requested global bindings, layered on the user's configuration.
+  (global-set-key (kbd "C-<") #'beginning-of-buffer)
+  (global-set-key (kbd "C->") #'end-of-buffer)
   (setq magit-display-buffer-function #'magit-display-buffer-fullframe-status-v1
         magit-bury-buffer-function #'fiachetti/magit-quit-session
         git-commit-fill-column 1000
@@ -403,6 +406,19 @@ Other magit buffers are only buried unless KILL-BUFFER is non-nil."
     (setq magit-record-captured-git-log (magit-record-log))))
 (defun magit-record-log ()
   (string-trim-right (magit-record--call magit-record-repo "log" "--format=%s")))
+(defun magit-record-buffer-ends-snapshot-data ()
+  "Return the current mark and messages for the M11 S9 oracle snapshots."
+  (let ((position (mark t)))
+    `((mark . ,(when position
+                 (save-excursion
+                   (goto-char position)
+                   `((position . ,position)
+                     (line . ,(line-number-at-pos))
+                     (column . ,(current-column))))))
+      ;; The interactive recorder stores messages case-wide; retain the messages
+      ;; seen so far on each S9 snapshot as well, including "Mark set".
+      (messages . ,(vconcat (reverse capture-interactive--messages))))))
+
 (defun magit-record-snapshot-data ()
   `((git_log . ,(magit-record-log))
     ;; Stored with every snapshot so the generic recorder needs no Magit-only case
