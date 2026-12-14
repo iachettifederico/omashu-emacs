@@ -34,7 +34,7 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
 | T3 | S7 | worker: async git process layer + process buffer | 3f23c71 |
 | T4 | S1 | workers + parent fixes: status buffer, sections, folding, navigation, visit, refresh, quit | eeb635e, 83e7bc4, 9ee2b10 |
 | T5 | S1 | workers + parent review: staging (files and hunks), discard | 6fd8b8c, 081808e |
-| T6 | S1, S6 | workers + parent (inline after quota): transient engine; commit message buffer | 90486e1, fd5c362, a90e561, T6c |
+| T6 | S1, S6 | workers + parent (inline after quota): transient engine; commit message buffer | 90486e1, fd5c362, a90e561, 54368ba |
 | T7 | S2, S6 | worker: push, pull, fetch | |
 | T8 | S3 | worker: log and diff buffers | |
 | T9 | S4 | worker: branches and stash | |
