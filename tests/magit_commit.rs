@@ -1,12 +1,14 @@
 mod support;
 
 use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use serde_json::Value;
 use std::{
+    fs,
     str::FromStr,
     thread,
     time::{Duration, Instant},
 };
-use support::git_repo::GitRepo;
+use support::git_repo::{GitRepo, MagitReplayRepo};
 
 fn editor_at(repo: &GitRepo) -> Editor {
     repo.git(&["config", "user.name", "Test Author"]);
@@ -14,23 +16,32 @@ fn editor_at(repo: &GitRepo) -> Editor {
     let mut buffer = Buffer::new();
     buffer.set_default_directory(Some(repo.root().to_path_buf()));
     let mut editor = Editor::new(buffer).unwrap();
+    editor.set_process_environment(repo.environment());
     editor.run_command_by_name("magit-status").unwrap();
-    wait(&mut editor);
+    wait_for_git(&mut editor);
     editor
 }
 fn key(editor: &mut Editor, notation: &str) {
     editor.handle_key(Key::from_str(notation).unwrap());
 }
-fn wait(editor: &mut Editor) {
-    let until = Instant::now() + Duration::from_secs(3);
+fn keys(editor: &mut Editor, text: &str) {
+    for character in text.chars() { key(editor, &character.to_string()); }
+}
+fn poll_until(editor: &mut Editor, what: &str, mut done: impl FnMut(&Editor) -> bool) {
+    let until = Instant::now() + Duration::from_secs(5);
     while Instant::now() < until {
         editor.poll_processes();
-        if editor.git_live_count() == 0 {
-            return;
-        }
+        if done(editor) { return; }
         thread::sleep(Duration::from_millis(5));
     }
-    panic!("git work did not finish");
+    panic!("{what} did not happen; echo: {}", editor.echo_message());
+}
+fn wait_for_git(editor: &mut Editor) { poll_until(editor, "git work finishing", |editor| editor.git_live_count() == 0); }
+/// `c c` runs `git commit`, whose waiting editor hands COMMIT_EDITMSG over asynchronously.
+fn open_commit_buffer(editor: &mut Editor) {
+    key(editor, "c");
+    key(editor, "c");
+    poll_until(editor, "COMMIT_EDITMSG opening", |editor| editor.buffer().name() == "COMMIT_EDITMSG");
 }
 fn staged_repo() -> GitRepo {
     let repo = GitRepo::new();
@@ -47,33 +58,104 @@ fn commit_cancel_never_creates_a_commit() {
     let repo = staged_repo();
     let before = repo.git_output(&["rev-parse", "HEAD"]);
     let mut editor = editor_at(&repo);
-    key(&mut editor, "c");
-    key(&mut editor, "c");
-    key(&mut editor, "x");
+    let status_windows = editor.window_snapshots();
+    open_commit_buffer(&mut editor);
+    assert!(editor.buffer().contents().contains("# Please enter the commit message"), "git's template is shown");
+    keys(&mut editor, "typed");
     key(&mut editor, "C-c");
     key(&mut editor, "C-k");
-    wait(&mut editor);
-    assert_eq!(repo.git_output(&["rev-parse", "HEAD"]), before);
+    assert_eq!(editor.buffer().name(), status_windows[0].buffer, "the status buffer is back at once");
+    assert_eq!(editor.echo_message(), "Commit canceled");
+    wait_for_git(&mut editor);
+    assert_eq!(repo.git_output(&["rev-parse", "HEAD"]), before, "no commit");
+    assert_eq!(editor.echo_message(), "Commit canceled", "git's non-zero exit is not reported as an error");
+    let windows: Vec<_> = editor.window_snapshots().into_iter().map(|window| window.buffer).collect();
+    assert_eq!(windows, [status_windows[0].buffer.clone()], "COMMIT_EDITMSG and the diff window are gone");
 }
 
 #[test]
 fn commit_finishes_asynchronously_and_refreshes_status() {
     let repo = staged_repo();
     let mut editor = editor_at(&repo);
-    key(&mut editor, "c");
-    key(&mut editor, "c");
-    for character in "message".chars() {
-        key(&mut editor, &character.to_string());
-    }
+    open_commit_buffer(&mut editor);
+    keys(&mut editor, "message");
     key(&mut editor, "C-c");
     key(&mut editor, "C-c");
-    wait(&mut editor);
-    wait(&mut editor);
-    assert_eq!(
-        repo.git_output(&["log", "-1", "--format=%s"]).trim(),
-        "message",
-        "{}",
-        editor.echo_message()
-    );
-    assert!(editor.buffer().contents().contains("Head:"));
+    wait_for_git(&mut editor);
+    wait_for_git(&mut editor);
+    assert_eq!(repo.git_output(&["log", "-1", "--format=%B"]).trim_end(), "message", "git stripped the template comments");
+    assert!(editor.buffer().contents().contains("Head:"), "status refreshed");
+    assert!(!editor.buffer().contents().contains("Staged changes"), "the staged change was committed");
+    assert!(!editor.echo_message().contains("upstream"), "a branch without upstream is not an error: {}", editor.echo_message());
+}
+
+#[test]
+fn commit_all_argument_commits_unstaged_modifications() {
+    let repo = GitRepo::new();
+    fs::write(repo.root().join("file"), "one\n").unwrap();
+    repo.git(&["add", "file"]);
+    repo.git(&["commit", "-m", "initial"]);
+    fs::write(repo.root().join("file"), "unstaged\n").unwrap();
+    let mut editor = editor_at(&repo);
+    key(&mut editor, "c");
+    key(&mut editor, "-");
+    key(&mut editor, "a");
+    key(&mut editor, "c");
+    poll_until(&mut editor, "COMMIT_EDITMSG opening", |editor| editor.buffer().name() == "COMMIT_EDITMSG");
+    keys(&mut editor, "all");
+    key(&mut editor, "C-c");
+    key(&mut editor, "C-c");
+    wait_for_git(&mut editor);
+    assert_eq!(repo.git_output(&["log", "-1", "--format=%s"]).trim_end(), "all");
+    assert_eq!(repo.git_output(&["show", "HEAD:file"]).trim_end(), "unstaged", "--all staged the modification");
+    assert_eq!(repo.git_output(&["status", "--porcelain"]).trim_end(), "");
+}
+
+fn recorded_editor_case() -> Value {
+    let recorded: Vec<Value> = serde_json::from_str(
+        &fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/magit-transient.json")).unwrap(),
+    ).unwrap();
+    recorded.into_iter().find(|case| case["name"] == "commit editor template and summary limit").expect("recorded editor case")
+}
+
+fn window_layout(windows: &Value) -> Vec<(String, Vec<u64>, bool)> {
+    windows.as_array().unwrap().iter().map(|window| (
+        window["buffer"].as_str().unwrap().to_owned(),
+        window["edges"].as_array().unwrap().iter().map(|edge| edge.as_u64().unwrap()).collect(),
+        window["selected"].as_bool().unwrap(),
+    )).collect()
+}
+
+fn actual_layout(editor: &Editor) -> Vec<(String, Vec<u64>, bool)> {
+    editor.window_snapshots().into_iter().map(|window| (window.buffer, window.edges.iter().map(|edge| *edge as u64).collect(), window.selected)).collect()
+}
+
+/// Replays the recorded `c c` in real Emacs: git's own template (with --verbose, the default),
+/// a 68-character summary kept on one line (git-commit-summary-max-length 1000), and the
+/// message window above the diff window.  C-c C-k diverges per L3: the user's Emacs cancels.
+#[test]
+fn recorded_commit_editor_template_layout_and_cancel() {
+    let case = recorded_editor_case();
+    let snapshots = case["snapshots"].as_array().unwrap();
+    let snapshot = |label: &str| snapshots.iter().find(|snapshot| snapshot["label"] == label).unwrap();
+    let repository = MagitReplayRepo::from_setup_commands(snapshot("template")["setup_commands"].as_array().unwrap()).unwrap();
+    let mut buffer = Buffer::new();
+    buffer.set_default_directory(Some(repository.root().to_path_buf()));
+    let mut editor = Editor::new(buffer).unwrap();
+    editor.set_process_environment(repository.environment());
+    editor.run_command_by_name("magit-status").unwrap();
+    wait_for_git(&mut editor);
+    let before = repository.git_output(&["rev-parse", "HEAD"]);
+    open_commit_buffer(&mut editor);
+    assert_eq!(editor.buffer().contents(), snapshot("template")["contents"].as_str().unwrap(), "git's template");
+    keys(&mut editor, &"a".repeat(68));
+    let long = snapshot("long-summary");
+    assert_eq!(editor.buffer().contents(), long["contents"].as_str().unwrap(), "long summary stays on its line");
+    assert_eq!(long["commit_summary_max_length"], 1000);
+    assert_eq!(actual_layout(&editor), window_layout(&long["windows"]), "message and diff windows");
+    key(&mut editor, "C-c");
+    key(&mut editor, "C-k");
+    wait_for_git(&mut editor);
+    assert_eq!(actual_layout(&editor), window_layout(&snapshot("cancelled")["windows"]), "status restored");
+    assert_eq!(repository.git_output(&["rev-parse", "HEAD"]), before, "L3: cancel makes no commit");
 }

@@ -34,7 +34,7 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
 | T3 | S7 | worker: async git process layer + process buffer | 3f23c71 |
 | T4 | S1 | workers + parent fixes: status buffer, sections, folding, navigation, visit, refresh, quit | eeb635e, 83e7bc4, 9ee2b10 |
 | T5 | S1 | workers + parent review: staging (files and hunks), discard | 6fd8b8c, 081808e |
-| T6 | S1, S6 | worker: transient engine; commit message buffer | |
+| T6 | S1, S6 | workers + parent (inline after quota): transient engine; commit message buffer | 90486e1, fd5c362, a90e561, T6c |
 | T7 | S2, S6 | worker: push, pull, fetch | |
 | T8 | S3 | worker: log and diff buffers | |
 | T9 | S4 | worker: branches and stash | |
@@ -136,3 +136,17 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   item still aligns to its stop (trailing spaces); suffixes above level 4 hidden but their column heading
   stays. Static popups to match exactly in T6: c, l, d, z, V. P, F, f, b, r, i carry repository state
   (upstream, pushRemote, config values) and are completed with their commands in T7, T9, T10.
+- L12: T6c (inline). src/transient.rs computes transient's layout (group gaps, column stops = widest cell + 2,
+  "" items aligned, level-hidden items omitted) and faces (heading, key-stay/exit/stack, argument/inactive,
+  value, delimiter); `-`/`=` start two-event infix keys; C-g closes and restores windows; unbound keys keep the
+  popup. tests/magit_transient.rs replays c, l, d, z, V popups (text, faces, windows, C-g) against the
+  recordings; a mutated column gap fails it. Commit works like with-editor: `git commit <args>` (default
+  --verbose) runs with GIT_EDITOR = a waiting sh editor that announces COMMIT_EDITMSG in a private channel
+  directory; tick/next_deadline open it; C-c C-c saves and releases it with 0 (git commits with its own
+  cleanup), C-c C-k with 1 (no commit, "Commit canceled", no Git error echoed); it also exits 1 when the editor
+  process is gone. git-commit-ensure-comment-gap adds the recorded leading blank line. The recorded template,
+  68-char summary and message/diff window layout replay exactly; cancel diverges per L3. Status-read failures
+  (no upstream) are no longer echoed (Magit ignores them). Editor::set_process_environment (Emacs
+  process-environment) lets tests run git with the recorded environment. Open: popup and commit faces are
+  computed but buffers have no face properties yet, so the GUI does not draw them; the commit diff window is
+  empty until T8; P F f b r i popups come with T7, T9, T10.
