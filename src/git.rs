@@ -11,7 +11,7 @@ use std::{
     io::{Read, Write},
     path::{Path, PathBuf},
     process::{Command, Stdio},
-    sync::{mpsc::{self, Receiver, Sender}, Arc},
+    sync::{atomic::{AtomicUsize, Ordering}, mpsc::{self, Receiver, Sender}, Arc},
     thread,
 };
 
@@ -25,13 +25,19 @@ pub struct GitCommand {
     pub stdin: Option<Vec<u8>>,
     environment: Option<Vec<(OsString, OsString)>>,
     pub kind: GitCommandKind,
+    request_id: Option<u64>,
+    tag: Option<String>,
 }
 
 impl GitCommand {
     pub fn new(repository: impl Into<PathBuf>, arguments: Vec<String>, kind: GitCommandKind) -> Self {
-        Self { repository: repository.into(), arguments, stdin: None, environment: None, kind }
+        Self { repository: repository.into(), arguments, stdin: None, environment: None, kind, request_id: None, tag: None }
     }
     pub fn with_stdin(mut self, stdin: impl Into<Vec<u8>>) -> Self { self.stdin = Some(stdin.into()); self }
+    /// Correlates a completion with an editor-owned asynchronous request.
+    pub fn with_request_id(mut self, request_id: u64) -> Self { self.request_id = Some(request_id); self }
+    /// Associates a completion with an editor-owned logical subrequest.
+    pub fn with_tag(mut self, tag: impl Into<String>) -> Self { self.tag = Some(tag.into()); self }
     /// Replaces the inherited environment.  Tests use this to isolate Git configuration.
     pub fn with_environment(mut self, environment: Vec<(OsString, OsString)>) -> Self { self.environment = Some(environment); self }
 }
@@ -43,6 +49,8 @@ pub struct GitCompletion {
     pub stdout: String,
     pub stderr: String,
     pub status: i32,
+    pub request_id: Option<u64>,
+    pub tag: Option<String>,
     process_buffer_name: String,
     discovery: bool,
     kind: GitCommandKind,
@@ -69,12 +77,13 @@ pub struct GitManager {
     pending_refreshes: HashMap<PathBuf, GitCommand>,
     process_logs: HashMap<PathBuf, String>,
     wake: Option<Arc<dyn Fn() + Send + Sync>>,
+    live: Arc<AtomicUsize>,
 }
 
 impl GitManager {
     pub fn new() -> Self {
         let (sender, receiver) = mpsc::channel();
-        Self { sender, receiver, mutations: VecDeque::new(), active_mutations: HashSet::new(), active_refreshes: HashSet::new(), pending_refreshes: HashMap::new(), process_logs: HashMap::new(), wake: None }
+        Self { sender, receiver, mutations: VecDeque::new(), active_mutations: HashSet::new(), active_refreshes: HashSet::new(), pending_refreshes: HashMap::new(), process_logs: HashMap::new(), wake: None, live: Arc::new(AtomicUsize::new(0)) }
     }
 
     pub fn set_wake(&mut self, wake: Option<Arc<dyn Fn() + Send + Sync>>) { self.wake = wake; }
@@ -141,9 +150,10 @@ impl GitManager {
     }
 
     pub fn process_buffer(&self, repository: &Path) -> Option<&str> { self.process_logs.get(repository).map(String::as_str) }
+    pub fn live_count(&self) -> usize { self.live.load(Ordering::Acquire) }
 
-    fn spawn(&self, command: GitCommand) -> Result<(), String> { spawn(command, false, self.sender.clone(), self.wake.clone()) }
-    fn spawn_discovery(&self, command: GitCommand) -> Result<(), String> { spawn(command, true, self.sender.clone(), self.wake.clone()) }
+    fn spawn(&self, command: GitCommand) -> Result<(), String> { spawn(command, false, self.sender.clone(), self.wake.clone(), Arc::clone(&self.live)) }
+    fn spawn_discovery(&self, command: GitCommand) -> Result<(), String> { spawn(command, true, self.sender.clone(), self.wake.clone(), Arc::clone(&self.live)) }
 
     fn record(&mut self, result: &GitCompletion) {
         let repository = result.repository.as_ref().expect("regular result has repository");
@@ -157,11 +167,12 @@ impl GitManager {
 
 impl Default for GitManager { fn default() -> Self { Self::new() } }
 
-fn spawn(command: GitCommand, discovery: bool, sender: Sender<GitCompletion>, wake: Option<Arc<dyn Fn() + Send + Sync>>) -> Result<(), String> {
+fn spawn(command: GitCommand, discovery: bool, sender: Sender<GitCompletion>, wake: Option<Arc<dyn Fn() + Send + Sync>>, live: Arc<AtomicUsize>) -> Result<(), String> {
     let mut child_command = Command::new("git");
     child_command.args(&command.arguments).current_dir(&command.repository).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
     if let Some(environment) = &command.environment { child_command.env_clear().envs(environment.iter().cloned()); }
     let mut child = child_command.spawn().map_err(|error| format!("could not start git: {error}"))?;
+    live.fetch_add(1, Ordering::Release);
     let stdout = child.stdout.take().expect("stdout is piped");
     let stderr = child.stderr.take().expect("stderr is piped");
     let stdin = child.stdin.take();
@@ -177,7 +188,8 @@ fn spawn(command: GitCommand, discovery: bool, sender: Sender<GitCompletion>, wa
         let repository = if discovery && status == 0 { Some(PathBuf::from(stdout.trim_end())) } else if discovery { None } else { Some(command.repository.clone()) };
         let name_root = repository.as_ref().unwrap_or(&command.repository);
         let process_buffer_name = format!("magit-process: {}", name_root.file_name().unwrap_or_default().to_string_lossy());
-        let _ = sender.send(GitCompletion { repository, arguments: command.arguments, stdout, stderr, status, process_buffer_name, discovery, kind: command.kind });
+        let _ = sender.send(GitCompletion { repository, arguments: command.arguments, stdout, stderr, status, request_id: command.request_id, tag: command.tag, process_buffer_name, discovery, kind: command.kind });
+        live.fetch_sub(1, Ordering::Release);
         if let Some(wake) = wake { wake(); }
     });
     Ok(())

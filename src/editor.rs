@@ -71,6 +71,16 @@ struct State {
     dired_listings: HashMap<String, crate::dired::Listing>,
     /// User-confirmed divergence (mouse-m10 L4): C-wheel scale is frame-wide.
     text_scale_amount: i32,
+    magit_status: Option<MagitStatusSession>,
+    next_magit_request_id: u64,
+}
+
+struct MagitStatusSession {
+    repository: PathBuf,
+    buffer_name: String,
+    request_id: u64,
+    pending: usize,
+    data: crate::magit::StatusData,
 }
 
 type RustMinibufferCallback = dyn FnOnce(&mut Editor, Option<String>);
@@ -194,6 +204,8 @@ impl Editor {
             dired_omit: true,
             dired_listings: HashMap::new(),
             text_scale_amount: 0,
+            magit_status: None,
+            next_magit_request_id: 1,
         }));
         let host_state = Rc::clone(&state);
         let mut ruby = Ruby::new(Box::new(move |name, args| host_action(&host_state, name, args)))?;
@@ -668,6 +680,7 @@ impl Editor {
                 buffer.insert_str(log);
                 buffer.set_read_only(true);
             }
+            self.receive_magit_completion(&completion);
             let message = completion.echo_message();
             if !message.is_empty() { self.state.borrow_mut().echo_message = message; }
         }
@@ -675,6 +688,8 @@ impl Editor {
     }
 
     pub fn process_live_count(&self) -> usize { self.processes.live_count() }
+    /// Number of asynchronous Git subprocesses still running.
+    pub fn git_live_count(&self) -> usize { self.git.live_count() }
 
     /// Earliest GUI wakeup for debounced searches and Dired's once-per-second auto-revert probes.
     pub fn next_deadline(&self) -> Option<Instant> {
@@ -1267,6 +1282,7 @@ impl Editor {
             "execute-extended-command" => { self.start_command_prompt(); return; }
             "find-file" => { self.start_find_file(self.current_directory()); return; }
             "dired" => { self.start_dired(); return; }
+            "magit-status" => { self.start_magit_status(); return; }
             "dired-toggle-details" => { self.toggle_dired_details(); return; }
             "dired-omit-mode" => { self.toggle_dired_omit(); return; }
             "dired-narrow" => { self.start_dired_narrow(); return; }
@@ -1748,6 +1764,74 @@ impl Editor {
     fn current_directory(&self) -> PathBuf {
         self.buffer().default_directory().map(Path::to_path_buf)
             .unwrap_or_else(|| std::env::current_dir().expect("current directory is available"))
+    }
+
+    /// Opens a full-frame status buffer immediately, then fills it as independent Git reads finish.
+    fn start_magit_status(&mut self) {
+        let repository = self.current_directory();
+        let name = format!("magit: {}", repository.file_name().unwrap_or_default().to_string_lossy());
+        let request_id;
+        {
+            let mut state = self.state.borrow_mut();
+            request_id = state.next_magit_request_id;
+            state.next_magit_request_id += 1;
+            let current_point = state.buffers.current().point_char_index();
+            state.windows.save_selected_point(current_point);
+            let buffer = state.buffers.get_or_create(&name);
+            buffer.set_mode_name("magit-status-mode");
+            buffer.set_default_directory(Some(repository.clone()));
+            buffer.set_read_only(false);
+            let size = buffer.size();
+            let _ = buffer.delete_range(0, size);
+            buffer.insert_str("Loading status...\n");
+            buffer.set_read_only(true);
+            state.buffers.switch_to(&name);
+            state.windows.set_selected_buffer(&name, 0);
+            state.windows.delete_other_windows();
+            state.magit_status = Some(MagitStatusSession {
+                repository: repository.clone(), buffer_name: name,
+                request_id, pending: 7, data: crate::magit::StatusData::default(),
+            });
+        }
+        for (key, arguments) in [
+            ("status", vec!["-c", "core.quotepath=false", "status", "--porcelain=v1", "--branch"]),
+            ("subject", vec!["log", "-1", "--format=%s"]),
+            ("upstream-subject", vec!["log", "-1", "--format=%s", "@{upstream}"]),
+            ("unstaged-diff", vec!["diff", "--no-ext-diff", "--unified=3"]),
+            ("staged-diff", vec!["diff", "--cached", "--no-ext-diff", "--unified=3"]),
+            ("stashes", vec!["stash", "list", "--format=%gd %s"]),
+            ("unpushed", vec!["log", "--format=%h %s", "@{upstream}..HEAD"]),
+        ] {
+            let arguments = arguments.into_iter().map(str::to_owned).collect();
+            let command = GitCommand::new(&repository, arguments, crate::git::GitCommandKind::Read)
+                .with_request_id(request_id).with_tag(format!("magit-status:{key}"));
+            if let Err(error) = self.run_git(command) {
+                self.state.borrow_mut().echo_message = error;
+            }
+        }
+    }
+
+    fn receive_magit_completion(&mut self, completion: &crate::git::GitCompletion) {
+        let Some(key) = completion.tag.as_deref().and_then(|tag| tag.strip_prefix("magit-status:")) else { return; };
+
+        let rendered = {
+            let mut state = self.state.borrow_mut();
+            let Some(session) = state.magit_status.as_mut() else { return; };
+            if completion.repository.as_ref() != Some(&session.repository) || completion.request_id != Some(session.request_id) { return; }
+            session.data.insert(key, completion.stdout.clone());
+            session.pending = session.pending.saturating_sub(1);
+            (session.pending == 0).then(|| (session.buffer_name.clone(), session.data.render()))
+        };
+        if let Some((name, contents)) = rendered {
+            let mut state = self.state.borrow_mut();
+            if let Some(buffer) = state.buffers.get_mut(&name) {
+                buffer.set_read_only(false);
+                let size = buffer.size();
+                let _ = buffer.delete_range(0, size);
+                buffer.insert_str(&contents);
+                buffer.set_read_only(true);
+            }
+        }
     }
 
     fn start_dired(&mut self) {

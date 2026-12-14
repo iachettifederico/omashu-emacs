@@ -58,6 +58,8 @@ impl MagitReplayRepo {
         Ok(Self { _temporary: temporary, repository })
     }
 
+    pub fn root(&self) -> &Path { &self.repository }
+
     pub fn git_output(&self, arguments: &[&str]) -> String {
         let output = Command::new("git").args(arguments).current_dir(&self.repository).output().expect("run replay Git command");
         assert!(output.status.success(), "git {arguments:?}: {}", String::from_utf8_lossy(&output.stderr));
