@@ -1893,8 +1893,8 @@ impl Editor {
             crate::transient::KeyResult::Toggled => self.redraw_magit_transient(),
             crate::transient::KeyResult::Suffix(suffix) => {
                 let arguments = self.close_magit_transient();
-                if (prefix, suffix) == ('c', "c") { self.start_magit_commit(arguments); }
-                else if matches!(prefix, 'P' | 'F' | 'f') && matches!(suffix, "u" | "p" | "a") { self.start_magit_remote(prefix, suffix, arguments); }
+                if (prefix, suffix.as_ref()) == ('c', "c") { self.start_magit_commit(arguments); }
+                else if matches!(prefix, 'P' | 'F' | 'f') && matches!(suffix.as_ref(), "u" | "p" | "a") { self.start_magit_remote(prefix, suffix.as_ref(), arguments); }
             }
             crate::transient::KeyResult::Pending | crate::transient::KeyResult::Unbound => {}
         }
