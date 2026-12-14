@@ -30,7 +30,7 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
 | ID | Specs | Route | Commit |
 |---|---|---|---|
 | T1 | — | inline: branch, feature document, mirror, package copy | |
-| T2 | S8 | worker: magit recording route + deterministic repo builder (recordings first) | |
+| T2 | S8 | worker + parent diagnosis: magit recording route + repo builder | c8fee55 |
 | T3 | S7 | worker: async git process layer + process buffer | |
 | T4 | S1 | worker: status buffer, sections, folding, navigation, visit, refresh, quit | |
 | T5 | S1 | worker: staging (files and hunks), discard | |
@@ -78,3 +78,10 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   COMMIT_EDITMSG saved and the client released). Asked whether the user's real Emacs does this; answer: "No,
   it cancels". So the abort recording is an environment artifact: that case is marked :diverge (reason cites
   L3), the editor implements cancel = no commit, covered by direct tests.
+- L4: T2 (c8fee55): fixtures/record-magit.sh (interactive recorder, one fresh emacs -nw per case) with Magit from
+  .cache/magit-elpa and the user's L2 config; fixtures/magit-support.el builds isolated repos under
+  .cache/magit-repos (GIT_CONFIG_GLOBAL=/dev/null, fixed author/dates, main branch), a private Emacs server for
+  with-editor, and path normalization. 12 S1 cases (layout, full-frame + q restore, n/p, TAB, s/u on file and
+  hunk, k, RET, g, commit, commit abort :diverge per L3). Shared recorder change verified: ivy-interaction,
+  undo, windows, consult, dired, electric-pairs-undo re-record byte-identical (a first consult run differed by
+  8 lines from async timing; the rerun with both recorders was identical).
