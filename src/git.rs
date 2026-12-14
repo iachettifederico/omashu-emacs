@@ -120,6 +120,9 @@ impl GitManager {
     pub fn poll(&mut self, mut completion: impl FnMut(GitCompletion)) -> bool {
         let mut changed = false;
         while let Ok(result) = self.receiver.try_recv() {
+            // A command stays live until its completion is delivered here, so a zero live count
+            // means no result is still waiting in the channel.
+            self.live.fetch_sub(1, Ordering::AcqRel);
             changed = true;
             if !result.discovery { self.record(&result); }
             let repository = result.repository.clone();
@@ -188,8 +191,10 @@ fn spawn(command: GitCommand, discovery: bool, sender: Sender<GitCompletion>, wa
         let repository = if discovery && status == 0 { Some(PathBuf::from(stdout.trim_end())) } else if discovery { None } else { Some(command.repository.clone()) };
         let name_root = repository.as_ref().unwrap_or(&command.repository);
         let process_buffer_name = format!("magit-process: {}", name_root.file_name().unwrap_or_default().to_string_lossy());
-        let _ = sender.send(GitCompletion { repository, arguments: command.arguments, stdout, stderr, status, request_id: command.request_id, tag: command.tag, process_buffer_name, discovery, kind: command.kind });
-        live.fetch_sub(1, Ordering::Release);
+        // The live count drops when poll() delivers this completion, not when the process exits.
+        if sender.send(GitCompletion { repository, arguments: command.arguments, stdout, stderr, status, request_id: command.request_id, tag: command.tag, process_buffer_name, discovery, kind: command.kind }).is_err() {
+            live.fetch_sub(1, Ordering::Release);
+        }
         if let Some(wake) = wake { wake(); }
     });
     Ok(())
