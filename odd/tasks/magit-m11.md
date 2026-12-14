@@ -162,3 +162,11 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   (4) no upstream falls back to an invented "origin"; (5) branch/upstream come only from the status read, not
   an async context read (pushRemote, remotes, branch.<name>.rebase, pull.rebase); (6) rejected-push error and
   process buffer not recorded or replayed.
+- L14 (user, 2026-12-14): rejected push. Real Magit shows `Git error:  [Type $ to see #<buffer magit-process:
+  remote-rejected> for details]` with an empty summary: git colours `error:` even with Magit's -c color.ui=false
+  (push under a pty), so magit-process-error-message-regexps `^error: (.*)$` misses it, and the process buffer
+  holds raw ANSI codes. Asked whether to match; answer: "Show the real error (diverge)". The editor echoes
+  `Git error: failed to push some refs to '...' [Type $ to see #<buffer magit-process: <repo>> for details]`,
+  with plain text in the process buffer; the replay marks the summary and ANSI codes as :diverge citing L14.
+  Also: the re-record changed the 3 existing cases only in git progress lines ("Enumerating objects...",
+  thread count), which are timing- and machine-dependent. Process-buffer replay must ignore git progress lines.
