@@ -170,3 +170,11 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   with plain text in the process buffer; the replay marks the summary and ANSI codes as :diverge citing L14.
   Also: the re-record changed the 3 existing cases only in git progress lines ("Enumerating objects...",
   thread count), which are timing- and machine-dependent. Process-buffer replay must ignore git progress lines.
+- L15: T7b progress. Defects 1 (3298a62), 2 (983464c), 6 (09917e8, L14), 4 (9da5ffe), and 3 (a1be693: P/F/f read
+  branch/remote/merge/pushRemote/pushDefault/rebase/remotes asynchronously before the popup opens; keys typed
+  while it loads are queued and replayed, so `P u` typed fast pushes and never unstages; C-g while loading
+  cancels; Item::Config renders the configured choice active, default:false only when unset). Defect 5 in
+  progress: `p` uses branch.<b>.pushRemote, else remote.pushDefault; unset echoes "No push-remote is configured
+  for <b>" and never falls back to upstream. Open: (a) transient's `dynamic()` uses Box::leak, so every P/F/f open
+  leaks its labels (switch Item/Menu text to Cow<'static, str>); (b) Magit's unset-pushRemote prompt (choose a
+  remote, set it, push) needs minibuffer completion here, left as a clear message for now.
