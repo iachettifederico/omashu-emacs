@@ -97,3 +97,9 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   keeping visibility and point, q restores the pre-status window configuration and kills the buffer. 4 cases
   replayed (full frame + quit, visit file, visit hunk line, refresh after external change); the replay checks
   each case's final snapshot (not intermediate ones).
+- L7: T5 part a+b (6fd8b8c): s/u on files and hunks (hunk patch via git apply --cached [--reverse] on stdin,
+  serialized through the async layer), k with the recorded prompt; 3 recorded cases replay every snapshot.
+  Parent review rejected point placement fitted to recordings (synthetic targets); now Magit's
+  magit-section-goto-successor rule on the section tree (same identity + relative line/column, related,
+  next/previous sibling, parent). Remaining (T5c): core.quotepath=false for diffs and robust quoted
+  diff --git header parsing, k then n, k on untracked files.
