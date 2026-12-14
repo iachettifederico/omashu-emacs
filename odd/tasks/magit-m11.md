@@ -40,7 +40,7 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
 | T8 | S3 | worker runs + parent review: log, revision, diff buffers | 6723bc7, d0a2e15, f237ba2, a3d0c95, afedf40, f4c2be4 |
 | T9 | S4 | worker: branches and stash | |
 | T10 | S5 | worker: rebase, revert, ignore | |
-| T12 | S9 | worker: C-< / C-> beginning/end of buffer (global, dired remap, Magit) | |
+| T12 | S9 | worker + parent diagnosis: C-< / C-> beginning/end of buffer | d20e99a, e93b24c, d14eb33 |
 | T11 | S1-S9 | verify: tests, independent verify, user hands-on check | |
 
 ## Log
@@ -232,3 +232,10 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   calls `Editor.read_string("Name: ")`). User bindings override the built-in C-c g → magit-status. So C-c already
   reached the editor as `C-c`; L21's Wayland U+0003 change was not the cause of this report. It stays as a
   harmless hardening (control-character text is never a logical key), but L21's causal claim is withdrawn.
+- L23: T12 closed. d20e99a and e93b24c: oracle (plain, dired, Magit status/log/diff; mark and region state). The
+  apparent mark conflict is Emacs's rule: beginning/end-of-buffer push an inactive mark at the old point unless the
+  region is active (simple.el:1393, 1413); the plain/dired/status recordings began with an active region.
+  d14eb33: global C-< / C-> / M-< / M-> → beginning/end-of-buffer; keymaps gained [remap COMMAND] (a local remap
+  transforms a command found in a less-specific map; direct local bindings still win), so dired maps both pairs to
+  fiachetti/dired-top / dired-bottom; Magit buffers need no remap (the section at the end is the buffer root:
+  status/logbuf/diffbuf). tests/buffer_ends.rs replays all 19 snapshots. Suite exit 0; clippy clean.
