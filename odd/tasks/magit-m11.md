@@ -197,3 +197,11 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   one local ref is shown and every local branch gets magit-branch-current (should be current only for
   `HEAD -> `; others magit-branch-local, remotes magit-branch-remote, tags magit-tag); (c) face ordering via an
   index insert. Next: record a merge history with several refs and a tag, then fix against it.
+- L18: T8c (f237ba2): recorded merge history (feature branch merged --no-ff, tag v1.0, origin/main); the log keeps
+  graph-only rows and full graph prefixes after the hash and shows every ref with its face. T8d (revision): RET on
+  a log commit opens magit-revision below the log asynchronously (headers, Contained, message, diffstat, diff) and
+  replays the recorded "revision" label exactly. Parent review rejected the first version (stat width hard-coded
+  to 26; diff parsing duplicated without T5c's quoted-path handling); now the stat width comes from the window
+  width (git --stat-width plus --numstat), and revision diffs reuse src/magit.rs's shared diff helpers
+  (diff_file_path now also accepts --no-prefix paths; status replays still green). The long-name expectation is
+  derived from Magit's source, not recorded.
