@@ -21,7 +21,10 @@ pub enum Item {
     /// A command that exits the popup (`stack` when it opens another prefix).
     Suffix { key: Text, description: Text, stack: bool },
     /// A Git variable with its configured/default value and finite choices.
-    Config { key: Text, description: Text, choices: Text, value: Text },
+    Config { key: Text, description: Text, choices: Text, value: Text, default: Option<Text> },
+    /// A Git variable whose value is not chosen from a finite list.  The key is absent for
+    /// `branch.<name>.remote`, which Magit presents as the continuation of its merge row.
+    Value { key: Option<Text>, description: Text, value: Text, exit: bool, inactive: bool },
     /// The empty string element, used by Magit to leave a row blank.
     Blank,
 }
@@ -127,7 +130,8 @@ impl Active {
                 KeyResult::Toggled
             }
             Some(Item::Suffix { key, .. }) => { self.pending.clear(); KeyResult::Suffix(key) }
-            // Options and choices read a value from the minibuffer; not supported yet.
+            Some(Item::Value { key: Some(key), exit: true, .. }) => { self.pending.clear(); KeyResult::Suffix(key) }
+            // Options, choices, and staying variable rows read a value from the minibuffer; not supported yet.
             Some(_) => { self.pending.clear(); KeyResult::Unbound }
             None if prefix_of_some => { self.pending = sequence; KeyResult::Pending }
             None => { self.pending.clear(); KeyResult::Unbound }
@@ -188,6 +192,11 @@ impl Active {
     }
 
     fn heading(&self, out: &mut Rendered, heading: &str) {
+        if let Some(branch) = heading.strip_prefix("Configure ").filter(|branch| !branch.contains(' ')) {
+            out.push("Configure ", Some("transient-heading"));
+            out.push(branch, Some("magit-branch-local"));
+            return;
+        }
         if heading.starts_with("Pull into ") && heading.contains('/') && heading.ends_with(" from") {
             out.push("Pull into ", Some("transient-heading"));
             out.push(&heading[10..heading.len() - 5], Some("magit-branch-remote"));
@@ -221,18 +230,17 @@ impl Active {
     fn format(&self, item: &Item) -> Rendered {
         let mut out = Rendered::new();
         match item {
-            Item::Config { key, description, choices, value } => {
+            Item::Config { key, description, choices, value, default } => {
                 out.push(" ", None); out.push(key, Some("transient-key-stay")); out.push(" ", None); out.push(description, None);
-                // magit--git-variable:choices: `[c1|c2|...|default:X]`, where the configured choice
-                // (or the default when unset) is active and everything else, brackets included, is
-                // one inactive run per stretch.
+                // magit--git-variable:choices: a configured choice is active; when there is
+                // a default, an unset value selects it.  Variables without a default keep all
+                // choices inactive while unset.
                 out.push(" ", None);
-                let default = "default:false";
-                let active = if value.is_empty() || *value == default { default } else { value };
+                let active = (!value.is_empty()).then_some(value.as_ref()).or(default.as_deref());
                 let mut inactive = String::from("[");
-                for (index, choice) in choices.split('|').chain(std::iter::once(default)).enumerate() {
+                for (index, choice) in choices.split('|').chain(default.iter().map(|value| value.as_ref())).enumerate() {
                     if index > 0 { inactive.push('|'); }
-                    if choice == active {
+                    if Some(choice) == active {
                         out.push(&inactive, Some("transient-inactive-value"));
                         inactive.clear();
                         out.push(choice, Some("transient-value"));
@@ -240,6 +248,19 @@ impl Active {
                 }
                 inactive.push(']');
                 out.push(&inactive, Some("transient-inactive-value"));
+            }
+            Item::Value { key, description, value, exit, inactive } => {
+                match key {
+                    Some(key) => {
+                        out.push(" ", None);
+                        out.push(key, Some(if *exit { "transient-key-exit" } else { "transient-key-stay" }));
+                        out.push(" ", None);
+                    }
+                    None => out.push("   ", None),
+                }
+                out.push(description, None);
+                out.push(" ", None);
+                out.push(value, Some(if *inactive { "transient-inactive-value" } else { "transient-argument" }));
             }
             Item::Blank => {}
             Item::Suffix { key, description, stack } => {
@@ -301,7 +322,8 @@ impl Active {
 fn item_key(item: &Item) -> &str {
     match item {
         Item::Switch { key, .. } | Item::Option { key, .. } | Item::Choices { key, .. } | Item::Suffix { key, .. } | Item::Config { key, .. } => key,
-        Item::Blank => "",
+        Item::Value { key: Some(key), .. } => key,
+        Item::Value { key: None, .. } | Item::Blank => "",
     }
 }
 
@@ -342,7 +364,7 @@ pub fn remote_menu(key: char, branch: &str, upstream: &str, rebase: &str, push_r
             column("Arguments", vec![switch("-f", "Fast-forward only", "--ff-only"), option("-r", "Rebase local commits", "--rebase="), switch("-F", "Force", "--force")]),
             column(format!("Pull into {branch} from"), vec![suffix("p", push_remote.clone()), suffix("u", pull_upstream), suffix("e", "elsewhere")]),
             column(format!("Pull into {pull_target} from"), vec![]),
-            column("Configure", vec![Item::Config { key: "r".into(), description: format!("branch.{branch}.rebase").into(), choices: "true|merges|interactive|false".into(), value: rebase.to_owned().into() }, suffix("C", "variables...")]),
+            column("Configure", vec![Item::Config { key: "r".into(), description: format!("branch.{branch}.rebase").into(), choices: "true|merges|interactive|false".into(), value: rebase.to_owned().into(), default: Some("default:false".into()) }, suffix("C", "variables...")]),
         ]},
         'f' => Menu { key, defaults: &[], groups: vec![
             column("Arguments", vec![switch("-p", "Prune deleted branches", "--prune"), switch("-t", "Fetch all tags", "--tags"), switch("-F", "Force", "--force")]),
@@ -353,6 +375,40 @@ pub fn remote_menu(key: char, branch: &str, upstream: &str, rebase: &str, push_r
         _ => return None,
     };
     Some(menu)
+}
+
+/// Builds `magit-branch` after its asynchronous configuration reads complete.
+pub fn branch_menu(branch: &str, values: &std::collections::HashMap<String, String>) -> Menu {
+    let value = |name: &str| values.get(name).filter(|value| !value.is_empty()).cloned().unwrap_or_else(|| "unset".into());
+    // Magit labels an explicit Git `false` as its `default:false` choice, rather than
+    // treating it as a configured branch/repository override.
+    let configured = |name: &str| values.get(name).filter(|value| value.as_str() != "false").cloned().unwrap_or_default();
+    Menu { key: 'b', defaults: &[], groups: vec![
+        column(format!("Configure {branch}"), vec![
+            Item::Value { key: Some("d".into()), description: format!("branch.{branch}.description").into(), value: value("description").into(), exit: true, inactive: true },
+            Item::Value { key: Some("u".into()), description: format!("branch.{branch}.merge").into(), value: value("merge").into(), exit: false, inactive: false },
+            Item::Value { key: None, description: format!("branch.{branch}.remote").into(), value: value("remote").into(), exit: false, inactive: false },
+            Item::Config { key: "r".into(), description: format!("branch.{branch}.rebase").into(), choices: "true|merges|interactive|false".into(), value: configured("rebase").into(), default: Some("default:false".into()) },
+            Item::Config { key: "p".into(), description: format!("branch.{branch}.pushRemote").into(), choices: "origin".into(), value: configured("push-remote").into(), default: None },
+        ]),
+        column("Configure repository defaults", vec![
+            Item::Config { key: "R".into(), description: "pull.rebase".into(), choices: "true|merges|interactive|false".into(), value: configured("pull-rebase").into(), default: Some("default:false".into()) },
+            Item::Config { key: "P".into(), description: "remote.pushDefault".into(), choices: "origin".into(), value: configured("push-default").into(), default: None },
+            suffix("B", "Update default branch"),
+        ]),
+        // Both real infixes are above transient's default level four, so the heading remains
+        // while its body is empty.
+        column("Arguments", vec![]),
+        Group::Columns { heading: None, columns: vec![
+            column("Checkout", vec![suffix("b", "branch/revision"), suffix("l", "local branch")]),
+            column("", vec![suffix("c", "new branch"), suffix("s", "new spin-off")]),
+            column("Create", vec![suffix("n", "new branch"), suffix("S", "new spin-out")]),
+            column("Do", vec![Item::Suffix { key: "C".into(), description: "configure...".into(), stack: true }, suffix("m", "rename"), suffix("x", "reset"), suffix("k", "delete")]),
+            // The source's final all-hidden column still contributes its empty first cell,
+            // which leaves the trailing heading padding produced by transient's column stops.
+            bare(vec![Item::Blank]),
+        ]},
+    ] }
 }
 
 /// The Magit prefix bound to `key` in a status buffer, for the menus implemented so far.
@@ -439,6 +495,7 @@ pub fn menu(key: char) -> Option<Menu> {
                 bare(vec![suffix("c", "Show commit"), suffix("t", "Show stash")]),
             ]},
         ]},
+
         // magit-stash.el `magit-stash`.
         'z' => Menu { key, defaults: &[], groups: vec![
             column("Arguments", vec![

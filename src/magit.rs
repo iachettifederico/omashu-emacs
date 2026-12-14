@@ -253,6 +253,33 @@ impl StatusData {
         StatusDocument { prefix, sections }
     }
 
+    /// The most recently committed local branch other than the checked-out one.
+    /// `magit-read-other-branch-or-commit` uses that previous branch after excluding
+    /// the current branch and any branch at point.  The status read's decorated
+    /// recent commits already supplies this without another blocking Git query.
+    pub fn previous_branch(&self) -> Option<String> {
+        let current = self.branch_and_upstream().0;
+        self.outputs.get("recent")?.lines().find_map(|line| {
+            let mut fields = line.split('\0');
+            let _hash = fields.next()?;
+            fields.next()?.split(", ").find_map(|reference| {
+                let branch = reference.strip_prefix("HEAD -> ").unwrap_or(reference)
+                    .strip_prefix("refs/heads/").unwrap_or(reference);
+                (!branch.contains(' ') && !branch.starts_with("tag: ") && branch != current).then(|| branch.to_owned())
+            })
+        })
+    }
+
+    /// Exact status face spans, including folded diff text.  Emacs keeps that
+    /// text in the buffer with invisible properties, so its face coordinates do
+    /// not collapse when a file section is folded.
+    pub fn faces(&self) -> Vec<(usize, usize, String)> {
+        let mut document = self.document();
+        show_all(&mut document.sections);
+        let _ = document.render();
+        document.faces()
+    }
+
     /// Compatibility convenience for callers that only need initial visible text.
     pub fn render(&self) -> String { let mut document = self.document(); document.render() }
 }
@@ -306,6 +333,19 @@ impl StatusDocument {
 
     pub fn goto(&self, section_type: &str, value: &str) -> Option<usize> {
         self.sections.iter().find_map(|section| find_section(section, section_type, value).map(|section| section.start))
+    }
+
+    /// Face spans used by Magit's status presentation.  The ranges are character
+    /// offsets, matching buffer point and Emacs text properties.
+    pub fn faces(&self) -> Vec<(usize, usize, String)> {
+        let mut faces = Vec::new();
+        if let Some(branch) = self.prefix.strip_prefix("Head:     ").and_then(|line| line.split_whitespace().next()) {
+            let start = "Head:     ".chars().count();
+            faces.push((start, start + branch.chars().count(), "magit-branch-local".into()));
+        }
+        let current = self.prefix.strip_prefix("Head:     ").and_then(|line| line.split_whitespace().next()).unwrap_or_default();
+        for section in &self.sections { status_faces(section, current, &mut faces); }
+        faces
     }
 
     /// Returns the file section containing point, even when the point is in a nested hunk.
@@ -459,6 +499,51 @@ fn relative_point(contents: &str, section: &Section, line: usize, column: usize)
     }
     let line_end = characters[point..section.end].iter().position(|character| *character == '\n').map(|offset| point + offset).unwrap_or(section.end);
     (point + column).min(line_end).min(section.end.saturating_sub(1))
+}
+
+fn status_faces(section: &Section, current_branch: &str, faces: &mut Vec<(usize, usize, String)>) {
+    match section.section_type.as_str() {
+        "untracked" | "unstaged" | "staged" | "stashes" | "unpushed" | "recent" => {
+            let heading = section.text.trim_end();
+            let name = heading.split(" (").next().unwrap_or(heading);
+            let name_end = section.start + name.chars().count();
+            faces.push((section.start, name_end, "magit-section-heading".into()));
+            if let Some(count) = heading.strip_prefix(name).and_then(|suffix| suffix.strip_prefix(' ')) {
+                // Magit's child-count property includes the preceding space and
+                // opening paren, then applies separately to the closing paren.
+                let count_start = name_end;
+                if count.len() >= 2 {
+                    faces.push((count_start, count_start + count.chars().count() - 1, "magit-section-child-count".into()));
+                    faces.push((count_start + count.chars().count(), count_start + count.chars().count() + 1, "magit-section-child-count".into()));
+                }
+            }
+        }
+        "file" => faces.push((section.start, section.heading.end.saturating_sub(1), "magit-diff-file-heading".into())),
+        "hunk" => faces.push((section.start, section.heading.end, "magit-diff-hunk-heading".into())), 
+        "commit" => {
+            let text = section.text.trim_end();
+            let mut fields = text.split_whitespace();
+            if let Some(hash) = fields.next() {
+                let hash_end = section.start + hash.chars().count();
+                faces.push((section.start, hash_end, "magit-hash".into()));
+                if let Some(branch) = fields.next() {
+                    faces.push((hash_end + 1, hash_end + 1 + branch.chars().count(),
+                        if branch == current_branch { "magit-branch-current" } else { "magit-branch-local" }.into()));
+                }
+            }
+        }
+        _ => {}
+    }
+    for child in &section.children { status_faces(child, current_branch, faces); }
+}
+
+fn show_all(sections: &mut [Section]) {
+    for section in sections {
+        // A status file's folded body already carries the hunk text.  Hunk
+        // children remain folded so rendering does not insert it a second time.
+        if section.section_type != "hunk" { section.hidden = false; }
+        show_all(&mut section.children);
+    }
 }
 
 fn group(section_type: &str, heading: &str, children: Vec<Section>) -> Section {

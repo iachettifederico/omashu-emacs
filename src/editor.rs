@@ -155,6 +155,7 @@ struct MagitStatusSession {
     pending: usize,
     data: crate::magit::StatusData,
     document: Option<crate::magit::StatusDocument>,
+    faces: Vec<(usize, usize, String)>,
     point_before_refresh: Option<crate::magit::SectionPosition>,
 }
 
@@ -1141,8 +1142,9 @@ impl Editor {
     /// Exact face spans assigned by the active Magit buffer's presentation layer.
     pub fn magit_buffer_faces(&self) -> Vec<(usize, usize, String)> {
         let state = self.state.borrow();
-        state.magit_log.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name)
+        state.magit_status.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name)
             .map(|session| session.faces.clone())
+            .or_else(|| state.magit_log.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name).map(|session| session.faces.clone()))
             .or_else(|| state.magit_revision.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name).map(|session| session.faces.clone()))
             .or_else(|| state.magit_diff.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name).map(|session| session.faces.clone()))
             .unwrap_or_default()
@@ -1986,6 +1988,7 @@ impl Editor {
                 if (prefix, suffix.as_ref()) == ('c', "c") { self.start_magit_commit(arguments); }
                 else if (prefix, suffix.as_ref()) == ('l', "l") { self.start_magit_log(arguments); }
                 else if (prefix, suffix.as_ref()) == ('d', "d") { self.start_magit_diff(arguments); }
+                else if (prefix, suffix.as_ref()) == ('b', "b") { self.start_magit_checkout(arguments); }
                 else if matches!(prefix, 'P' | 'F' | 'f') && matches!(suffix.as_ref(), "u" | "p" | "a") { self.start_magit_remote(prefix, suffix.as_ref(), arguments); }
             }
             crate::transient::KeyResult::Pending | crate::transient::KeyResult::Unbound => {}
@@ -2004,7 +2007,7 @@ impl Editor {
     }
 
     fn start_magit_transient(&mut self, key: char) {
-        if matches!(key, 'P' | 'F' | 'f') { self.start_magit_remote_context(key); return; }
+        if matches!(key, 'P' | 'F' | 'f' | 'b') { self.start_magit_remote_context(key); return; }
         if let Some(menu) = crate::transient::menu(key) { self.open_magit_transient(menu); }
     }
 
@@ -2016,6 +2019,7 @@ impl Editor {
             let mut state = self.state.borrow_mut();
             let request_id = state.next_magit_request_id; state.next_magit_request_id += 1;
             let commands = vec![
+                ("description", vec!["config".into(), "--get".into(), format!("branch.{branch}.description")]),
                 ("rebase", vec!["config".into(), "--get".into(), format!("branch.{branch}.rebase")]),
                 ("pull-rebase", vec!["config".into(), "--get".into(), "pull.rebase".into()]),
                 ("push-remote", vec!["config".into(), "--get".into(), format!("branch.{branch}.pushRemote")]),
@@ -2254,7 +2258,7 @@ impl Editor {
                 state.windows.delete_other_windows();
                 state.magit_status = Some(MagitStatusSession {
                     repository: repository.clone(), buffer_name: name, saved_windows,
-                    request_id, pending: 8, data: crate::magit::StatusData::default(), document: None, point_before_refresh: None,
+                    request_id, pending: 8, data: crate::magit::StatusData::default(), document: None, faces: Vec::new(), point_before_refresh: None,
                 });
             }
         }
@@ -2269,8 +2273,9 @@ impl Editor {
             ("recent", vec!["log", "-10", "--format=%h%x00%D%x00%s"]),
         ] {
             let arguments = arguments.into_iter().map(str::to_owned).collect();
-            let command = GitCommand::new(&repository, arguments, crate::git::GitCommandKind::Read)
+            let mut command = GitCommand::new(&repository, arguments, crate::git::GitCommandKind::Read)
                 .with_request_id(request_id).with_tag(format!("magit-status:{key}"));
+            if let Some(environment) = self.state.borrow().process_environment.clone() { command = command.with_environment(environment); }
             if let Err(error) = self.run_git(command) {
                 self.state.borrow_mut().echo_message = error;
             }
@@ -2478,6 +2483,28 @@ impl Editor {
         if let Err(error) = self.run_git(command) { self.state.borrow_mut().echo_message = error; }
     }
 
+    /// Prompts for the last local branch Magit selects after excluding HEAD, then
+    /// checks it out through the serialized asynchronous mutation layer.
+    fn start_magit_checkout(&mut self, arguments: Vec<String>) {
+        let Some((repository, default)) = self.state.borrow().magit_status.as_ref().map(|session| {
+            (session.repository.clone(), session.data.previous_branch())
+        }) else { self.command_error("No Magit status".into()); return; };
+        // `@{-1}` is already recorded by Git in the local HEAD reflog.  Reading
+        // that tiny cache avoids a synchronous Git subprocess while retaining
+        // Magit's previous-branch default when the branch is not on HEAD's log.
+        let Some(default) = default.or_else(|| previous_branch_from_reflog(&repository)) else { self.command_error("No branch to checkout".into()); return; };
+        self.start_minibuffer(format!("Checkout (default {default}): "), MinibufferKind::String, MinibufferCallback::Rust(Box::new(move |editor, answer| {
+            let branch = answer.filter(|answer| !answer.is_empty()).unwrap_or(default);
+            let mut command = vec!["checkout".into()];
+            command.extend(arguments);
+            command.push(branch);
+            editor.state.borrow_mut().echo_message = format!("Running git {}", command.join(" "));
+            let mut git = GitCommand::new(repository, command, crate::git::GitCommandKind::Mutation).with_tag("magit-checkout");
+            if let Some(environment) = editor.state.borrow().process_environment.clone() { git = git.with_environment(environment); }
+            if let Err(error) = editor.run_git(git) { editor.state.borrow_mut().echo_message = error; }
+        })));
+    }
+
     /// Starts remote Git work as a serialized mutation.  The status gather has already
     /// obtained branch/upstream metadata, so dispatch never waits for Git.
     fn start_magit_remote(&mut self, prefix: char, suffix: &str, arguments: Vec<String>) {
@@ -2589,7 +2616,7 @@ impl Editor {
             if completion.status == 0 { self.start_magit_status(); }
             return;
         }
-        if completion.tag.as_deref() == Some("magit-remote") {
+        if matches!(completion.tag.as_deref(), Some("magit-remote") | Some("magit-checkout")) {
             if completion.status == 0 {
                 self.state.borrow_mut().echo_message = "Git finished".into();
                 self.start_magit_status();
@@ -2720,7 +2747,12 @@ impl Editor {
                     (Some(remote), Some(merge)) if !remote.is_empty() && !merge.is_empty() => format!("{remote}/{}", merge.strip_prefix("refs/heads/").unwrap_or(merge)),
                     _ => String::new(),
                 };
-                if let Some(menu) = crate::transient::remote_menu(context.key, &context.branch, &upstream, context.values.get("rebase").map(String::as_str).unwrap_or(""), context.values.get("push-remote").filter(|value| !value.is_empty()).or_else(|| context.values.get("push-default").filter(|value| !value.is_empty())).map(String::as_str).unwrap_or("")) {
+                let menu = if context.key == 'b' {
+                    Some(crate::transient::branch_menu(&context.branch, &context.values))
+                } else {
+                    crate::transient::remote_menu(context.key, &context.branch, &upstream, context.values.get("rebase").map(String::as_str).unwrap_or(""), context.values.get("push-remote").filter(|value| !value.is_empty()).or_else(|| context.values.get("push-default").filter(|value| !value.is_empty())).map(String::as_str).unwrap_or(""))
+                };
+                if let Some(menu) = menu {
                     self.open_magit_transient(menu);
                     for key in queued_keys { self.handle_transient_key(&key); }
                 }
@@ -2746,6 +2778,7 @@ impl Editor {
                 let contents = document.render();
                 let point = session.point_before_refresh.take().and_then(|saved| document.goto_successor(&saved, &contents))
                     .or_else(|| document.sections.first().map(|section| section.start)).unwrap_or(0);
+                session.faces = session.data.faces();
                 session.document = Some(document);
                 (session.buffer_name.clone(), contents, point)
             })
@@ -3628,6 +3661,20 @@ fn sync_clipboard_to_kill_ring(state: &mut State) {
         Ok(_) => {}
         Err(error) => report_clipboard_failure(state, error),
     }
+}
+
+/// Reads the branch named in the most recent `checkout: moving from … to …`
+/// entry written by Git itself.  This is metadata only; mutations still run via
+/// `GitManager` and never wait on the UI thread.
+fn previous_branch_from_reflog(repository: &Path) -> Option<String> {
+    let git_dir = fs::read_to_string(repository.join(".git"))
+        .ok()
+        .and_then(|gitfile| gitfile.strip_prefix("gitdir: ").map(|path| repository.join(path.trim()).to_path_buf()))
+        .unwrap_or_else(|| repository.join(".git"));
+    fs::read_to_string(git_dir.join("logs/HEAD")).ok()?.lines().rev().find_map(|line| {
+        let movement = line.split('\t').nth(1)?.strip_prefix("checkout: moving from ")?;
+        movement.split_once(" to ").map(|(from, _)| from.to_owned())
+    })
 }
 
 /// Finds the new-file line corresponding to point in a displayed unified diff hunk.

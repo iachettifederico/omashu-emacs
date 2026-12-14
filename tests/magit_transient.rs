@@ -71,7 +71,8 @@ fn recorded_static_popups_replay_text_faces_and_windows() {
             "push" => "P",
             "pull" => "F",
             "fetch" => "f",
-            // Branch, rebase and ignore carry repository state from later tasks; the commit
+            "branch" => "b",
+            // Rebase and ignore carry repository state from later tasks; the commit
             // editor case is replayed in tests/magit_commit.rs.
             _ => continue,
         };
@@ -101,7 +102,7 @@ fn recorded_static_popups_replay_text_faces_and_windows() {
     assert_eq!(replayed, [
         "commit transient closes with C-g", "commit transient all argument toggles", "push transient closes with C-g",
         "pull transient closes with C-g", "fetch transient closes with C-g", "log transient closes with C-g",
-        "diff transient closes with C-g", "stash transient closes with C-g", "revert transient closes with C-g",
+        "diff transient closes with C-g", "branch transient closes with C-g", "stash transient closes with C-g", "revert transient closes with C-g",
     ]);
 }
 
