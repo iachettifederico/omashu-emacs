@@ -354,6 +354,8 @@ pub fn default_global_keymap() -> Keymap {
         ("M-x", "execute-extended-command"),
         ("C-x C-f", "find-file"),
         ("C-x d", "dired"),
+        ("C-c g", "magit-status"),
+        ("C-c C-g", "magit-status"),
         ("C-x b", "switch-to-buffer"),
         ("C-x 2", "split-window-below"),
         ("C-x 3", "split-window-right"),
@@ -387,7 +389,7 @@ pub fn default_global_keymap() -> Keymap {
 pub fn command_names() -> Vec<String> {
     [
         "backward-char", "consult-line", "consult-yank-pop", "delete-backward-char", "delete-char", "delete-forward-char",
-        "dired", "dired-find-alternate-file", "dired-find-file", "dired-narrow", "dired-next-line", "dired-omit-mode", "dired-previous-line", "dired-toggle-details", "dired-up-directory", "execute-extended-command", "fiachetti/consult-ripgrep-dir", "fiachetti/consult-ripgrep-project", "fiachetti/dired-bottom", "fiachetti/dired-top", "find-file", "forward-char", "keyboard-quit", "project-find-file", "revert-buffer",
+        "dired", "dired-find-alternate-file", "dired-find-file", "dired-narrow", "dired-next-line", "dired-omit-mode", "dired-previous-line", "dired-toggle-details", "dired-up-directory", "execute-extended-command", "fiachetti/consult-ripgrep-dir", "fiachetti/consult-ripgrep-project", "fiachetti/dired-bottom", "fiachetti/dired-top", "find-file", "forward-char", "keyboard-quit", "magit-status", "project-find-file", "revert-buffer",
         "move-beginning-of-line", "move-end-of-line", "newline", "next-line", "forward-word", "backward-word",
         "previous-line", "save-buffer", "save-buffers-kill-terminal", "switch-to-buffer",
         "split-window-below", "split-window-right", "delete-window", "delete-other-windows", "other-window",
