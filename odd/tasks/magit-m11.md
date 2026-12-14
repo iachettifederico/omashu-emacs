@@ -35,7 +35,7 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
 | T4 | S1 | workers + parent fixes: status buffer, sections, folding, navigation, visit, refresh, quit | eeb635e, 83e7bc4, 9ee2b10 |
 | T5 | S1 | workers + parent review: staging (files and hunks), discard | 6fd8b8c, 081808e |
 | T6 | S1, S6 | workers + parent (inline after quota): transient engine; commit message buffer | 90486e1, fd5c362, a90e561, 54368ba |
-| T7 | S2, S6 | worker: push, pull, fetch | |
+| T7 | S2, S6 | worker runs + parent review and fixes: push, pull, fetch | f69e90d, 3298a62, 983464c, 09917e8, 9da5ffe, a1be693, 9d39799, 0345f21, d7dcb92, cc5ff4d |
 | T8 | S3 | worker: log and diff buffers | |
 | T9 | S4 | worker: branches and stash | |
 | T10 | S5 | worker: rebase, revert, ignore | |
@@ -178,3 +178,13 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   for <b>" and never falls back to upstream. Open: (a) transient's `dynamic()` uses Box::leak, so every P/F/f open
   leaks its labels (switch Item/Menu text to Cow<'static, str>); (b) Magit's unset-pushRemote prompt (choose a
   remote, set it, push) needs minibuffer completion here, left as a clear message for now.
+- L16: T7 closed. Defect 5 (9d39799, 0345f21): `p` uses branch.<b>.pushRemote, else remote.pushDefault (precedence
+  mutation-checked); F p runs `git pull <remote> <branch>` (magit-pull.el:107), f p fetches it; unset echoes "No
+  push-remote is configured for <b>" and never falls back to upstream. d7dcb92: transient text is Cow<'static, str>
+  (no Box::leak per popup). cc5ff4d: configured push-remote popups recorded and replayed (P/F show origin/main, f origin,
+  magit-branch-remote face; only the unconfigured placeholder is bold). Parent review: the remote popup replays
+  compared face-run counts only; they now compare exact (start, end, face) spans, which caught the configured-p
+  face bug, and an older test's guessed "p origin" was corrected to the recorded "p origin/main". Suite exit 0;
+  clippy clean outside tests/support. Open (later tasks): Magit's unset-pushRemote prompt (choose a remote, set
+  it, push) needs minibuffer completion; buffers have no face properties, so popup and status faces are computed
+  and tested but not drawn in the GUI.
