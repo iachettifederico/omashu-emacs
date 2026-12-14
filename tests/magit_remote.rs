@@ -59,6 +59,27 @@ fn recorded_remote_cases_replay_popup_quit_and_successful_operation() {
     }
 }
 
+#[test]
+fn upstream_push_uses_the_tracked_merge_ref_not_the_local_branch() {
+    use std::process::Command;
+    let repo = support::git_repo::GitRepo::new();
+    let bare = tempfile::tempdir().expect("bare parent").path().join("origin.git");
+    let status = Command::new("git").args(["init", "--bare", bare.to_str().unwrap()]).env_clear().envs(repo.environment()).status().expect("init bare");
+    assert!(status.success());
+    repo.git(&["remote", "add", "origin", bare.to_str().unwrap()]);
+    fs::write(repo.root().join("file"), "one\n").unwrap(); repo.git(&["add", "file"]); repo.git(&["commit", "-m", "initial"]);
+    repo.git(&["push", "origin", "main:trunk"]); repo.git(&["branch", "--set-upstream-to=origin/trunk", "main"]);
+    fs::write(repo.root().join("file"), "two\n").unwrap(); repo.git(&["add", "file"]); repo.git(&["commit", "-m", "second"]);
+    let mut buffer = Buffer::new(); buffer.set_default_directory(Some(repo.root().to_path_buf()));
+    let mut editor = Editor::new(buffer).unwrap(); editor.set_process_environment(repo.environment());
+    editor.run_command_by_name("magit-status").unwrap(); wait(&mut editor);
+    key(&mut editor, "P"); key(&mut editor, "u"); wait(&mut editor);
+    let head = repo.git_output(&["rev-parse", "HEAD"]);
+    let output = Command::new("git").args(["--git-dir", bare.to_str().unwrap(), "rev-parse", "trunk"]).output().expect("bare trunk");
+    assert_eq!(String::from_utf8(output.stdout).unwrap().trim(), head.trim(), "push updated origin/trunk");
+    assert!(!Command::new("git").args(["--git-dir", bare.to_str().unwrap(), "show-ref", "--verify", "--quiet", "refs/heads/main"]).status().expect("origin main").success(), "push did not create origin/main");
+}
+
 /// Recent commits keep commas inside subjects; only the ref decorations are normalized.
 #[test]
 fn recent_commits_keep_commas_in_subjects() {

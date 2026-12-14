@@ -2218,7 +2218,8 @@ impl Editor {
             (session.repository.clone(), branch, upstream)
         })
         else { self.command_error("No Magit status".into()); return; };
-        let remote = upstream.split_once('/').map(|(remote, _)| remote).unwrap_or("origin").to_owned();
+        let (remote, merge) = upstream.split_once('/').map(|(remote, merge)| (remote.to_owned(), merge.to_owned()))
+            .unwrap_or_else(|| ("origin".into(), branch.clone()));
         let mut command = match (prefix, suffix) {
             ('P', "u" | "p") => vec!["push".into(), "-v".into()],
             ('F', "u" | "p") => vec!["pull".into()],
@@ -2228,8 +2229,8 @@ impl Editor {
         };
         command.extend(arguments);
         match prefix {
-            'P' => { command.push(remote.clone()); command.push(format!("{branch}:refs/heads/{branch}")); }
-            'F' => { command.push(remote.clone()); command.push(format!("refs/heads/{branch}")); }
+            'P' => { command.push(remote.clone()); command.push(format!("{branch}:refs/heads/{merge}")); }
+            'F' => { command.push(remote.clone()); command.push(format!("refs/heads/{merge}")); }
             'f' if suffix != "a" => command.push(remote.clone()),
             _ => {}
         }
