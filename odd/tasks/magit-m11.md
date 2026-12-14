@@ -31,7 +31,7 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
 |---|---|---|---|
 | T1 | — | inline: branch, feature document, mirror, package copy | |
 | T2 | S8 | worker + parent diagnosis: magit recording route + repo builder | c8fee55 |
-| T3 | S7 | worker: async git process layer + process buffer | |
+| T3 | S7 | worker: async git process layer + process buffer | 3f23c71 |
 | T4 | S1 | worker: status buffer, sections, folding, navigation, visit, refresh, quit | |
 | T5 | S1 | worker: staging (files and hunks), discard | |
 | T6 | S1, S6 | worker: transient engine; commit message buffer | |
