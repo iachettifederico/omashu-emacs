@@ -218,6 +218,26 @@ fn keys_typed_before_the_popup_opens_go_to_it() {
     assert!(editor.transient_popup().is_none());
 }
 
+#[test]
+fn push_remote_defaults_and_unset_never_fall_back_to_upstream() {
+    use std::process::Command;
+    let (repo, _bare_parent, origin) = repo_with_upstream();
+    repo.git(&["config", "remote.pushDefault", "origin"]);
+    fs::write(repo.root().join("file"), "two\n").unwrap(); repo.git(&["add", "file"]); repo.git(&["commit", "-m", "second"]);
+    let mut editor = status_editor(&repo);
+    key(&mut editor, "P"); wait_popup(&mut editor);
+    assert!(editor.transient_popup().expect("P popup").0.contains(" p origin\n"));
+    key(&mut editor, "p"); wait(&mut editor);
+    let head = repo.git_output(&["rev-parse", "HEAD"]);
+    let pushed = Command::new("git").args(["--git-dir", origin.to_str().unwrap(), "rev-parse", "main"]).output().expect("origin main");
+    assert_eq!(String::from_utf8(pushed.stdout).unwrap().trim(), head.trim());
+    repo.git(&["config", "--unset-all", "remote.pushDefault"]);
+    let mut editor = status_editor(&repo);
+    key(&mut editor, "P"); wait_popup(&mut editor); key(&mut editor, "p");
+    assert_eq!(editor.echo_message(), "No push-remote is configured for main");
+    assert!(editor.transient_popup().is_none());
+}
+
 /// C-g while the popup's context loads cancels it: no popup opens when the context arrives.
 #[test]
 fn quit_while_the_popup_loads_cancels_it() {

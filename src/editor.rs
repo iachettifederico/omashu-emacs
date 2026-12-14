@@ -2259,17 +2259,19 @@ impl Editor {
     /// Starts remote Git work as a serialized mutation.  The status gather has already
     /// obtained branch/upstream metadata, so dispatch never waits for Git.
     fn start_magit_remote(&mut self, prefix: char, suffix: &str, arguments: Vec<String>) {
-        let Some((repository, branch, upstream)) = self.state.borrow().magit_remote_context.as_ref().filter(|context| context.pending == 0).map(|context| {
+        let Some((repository, branch, upstream, push_remote)) = self.state.borrow().magit_remote_context.as_ref().filter(|context| context.pending == 0).map(|context| {
             let upstream = match (context.values.get("remote"), context.values.get("merge")) {
                 (Some(remote), Some(merge)) if !remote.is_empty() && !merge.is_empty() => format!("{remote}/{}", merge.strip_prefix("refs/heads/").unwrap_or(merge)),
                 _ => String::new(),
             };
-            (context.repository.clone(), context.branch.clone(), upstream)
+            (context.repository.clone(), context.branch.clone(), upstream, context.values.get("push-remote").filter(|value| !value.is_empty()).or_else(|| context.values.get("push-default").filter(|value| !value.is_empty())).cloned())
         }) else { self.command_error("No remote context".into()); return; };
-        let Some((remote, merge)) = upstream.split_once('/').map(|(remote, merge)| (remote.to_owned(), merge.to_owned())) else {
-            self.command_error(format!("Cannot {} {branch}: no upstream is configured", if prefix == 'P' { "push" } else { "pull" }));
-            return;
-        };
+        let target = if suffix == "p" {
+            let Some(remote) = push_remote else { self.command_error(format!("No push-remote is configured for {branch}")); return; };
+            (remote, branch.clone())
+        } else if let Some((remote, merge)) = upstream.split_once('/').map(|(remote, merge)| (remote.to_owned(), merge.to_owned())) { (remote, merge) }
+        else { self.command_error(format!("Cannot {} {branch}: no upstream is configured", if prefix == 'P' { "push" } else { "pull" })); return; };
+        let (remote, merge) = target;
         let mut command = match (prefix, suffix) {
             ('P', "u" | "p") => vec!["push".into(), "-v".into()],
             ('F', "u" | "p") => vec!["pull".into()],
@@ -2387,7 +2389,7 @@ impl Editor {
                     (Some(remote), Some(merge)) if !remote.is_empty() && !merge.is_empty() => format!("{remote}/{}", merge.strip_prefix("refs/heads/").unwrap_or(merge)),
                     _ => String::new(),
                 };
-                if let Some(menu) = crate::transient::remote_menu(context.key, &context.branch, &upstream, context.values.get("rebase").map(String::as_str).unwrap_or("")) {
+                if let Some(menu) = crate::transient::remote_menu(context.key, &context.branch, &upstream, context.values.get("rebase").map(String::as_str).unwrap_or(""), context.values.get("push-remote").filter(|value| !value.is_empty()).or_else(|| context.values.get("push-default").filter(|value| !value.is_empty())).map(String::as_str).unwrap_or("")) {
                     self.open_magit_transient(menu);
                     for key in queued_keys { self.handle_transient_key(&key); }
                 }
