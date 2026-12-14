@@ -24,6 +24,7 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
 - S8: Behavior recorded from real Emacs with the user's Magit version (package copy in .cache/magit-elpa)
   against deterministic throwaway repositories (fixed author, dates, branch names); diverge only with
   user confirmation.
+- S9: User addition (verbatim, 2026-12-14): "I'd like you to implement C-< and C-> to go to the beginning and end of the file", then "sorry, I meant beginning and end of buffer. Also, make sure beginning and end of buffer do the right thing in magit. I think you already have that behavior in the documentation, but I don't know if it's implemented yet". Bound globally to beginning-of-buffer / end-of-buffer; the user's config remaps those in dired to fiachetti/dired-top / fiachetti/dired-bottom (features.org:349), so C-< / C-> follow the remap; Magit behavior recorded from real Emacs.
 
 ## Tasks
 
@@ -39,7 +40,8 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
 | T8 | S3 | worker runs + parent review: log, revision, diff buffers | 6723bc7, d0a2e15, f237ba2, a3d0c95, afedf40, f4c2be4 |
 | T9 | S4 | worker: branches and stash | |
 | T10 | S5 | worker: rebase, revert, ignore | |
-| T11 | S1-S8 | verify: tests, independent verify, user hands-on check | |
+| T12 | S9 | worker: C-< / C-> beginning/end of buffer (global, dired remap, Magit) | |
+| T11 | S1-S9 | verify: tests, independent verify, user hands-on check | |
 
 ## Log
 
