@@ -1,0 +1,60 @@
+mod support;
+
+use std::{fs, str::FromStr, thread, time::{Duration, Instant}};
+use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use serde_json::Value;
+use support::git_repo::MagitReplayRepo;
+
+fn recorded() -> Vec<Value> {
+    serde_json::from_str(&fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/magit-remote.json")).expect("read remote recording"))
+        .expect("parse remote recording with serde_json")
+}
+fn key(editor: &mut Editor, notation: &str) { editor.handle_key(Key::from_str(notation).expect("key")); }
+fn visible(snapshot: &Value) -> String { snapshot["buffer"].as_str().expect("buffer").replace(['▮', '◆'], "") }
+fn wait(editor: &mut Editor) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < deadline {
+        editor.poll_processes();
+        if editor.git_live_count() == 0 && editor.buffer().contents().starts_with("Head:") { return; }
+        thread::sleep(Duration::from_millis(5));
+    }
+    panic!("remote Git did not finish: {}", editor.echo_message());
+}
+fn open_status(repository: &MagitReplayRepo) -> Editor {
+    let mut buffer = Buffer::new();
+    buffer.set_default_directory(Some(repository.root().to_path_buf()));
+    let mut editor = Editor::new(buffer).expect("editor");
+    editor.set_process_environment(repository.environment());
+    for key_name in ["C-c", "g"] { key(&mut editor, key_name); }
+    let request = editor.magit_status_request_id().expect("request");
+    for (name, arguments) in [("status", &["-c", "core.quotepath=false", "status", "--porcelain=v1", "--branch"][..]), ("subject", &["log", "-1", "--format=%s"][..]), ("upstream-subject", &["log", "-1", "--format=%s", "@{upstream}"][..]), ("unstaged-diff", &["-c", "core.quotepath=false", "diff", "--no-ext-diff", "--unified=3"][..]), ("staged-diff", &["-c", "core.quotepath=false", "diff", "--cached", "--no-ext-diff", "--unified=3"][..]), ("stashes", &["stash", "list", "--format=%gd %s"][..]), ("unpushed", &["log", "--format=%h %s", "@{upstream}..HEAD"][..]), ("recent", &["log", "-10", "--format=%h %D %s"][..])] {
+        editor.deliver_magit_status_result(request, name, repository.git_output(arguments));
+    }
+    editor
+}
+
+#[test]
+fn recorded_remote_cases_replay_popup_quit_and_successful_operation() {
+    for case in recorded() {
+        let name = case["name"].as_str().expect("case");
+        let snapshots = case["snapshots"].as_array().expect("snapshots");
+        let snapshot = |label| snapshots.iter().find(|snapshot| snapshot["label"] == label).expect("label");
+        let popup = snapshot("popup");
+        let repository = MagitReplayRepo::from_setup_commands(popup["setup_commands"].as_array().expect("setup")).expect("replay repo");
+        let mut editor = open_status(&repository);
+        let prefix = if name.starts_with("push") { "P" } else if name.starts_with("pull") { "F" } else { "f" };
+        key(&mut editor, prefix);
+        let (text, faces) = editor.transient_popup().expect("popup");
+        assert_eq!(text, popup["transient"]["text"].as_str().expect("popup text"), "{name}");
+        assert_eq!(faces.len(), popup["transient"]["faces"].as_array().expect("faces").len(), "{name}: faces");
+        key(&mut editor, "C-g");
+        assert!(editor.transient_popup().is_none(), "{name}: C-g");
+        key(&mut editor, prefix); key(&mut editor, "u");
+        let running = case["messages"].as_array().expect("messages").iter().filter_map(Value::as_str)
+            .find(|message| message.starts_with("Running git ")).expect("running message");
+        assert_eq!(editor.echo_message(), running, "{name}: running echo");
+        wait(&mut editor);
+        assert_eq!(editor.echo_message(), "Git finished", "{name}: finish echo");
+        assert_eq!(editor.buffer().contents(), visible(snapshot("finished")), "{name}: refreshed status");
+    }
+}

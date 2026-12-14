@@ -10,6 +10,15 @@ pub struct StatusData {
 impl StatusData {
     pub fn insert(&mut self, key: impl Into<String>, output: String) { self.outputs.insert(key.into(), output); }
 
+    /// The branch and upstream discovered by the asynchronous status read.  Remote
+    /// transients use this completed data rather than running Git on the UI thread.
+    pub fn branch_and_upstream(&self) -> (String, String) {
+        let branch = self.outputs.get("status").and_then(|status| status.lines().next())
+            .and_then(|line| line.strip_prefix("## ")).unwrap_or("HEAD");
+        let (branch, upstream) = branch.split_once("...").unwrap_or((branch, ""));
+        (branch.to_owned(), upstream.split_whitespace().next().unwrap_or("origin").to_owned())
+    }
+
     /// Builds the status document from Git data.  The section tree is created alongside
     /// rendering data; it never has to infer structure by searching display text.
     pub fn document(&self) -> StatusDocument {
@@ -48,6 +57,9 @@ impl StatusData {
         let unpushed = self.outputs.get("unpushed").map(String::as_str).unwrap_or_default().lines().filter(|line| !line.is_empty()).map(|line| format!("{} {local} {}", line.split_once(' ').map(|(hash, _)| hash).unwrap_or(line), line.split_once(' ').map(|(_, subject)| subject).unwrap_or_default())).collect::<Vec<_>>();
         if !upstream.is_empty() && !unpushed.is_empty() {
             sections.push(group("unpushed", &format!("Unmerged into {upstream}"), unpushed.into_iter().map(|commit| leaf("commit", commit.clone(), format!("{commit}\n"))).collect()));
+        } else {
+            let recent = self.outputs.get("recent").map(String::as_str).unwrap_or_default().lines().filter(|line| !line.is_empty()).map(|line| line.replace("HEAD -> ", "").replace(',', "").split_whitespace().collect::<Vec<_>>().join(" ")).collect::<Vec<_>>();
+            if !recent.is_empty() { sections.push(recent_group(recent)); }
         }
         StatusDocument { prefix, sections }
     }
@@ -268,6 +280,11 @@ fn group(section_type: &str, heading: &str, children: Vec<Section>) -> Section {
 }
 
 fn leaf(section_type: &str, value: String, text: String) -> Section { Section::new(section_type, value, text) }
+fn recent_group(commits: Vec<String>) -> Section {
+    let mut section = Section::new("recent", "nil", "Recent commits\n".into());
+    section.children = commits.into_iter().map(|commit| leaf("commit", commit.clone(), format!("{commit}\n"))).collect();
+    section.body = "\n".into(); section
+}
 
 fn change_group(section_type: &str, heading: &str, entries: Vec<(&str, &str)>, diff: Option<&str>) -> Section {
     let mut children = entries.into_iter().map(|entry| {

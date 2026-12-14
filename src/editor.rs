@@ -1873,6 +1873,7 @@ impl Editor {
             crate::transient::KeyResult::Suffix(suffix) => {
                 let arguments = self.close_magit_transient();
                 if (prefix, suffix) == ('c', "c") { self.start_magit_commit(arguments); }
+                else if matches!(prefix, 'P' | 'F' | 'f') && matches!(suffix, "u" | "p" | "a") { self.start_magit_remote(prefix, suffix, arguments); }
             }
             crate::transient::KeyResult::Pending | crate::transient::KeyResult::Unbound => {}
         }
@@ -1890,9 +1891,12 @@ impl Editor {
     }
 
     fn start_magit_transient(&mut self, key: char) {
-        let Some(menu) = crate::transient::menu(key) else {
-            return;
-        };
+        let menu = if matches!(key, 'P' | 'F' | 'f') {
+            let (branch, upstream) = self.state.borrow().magit_status.as_ref()
+                .map(|session| session.data.branch_and_upstream()).unwrap_or_else(|| ("HEAD".into(), "origin".into()));
+            crate::transient::remote_menu(key, &branch, &upstream)
+        } else { crate::transient::menu(key) };
+        let Some(menu) = menu else { return; };
         let mut state = self.state.borrow_mut();
         if state.transient.is_some() {
             return;
@@ -2088,7 +2092,7 @@ impl Editor {
                 let session = state.magit_status.as_mut().expect("active Magit status session");
                 session.point_before_refresh = session.document.as_ref().and_then(|document| document.capture_position(point, &contents));
                 session.request_id = request_id;
-                session.pending = 7;
+                session.pending = 8;
                 session.data = crate::magit::StatusData::default();
             } else {
                 let current_point = state.buffers.current().point_char_index();
@@ -2107,7 +2111,7 @@ impl Editor {
                 state.windows.delete_other_windows();
                 state.magit_status = Some(MagitStatusSession {
                     repository: repository.clone(), buffer_name: name, saved_windows,
-                    request_id, pending: 7, data: crate::magit::StatusData::default(), document: None, point_before_refresh: None,
+                    request_id, pending: 8, data: crate::magit::StatusData::default(), document: None, point_before_refresh: None,
                 });
             }
         }
@@ -2119,6 +2123,7 @@ impl Editor {
             ("staged-diff", vec!["-c", "core.quotepath=false", "diff", "--cached", "--no-ext-diff", "--unified=3"]),
             ("stashes", vec!["stash", "list", "--format=%gd %s"]),
             ("unpushed", vec!["log", "--format=%h %s", "@{upstream}..HEAD"]),
+            ("recent", vec!["log", "-10", "--format=%h %D %s"]),
         ] {
             let arguments = arguments.into_iter().map(str::to_owned).collect();
             let command = GitCommand::new(&repository, arguments, crate::git::GitCommandKind::Read)
@@ -2205,6 +2210,35 @@ impl Editor {
         if let Err(error) = self.run_git(command) { self.state.borrow_mut().echo_message = error; }
     }
 
+    /// Starts remote Git work as a serialized mutation.  The status gather has already
+    /// obtained branch/upstream metadata, so dispatch never waits for Git.
+    fn start_magit_remote(&mut self, prefix: char, suffix: &str, arguments: Vec<String>) {
+        let Some((repository, branch, upstream)) = self.state.borrow().magit_status.as_ref().map(|session| {
+            let (branch, upstream) = session.data.branch_and_upstream();
+            (session.repository.clone(), branch, upstream)
+        })
+        else { self.command_error("No Magit status".into()); return; };
+        let remote = upstream.split_once('/').map(|(remote, _)| remote).unwrap_or("origin").to_owned();
+        let mut command = match (prefix, suffix) {
+            ('P', "u" | "p") => vec!["push".into(), "-v".into()],
+            ('F', "u" | "p") => vec!["pull".into()],
+            ('f', "a") => vec!["fetch".into(), "--all".into()],
+            ('f', "u" | "p") => vec!["fetch".into()],
+            _ => return,
+        };
+        command.extend(arguments);
+        match prefix {
+            'P' => { command.push(remote.clone()); command.push(format!("{branch}:refs/heads/{branch}")); }
+            'F' => { command.push(remote.clone()); command.push(format!("refs/heads/{branch}")); }
+            'f' if suffix != "a" => command.push(remote.clone()),
+            _ => {}
+        }
+        self.state.borrow_mut().echo_message = format!("Running git {}", command.join(" "));
+        if let Err(error) = self.run_git(GitCommand::new(repository, command, crate::git::GitCommandKind::Mutation).with_tag("magit-remote")) {
+            self.state.borrow_mut().echo_message = error;
+        }
+    }
+
     fn magit_stage(&mut self) {
         let (repository, change, file, patch) = match self.magit_change_at_point() { Ok(change) => change, Err(error) => { self.command_error(error); return; } };
         if change != "unstaged" && change != "untracked" { self.command_error("Already staged".into()); return; }
@@ -2263,6 +2297,13 @@ impl Editor {
     fn receive_magit_completion(&mut self, completion: &crate::git::GitCompletion) {
         if completion.tag.as_deref() == Some("magit-mutation") {
             if completion.status == 0 { self.start_magit_status(); }
+            return;
+        }
+        if completion.tag.as_deref() == Some("magit-remote") {
+            if completion.status == 0 {
+                self.state.borrow_mut().echo_message = "Git finished".into();
+                self.start_magit_status();
+            }
             return;
         }
         if completion.tag.as_deref() == Some("magit-commit") {

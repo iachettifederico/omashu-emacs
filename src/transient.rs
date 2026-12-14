@@ -18,6 +18,8 @@ pub enum Item {
     Choices { key: &'static str, description: &'static str, prefix: &'static str, choices: &'static [&'static str], suffix: &'static str },
     /// A command that exits the popup (`stack` when it opens another prefix).
     Suffix { key: &'static str, description: &'static str, stack: bool },
+    /// A Git variable with its configured/default value and finite choices.
+    Config { key: &'static str, description: &'static str, choices: &'static str, value: &'static str },
     /// The empty string element, used by Magit to leave a row blank.
     Blank,
 }
@@ -149,7 +151,7 @@ impl Active {
     fn insert_group(&self, out: &mut Rendered, group: &Group) {
         match group {
             Group::Column { heading, items } => {
-                if let Some(heading) = heading { out.push(heading, Some("transient-heading")); out.push("\n", None); }
+                if let Some(heading) = heading { self.heading(out, heading); out.push("\n", None); }
                 for item in items {
                     let cell = self.format(item);
                     if cell.text.is_empty() { continue; }
@@ -158,7 +160,7 @@ impl Active {
                 }
             }
             Group::Columns { heading, columns } => {
-                if let Some(heading) = heading { out.push(heading, Some("transient-heading")); out.push("\n", None); }
+                if let Some(heading) = heading { self.heading(out, heading); out.push("\n", None); }
                 let cells: Vec<Vec<Rendered>> = columns.iter().map(|column| self.column_cells(column)).collect();
                 let mut stops = Vec::with_capacity(cells.len());
                 let mut stop = 0;
@@ -183,6 +185,24 @@ impl Active {
         }
     }
 
+    fn heading(&self, out: &mut Rendered, heading: &str) {
+        if heading.starts_with("Pull into ") && heading.contains('/') && heading.ends_with(" from") {
+            out.push("Pull into ", Some("transient-heading"));
+            out.push(&heading[10..heading.len() - 5], Some("magit-branch-remote"));
+            out.push(" from", Some("transient-heading"));
+            return;
+        }
+        for (prefix, suffix) in [("Push ", " to"), ("Pull into ", " from")] {
+            if let Some(branch) = heading.strip_prefix(prefix).and_then(|text| text.strip_suffix(suffix)) {
+                out.push(prefix, Some("transient-heading"));
+                out.push(branch, Some("magit-branch-local"));
+                out.push(suffix, Some("transient-heading"));
+                return;
+            }
+        }
+        out.push(heading, Some("transient-heading"));
+    }
+
     fn column_cells(&self, column: &Group) -> Vec<Rendered> {
         let Group::Column { heading, items } = column else { return Vec::new(); };
         let mut cells = Vec::new();
@@ -198,12 +218,26 @@ impl Active {
     fn format(&self, item: &Item) -> Rendered {
         let mut out = Rendered::new();
         match item {
+            Item::Config { key, description, choices, value } => {
+                out.push(" ", None); out.push(key, Some("transient-key-stay")); out.push(" ", None); out.push(description, None);
+                out.push(" ", None); out.push(&format!("[{choices}|"), Some("transient-inactive-value"));
+                out.push(value, Some("transient-value")); out.push("]", Some("transient-inactive-value"));
+            }
             Item::Blank => {}
             Item::Suffix { key, description, stack } => {
                 out.push(" ", None);
-                out.push(key, Some(if *stack { "transient-key-stack" } else { "transient-key-exit" }));
+                let stack = *stack || ((*key == "C" || (*key == "m" && self.menu.key == 'f')) && matches!(self.menu.key, 'P' | 'F' | 'f'));
+                out.push(key, Some(if stack { "transient-key-stack" } else { "transient-key-exit" }));
                 out.push(" ", None);
-                out.push(description, None);
+                if matches!(self.menu.key, 'P' | 'F' | 'f') && *key == "p" {
+                    let (remote, rest) = description.split_once(',').unwrap_or((description, ""));
+                    out.push(remote, Some("bold"));
+                    if !rest.is_empty() { out.push(",", None); }
+                    out.push(rest, None);
+                } else {
+                    let face = (matches!(self.menu.key, 'P' | 'F' | 'f') && *key == "u").then_some("magit-branch-remote");
+                    out.push(description, face);
+                }
             }
             Item::Switch { key, description, argument } => {
                 self.infix_head(&mut out, key, description);
@@ -246,7 +280,7 @@ impl Active {
 
 fn item_key(item: &Item) -> &'static str {
     match item {
-        Item::Switch { key, .. } | Item::Option { key, .. } | Item::Choices { key, .. } | Item::Suffix { key, .. } => key,
+        Item::Switch { key, .. } | Item::Option { key, .. } | Item::Choices { key, .. } | Item::Suffix { key, .. } | Item::Config { key, .. } => key,
         Item::Blank => "",
     }
 }
@@ -265,6 +299,38 @@ fn option(key: &'static str, description: &'static str, argument: &'static str) 
 fn suffix(key: &'static str, description: &'static str) -> Item { Item::Suffix { key, description, stack: false } }
 fn column(heading: &'static str, items: Vec<Item>) -> Group { Group::Column { heading: Some(heading), items } }
 fn bare(items: Vec<Item>) -> Group { Group::Column { heading: None, items } }
+
+fn dynamic(text: String) -> &'static str { Box::leak(text.into_boxed_str()) }
+
+/// Builds the repository-dependent remote menus after the asynchronous status gather has
+/// established the checked-out branch and its upstream.
+pub fn remote_menu(key: char, branch: &str, upstream: &str) -> Option<Menu> {
+    let branch = dynamic(branch.to_owned());
+    let upstream = dynamic(upstream.to_owned());
+    let remote = upstream.split_once('/').map(|(remote, _)| remote).unwrap_or("origin");
+    let menu = match key {
+        'P' => Menu { key, defaults: &[], groups: vec![
+            column("Arguments", vec![switch("-f", "Force with lease", "--force-with-lease"), switch("-F", "Force", "--force"), switch("-h", "Disable hooks", "--no-verify"), switch("-n", "Dry run", "--dry-run"), switch("-T", "Include all tags", "--tags"), switch("-t", "Include related annotated tags", "--follow-tags")]),
+            column(dynamic(format!("Push {branch} to")), vec![suffix("p", "pushRemote, setting that"), suffix("u", upstream), suffix("e", "elsewhere")]),
+            Group::Columns { heading: Some("Push"), columns: vec![bare(vec![suffix("o", "another branch"), suffix("r", "explicit refspecs"), suffix("m", "matching branches")]), bare(vec![suffix("T", "a tag"), suffix("t", "all tags")])] },
+            column("Configure", vec![suffix("C", "Set variables...")]),
+        ]},
+        'F' => Menu { key, defaults: &[], groups: vec![
+            column("Arguments", vec![switch("-f", "Fast-forward only", "--ff-only"), option("-r", "Rebase local commits", "--rebase="), switch("-F", "Force", "--force")]),
+            column(dynamic(format!("Pull into {branch} from")), vec![suffix("p", "pushRemote, setting that"), suffix("u", upstream), suffix("e", "elsewhere")]),
+            column(dynamic(format!("Pull into {upstream} from")), vec![]),
+            column("Configure", vec![Item::Config { key: "r", description: dynamic(format!("branch.{branch}.rebase")), choices: "true|merges|interactive|false", value: "default:false" }, suffix("C", "variables...")]),
+        ]},
+        'f' => Menu { key, defaults: &[], groups: vec![
+            column("Arguments", vec![switch("-p", "Prune deleted branches", "--prune"), switch("-t", "Fetch all tags", "--tags"), switch("-F", "Force", "--force")]),
+            column("Fetch from", vec![suffix("p", "pushRemote, setting that"), suffix("u", remote), suffix("e", "elsewhere"), suffix("a", "all remotes")]),
+            column("Fetch", vec![suffix("o", "another branch"), suffix("r", "explicit refspec"), suffix("m", "submodules")]),
+            column("Configure", vec![suffix("C", "variables...")]),
+        ]},
+        _ => return None,
+    };
+    Some(menu)
+}
 
 /// The Magit prefix bound to `key` in a status buffer, for the menus implemented so far.
 pub fn menu(key: char) -> Option<Menu> {

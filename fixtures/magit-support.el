@@ -199,6 +199,13 @@ Other magit buffers are only buried unless KILL-BUFFER is non-nil."
                   (move-to-column 60)
                   (format "%S" (get-text-property (point) 'face)))))))
 
+(defun magit-record-remote-snapshot-data ()
+  "Record the process buffer alongside remote-operation snapshots."
+  (append (magit-record-transient-snapshot-data)
+          `((process_buffer . ,(when-let ((buffer (magit-process-buffer t)))
+                                (with-current-buffer buffer
+                                  (buffer-substring-no-properties (point-min) (point-max))))))))
+
 (defun magit-record-toggle-commit-all ()
   "Toggle Magit's two-event -a commit infix without recorder markers in between."
   (interactive)

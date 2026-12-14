@@ -150,3 +150,15 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   process-environment) lets tests run git with the recorded environment. Open: popup and commit faces are
   computed but buffers have no face properties yet, so the GUI does not draw them; the commit diff window is
   empty until T8; P F f b r i popups come with T7, T9, T10.
+- L13: T7a checkpoint (worker runs on the user's upgraded OpenAI plan; parent verified and fixed one missed
+  helper in tests/magit_status.rs). P/F/f popups replay text, faces, windows, C-g (branch-local/remote faces,
+  git-variable choices infix, stack suffix for f m). fixtures/magit-remote.{cases.el,json}: push, pull, fetch to
+  upstream with popup/closed/running/finished; tests/magit_remote.rs replays the running echo ("Running git
+  ..."), "Git finished" and the refreshed status. Status gained Magit's "Recent commits" section (git log -10,
+  refs shown after the hash) when nothing is unpushed. Suite exit 0; clippy clean outside tests/support.
+  Parent review, open for T7b: (1) recent-commit normalization deletes commas inside subjects; (2) push/pull use
+  the local branch name as the remote ref, wrong when the upstream branch differs (use the upstream's merge ref,
+  as magit-push-current-to-upstream / magit-pull-from-upstream do); (3) `p` suffixes silently act as `u`;
+  (4) no upstream falls back to an invented "origin"; (5) branch/upstream come only from the status read, not
+  an async context read (pushRemote, remotes, branch.<name>.rebase, pull.rebase); (6) rejected-push error and
+  process buffer not recorded or replayed.
