@@ -12,6 +12,72 @@
     ],
     "snapshots": [
       {
+        "label": "before",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "first line\nsecond line\nthird line\nfourth line\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "second line",
+          "third line",
+          "fourth line",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "first line\nsecond line\nthi▮◆rd line\nfourth line\n",
+        "windows": [
+          {
+            "buffer": " *buffer-ends-plain*",
+            "edges": [
+              0,
+              1,
+              80,
+              17
+            ],
+            "selected": true,
+            "point": 27
+          },
+          {
+            "buffer": "*Warnings*",
+            "edges": [
+              0,
+              17,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 190
+          }
+        ],
+        "point": {
+          "line": 3,
+          "column": 3
+        },
+        "section": null,
+        "mark": {
+          "position": 27,
+          "line": 3,
+          "column": 3
+        },
+        "mark_active": true,
+        "transient_mark_mode": true,
+        "region_active": true,
+        "this_command_keys_shift_translated": null,
+        "last_command": "set-mark-command",
+        "this_command": "nil",
+        "mark_set_message_count": 1,
+        "c_less_binding": "beginning-of-buffer",
+        "c_greater_binding": "end-of-buffer",
+        "messages": [
+          "Loading <HOME> (source)...",
+          "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
+          "Loading <HOME> (source)...done",
+          "Mark set"
+        ]
+      },
+      {
         "label": "C-> end",
         "prompt": null,
         "display_prompt": "",
@@ -61,6 +127,15 @@
           "line": 3,
           "column": 3
         },
+        "mark_active": true,
+        "transient_mark_mode": true,
+        "region_active": true,
+        "this_command_keys_shift_translated": null,
+        "last_command": "end-of-buffer",
+        "this_command": "nil",
+        "mark_set_message_count": 1,
+        "c_less_binding": "beginning-of-buffer",
+        "c_greater_binding": "end-of-buffer",
         "messages": [
           "Loading <HOME> (source)...",
           "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
@@ -118,6 +193,15 @@
           "line": 3,
           "column": 3
         },
+        "mark_active": true,
+        "transient_mark_mode": true,
+        "region_active": true,
+        "this_command_keys_shift_translated": null,
+        "last_command": "beginning-of-buffer",
+        "this_command": "nil",
+        "mark_set_message_count": 1,
+        "c_less_binding": "beginning-of-buffer",
+        "c_greater_binding": "end-of-buffer",
         "messages": [
           "Loading <HOME> (source)...",
           "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
@@ -141,6 +225,79 @@
       "Mark set"
     ],
     "snapshots": [
+      {
+        "label": "before",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "  <RUN>/fixture:\n  drwxr-xr-x 3 user group 4.0K Jan  2  2026 ..\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir\n  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir\n  lrwxrwxrwx 1 user group    9 Jan  2  2026 alpha-link -> alpha.txt\n  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt\n  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt\n  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "  drwxr-xr-x 3 user group 4.0K Jan  2  2026 ..",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 alpha-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 beta-dir",
+          "  drwxr-xr-x 2 user group 4.0K Jan  2  2026 empty-dir",
+          "  lrwxrwxrwx 1 user group    9 Jan  2  2026 alpha-link -> alpha.txt",
+          "  -rw-r--r-- 1 user group    6 Jan  2  2026 alpha.txt",
+          "  -rw-r--r-- 1 user group   10 Jan  2  2026 beta.txt",
+          "  -rwxr-xr-x 1 user group   19 Jan  2  2026 run.sh",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "  <RUN>/fixture:\n  ..\n  ▮◆alpha-dir\n  beta-dir\n  empty-dir\n  alpha-link -> \n  alpha.txt\n  beta.txt\n  run.sh\n",
+        "windows": [
+          {
+            "buffer": "fixture",
+            "edges": [
+              0,
+              1,
+              80,
+              17
+            ],
+            "selected": true,
+            "point": 170
+          },
+          {
+            "buffer": "*Warnings*",
+            "edges": [
+              0,
+              17,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 190
+          }
+        ],
+        "point": {
+          "line": 3,
+          "column": 2
+        },
+        "section": null,
+        "mark": {
+          "position": 170,
+          "line": 3,
+          "column": 2
+        },
+        "mark_active": true,
+        "transient_mark_mode": true,
+        "region_active": true,
+        "this_command_keys_shift_translated": null,
+        "last_command": "set-mark-command",
+        "this_command": "nil",
+        "mark_set_message_count": 1,
+        "c_less_binding": "fiachetti/dired-top",
+        "c_greater_binding": "fiachetti/dired-bottom",
+        "messages": [
+          "Loading <HOME> (source)...",
+          "Loading <HOME> (source)...done",
+          "Loading <HOME> (source)...",
+          "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
+          "Loading <HOME> (source)...done",
+          "Mark set"
+        ]
+      },
       {
         "label": "C-> dired bottom",
         "prompt": null,
@@ -196,6 +353,15 @@
           "line": 3,
           "column": 2
         },
+        "mark_active": true,
+        "transient_mark_mode": true,
+        "region_active": true,
+        "this_command_keys_shift_translated": null,
+        "last_command": "fiachetti/dired-bottom",
+        "this_command": "nil",
+        "mark_set_message_count": 1,
+        "c_less_binding": "fiachetti/dired-top",
+        "c_greater_binding": "fiachetti/dired-bottom",
         "messages": [
           "Loading <HOME> (source)...",
           "Loading <HOME> (source)...done",
@@ -260,6 +426,15 @@
           "line": 3,
           "column": 2
         },
+        "mark_active": true,
+        "transient_mark_mode": true,
+        "region_active": true,
+        "this_command_keys_shift_translated": null,
+        "last_command": "fiachetti/dired-top",
+        "this_command": "nil",
+        "mark_set_message_count": 1,
+        "c_less_binding": "fiachetti/dired-top",
+        "c_greater_binding": "fiachetti/dired-bottom",
         "messages": [
           "Loading <HOME> (source)...",
           "Loading <HOME> (source)...done",
@@ -284,6 +459,84 @@
       "Mark set"
     ],
     "snapshots": [
+      {
+        "label": "before",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     main unpushed commit\nMerge:    origin/main initial\n\nUntracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\nStaged changes (1)\nnew file   staged.txt\n@@ -0,0 +1 @@\n+staged line\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "Merge:    origin/main initial",
+          "",
+          "Untracked files (1)",
+          "untracked-ß.txt",
+          "",
+          "Unstaged changes (1)",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          "Staged changes (1)",
+          "new file   staged.txt",
+          "@@ -0,0 +1 @@",
+          "+staged line",
+          "",
+          "Stashes (1)",
+          "stash@{0} On main: recorded stash",
+          "",
+          "Unmerged into origin/main (1)",
+          "427f8c2 main unpushed commit",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "Head:     main unpushed commit\nMerge:    origin/main initial\n\n▮◆Untracked files (1)\nuntracked-ß.txt\n\nUnstaged changes (1)\nmodified   tracked.txt\n\nStaged changes (1)\nnew file   staged.txt\n\nStashes (1)\nstash@{0} On main: recorded stash\n\nUnmerged into origin/main (1)\n427f8c2 main unpushed commit\n\n",
+        "windows": [
+          {
+            "buffer": "magit: buffer-ends-status",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 63
+          }
+        ],
+        "point": {
+          "line": 4,
+          "column": 0
+        },
+        "section": {
+          "type": "untracked",
+          "value": "nil"
+        },
+        "mark": {
+          "position": 63,
+          "line": 4,
+          "column": 0
+        },
+        "mark_active": true,
+        "transient_mark_mode": true,
+        "region_active": true,
+        "this_command_keys_shift_translated": null,
+        "last_command": "set-mark-command",
+        "this_command": "nil",
+        "mark_set_message_count": 1,
+        "c_less_binding": "beginning-of-buffer",
+        "c_greater_binding": "end-of-buffer",
+        "messages": [
+          "Loading <HOME> (source)...",
+          "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
+          "Loading <HOME> (source)...done",
+          "Loading <HOME> (source)...done",
+          "Mark set"
+        ]
+      },
       {
         "label": "C-> status end",
         "prompt": null,
@@ -345,6 +598,15 @@
           "line": 4,
           "column": 0
         },
+        "mark_active": true,
+        "transient_mark_mode": true,
+        "region_active": true,
+        "this_command_keys_shift_translated": null,
+        "last_command": "end-of-buffer",
+        "this_command": "nil",
+        "mark_set_message_count": 1,
+        "c_less_binding": "beginning-of-buffer",
+        "c_greater_binding": "end-of-buffer",
         "messages": [
           "Loading <HOME> (source)...",
           "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
@@ -414,6 +676,15 @@
           "line": 4,
           "column": 0
         },
+        "mark_active": true,
+        "transient_mark_mode": true,
+        "region_active": true,
+        "this_command_keys_shift_translated": null,
+        "last_command": "beginning-of-buffer",
+        "this_command": "nil",
+        "mark_set_message_count": 1,
+        "c_less_binding": "beginning-of-buffer",
+        "c_greater_binding": "end-of-buffer",
         "messages": [
           "Loading <HOME> (source)...",
           "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
@@ -483,6 +754,15 @@
           "line": 4,
           "column": 0
         },
+        "mark_active": true,
+        "transient_mark_mode": true,
+        "region_active": true,
+        "this_command_keys_shift_translated": null,
+        "last_command": "end-of-buffer",
+        "this_command": "nil",
+        "mark_set_message_count": 1,
+        "c_less_binding": "beginning-of-buffer",
+        "c_greater_binding": "end-of-buffer",
         "messages": [
           "Loading <HOME> (source)...",
           "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
@@ -552,6 +832,15 @@
           "line": 4,
           "column": 0
         },
+        "mark_active": true,
+        "transient_mark_mode": true,
+        "region_active": true,
+        "this_command_keys_shift_translated": null,
+        "last_command": "beginning-of-buffer",
+        "this_command": "nil",
+        "mark_set_message_count": 1,
+        "c_less_binding": "beginning-of-buffer",
+        "c_greater_binding": "end-of-buffer",
         "messages": [
           "Loading <HOME> (source)...",
           "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
@@ -613,6 +902,68 @@
           "value": "427f8c2"
         },
         "mark": null,
+        "mark_active": null,
+        "transient_mark_mode": true,
+        "region_active": null,
+        "this_command_keys_shift_translated": null,
+        "last_command": "magit-log-current",
+        "this_command": "nil",
+        "mark_set_message_count": 1,
+        "c_less_binding": "beginning-of-buffer",
+        "c_greater_binding": "end-of-buffer",
+        "messages": [
+          "Loading <HOME> (source)...",
+          "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
+          "Loading <HOME> (source)...done",
+          "Loading <HOME> (source)...done",
+          "Mark set"
+        ]
+      },
+      {
+        "label": "before",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "427f8c2 * main unpushed commit\nef7a2a3 * origin/main initial\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "ef7a2a3 * origin/main initial",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "▮427f8c2 * main unpushed commit\nef7a2a3 * origin/main initial\n",
+        "windows": [
+          {
+            "buffer": "magit-log: buffer-ends-log",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          }
+        ],
+        "point": {
+          "line": 1,
+          "column": 0
+        },
+        "section": {
+          "type": "commit",
+          "value": "427f8c2"
+        },
+        "mark": null,
+        "mark_active": null,
+        "transient_mark_mode": true,
+        "region_active": null,
+        "this_command_keys_shift_translated": null,
+        "last_command": "magit-log-current",
+        "this_command": "nil",
+        "mark_set_message_count": 1,
+        "c_less_binding": "beginning-of-buffer",
+        "c_greater_binding": "end-of-buffer",
         "messages": [
           "Loading <HOME> (source)...",
           "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
@@ -661,6 +1012,15 @@
           "line": 1,
           "column": 0
         },
+        "mark_active": null,
+        "transient_mark_mode": true,
+        "region_active": null,
+        "this_command_keys_shift_translated": null,
+        "last_command": "end-of-buffer",
+        "this_command": "nil",
+        "mark_set_message_count": 2,
+        "c_less_binding": "beginning-of-buffer",
+        "c_greater_binding": "end-of-buffer",
         "messages": [
           "Loading <HOME> (source)...",
           "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
@@ -710,6 +1070,15 @@
           "line": 3,
           "column": 0
         },
+        "mark_active": null,
+        "transient_mark_mode": true,
+        "region_active": null,
+        "this_command_keys_shift_translated": null,
+        "last_command": "beginning-of-buffer",
+        "this_command": "nil",
+        "mark_set_message_count": 3,
+        "c_less_binding": "beginning-of-buffer",
+        "c_greater_binding": "end-of-buffer",
         "messages": [
           "Loading <HOME> (source)...",
           "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
@@ -790,6 +1159,85 @@
           "value": "nil"
         },
         "mark": null,
+        "mark_active": null,
+        "transient_mark_mode": true,
+        "region_active": null,
+        "this_command_keys_shift_translated": null,
+        "last_command": "magit-diff-dwim",
+        "this_command": "nil",
+        "mark_set_message_count": 1,
+        "c_less_binding": "beginning-of-buffer",
+        "c_greater_binding": "end-of-buffer",
+        "messages": [
+          "Loading <HOME> (source)...",
+          "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
+          "Loading <HOME> (source)...done",
+          "Loading <HOME> (source)...done",
+          "Mark set"
+        ]
+      },
+      {
+        "label": "before",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "1 file changed, 1 insertion(+)\ntracked.txt | 1 +\n\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "tracked.txt | 1 +",
+          "",
+          "modified   tracked.txt",
+          "@@ -1 +1,2 @@",
+          " base",
+          "+unstaged line",
+          "",
+          ""
+        ],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "▮1 file changed, 1 insertion(+)\ntracked.txt | 1 +\n\nmodified   tracked.txt\n@@ -1 +1,2 @@\n base\n+unstaged line\n\n",
+        "windows": [
+          {
+            "buffer": "magit: buffer-ends-diff",
+            "edges": [
+              0,
+              1,
+              80,
+              13
+            ],
+            "selected": false,
+            "point": 143
+          },
+          {
+            "buffer": "magit-diff: buffer-ends-diff",
+            "edges": [
+              0,
+              13,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          }
+        ],
+        "point": {
+          "line": 1,
+          "column": 0
+        },
+        "section": {
+          "type": "diffstat",
+          "value": "nil"
+        },
+        "mark": null,
+        "mark_active": null,
+        "transient_mark_mode": true,
+        "region_active": null,
+        "this_command_keys_shift_translated": null,
+        "last_command": "magit-diff-dwim",
+        "this_command": "nil",
+        "mark_set_message_count": 1,
+        "c_less_binding": "beginning-of-buffer",
+        "c_greater_binding": "end-of-buffer",
         "messages": [
           "Loading <HOME> (source)...",
           "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
@@ -855,6 +1303,15 @@
           "line": 1,
           "column": 0
         },
+        "mark_active": null,
+        "transient_mark_mode": true,
+        "region_active": null,
+        "this_command_keys_shift_translated": null,
+        "last_command": "end-of-buffer",
+        "this_command": "nil",
+        "mark_set_message_count": 2,
+        "c_less_binding": "beginning-of-buffer",
+        "c_greater_binding": "end-of-buffer",
         "messages": [
           "Loading <HOME> (source)...",
           "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
@@ -921,6 +1378,15 @@
           "line": 9,
           "column": 0
         },
+        "mark_active": null,
+        "transient_mark_mode": true,
+        "region_active": null,
+        "this_command_keys_shift_translated": null,
+        "last_command": "beginning-of-buffer",
+        "this_command": "nil",
+        "mark_set_message_count": 3,
+        "c_less_binding": "beginning-of-buffer",
+        "c_greater_binding": "end-of-buffer",
         "messages": [
           "Loading <HOME> (source)...",
           "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",

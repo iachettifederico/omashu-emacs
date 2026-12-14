@@ -407,7 +407,7 @@ Other magit buffers are only buried unless KILL-BUFFER is non-nil."
 (defun magit-record-log ()
   (string-trim-right (magit-record--call magit-record-repo "log" "--format=%s")))
 (defun magit-record-buffer-ends-snapshot-data ()
-  "Return the current mark and messages for the M11 S9 oracle snapshots."
+  "Return S9 mark, command-loop, binding, and message state for this snapshot."
   (let ((position (mark t)))
     `((mark . ,(when position
                  (save-excursion
@@ -415,6 +415,16 @@ Other magit buffers are only buried unless KILL-BUFFER is non-nil."
                    `((position . ,position)
                      (line . ,(line-number-at-pos))
                      (column . ,(current-column))))))
+      (mark_active . ,mark-active)
+      (transient_mark_mode . ,transient-mark-mode)
+      (region_active . ,(region-active-p))
+      (this_command_keys_shift_translated . ,this-command-keys-shift-translated)
+      (last_command . ,(format "%S" last-command))
+      (this_command . ,(format "%S" this-command))
+      (mark_set_message_count
+       . ,(cl-count "Mark set" capture-interactive--messages :test #'string=))
+      (c_less_binding . ,(format "%S" (key-binding (kbd "C-<"))))
+      (c_greater_binding . ,(format "%S" (key-binding (kbd "C->"))))
       ;; The interactive recorder stores messages case-wide; retain the messages
       ;; seen so far on each S9 snapshot as well, including "Mark set".
       (messages . ,(vconcat (reverse capture-interactive--messages))))))
