@@ -85,3 +85,11 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   hunk, k, RET, g, commit, commit abort :diverge per L3). Shared recorder change verified: ivy-interaction,
   undo, windows, consult, dired, electric-pairs-undo re-record byte-identical (a first consult run differed by
   8 lines from async timing; the rerun with both recorders was identical).
+- L5: T4a (eeb635e) and T4b (83e7bc4): status opens immediately and fills from async git (request ids;
+  stale results ignored, tested with two in-flight requests); a section tree built from parsed git data
+  drives n/p and TAB. Parent fixes: a late async re-render reset folding (now refreshes inherit visibility
+  by section type/value, like magit-section); TAB keeps point unless the body it hides contained point;
+  the replay looked snapshots up by position (off by one when a recording has no opening snapshot) — now
+  by label; one case step lacked a snapshot, so the recording gained "unstaged" snapshots (existing 22
+  snapshots identical). Open for T6: the two commit cases re-record differently run to run (likely the
+  new commit hash: Magit's git commit may not get the builder's fixed dates).
