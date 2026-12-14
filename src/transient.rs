@@ -7,19 +7,21 @@
 //! element still aligns to its stop, so it leaves trailing spaces; a missing cell inserts nothing.
 //! Elements above the default display level (4) are not listed here; their column headings stay.
 
+pub type Text = std::borrow::Cow<'static, str>;
+
 /// One element of a group.
 #[derive(Clone, Debug)]
 pub enum Item {
     /// A switch such as `-a` / `--all`.
-    Switch { key: &'static str, description: &'static str, argument: &'static str },
+    Switch { key: Text, description: Text, argument: Text },
     /// An option such as `-A` / `--author=`, optionally with a default value.
-    Option { key: &'static str, description: &'static str, argument: &'static str, value: Option<&'static str> },
+    Option { key: Text, description: Text, argument: Text, value: Option<Text> },
     /// Mutually exclusive switches such as `--[topo|author-date|date]-order`.
-    Choices { key: &'static str, description: &'static str, prefix: &'static str, choices: &'static [&'static str], suffix: &'static str },
+    Choices { key: Text, description: Text, prefix: Text, choices: &'static [&'static str], suffix: Text },
     /// A command that exits the popup (`stack` when it opens another prefix).
-    Suffix { key: &'static str, description: &'static str, stack: bool },
+    Suffix { key: Text, description: Text, stack: bool },
     /// A Git variable with its configured/default value and finite choices.
-    Config { key: &'static str, description: &'static str, choices: &'static str, value: &'static str },
+    Config { key: Text, description: Text, choices: Text, value: Text },
     /// The empty string element, used by Magit to leave a row blank.
     Blank,
 }
@@ -27,8 +29,8 @@ pub enum Item {
 /// A group of elements.
 #[derive(Clone, Debug)]
 pub enum Group {
-    Column { heading: Option<&'static str>, items: Vec<Item> },
-    Columns { heading: Option<&'static str>, columns: Vec<Group> },
+    Column { heading: Option<Text>, items: Vec<Item> },
+    Columns { heading: Option<Text>, columns: Vec<Group> },
 }
 
 /// A complete transient prefix.
@@ -56,7 +58,7 @@ pub enum KeyResult {
     /// An infix changed; redraw.
     Toggled,
     /// A suffix ran; close the popup and run it with the current arguments.
-    Suffix(&'static str),
+    Suffix(Text),
     /// No binding: transient reports it and stays open.
     Unbound,
 }
@@ -120,8 +122,8 @@ impl Active {
         match found {
             Some(Item::Switch { argument, .. }) => {
                 self.pending.clear();
-                if let Some(index) = self.arguments.iter().position(|enabled| enabled == argument) { self.arguments.remove(index); }
-                else { self.arguments.push(argument.to_owned()); }
+                if let Some(index) = self.arguments.iter().position(|enabled| enabled == argument.as_ref()) { self.arguments.remove(index); }
+                else { self.arguments.push(argument.into_owned()); }
                 KeyResult::Toggled
             }
             Some(Item::Suffix { key, .. }) => { self.pending.clear(); KeyResult::Suffix(key) }
@@ -296,7 +298,7 @@ impl Active {
     }
 }
 
-fn item_key(item: &Item) -> &'static str {
+fn item_key(item: &Item) -> &str {
     match item {
         Item::Switch { key, .. } | Item::Option { key, .. } | Item::Choices { key, .. } | Item::Suffix { key, .. } | Item::Config { key, .. } => key,
         Item::Blank => "",
@@ -312,37 +314,35 @@ fn each_item(groups: &[Group], visit: &mut impl FnMut(&Item)) {
     }
 }
 
-fn switch(key: &'static str, description: &'static str, argument: &'static str) -> Item { Item::Switch { key, description, argument } }
-fn option(key: &'static str, description: &'static str, argument: &'static str) -> Item { Item::Option { key, description, argument, value: None } }
-fn suffix(key: &'static str, description: &'static str) -> Item { Item::Suffix { key, description, stack: false } }
-fn column(heading: &'static str, items: Vec<Item>) -> Group { Group::Column { heading: Some(heading), items } }
+fn switch(key: impl Into<Text>, description: impl Into<Text>, argument: impl Into<Text>) -> Item { Item::Switch { key: key.into(), description: description.into(), argument: argument.into() } }
+fn option(key: impl Into<Text>, description: impl Into<Text>, argument: impl Into<Text>) -> Item { Item::Option { key: key.into(), description: description.into(), argument: argument.into(), value: None } }
+fn suffix(key: impl Into<Text>, description: impl Into<Text>) -> Item { Item::Suffix { key: key.into(), description: description.into(), stack: false } }
+fn column(heading: impl Into<Text>, items: Vec<Item>) -> Group { Group::Column { heading: Some(heading.into()), items } }
 fn bare(items: Vec<Item>) -> Group { Group::Column { heading: None, items } }
-
-fn dynamic(text: String) -> &'static str { Box::leak(text.into_boxed_str()) }
 
 /// Builds the repository-dependent remote menus after the asynchronous status gather has
 /// established the checked-out branch and its upstream.
 pub fn remote_menu(key: char, branch: &str, upstream: &str, rebase: &str, push_remote: &str) -> Option<Menu> {
-    let branch = dynamic(branch.to_owned());
+    let branch = branch.to_owned();
     let no_upstream = upstream.is_empty();
-    let upstream = dynamic(upstream.to_owned());
-    let remote = upstream.split_once('/').map(|(remote, _)| remote).unwrap_or("origin");
-    let push_remote = dynamic(if push_remote.is_empty() { "pushRemote, setting that".into() } else { push_remote.into() });
-    let push_upstream = if no_upstream { "@{upstream}, creating it" } else { upstream };
-    let pull_upstream = if no_upstream { "@{upstream}, setting that" } else { upstream };
-    let pull_target = if no_upstream { "nil" } else { upstream };
+    let upstream = upstream.to_owned();
+    let remote = upstream.split_once('/').map(|(remote, _)| remote.to_owned()).unwrap_or_else(|| "origin".into());
+    let push_remote: Text = if push_remote.is_empty() { "pushRemote, setting that".into() } else { push_remote.to_owned().into() };
+    let push_upstream: Text = if no_upstream { "@{upstream}, creating it".into() } else { upstream.clone().into() };
+    let pull_upstream: Text = if no_upstream { "@{upstream}, setting that".into() } else { upstream.clone().into() };
+    let pull_target: Text = if no_upstream { "nil".into() } else { upstream.into() };
     let menu = match key {
         'P' => Menu { key, defaults: &[], groups: vec![
             column("Arguments", vec![switch("-f", "Force with lease", "--force-with-lease"), switch("-F", "Force", "--force"), switch("-h", "Disable hooks", "--no-verify"), switch("-n", "Dry run", "--dry-run"), switch("-T", "Include all tags", "--tags"), switch("-t", "Include related annotated tags", "--follow-tags")]),
-            column(dynamic(format!("Push {branch} to")), vec![suffix("p", push_remote), suffix("u", push_upstream), suffix("e", "elsewhere")]),
-            Group::Columns { heading: Some("Push"), columns: vec![bare(vec![suffix("o", "another branch"), suffix("r", "explicit refspecs"), suffix("m", "matching branches")]), bare(vec![suffix("T", "a tag"), suffix("t", "all tags")])] },
+            column(format!("Push {branch} to"), vec![suffix("p", push_remote), suffix("u", push_upstream), suffix("e", "elsewhere")]),
+            Group::Columns { heading: Some("Push".into()), columns: vec![bare(vec![suffix("o", "another branch"), suffix("r", "explicit refspecs"), suffix("m", "matching branches")]), bare(vec![suffix("T", "a tag"), suffix("t", "all tags")])] },
             column("Configure", vec![suffix("C", "Set variables...")]),
         ]},
         'F' => Menu { key, defaults: &[], groups: vec![
             column("Arguments", vec![switch("-f", "Fast-forward only", "--ff-only"), option("-r", "Rebase local commits", "--rebase="), switch("-F", "Force", "--force")]),
-            column(dynamic(format!("Pull into {branch} from")), vec![suffix("p", "pushRemote, setting that"), suffix("u", pull_upstream), suffix("e", "elsewhere")]),
-            column(dynamic(format!("Pull into {pull_target} from")), vec![]),
-            column("Configure", vec![Item::Config { key: "r", description: dynamic(format!("branch.{branch}.rebase")), choices: "true|merges|interactive|false", value: dynamic(rebase.into()) }, suffix("C", "variables...")]),
+            column(format!("Pull into {branch} from"), vec![suffix("p", "pushRemote, setting that"), suffix("u", pull_upstream), suffix("e", "elsewhere")]),
+            column(format!("Pull into {pull_target} from"), vec![]),
+            column("Configure", vec![Item::Config { key: "r".into(), description: format!("branch.{branch}.rebase").into(), choices: "true|merges|interactive|false".into(), value: rebase.to_owned().into() }, suffix("C", "variables...")]),
         ]},
         'f' => Menu { key, defaults: &[], groups: vec![
             column("Arguments", vec![switch("-p", "Prune deleted branches", "--prune"), switch("-t", "Fetch all tags", "--tags"), switch("-F", "Force", "--force")]),
@@ -381,7 +381,7 @@ pub fn menu(key: char) -> Option<Menu> {
         // magit-log.el `magit-log`.
         'l' => Menu { key, defaults: &["-n256", "--graph", "--decorate"], groups: vec![
             column("Commit limiting", vec![
-                Item::Option { key: "-n", description: "Limit number of commits", argument: "-n", value: Some("256") },
+                Item::Option { key: "-n".into(), description: "Limit number of commits".into(), argument: "-n".into(), value: Some("256".into()) },
                 option("-A", "Limit to author", "--author="),
                 option("-F", "Search messages", "--grep="),
                 option("-G", "Search changes", "-G"),
@@ -394,7 +394,7 @@ pub fn menu(key: char) -> Option<Menu> {
                 switch("-f", "Follow renames when showing single-file log", "--follow"),
             ]),
             column("Commit ordering", vec![
-                Item::Choices { key: "-o", description: "Order commits by", prefix: "--", choices: &["topo", "author-date", "date"], suffix: "-order" },
+                Item::Choices { key: "-o".into(), description: "Order commits by".into(), prefix: "--".into(), choices: &["topo", "author-date", "date"], suffix: "-order".into() },
                 switch("-r", "Reverse order", "--reverse"),
             ]),
             column("Formatting", vec![
@@ -410,7 +410,7 @@ pub fn menu(key: char) -> Option<Menu> {
                 column("Log", vec![suffix("l", "current"), suffix("o", "other"), suffix("u", "related")]),
                 column("", vec![suffix("L", "local branches"), suffix("b", "all branches"), suffix("a", "all references")]),
                 column("Reflog", vec![suffix("r", "current"), suffix("O", "other"), suffix("H", "HEAD")]),
-                column("Other", vec![Item::Suffix { key: "s", description: "shortlog", stack: true }]),
+                column("Other", vec![Item::Suffix { key: "s".into(), description: "shortlog".into(), stack: true }]),
             ]},
         ]},
         // magit-diff.el `magit-diff`.
@@ -433,7 +433,7 @@ pub fn menu(key: char) -> Option<Menu> {
                 switch("-s", "Show stats", "--stat"),
                 switch("=g", "Show signature", "--show-signature"),
             ]),
-            Group::Columns { heading: Some("Actions"), columns: vec![
+            Group::Columns { heading: Some("Actions".into()), columns: vec![
                 bare(vec![suffix("d", "Dwim"), suffix("r", "Diff range"), suffix("p", "Diff paths")]),
                 bare(vec![suffix("u", "Diff unstaged"), suffix("s", "Diff staged"), suffix("w", "Diff worktree")]),
                 bare(vec![suffix("c", "Show commit"), suffix("t", "Show stash")]),
