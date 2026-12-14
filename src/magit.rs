@@ -16,7 +16,7 @@ impl StatusData {
         let branch = self.outputs.get("status").and_then(|status| status.lines().next())
             .and_then(|line| line.strip_prefix("## ")).unwrap_or("HEAD");
         let (branch, upstream) = branch.split_once("...").unwrap_or((branch, ""));
-        (branch.to_owned(), upstream.split_whitespace().next().unwrap_or("origin").to_owned())
+        (branch.to_owned(), upstream.split_whitespace().next().unwrap_or("").to_owned())
     }
 
     /// Builds the status document from Git data.  The section tree is created alongside

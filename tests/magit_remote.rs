@@ -49,7 +49,8 @@ fn open_status(repository: &MagitReplayRepo) -> Editor {
 
 #[test]
 fn recorded_remote_cases_replay_popup_quit_and_successful_operation() {
-    for case in recorded().into_iter().filter(|case| case["name"] != "push rejected non-fast-forward") {
+    // The rejected-push and no-upstream cases have dedicated tests below.
+    for case in recorded().into_iter().filter(|case| case["name"] != "push rejected non-fast-forward" && case["name"] != "remote configured without upstream") {
         let name = case["name"].as_str().expect("case");
         let snapshots = case["snapshots"].as_array().expect("snapshots");
         let snapshot = |label| snapshots.iter().find(|snapshot| snapshot["label"] == label).expect("label");
@@ -71,6 +72,27 @@ fn recorded_remote_cases_replay_popup_quit_and_successful_operation() {
         assert_eq!(editor.echo_message(), "Git finished", "{name}: finish echo");
         assert_eq!(editor.buffer().contents(), visible(snapshot("finished")), "{name}: refreshed status");
     }
+}
+
+#[test]
+fn no_upstream_remote_popups_replay_without_inventing_origin() {
+    let case = recorded().into_iter().find(|case| case["name"] == "remote configured without upstream").expect("no-upstream case");
+    let snapshots = case["snapshots"].as_array().expect("snapshots");
+    let snapshot = |label| snapshots.iter().find(|snapshot| snapshot["label"] == label).expect("snapshot");
+    let repository = MagitReplayRepo::from_setup_commands(snapshot("status")["setup_commands"].as_array().expect("setup")).expect("replay repo");
+    let mut buffer = Buffer::new(); buffer.set_default_directory(Some(repository.root().to_path_buf()));
+    let mut editor = Editor::new(buffer).expect("editor"); editor.set_process_environment(repository.environment());
+    editor.run_command_by_name("magit-status").expect("status"); wait(&mut editor);
+    for (key_name, label) in [("P", "push-popup"), ("F", "pull-popup"), ("f", "fetch-popup")] {
+        key(&mut editor, key_name);
+        let (text, faces) = editor.transient_popup().expect("popup");
+        let expected = snapshot(label);
+        assert_eq!(text, expected["transient"]["text"].as_str().expect("text"), "{label}");
+        assert_eq!(faces.len(), expected["transient"]["faces"].as_array().expect("faces").len(), "{label}: faces");
+        assert_eq!(editor.window_snapshots().len(), expected["windows"].as_array().expect("windows").len(), "{label}: windows");
+        key(&mut editor, "C-g");
+    }
+    assert_eq!(editor.buffer().contents(), visible(snapshot("status")), "status");
 }
 
 #[test]
@@ -96,7 +118,8 @@ fn rejected_push_replays_error_status_and_process_buffer() {
 fn upstream_push_uses_the_tracked_merge_ref_not_the_local_branch() {
     use std::process::Command;
     let repo = support::git_repo::GitRepo::new();
-    let bare = tempfile::tempdir().expect("bare parent").path().join("origin.git");
+    let bare_parent = tempfile::tempdir().expect("bare parent");
+    let bare = bare_parent.path().join("origin.git");
     let status = Command::new("git").args(["init", "--bare", bare.to_str().unwrap()]).env_clear().envs(repo.environment()).status().expect("init bare");
     assert!(status.success());
     repo.git(&["remote", "add", "origin", bare.to_str().unwrap()]);
@@ -129,4 +152,26 @@ fn recent_commits_keep_commas_in_subjects() {
     let hash = repo.git_output(&["rev-parse", "--short", "HEAD"]);
     let hash = hash.trim();
     assert!(editor.buffer().contents().contains(&format!("Recent commits\n{hash} main fix a, b, and c\n")), "{}", editor.buffer().contents());
+}
+
+/// With no upstream, `P u` and `F u` refuse with a message instead of using an invented remote.
+#[test]
+fn upstream_actions_without_upstream_report_and_touch_nothing() {
+    use std::process::Command;
+    let repo = support::git_repo::GitRepo::new();
+    let bare_parent = tempfile::tempdir().expect("bare parent");
+    let bare = bare_parent.path().join("origin.git");
+    assert!(Command::new("git").args(["init", "--bare", bare.to_str().unwrap()]).env_clear().envs(repo.environment()).status().expect("init bare").success());
+    repo.git(&["remote", "add", "origin", bare.to_str().unwrap()]);
+    fs::write(repo.root().join("file"), "one\n").unwrap(); repo.git(&["add", "file"]); repo.git(&["commit", "-m", "initial"]);
+    let mut buffer = Buffer::new(); buffer.set_default_directory(Some(repo.root().to_path_buf()));
+    let mut editor = Editor::new(buffer).unwrap(); editor.set_process_environment(repo.environment());
+    editor.run_command_by_name("magit-status").unwrap(); wait(&mut editor);
+    for (prefix, verb) in [("P", "push"), ("F", "pull")] {
+        key(&mut editor, prefix); key(&mut editor, "u"); wait(&mut editor);
+        assert_eq!(editor.echo_message(), format!("Cannot {verb} main: no upstream is configured"));
+        assert!(editor.transient_popup().is_none(), "{prefix} u closed the popup");
+    }
+    let refs = Command::new("git").args(["--git-dir", bare.to_str().unwrap(), "for-each-ref"]).output().expect("origin refs");
+    assert!(refs.stdout.is_empty(), "nothing was pushed: {}", String::from_utf8_lossy(&refs.stdout));
 }
