@@ -78,6 +78,7 @@ struct State {
 struct MagitStatusSession {
     repository: PathBuf,
     buffer_name: String,
+    saved_windows: Windows,
     request_id: u64,
     pending: usize,
     data: crate::magit::StatusData,
@@ -1314,6 +1315,9 @@ impl Editor {
             "magit-section-forward" => { self.magit_move_section(true); return; }
             "magit-section-backward" => { self.magit_move_section(false); return; }
             "magit-section-toggle" => { self.magit_toggle_section(); return; }
+            "magit-visit-thing" => { self.magit_visit_thing(); return; }
+            "magit-refresh" => { self.start_magit_status(); return; }
+            "magit-quit-session" => { self.magit_quit_session(); return; }
             "dired-toggle-details" => { self.toggle_dired_details(); return; }
             "dired-omit-mode" => { self.toggle_dired_omit(); return; }
             "dired-narrow" => { self.start_dired_narrow(); return; }
@@ -1799,7 +1803,7 @@ impl Editor {
 
     /// Opens a full-frame status buffer immediately, then fills it as independent Git reads finish.
     fn start_magit_status(&mut self) {
-        for (keys, command) in [("n", "magit-section-forward"), ("p", "magit-section-backward"), ("TAB", "magit-section-toggle")] {
+        for (keys, command) in [("n", "magit-section-forward"), ("p", "magit-section-backward"), ("TAB", "magit-section-toggle"), ("RET", "magit-visit-thing"), ("g", "magit-refresh"), ("q", "magit-quit-session")] {
             self.bind_in_mode("magit-status-mode", keys, command).expect("static Magit section binding is valid");
         }
         let repository = self.current_directory();
@@ -1809,23 +1813,32 @@ impl Editor {
             let mut state = self.state.borrow_mut();
             request_id = state.next_magit_request_id;
             state.next_magit_request_id += 1;
-            let current_point = state.buffers.current().point_char_index();
-            state.windows.save_selected_point(current_point);
-            let buffer = state.buffers.get_or_create(&name);
-            buffer.set_mode_name("magit-status-mode");
-            buffer.set_default_directory(Some(repository.clone()));
-            buffer.set_read_only(false);
-            let size = buffer.size();
-            let _ = buffer.delete_range(0, size);
-            buffer.insert_str("Loading status...\n");
-            buffer.set_read_only(true);
-            state.buffers.switch_to(&name);
-            state.windows.set_selected_buffer(&name, 0);
-            state.windows.delete_other_windows();
-            state.magit_status = Some(MagitStatusSession {
-                repository: repository.clone(), buffer_name: name,
-                request_id, pending: 7, data: crate::magit::StatusData::default(), document: None,
-            });
+            let refreshing = state.magit_status.as_ref().is_some_and(|session| session.repository == repository && session.buffer_name == name);
+            if refreshing {
+                let session = state.magit_status.as_mut().expect("active Magit status session");
+                session.request_id = request_id;
+                session.pending = 7;
+                session.data = crate::magit::StatusData::default();
+            } else {
+                let current_point = state.buffers.current().point_char_index();
+                state.windows.save_selected_point(current_point);
+                let saved_windows = state.windows.clone();
+                let buffer = state.buffers.get_or_create(&name);
+                buffer.set_mode_name("magit-status-mode");
+                buffer.set_default_directory(Some(repository.clone()));
+                buffer.set_read_only(false);
+                let size = buffer.size();
+                let _ = buffer.delete_range(0, size);
+                buffer.insert_str("Loading status...\n");
+                buffer.set_read_only(true);
+                state.buffers.switch_to(&name);
+                state.windows.set_selected_buffer(&name, 0);
+                state.windows.delete_other_windows();
+                state.magit_status = Some(MagitStatusSession {
+                    repository: repository.clone(), buffer_name: name, saved_windows,
+                    request_id, pending: 7, data: crate::magit::StatusData::default(), document: None,
+                });
+            }
         }
         for (key, arguments) in [
             ("status", vec!["-c", "core.quotepath=false", "status", "--porcelain=v1", "--branch"]),
@@ -1879,6 +1892,44 @@ impl Editor {
         buffer.set_read_only(true);
         let _ = buffer.set_point(point);
         state.windows.save_selected_point(point);
+    }
+
+    fn magit_visit_thing(&mut self) {
+        let target = {
+            let state = self.state.borrow();
+            let point = state.buffers.current().point_char_index();
+            let session = state.magit_status.as_ref().ok_or("No Magit status");
+            session.and_then(|session| {
+                let document = session.document.as_ref().ok_or("No section")?;
+                let file = document.file_at(point).ok_or("No file at point")?;
+                Ok::<_, &str>((session.repository.clone(), file.value.clone(), magit_hunk_line(state.buffers.current().contents(), point)))
+            })
+        };
+        let (repository, file, line) = match target { Ok(target) => target, Err(error) => { self.command_error(error.into()); return; } };
+        let path = repository.join(file);
+        let mut state = self.state.borrow_mut();
+        match state.buffers.find_file(&path) {
+            Ok(buffer) => {
+                let point = line.map(|line| line_offset(buffer.contents(), line)).unwrap_or_else(|| buffer.size());
+                let _ = buffer.set_point(point);
+                let name = buffer.name().to_owned();
+                state.windows.set_selected_buffer(name, point);
+            }
+            Err(error) => state.last_command_error = Some(error.to_string()),
+        }
+    }
+
+    fn magit_quit_session(&mut self) {
+        let mut state = self.state.borrow_mut();
+        let Some(session) = state.magit_status.take() else { state.last_command_error = Some("No Magit status".into()); return; };
+        let status_name = session.buffer_name;
+        state.windows.restore(session.saved_windows);
+        let selected = state.windows.selected_buffer().to_owned();
+        if state.buffers.switch_to(&selected) {
+            let point = state.windows.selected_point();
+            let _ = state.buffers.current_mut().set_point(point);
+        }
+        state.buffers.remove_noncurrent(&status_name);
     }
 
     fn receive_magit_completion(&mut self, completion: &crate::git::GitCompletion) {
@@ -2757,6 +2808,33 @@ fn sync_clipboard_to_kill_ring(state: &mut State) {
         Ok(_) => {}
         Err(error) => report_clipboard_failure(state, error),
     }
+}
+
+/// Finds the new-file line corresponding to point in a displayed unified diff hunk.
+/// Removed lines do not advance the new-file location, matching Magit's right-side visit.
+fn magit_hunk_line(contents: String, point: usize) -> Option<usize> {
+    let mut offset = 0;
+    let mut hunk = None;
+    for line in contents.split_inclusive('\n') {
+        let end = offset + line.chars().count();
+        if line.starts_with("@@") {
+            let range = line.split_whitespace().find(|part| part.starts_with('+'))?;
+            let start = range.trim_start_matches('+').split(',').next()?.parse().ok()?;
+            hunk = Some(start);
+        }
+        if point <= end { return hunk; }
+        if let Some(line_number) = hunk.as_mut()
+            && !line.starts_with('-') && !line.starts_with("@@") && !line.starts_with("\\")
+        {
+            *line_number += 1;
+        }
+        offset = end;
+    }
+    None
+}
+
+fn line_offset(contents: String, line: usize) -> usize {
+    contents.lines().take(line.saturating_sub(1)).map(|line| line.chars().count() + 1).sum()
 }
 
 /// Resolves `.` and `..` lexically (without following symlinks), like Emacs's
