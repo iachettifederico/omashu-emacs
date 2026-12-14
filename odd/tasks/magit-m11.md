@@ -33,7 +33,7 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
 | T2 | S8 | worker + parent diagnosis: magit recording route + repo builder | c8fee55 |
 | T3 | S7 | worker: async git process layer + process buffer | 3f23c71 |
 | T4 | S1 | workers + parent fixes: status buffer, sections, folding, navigation, visit, refresh, quit | eeb635e, 83e7bc4, 9ee2b10 |
-| T5 | S1 | worker: staging (files and hunks), discard | |
+| T5 | S1 | workers + parent review: staging (files and hunks), discard | 6fd8b8c, 081808e |
 | T6 | S1, S6 | worker: transient engine; commit message buffer | |
 | T7 | S2, S6 | worker: push, pull, fetch | |
 | T8 | S3 | worker: log and diff buffers | |
@@ -103,3 +103,8 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   magit-section-goto-successor rule on the section tree (same identity + relative line/column, related,
   next/previous sibling, parent). Remaining (T5c): core.quotepath=false for diffs and robust quoted
   diff --git header parsing, k then n, k on untracked files.
+- L8: T5c (081808e): diffs run with core.quotepath=false; diff headers parsed with git C-style unquoting
+  (spaces, tabs, quotes, non-ASCII tested); k then n changes nothing; k on an untracked file shows Magit's
+  `Trash "<file>"? (y or n) ` (magit-apply.el 616-627, magit-base.el 839-851). The parent caught a first
+  version that removed the file permanently; it now moves it to the freedesktop trash (src/trash.rs, like
+  Emacs move-file-to-trash; tests use a temporary XDG_DATA_HOME).
