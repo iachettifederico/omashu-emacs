@@ -218,3 +218,10 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   then returned before the queued `P u` replayed. Fixed in src/git.rs: the count drops when poll() delivers the
   completion (or when the send fails). 25 stress runs of magit_remote clean; suite exit 0. Parent gate from now on:
   commit only when the test command's own exit code is 0.
+- L21 (user, 2026-12-14): "C-c g should open the magit status" (in the GUI, from a Gemfile, the first C-c g showed a
+  `Name: ` prompt, the second "RuntimeError: Command attempted to use minibuffer while in minibuffer") and
+  "committing works, but the cursor stays at 1:1 in the commit message buffer". Fixes: the selected window's saved
+  point is updated after self-insert (rendering reads it; it was only saved on commands and window switches);
+  convert_key ignores control-character `text` (Wayland sends U+0003 for Ctrl+C), keeping the logical `c`.
+  Tests go through the render and key-conversion boundaries. The `Name: ` prompt itself was not reproduced
+  headlessly; pending the user's re-check on a fresh build.
