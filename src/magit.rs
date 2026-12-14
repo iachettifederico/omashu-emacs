@@ -256,6 +256,28 @@ impl StatusData {
         StatusDocument { prefix, sections }
     }
 
+    /// The default message Magit offers when creating a stash.  An empty
+    /// minibuffer answer selects this complete `On BRANCH: HASH SUBJECT` value.
+    pub fn stash_message_default(&self) -> String {
+        let branch = self.branch_and_upstream().0;
+        let (hash, subject) = self.outputs.get("recent").and_then(|recent| recent.lines().next()).map(|line| {
+            let mut fields = line.split('\0');
+            (fields.next().unwrap_or_default(), fields.nth(1).unwrap_or_default())
+        }).unwrap_or(("", ""));
+        if hash.is_empty() { format!("On {branch}: ") } else { format!("On {branch}: {hash} {subject}") }
+    }
+
+    /// The default stash selection and its display text.  Git's porcelain
+    /// `stash push -m MESSAGE` stores `On BRANCH: MESSAGE`; Magit's plumbing
+    /// stores MESSAGE directly, so normalize the former to the same UI value.
+    pub fn stash_default(&self) -> Option<(String, String)> {
+        let branch = self.branch_and_upstream().0;
+        let stash = self.outputs.get("stashes")?.lines().next()?;
+        let (reference, message) = stash.split_once(' ')?;
+        let message = message.strip_prefix(&format!("On {branch}: ")).unwrap_or(message);
+        Some((reference.to_owned(), format!("{reference} {message}")))
+    }
+
     /// The most recently committed local branch other than the checked-out one.
     /// `magit-read-other-branch-or-commit` uses that previous branch after excluding
     /// the current branch and any branch at point.  The status read's decorated
@@ -514,16 +536,22 @@ fn status_faces(section: &Section, current_branch: &str, faces: &mut Vec<(usize,
             let name_end = section.start + name.chars().count();
             faces.push((section.start, name_end, "magit-section-heading".into()));
             if let Some(count) = heading.strip_prefix(name).and_then(|suffix| suffix.strip_prefix(' ')) {
-                // Magit's child-count property includes the preceding space and
-                // opening paren, then applies separately to the closing paren.
                 let count_start = name_end;
-                if count.len() >= 2 {
+                if section.section_type == "stashes" {
+                    // The stash heading's entire ` (N)` carries one child-count face.
+                    faces.push((count_start, count_start + count.chars().count() + 1, "magit-section-child-count".into()));
+                } else if count.len() >= 2 {
+                    // Magit's other section headings split the count before the closing paren.
                     faces.push((count_start, count_start + count.chars().count() - 1, "magit-section-child-count".into()));
                     faces.push((count_start + count.chars().count(), count_start + count.chars().count() + 1, "magit-section-child-count".into()));
                 }
             }
         }
-        "file" => faces.push((section.start, section.heading.end.saturating_sub(1), "magit-diff-file-heading".into())),
+        "stash" => {
+            let reference = section.text.split_whitespace().next().unwrap_or_default();
+            faces.push((section.start, section.start + reference.chars().count(), "magit-hash".into()));
+        }
+        "file" => faces.push((section.start, section.heading.end.saturating_sub(1), "magit-diff-file-heading".into())), 
         "hunk" => faces.push((section.start, section.heading.end, "magit-diff-hunk-heading".into())), 
         "commit" => {
             let hash = section.text.split_whitespace().next().unwrap_or_default();

@@ -79,6 +79,11 @@ struct State {
     magit_revision: Option<MagitRevisionSession>,
     magit_diff: Option<MagitDiffSession>,
     next_magit_request_id: u64,
+    /// A completed stash refresh returns to the beginning of the status buffer,
+    /// matching Magit's refresh after creating or popping a stash.
+    reset_magit_status_point: bool,
+    magit_stash: Option<MagitStashSession>,
+    magit_stash_recovery: Option<String>,
     magit_remote_context: Option<MagitRemoteContext>,
     transient: Option<TransientSession>,
     magit_commit: Option<MagitCommitSession>,
@@ -102,6 +107,13 @@ struct TransientSession {
     active: crate::transient::Active,
     saved_windows: Windows,
     buffer_name: String,
+}
+
+struct MagitStashSession {
+    repository: PathBuf,
+    message: String,
+    object: Option<String>,
+    push_with_untracked: bool,
 }
 
 struct MagitCommitSession {
@@ -157,6 +169,7 @@ struct MagitStatusSession {
     document: Option<crate::magit::StatusDocument>,
     faces: Vec<(usize, usize, String)>,
     point_before_refresh: Option<crate::magit::SectionPosition>,
+    reset_point: bool,
 }
 
 type RustMinibufferCallback = dyn FnOnce(&mut Editor, Option<String>);
@@ -286,6 +299,9 @@ impl Editor {
             magit_revision: None,
             magit_diff: None,
             next_magit_request_id: 1,
+            reset_magit_status_point: false,
+            magit_stash: None,
+            magit_stash_recovery: None,
             magit_remote_context: None,
             transient: None,
             magit_commit: None,
@@ -782,7 +798,8 @@ impl Editor {
                 || (completion.tag.as_deref() == Some("magit-commit")
                     && self.state.borrow().magit_commit.as_ref().is_some_and(|session| session.outcome == Some(1)));
             self.receive_magit_completion(&completion);
-            let message = completion.echo_message();
+            let mut message = completion.echo_message();
+            if let Some(recovery) = self.state.borrow_mut().magit_stash_recovery.take() { message.push_str(&recovery); }
             if !message.is_empty() && !quiet { self.state.borrow_mut().echo_message = message; }
         }
         started || changed || git_changed
@@ -1997,6 +2014,8 @@ impl Editor {
                 else if (prefix, suffix.as_ref()) == ('d', "d") { self.start_magit_diff(arguments); }
                 else if (prefix, suffix.as_ref()) == ('b', "b") { self.start_magit_checkout(arguments); }
                 else if (prefix, suffix.as_ref()) == ('b', "c") { self.start_magit_branch_and_checkout(arguments); }
+                else if (prefix, suffix.as_ref()) == ('z', "z") { self.start_magit_stash(arguments); }
+                else if (prefix, suffix.as_ref()) == ('z', "p") { self.start_magit_stash_pop(); }
                 else if matches!(prefix, 'P' | 'F' | 'f') && matches!(suffix.as_ref(), "u" | "p" | "a") { self.start_magit_remote(prefix, suffix.as_ref(), arguments); }
             }
             crate::transient::KeyResult::Pending | crate::transient::KeyResult::Unbound => {}
@@ -2240,6 +2259,7 @@ impl Editor {
             let mut state = self.state.borrow_mut();
             request_id = state.next_magit_request_id;
             state.next_magit_request_id += 1;
+            let reset_point = std::mem::take(&mut state.reset_magit_status_point);
             let refreshing = state.magit_status.as_ref().is_some_and(|session| session.repository == repository && session.buffer_name == name);
             if refreshing {
                 let point = state.buffers.current().point_char_index();
@@ -2249,6 +2269,7 @@ impl Editor {
                 session.request_id = request_id;
                 session.pending = 8;
                 session.data = crate::magit::StatusData::default();
+                session.reset_point = reset_point;
             } else {
                 let current_point = state.buffers.current().point_char_index();
                 state.windows.save_selected_point(current_point);
@@ -2266,7 +2287,7 @@ impl Editor {
                 state.windows.delete_other_windows();
                 state.magit_status = Some(MagitStatusSession {
                     repository: repository.clone(), buffer_name: name, saved_windows,
-                    request_id, pending: 8, data: crate::magit::StatusData::default(), document: None, faces: Vec::new(), point_before_refresh: None,
+                    request_id, pending: 8, data: crate::magit::StatusData::default(), document: None, faces: Vec::new(), point_before_refresh: None, reset_point,
                 });
             }
         }
@@ -2276,7 +2297,9 @@ impl Editor {
             ("upstream-subject", vec!["log", "-1", "--format=%s", "@{upstream}"]),
             ("unstaged-diff", vec!["-c", "core.quotepath=false", "diff", "--no-ext-diff", "--unified=3"]),
             ("staged-diff", vec!["-c", "core.quotepath=false", "diff", "--cached", "--no-ext-diff", "--unified=3"]),
-            ("stashes", vec!["stash", "list", "--format=%gd %s"]),
+            // Magit renders the stash reflog subject (`%gs`), which preserves
+            // both its own stored message and Git's `On BRANCH:` prefix.
+            ("stashes", vec!["stash", "list", "--format=%gd %gs"]),
             ("unpushed", vec!["log", "--format=%h %s", "@{upstream}..HEAD"]),
             ("recent", vec!["log", "-10", "--format=%h%x00%D%x00%s"]),
         ] {
@@ -2538,6 +2561,126 @@ impl Editor {
         })));
     }
 
+    /// Stashes index and worktree changes.  The transient's untracked switches are
+    /// forwarded to Git, while an empty answer retains Magit's branch/HEAD default.
+    fn start_magit_stash(&mut self, arguments: Vec<String>) {
+        let Some((repository, default)) = self.state.borrow().magit_status.as_ref().map(|session| {
+            (session.repository.clone(), session.data.stash_message_default())
+        }) else { self.command_error("No Magit status".into()); return; };
+        self.start_minibuffer("Stash message (default: On…:…): ".into(), MinibufferKind::String, MinibufferCallback::Rust(Box::new(move |editor, answer| {
+            let message = answer.filter(|answer| !answer.is_empty()).unwrap_or(default);
+            let push_with_untracked = arguments.iter().any(|argument| argument == "--include-untracked" || argument == "--all");
+            let mut command = if push_with_untracked { vec!["stash".into(), "push".into()] } else { vec!["stash".into(), "create".into()] };
+            command.extend(arguments);
+            if push_with_untracked { command.extend(["--message".into(), message.clone()]); }
+            editor.state.borrow_mut().echo_message = format!("Running git {}", command.join(" "));
+            editor.state.borrow_mut().magit_stash = Some(MagitStashSession { repository: repository.clone(), message, object: None, push_with_untracked });
+            editor.run_magit_stash_command(repository, command, if push_with_untracked { "magit-stash-push" } else { "magit-stash-create" });
+        })));
+    }
+
+    /// Queues one phase of Magit's stash-store workflow through the serialized Git layer.
+    fn run_magit_stash_command(&mut self, repository: PathBuf, arguments: Vec<String>, tag: &'static str) {
+        let mut command = GitCommand::new(repository, arguments, crate::git::GitCommandKind::Mutation).with_tag(tag);
+        if let Some(environment) = self.state.borrow().process_environment.clone() { command = command.with_environment(environment); }
+        if let Err(error) = self.run_git(command) { self.state.borrow_mut().echo_message = error; }
+    }
+
+    /// Converts Git's temporary `stash push` reflog entry into Magit's entry: the
+    /// same stash object, stored at `refs/stash` with the user message as `%gs`.
+    fn receive_magit_stash_completion(&mut self, completion: &crate::git::GitCompletion) {
+        let tag = completion.tag.as_deref().expect("stash completion tag");
+        if completion.status != 0 {
+            let mut state = self.state.borrow_mut();
+            if tag == "magit-stash-store" {
+                state.magit_stash_recovery = state.magit_stash.as_ref().and_then(|session| session.object.as_ref())
+                    .map(|object| format!("; stash commit {object} not stored; recover with git stash store {object}"));
+            }
+            state.magit_stash = None;
+            return;
+        }
+        match tag {
+            "magit-stash-create" => {
+                let object = completion.stdout.trim();
+                if object.is_empty() {
+                    self.state.borrow_mut().magit_stash = None;
+                    self.state.borrow_mut().echo_message = "No changes to save".into();
+                    return;
+                }
+                let (repository, message) = {
+                    let mut state = self.state.borrow_mut();
+                    let Some(session) = state.magit_stash.as_mut() else { return; };
+                    session.object = Some(object.into());
+                    (session.repository.clone(), session.message.clone())
+                };
+                self.run_magit_stash_command(repository, vec!["stash".into(), "store".into(), "-m".into(), message, object.into()], "magit-stash-store");
+            }
+            "magit-stash-push" => {
+                let repository = match self.state.borrow().magit_stash.as_ref() { Some(session) => session.repository.clone(), None => return };
+                self.run_magit_stash_command(repository, vec!["rev-parse".into(), "stash@{0}".into()], "magit-stash-rev-parse");
+            }
+            "magit-stash-rev-parse" => {
+                let object = completion.stdout.trim();
+                if object.is_empty() { self.state.borrow_mut().magit_stash = None; return; }
+                let (repository, message, pushed) = {
+                    let mut state = self.state.borrow_mut();
+                    let Some(session) = state.magit_stash.as_mut() else { return; };
+                    session.object = Some(object.into());
+                    (session.repository.clone(), session.message.clone(), session.push_with_untracked)
+                };
+                if pushed {
+                    self.run_magit_stash_command(repository, vec!["stash".into(), "drop".into(), "-q".into()], "magit-stash-drop");
+                } else {
+                    self.run_magit_stash_command(repository, vec!["stash".into(), "store".into(), "-m".into(), message, object.into()], "magit-stash-store");
+                }
+            }
+            "magit-stash-drop" => {
+                let (repository, message, object) = {
+                    let state = self.state.borrow();
+                    let Some(session) = state.magit_stash.as_ref() else { return; };
+                    let Some(object) = session.object.clone() else { return; };
+                    (session.repository.clone(), session.message.clone(), object)
+                };
+                self.run_magit_stash_command(repository, vec!["stash".into(), "store".into(), "-m".into(), message, object], "magit-stash-store");
+            }
+            "magit-stash-store" => {
+                if self.state.borrow().magit_stash.as_ref().is_some_and(|session| session.push_with_untracked) {
+                    self.state.borrow_mut().magit_stash = None;
+                    self.state.borrow_mut().echo_message = "Git finished".into();
+                    self.state.borrow_mut().reset_magit_status_point = true;
+                    self.start_magit_status();
+                } else {
+                    let repository = self.state.borrow().magit_stash.as_ref().map(|session| session.repository.clone()).expect("stash session");
+                    self.run_magit_stash_command(repository, vec!["reset".into(), "--hard".into(), "-q".into()], "magit-stash-reset");
+                }
+            }
+            "magit-stash-reset" => {
+                self.state.borrow_mut().magit_stash = None;
+                let mut state = self.state.borrow_mut();
+                state.echo_message = "Git finished".into();
+                state.reset_magit_status_point = true;
+                drop(state);
+                self.start_magit_status();
+            }
+            _ => unreachable!("stash completion tag"),
+        }
+    }
+
+    /// Applies the selected stash with its index and drops it only after a successful apply.
+    fn start_magit_stash_pop(&mut self) {
+        let Some((repository, reference, display)) = self.state.borrow().magit_status.as_ref().and_then(|session| {
+            session.data.stash_default().map(|(reference, display)| (session.repository.clone(), reference, display))
+        }) else { self.command_error("No stash to pop".into()); return; };
+        self.start_minibuffer(format!("Pop stash (default {display}): "), MinibufferKind::String, MinibufferCallback::Rust(Box::new(move |editor, answer| {
+            let reference = answer.filter(|answer| !answer.is_empty()).and_then(|answer| answer.split_whitespace().next().map(str::to_owned)).unwrap_or(reference);
+            let command = vec!["stash".into(), "pop".into(), "--index".into(), reference];
+            editor.state.borrow_mut().echo_message = format!("Running git {}", command.join(" "));
+            let mut git = GitCommand::new(repository, command, crate::git::GitCommandKind::Mutation).with_tag("magit-stash-pop");
+            if let Some(environment) = editor.state.borrow().process_environment.clone() { git = git.with_environment(environment); }
+            if let Err(error) = editor.run_git(git) { editor.state.borrow_mut().echo_message = error; }
+        })));
+    }
+
     /// Starts remote Git work as a serialized mutation.  The status gather has already
     /// obtained branch/upstream metadata, so dispatch never waits for Git.
     fn start_magit_remote(&mut self, prefix: char, suffix: &str, arguments: Vec<String>) {
@@ -2649,9 +2792,16 @@ impl Editor {
             if completion.status == 0 { self.start_magit_status(); }
             return;
         }
-        if matches!(completion.tag.as_deref(), Some("magit-remote") | Some("magit-checkout") | Some("magit-branch-and-checkout")) {
+        if matches!(completion.tag.as_deref(), Some("magit-stash-create") | Some("magit-stash-push") | Some("magit-stash-rev-parse") | Some("magit-stash-drop") | Some("magit-stash-store") | Some("magit-stash-reset")) {
+            self.receive_magit_stash_completion(completion);
+            return;
+        }
+        if matches!(completion.tag.as_deref(), Some("magit-remote") | Some("magit-checkout") | Some("magit-branch-and-checkout") | Some("magit-stash-pop")) {
             if completion.status == 0 {
-                self.state.borrow_mut().echo_message = "Git finished".into();
+                let mut state = self.state.borrow_mut();
+                state.echo_message = "Git finished".into();
+                if completion.tag.as_deref() == Some("magit-stash-pop") { state.reset_magit_status_point = true; }
+                drop(state);
                 self.start_magit_status();
             }
             return;
@@ -2809,8 +2959,10 @@ impl Editor {
                 let mut document = session.data.document();
                 if let Some(previous) = session.document.as_ref() { document.inherit_visibility(previous); }
                 let contents = document.render();
-                let point = session.point_before_refresh.take().and_then(|saved| document.goto_successor(&saved, &contents))
-                    .or_else(|| document.sections.first().map(|section| section.start)).unwrap_or(0);
+                let point = if session.reset_point { 0 } else {
+                    session.point_before_refresh.take().and_then(|saved| document.goto_successor(&saved, &contents))
+                        .or_else(|| document.sections.first().map(|section| section.start)).unwrap_or(0)
+                };
                 session.faces = session.data.faces();
                 session.document = Some(document);
                 (session.buffer_name.clone(), contents, point)
