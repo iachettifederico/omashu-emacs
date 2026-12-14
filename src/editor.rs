@@ -73,6 +73,20 @@ struct State {
     text_scale_amount: i32,
     magit_status: Option<MagitStatusSession>,
     next_magit_request_id: u64,
+    transient: Option<TransientSession>,
+    magit_commit: Option<MagitCommitSession>,
+}
+
+struct TransientSession {
+    active: crate::transient::Active,
+    saved_windows: Windows,
+    buffer_name: String,
+}
+
+struct MagitCommitSession {
+    repository: PathBuf,
+    arguments: Vec<String>,
+    saved_windows: Windows,
 }
 
 struct MagitStatusSession {
@@ -209,6 +223,8 @@ impl Editor {
             text_scale_amount: 0,
             magit_status: None,
             next_magit_request_id: 1,
+            transient: None,
+            magit_commit: None,
         }));
         let host_state = Rc::clone(&state);
         let mut ruby = Ruby::new(Box::new(move |name, args| host_action(&host_state, name, args)))?;
@@ -219,6 +235,9 @@ impl Editor {
     /// Feeds a front-end-independent key event to the editor.
     pub fn handle_key(&mut self, key: Key) {
         let key = crate::keys::translate_hyper(key);
+        if self.handle_transient_key(&key) {
+            return;
+        }
         if self.state.borrow().minibuffer.is_some() {
             // Minibuffers have no `<return>` binding, so their generic GUI-key
             // fallback is RET before their ordinary input dispatcher sees it.
@@ -1322,6 +1341,13 @@ impl Editor {
             "magit-stage" => { self.magit_stage(); return; }
             "magit-unstage" => { self.magit_unstage(); return; }
             "magit-discard" => { self.magit_discard(); return; }
+            "magit-commit-finish" => { self.finish_magit_commit(); return; }
+            "magit-commit-cancel" => { self.cancel_magit_commit(); return; }
+            "magit-commit" | "magit-push" | "magit-pull" | "magit-fetch" | "magit-log" | "magit-diff" | "magit-branch" | "magit-stash" | "magit-rebase" | "magit-revert" | "magit-ignore" => {
+                let key = match name { "magit-commit" => 'c', "magit-push" => 'P', "magit-pull" => 'F', "magit-fetch" => 'f', "magit-log" => 'l', "magit-diff" => 'd', "magit-branch" => 'b', "magit-stash" => 'z', "magit-rebase" => 'r', "magit-revert" => 'V', _ => 'i' };
+                self.start_magit_transient(key);
+                return;
+            }
             "dired-toggle-details" => { self.toggle_dired_details(); return; }
             "dired-omit-mode" => { self.toggle_dired_omit(); return; }
             "dired-narrow" => { self.start_dired_narrow(); return; }
@@ -1805,9 +1831,239 @@ impl Editor {
             .unwrap_or_else(|| std::env::current_dir().expect("current directory is available"))
     }
 
+    /// Consumes keys while a transient popup is displayed.  The popup is non-selected,
+    /// so its bindings must be intercepted before the selected status buffer's keymap.
+    fn handle_transient_key(&mut self, key: &Key) -> bool {
+        let quit = *key == Key::from_str("C-g").expect("static transient quit key is valid");
+        let character = match key {
+            Key {
+                modifiers,
+                base: KeyBase::Char(character),
+            } if *modifiers == Default::default() => Some(*character),
+            _ => None,
+        };
+        let action = {
+            let mut state = self.state.borrow_mut();
+            let Some(session) = state.transient.as_mut() else {
+                return false;
+            };
+            if quit {
+                Some((true, false))
+            } else if let Some(character) = character {
+                if session.active.toggle(character) {
+                    Some((false, true))
+                } else if session
+                    .active
+                    .menu
+                    .suffixes
+                    .iter()
+                    .any(|suffix| suffix.key == character)
+                {
+                    Some((true, false))
+                } else {
+                    Some((false, false))
+                }
+            } else {
+                Some((false, false))
+            }
+        };
+        let Some((close, redraw)) = action else {
+            return false;
+        };
+        let suffix = if close && !quit { character } else { None };
+        let arguments = if close {
+            self.close_magit_transient()
+        } else {
+            Vec::new()
+        };
+        if redraw {
+            self.redraw_magit_transient();
+        }
+        if suffix == Some('c') {
+            self.start_magit_commit(arguments);
+        }
+        true
+    }
+
+    fn start_magit_transient(&mut self, key: char) {
+        let Some(menu) = crate::transient::menu(key) else {
+            return;
+        };
+        let mut state = self.state.borrow_mut();
+        if state.transient.is_some() {
+            return;
+        }
+        let saved_windows = state.windows.clone();
+        let buffer_name = " *transient*".to_owned();
+        let (width, height) = state.frame_size;
+        if state
+            .windows
+            .split_selected(Axis::Horizontal, width, height)
+            .is_err()
+        {
+            return;
+        }
+        // A transient is bottom-aligned; its recorded height includes its mode line.
+        let boundary = height.saturating_sub(menu.height);
+        let _ = state.windows.resize_boundary(
+            Axis::Horizontal,
+            height.div_ceil(2).saturating_add(1),
+            boundary,
+            width,
+            height,
+        );
+        state.windows.other_window();
+        let buffer = state.buffers.get_or_create(&buffer_name);
+        buffer.set_mode_name("transient-mode");
+        buffer.set_read_only(false);
+        let size = buffer.size();
+        let _ = buffer.delete_range(0, size);
+        let active = crate::transient::Active::new(menu);
+        buffer.insert_str(&active.render());
+        buffer.set_read_only(true);
+        state.windows.set_selected_buffer(&buffer_name, 0);
+        state.windows.other_window();
+        state.transient = Some(TransientSession {
+            active,
+            saved_windows,
+            buffer_name,
+        });
+    }
+
+    fn redraw_magit_transient(&mut self) {
+        let mut state = self.state.borrow_mut();
+        let Some(session) = state.transient.as_ref() else {
+            return;
+        };
+        let contents = session.active.render();
+        let name = session.buffer_name.clone();
+        let buffer = state
+            .buffers
+            .get_mut(&name)
+            .expect("transient buffer exists");
+        buffer.set_read_only(false);
+        let size = buffer.size();
+        let _ = buffer.delete_range(0, size);
+        buffer.insert_str(&contents);
+        buffer.set_read_only(true);
+    }
+
+    fn close_magit_transient(&mut self) -> Vec<String> {
+        let mut state = self.state.borrow_mut();
+        let Some(session) = state.transient.take() else {
+            return Vec::new();
+        };
+        let arguments = session
+            .active
+            .arguments()
+            .iter()
+            .map(|argument| (*argument).to_owned())
+            .collect();
+        state.windows.restore(session.saved_windows);
+        let selected = state.windows.selected_buffer().to_owned();
+        let _ = state.buffers.switch_to(&selected);
+        state.buffers.remove_noncurrent(&session.buffer_name);
+        arguments
+    }
+
+    fn start_magit_commit(&mut self, arguments: Vec<String>) {
+        let repository = self
+            .state
+            .borrow()
+            .magit_status
+            .as_ref()
+            .map(|session| session.repository.clone())
+            .unwrap_or_else(|| self.current_directory());
+        // The compact transient currently carries its selected arguments until it closes;
+        // retain the meaningful `--all` infix through the commit session.
+        let mut state = self.state.borrow_mut();
+        let saved_windows = state.windows.clone();
+        let (width, height) = state.frame_size;
+        if state
+            .windows
+            .split_selected(Axis::Horizontal, width, height)
+            .is_err()
+        {
+            return;
+        }
+        let commit = state.buffers.get_or_create("COMMIT_EDITMSG");
+        commit.set_mode_name("git-commit-mode");
+        commit.set_default_directory(Some(repository.clone()));
+        commit.set_read_only(false);
+        let size = commit.size();
+        let _ = commit.delete_range(0, size);
+        commit.insert_str("\n# Please enter the commit message for your changes. Lines starting\n# with '#' will be ignored, and an empty message aborts the commit.\n");
+        let _ = commit.set_point(0);
+        state.windows.set_selected_buffer("COMMIT_EDITMSG", 0);
+        let diff_name = format!(
+            "magit-diff: {}",
+            repository.file_name().unwrap_or_default().to_string_lossy()
+        );
+        let diff = state.buffers.get_or_create(&diff_name);
+        diff.set_mode_name("magit-diff-mode");
+        diff.set_read_only(false);
+        let size = diff.size();
+        let _ = diff.delete_range(0, size);
+        diff.insert_str("\n");
+        diff.set_read_only(true);
+        state.windows.other_window();
+        state.windows.set_selected_buffer(&diff_name, 0);
+        state.windows.other_window();
+        let _ = state.buffers.switch_to("COMMIT_EDITMSG");
+        state.magit_commit = Some(MagitCommitSession {
+            repository,
+            arguments,
+            saved_windows,
+        });
+        drop(state);
+        self.bind_in_mode("git-commit-mode", "C-c C-c", "magit-commit-finish")
+            .expect("static commit binding valid");
+        self.bind_in_mode("git-commit-mode", "C-c C-k", "magit-commit-cancel")
+            .expect("static commit binding valid");
+    }
+
+    fn cancel_magit_commit(&mut self) {
+        let session = self.state.borrow_mut().magit_commit.take();
+        let Some(session) = session else {
+            return;
+        };
+        let mut state = self.state.borrow_mut();
+        state.windows.restore(session.saved_windows);
+        let selected = state.windows.selected_buffer().to_owned();
+        let _ = state.buffers.switch_to(&selected);
+        state.buffers.remove_noncurrent("COMMIT_EDITMSG");
+        drop(state);
+        self.start_magit_status();
+    }
+
+    fn finish_magit_commit(&mut self) {
+        let (repository, mut arguments, message) = {
+            let state = self.state.borrow();
+            let Some(session) = state.magit_commit.as_ref() else {
+                return;
+            };
+            (
+                session.repository.clone(),
+                session.arguments.clone(),
+                state.buffers.current().contents(),
+            )
+        };
+        arguments.insert(0, "commit".into());
+        arguments.push("--cleanup=strip".into());
+        arguments.push("-F".into());
+        arguments.push("-".into());
+        if let Err(error) = self.run_git(
+            GitCommand::new(repository, arguments, crate::git::GitCommandKind::Mutation)
+                .with_stdin(message)
+                .with_tag("magit-commit"),
+        ) {
+            self.command_error(error);
+        }
+    }
+
     /// Opens a full-frame status buffer immediately, then fills it as independent Git reads finish.
     fn start_magit_status(&mut self) {
-        for (keys, command) in [("n", "magit-section-forward"), ("p", "magit-section-backward"), ("TAB", "magit-section-toggle"), ("RET", "magit-visit-thing"), ("g", "magit-refresh"), ("q", "magit-quit-session"), ("s", "magit-stage"), ("u", "magit-unstage"), ("k", "magit-discard")] {
+        for (keys, command) in [("n", "magit-section-forward"), ("p", "magit-section-backward"), ("TAB", "magit-section-toggle"), ("RET", "magit-visit-thing"), ("g", "magit-refresh"), ("q", "magit-quit-session"), ("s", "magit-stage"), ("u", "magit-unstage"), ("k", "magit-discard"), ("c", "magit-commit"), ("P", "magit-push"), ("F", "magit-pull"), ("f", "magit-fetch"), ("l", "magit-log"), ("d", "magit-diff"), ("b", "magit-branch"), ("z", "magit-stash"), ("r", "magit-rebase"), ("V", "magit-revert"), ("i", "magit-ignore")] {
             self.bind_in_mode("magit-status-mode", keys, command).expect("static Magit section binding is valid");
         }
         let repository = self.current_directory();
@@ -1999,6 +2255,10 @@ impl Editor {
     fn receive_magit_completion(&mut self, completion: &crate::git::GitCompletion) {
         if completion.tag.as_deref() == Some("magit-mutation") {
             if completion.status == 0 { self.start_magit_status(); }
+            return;
+        }
+        if completion.tag.as_deref() == Some("magit-commit") {
+            if completion.status == 0 { self.cancel_magit_commit(); }
             return;
         }
         let Some(key) = completion.tag.as_deref().and_then(|tag| tag.strip_prefix("magit-status:")) else { return; };

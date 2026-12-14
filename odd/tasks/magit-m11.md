@@ -114,3 +114,13 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   13 cases (c popup, -a toggle, C-g, c c COMMIT_EDITMSG layout and summary-limit face; P F f l d b z r V i
   popups) with data categories. The first T6a worker run failed on an expired OpenAI login (worker model
   openai/gpt-5.6-terra); rerun after the user re-authenticated.
+- L10: T6b runs 1-3 (worker): run 1 lost to a machine restart; run 2 had no cargo (tools only run via
+  `devenv shell --`) and then the parent's handoff wrongly asked for `cargo fmt`, which reformatted 102 files
+  (HANDOFF.md:54 forbids rustfmt on existing files); the parent backed up to /tmp/my-emacs-t6b-backup and
+  restored HEAD; run 3 stopped without changes. The parent re-applied the worker's semantic diff (rustfmt
+  HEAD's file to a temp copy, then diff) and fixed C-c C-c: the commit buffer was displayed but never made
+  the current buffer (typed text went to status as Magit commands), point was left at the end of the
+  template, and comments were committed (now `git commit --cleanup=strip -F -`). Baseline commit: popup
+  skeleton (src/transient.rs placeholders), c c, C-c C-c / C-c C-k; tests/magit_commit.rs 2/2, suite exit 0;
+  clippy warnings only in tests/support dead code (existing pattern). Remaining T6c: popups to match all 13
+  recordings with a replay test, recorded COMMIT_EDITMSG template, -a test, stronger cancel test.
