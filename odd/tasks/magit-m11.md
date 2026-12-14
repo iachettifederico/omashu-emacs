@@ -225,3 +225,8 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   convert_key ignores control-character `text` (Wayland sends U+0003 for Ctrl+C), keeping the logical `c`.
   Tests go through the render and key-conversion boundaries. The `Name: ` prompt itself was not reproduced
   headlessly; pending the user's re-check on a fresh build.
+- L22: the `Name: ` prompt is explained, and it is not an editor bug. The user runs the GUI with
+  `--init /tmp/my-emacs-try/init.rb`, a milestone-2 demo file whose line 12 is `Editor.bind("C-c g", :greet)` (greet
+  calls `Editor.read_string("Name: ")`). User bindings override the built-in C-c g → magit-status. So C-c already
+  reached the editor as `C-c`; L21's Wayland U+0003 change was not the cause of this report. It stays as a
+  harmless hardening (control-character text is never a logical key), but L21's causal claim is withdrawn.
