@@ -58,7 +58,12 @@ impl StatusData {
         if !upstream.is_empty() && !unpushed.is_empty() {
             sections.push(group("unpushed", &format!("Unmerged into {upstream}"), unpushed.into_iter().map(|commit| leaf("commit", commit.clone(), format!("{commit}\n"))).collect()));
         } else {
-            let recent = self.outputs.get("recent").map(String::as_str).unwrap_or_default().lines().filter(|line| !line.is_empty()).map(|line| line.replace("HEAD -> ", "").replace(',', "").split_whitespace().collect::<Vec<_>>().join(" ")).collect::<Vec<_>>();
+            let recent = self.outputs.get("recent").map(String::as_str).unwrap_or_default().lines().filter(|line| !line.is_empty()).map(|line| {
+                let mut fields = line.split('\0'); let hash = fields.next().unwrap_or_default();
+                let refs = fields.next().unwrap_or_default().replace("HEAD -> ", "").replace(',', "");
+                let subject = fields.next().unwrap_or_default();
+                [hash, refs.trim(), subject].into_iter().filter(|field| !field.is_empty()).collect::<Vec<_>>().join(" ")
+            }).collect::<Vec<_>>();
             if !recent.is_empty() { sections.push(recent_group(recent)); }
         }
         StatusDocument { prefix, sections }
