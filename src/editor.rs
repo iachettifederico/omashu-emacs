@@ -23,6 +23,7 @@ use crate::{
     multiple_cursors::Cursor,
     ruby::Ruby,
     render::{visible_top_line, FakeCursorRenderInput, WindowRenderInput, WindowRenderLayout},
+    git::{GitCommand, GitManager},
     process::ProcessManager,
     windows::{Axis, WindowSnapshot, Windows},
 };
@@ -135,6 +136,7 @@ pub struct Editor {
     state: Rc<RefCell<State>>,
     ruby: Ruby,
     processes: ProcessManager,
+    git: GitManager,
     mouse: Tracker,
 }
 
@@ -196,7 +198,7 @@ impl Editor {
         let host_state = Rc::clone(&state);
         let mut ruby = Ruby::new(Box::new(move |name, args| host_action(&host_state, name, args)))?;
         ruby.load_editing_runtime()?;
-        Ok(Self { state, ruby, processes: ProcessManager::new(), mouse: Tracker::default() })
+        Ok(Self { state, ruby, processes: ProcessManager::new(), git: GitManager::new(), mouse: Tracker::default() })
     }
 
     /// Feeds a front-end-independent key event to the editor.
@@ -585,8 +587,12 @@ impl Editor {
 
     /// Installs the GUI wake callback used by reader threads. This does not spawn a process.
     pub fn set_process_wake(&mut self, wake: Arc<dyn Fn() + Send + Sync>) {
-        self.processes.set_wake(Some(wake));
+        self.processes.set_wake(Some(Arc::clone(&wake)));
+        self.git.set_wake(Some(wake));
     }
+
+    /// Starts Git work without blocking the GUI; [`Self::poll_processes`] installs its result.
+    pub fn run_git(&mut self, command: GitCommand) -> Result<(), String> { self.git.run(command) }
 
     /// Runs pending deadline work once. Front ends call this when their timer expires.
     pub fn tick(&mut self, now: Instant) -> bool {
@@ -646,7 +652,26 @@ impl Editor {
             drop(state);
             self.preview_ripgrep_current_file();
         }
-        started || changed
+        let mut git_completed = Vec::new();
+        let git_changed = self.git.poll(|completion| git_completed.push(completion));
+        for completion in git_completed {
+            if let Some(repository) = completion.repository.as_ref()
+                && let Some(log) = self.git.process_buffer(repository)
+            {
+                let mut state = self.state.borrow_mut();
+                let buffer = state.buffers.get_or_create(completion.process_buffer_name());
+                buffer.set_mode_name("magit-process-mode");
+                buffer.set_default_directory(Some(repository.clone()));
+                buffer.set_read_only(false);
+                let size = buffer.size();
+                let _ = buffer.delete_range(0, size);
+                buffer.insert_str(log);
+                buffer.set_read_only(true);
+            }
+            let message = completion.echo_message();
+            if !message.is_empty() { self.state.borrow_mut().echo_message = message; }
+        }
+        started || changed || git_changed
     }
 
     pub fn process_live_count(&self) -> usize { self.processes.live_count() }
