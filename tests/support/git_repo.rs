@@ -109,4 +109,10 @@ impl GitRepo {
         let status = Command::new("git").args(arguments).current_dir(&self.root).env_clear().envs(self.environment.iter().cloned()).status().expect("run fixture git");
         assert!(status.success(), "git {arguments:?}");
     }
+
+    pub fn git_output(&self, arguments: &[&str]) -> String {
+        let output = Command::new("git").args(arguments).current_dir(&self.root).env_clear().envs(self.environment.iter().cloned()).output().expect("run fixture git");
+        assert!(output.status.success(), "git {arguments:?}: {}", String::from_utf8_lossy(&output.stderr));
+        String::from_utf8(output.stdout).expect("fixture Git output is UTF-8")
+    }
 }

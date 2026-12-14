@@ -1851,8 +1851,8 @@ impl Editor {
             ("status", vec!["-c", "core.quotepath=false", "status", "--porcelain=v1", "--branch"]),
             ("subject", vec!["log", "-1", "--format=%s"]),
             ("upstream-subject", vec!["log", "-1", "--format=%s", "@{upstream}"]),
-            ("unstaged-diff", vec!["diff", "--no-ext-diff", "--unified=3"]),
-            ("staged-diff", vec!["diff", "--cached", "--no-ext-diff", "--unified=3"]),
+            ("unstaged-diff", vec!["-c", "core.quotepath=false", "diff", "--no-ext-diff", "--unified=3"]),
+            ("staged-diff", vec!["-c", "core.quotepath=false", "diff", "--cached", "--no-ext-diff", "--unified=3"]),
             ("stashes", vec!["stash", "list", "--format=%gd %s"]),
             ("unpushed", vec!["log", "--format=%h %s", "@{upstream}..HEAD"]),
         ] {
@@ -1961,13 +1961,24 @@ impl Editor {
 
     fn magit_discard(&mut self) {
         let (repository, change, file, patch) = match self.magit_change_at_point() { Ok(change) => change, Err(error) => { self.command_error(error); return; } };
-        if change != "unstaged" { self.command_error("Cannot discard this change".into()); return; }
-        let prompt = format!("Discard unstaged changes in \"{file}\"?");
+        let prompt = match change.as_str() {
+            "unstaged" => format!("Discard unstaged changes in \"{file}\"?"),
+            // magit-discard-files--delete uses `trash` when
+            // `magit-delete-by-moving-to-trash` has its default value.
+            "untracked" => format!("Trash \"{file}\"?"),
+            _ => { self.command_error("Cannot discard this change".into()); return; }
+        };
         self.start_minibuffer(prompt, MinibufferKind::YesOrNo, MinibufferCallback::Rust(Box::new(move |editor, answer| {
             if answer.as_deref() != Some("y") { return; }
-            match patch {
-                Some(patch) => editor.run_magit_mutation(repository, vec!["apply".into(), "--reverse".into()], Some(patch)),
-                None => editor.run_magit_mutation(repository, vec!["checkout".into(), "--".into(), file], None),
+            match (change.as_str(), patch) {
+                // A local rename is normally immediate, so keep this synchronous rather than
+                // adding a non-Git worker solely for the uncommon cross-device copy fallback.
+                ("untracked", _) => match crate::trash::move_to_trash(repository.join(&file)) {
+                    Ok(()) => editor.start_magit_status(),
+                    Err(error) => editor.command_error(format!("Could not trash {file}: {error}")),
+                },
+                (_, Some(patch)) => editor.run_magit_mutation(repository, vec!["apply".into(), "--reverse".into()], Some(patch)),
+                _ => editor.run_magit_mutation(repository, vec!["checkout".into(), "--".into(), file], None),
             }
         })));
     }
