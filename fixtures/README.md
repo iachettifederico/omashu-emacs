@@ -22,6 +22,40 @@ For multiple-cursor replay, fake-cursor lists are compared after sorting both th
 editor result by `(point, mark)`.  Emacs overlay enumeration order is not semantic when cursors
 share a start position, while those coordinates are.
 
+## Magit recordings
+
+`magit-status.cases.el` / `.json` records Magit M11 S1/S8: full-frame status,
+sections, staging, discard, visits, refresh, and commit/abort.  Run it with:
+
+```sh
+bash fixtures/record-magit.sh
+```
+
+The wrapper runs every case in a fresh `emacs -nw -Q` command loop.  It uses only
+the repository-local `.cache/magit-elpa` copy (Magit, magit-section, with-editor,
+llama, cond-let, and dash); transient is supplied by Emacs.  It creates an empty
+`mktemp -d` directory below `${TMPDIR:-/tmp}` and leaves it in place for
+inspection.
+
+`magit-support.el` builds each case's throwaway repository below that case's
+`.cache/magit-repos/<case>/`, plus a local bare origin when required.  Every Git
+invocation ignores global and system configuration, uses a private cache-home,
+fixed identity and dates, `main`, no signing, and no hooks.  It builds untracked,
+unstaged, staged, stash, and ahead-commit state through Git, rather than fixture
+text.  Its normalizer replaces repository and machine-specific paths with stable
+tokens.  Snapshots contain visible buffer text, point line/column, current Magit
+section type/value, selected windows, and `git log --format=%s` after each action.
+
+The shared interactive recorder accepts `RECORD_INTERACTIVE_PACKAGE_DIR` for a
+repository-local package cache and `RECORD_INTERACTIVE_RUN_BASE` for a caller-made
+empty scratch directory.  Defaults remain the Ivy route; the Magit wrapper uses
+the latter so it never mutates `.cache/run`.  Cases may set `:end-delay` when
+the final labelled snapshot must settle before the recorder's `C-]` recursive-edit
+sentinel.  Magit's abort case uses this after `C-c C-k`: its labelled post-cancel
+snapshot (with an unchanged Git log) is the oracle.  The later sentinel can make
+the sleeping editor protocol finish a commit, which is recorder teardown rather
+than user-observable command behavior, so no post-sentinel snapshot is recorded.
+
 ## Mouse buttons
 
 `mouse-buttons.cases.el` / `.json` records SGR middle/right button numbers (middle = 1,

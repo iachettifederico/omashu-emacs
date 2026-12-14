@@ -1,0 +1,193 @@
+;;; magit-support.el --- Deterministic Magit recording repositories -*- lexical-binding: t; -*-
+
+(require 'cl-lib)
+
+(defconst magit-record-root (expand-file-name ".cache/magit-repos" default-directory))
+(defconst magit-record-home (expand-file-name "home" magit-record-root))
+(defvar capture-interactive--root)
+(defvar magit-record-package-dir nil)
+(defvar magit-record-repo nil)
+(defvar magit-record-captured-git-log nil)
+
+(defun magit-record--call (directory &rest args)
+  "Run git ARGS in DIRECTORY with no user or system configuration."
+  (let ((process-environment
+         (append (list "GIT_CONFIG_GLOBAL=/dev/null" "GIT_CONFIG_NOSYSTEM=1"
+                       (concat "HOME=" magit-record-home)
+                       "GIT_AUTHOR_NAME=Magit Recorder" "GIT_AUTHOR_EMAIL=magit@example.test"
+                       "GIT_COMMITTER_NAME=Magit Recorder" "GIT_COMMITTER_EMAIL=magit@example.test"
+                       "GIT_AUTHOR_DATE=2026-01-02T03:04:05+0000"
+                       "GIT_COMMITTER_DATE=2026-01-02T03:04:05+0000"
+                       "GIT_CONFIG_COUNT=3" "GIT_CONFIG_KEY_0=init.defaultBranch"
+                       "GIT_CONFIG_VALUE_0=main" "GIT_CONFIG_KEY_1=commit.gpgSign"
+                       "GIT_CONFIG_VALUE_1=false" "GIT_CONFIG_KEY_2=core.hooksPath"
+                       "GIT_CONFIG_VALUE_2=/dev/null")
+                 process-environment)))
+    (with-temp-buffer
+      (let ((status (apply #'process-file "git" nil t nil "-C" directory args)))
+        (unless (zerop status) (error "git %s: %s" (string-join args " ") (buffer-string)))
+        (buffer-string)))))
+
+(defun magit-record-write (name contents)
+  (let ((path (expand-file-name name magit-record-repo)))
+    (make-directory (file-name-directory path) t)
+    (with-temp-file path (insert contents))
+    path))
+
+(defun magit-record-commit (message)
+  (magit-record--call magit-record-repo "add" "-A")
+  (magit-record--call magit-record-repo "commit" "-m" message))
+
+(defun magit-record-make-repo (case &optional remote)
+  "Build CASE's fresh repository and optionally a bare origin beside it."
+  (setq magit-record-repo (expand-file-name case magit-record-root))
+  (make-directory magit-record-home t)
+  ;; Each interactive recorder invocation has a fresh run directory.
+  (make-directory magit-record-repo t)
+  (magit-record--call magit-record-repo "init")
+  (magit-record-write "tracked.txt" "base\n")
+  (magit-record-write "café-λ.txt" "olá λ\n")
+  (magit-record-commit "initial")
+  (when remote
+    (let ((origin (expand-file-name (concat case "-origin.git") magit-record-root)))
+      (magit-record--call magit-record-root "init" "--bare" origin)
+      (magit-record--call magit-record-repo "remote" "add" "origin" origin)
+      (magit-record--call magit-record-repo "push" "-u" "origin" "main")))
+  magit-record-repo)
+
+(defun magit-record-populate-status ()
+  "Add every status category S1 displays, including an unpushed commit."
+  ;; First commit is ahead of origin; subsequent changes remain in status.
+  (magit-record-write "unpushed.txt" "unpushed\n")
+  (magit-record-commit "unpushed commit")
+  (magit-record-write "stash.txt" "stash me\n")
+  (magit-record--call magit-record-repo "add" "stash.txt")
+  (magit-record--call magit-record-repo "stash" "push" "-m" "recorded stash")
+  (magit-record-write "tracked.txt" "base\nunstaged line\n")
+  (magit-record-write "staged.txt" "staged line\n")
+  (magit-record--call magit-record-repo "add" "staged.txt")
+  (magit-record-write "untracked-ß.txt" "untracked café\n"))
+
+(defun magit-record-normalize (value)
+  "Replace throwaway repository paths in recorder output."
+  (when value
+    (let ((text (format "%s" value)))
+      (setq text (replace-regexp-in-string (regexp-quote magit-record-root) "<MAGIT-REPOS>" text t t))
+      (setq text (replace-regexp-in-string (regexp-quote (abbreviate-file-name magit-record-root)) "<MAGIT-REPOS>" text t t))
+      ;; Recorder load messages can mention machine-specific source and scratch paths.
+      (setq text (replace-regexp-in-string (concat "/" "home/[^[:space:]’]+") "<HOME>" text))
+      (setq text (replace-regexp-in-string "/tmp/[^[:space:]’]+" "<TMP>" text))
+      text)))
+
+;; Mechanical translation of Log L2's use-package form: use-package is absent under -Q.
+;; Values and ordering are exactly its :bind, :custom, then :config clauses.
+(defun magit-record-configure ()
+  (require 'hi-lock) ; Magit reads this minor-mode variable while initializing status.
+  (require 'server)
+  (setq server-socket-dir (expand-file-name "server" magit-record-root)
+        server-name "magit-record")
+  (make-directory server-socket-dir t)
+  (set-file-modes server-socket-dir #o700)
+  (server-start)
+  (setq magit-record-package-dir (expand-file-name ".cache/magit-elpa" capture-interactive--root))
+  (add-to-list 'load-path (expand-file-name "magit-20261024.1444" magit-record-package-dir))
+  (add-to-list 'load-path (expand-file-name "magit-section-20261024.1048" magit-record-package-dir))
+  (add-to-list 'load-path (expand-file-name "with-editor-20260101.1848" magit-record-package-dir))
+  (add-to-list 'load-path (expand-file-name "llama-20261001.1538" magit-record-package-dir))
+  (add-to-list 'load-path (expand-file-name "cond-let-20261001.1537" magit-record-package-dir))
+  (add-to-list 'load-path (expand-file-name "dash-20250312.1307" magit-record-package-dir))
+  (require 'magit)
+  (setq with-editor-emacsclient-executable (or (executable-find "emacsclient")
+                                               (error "matching emacsclient unavailable")))
+  (global-set-key (kbd "C-c g") #'magit-status)
+  (global-set-key (kbd "C-c C-g") #'magit-status)
+  (setq magit-display-buffer-function #'magit-display-buffer-fullframe-status-v1
+        magit-bury-buffer-function #'fiachetti/magit-quit-session
+        git-commit-fill-column 1000
+        git-commit-finish-query-functions nil
+        git-commit-summary-max-length 1000)
+  (advice-add 'magit-status :after #'fiachetti/magit-status-show-level-2))
+
+;; The following definitions are copied verbatim from odd/tasks/magit-m11.md L2.
+(defun fiachetti/magit-status-show-level-2 (&rest _)
+  "Expand all magit status sections to level 2."
+  (when (derived-mode-p 'magit-status-mode)
+    (magit-section-show-level-2-all)))
+(defun fiachetti/magit-quit-session (&optional kill-buffer)
+  "Restore the previous window configuration, killing status buffers.
+Other magit buffers are only buried unless KILL-BUFFER is non-nil."
+  (magit-restore-window-configuration
+   (or kill-buffer (derived-mode-p 'magit-status-mode))))
+
+(defun magit-record-prepare (case &optional remote)
+  (setq magit-record-captured-git-log nil)
+  (magit-record-configure)
+  (magit-record-make-repo case remote)
+  (magit-record-populate-status))
+
+(defun magit-record-open ()
+  (let ((default-directory magit-record-repo))
+    (magit-status magit-record-repo))
+  (setq capture-interactive--target-buffer (current-buffer))
+  (recursive-edit))
+
+(defun magit-record-split-window ()
+  (switch-to-buffer (get-buffer-create " *magit-left*"))
+  (split-window-right)
+  (other-window 1)
+  (switch-to-buffer (get-buffer-create " *magit-right*"))
+  (other-window -1))
+
+(defun magit-record-goto (regexp &optional offset)
+  (goto-char (point-min))
+  (re-search-forward regexp)
+  (forward-char (or offset 0)))
+(defun magit-record-goto-file () (interactive) (magit-record-goto "^modified   tracked.txt"))
+(defun magit-record-goto-unstaged () (interactive) (magit-record-goto "^Unstaged changes"))
+(defun magit-record-goto-staged-file () (interactive) (magit-record-goto "^new file   staged.txt"))
+(defun magit-record-goto-hunk ()
+  (interactive)
+  (magit-record-goto-file)
+  (magit-section-show (magit-current-section))
+  (magit-record-goto "^@@" 3))
+(defun magit-record-goto-staged-hunk ()
+  (interactive)
+  (magit-record-goto-staged-file)
+  (magit-section-show (magit-current-section))
+  (magit-record-goto "^@@" 3))
+(defun magit-record-external-change () (interactive) (magit-record-write "external.txt" "external\n"))
+(defun magit-record-wait-for-git ()
+  "Wait until Magit's Git editor process for this case has exited."
+  (interactive)
+  (let ((deadline (+ (float-time) 10)))
+    (while (and (< (float-time) deadline)
+                (or (and (fboundp 'magit-process-buffer)
+                         (process-live-p (get-buffer-process (magit-process-buffer t))))
+                    (and (boundp 'magit-this-process)
+                         (process-live-p magit-this-process))
+                    (cl-some (lambda (process)
+                               (and (process-live-p process)
+                                    (buffer-live-p (process-buffer process))
+                                    (with-current-buffer (process-buffer process)
+                                      (string-prefix-p magit-record-repo default-directory))))
+                             (process-list))))
+      (accept-process-output nil 0.1))
+    (when (or (and (fboundp 'magit-process-buffer)
+                   (process-live-p (get-buffer-process (magit-process-buffer t))))
+              (and (boundp 'magit-this-process) (process-live-p magit-this-process))
+              (cl-some (lambda (process)
+                         (and (process-live-p process)
+                              (buffer-live-p (process-buffer process))
+                              (with-current-buffer (process-buffer process)
+                                (string-prefix-p magit-record-repo default-directory))))
+                       (process-list)))
+      (error "Git process still live after cancel"))
+    (setq magit-record-captured-git-log (magit-record-log))))
+(defun magit-record-log ()
+  (string-trim-right (magit-record--call magit-record-repo "log" "--format=%s")))
+(defun magit-record-snapshot-data ()
+  `((git_log . ,(magit-record-log))))
+(defun magit-record-snapshot-data-cached ()
+  `((git_log . ,magit-record-captured-git-log)))
+
+(provide 'magit-support)

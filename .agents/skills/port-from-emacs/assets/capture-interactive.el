@@ -32,6 +32,24 @@
 (defvar capture-interactive--action-commands nil)
 (defvar capture-interactive--case nil)
 (defvar capture-interactive--cases-file nil)
+(defvar capture-interactive--capture-section nil)
+(defvar capture-interactive--snapshot-data nil)
+
+(defun capture-interactive--point-snapshot (&optional buffer)
+  "Return BUFFER's point as a stable one-based line and zero-based column."
+  (with-current-buffer (or buffer capture-interactive--target-buffer)
+    (save-excursion
+      (let ((position (point)))
+        (goto-char position)
+        `((line . ,(line-number-at-pos)) (column . ,(current-column)))))))
+
+(defun capture-interactive--section-snapshot (&optional buffer)
+  "Return Magit's current section type and value when BUFFER is a Magit buffer."
+  (when (and (fboundp 'magit-current-section) (buffer-live-p (or buffer capture-interactive--target-buffer)))
+    (with-current-buffer (or buffer capture-interactive--target-buffer)
+      (when-let ((section (magit-current-section)))
+        `((type . ,(format "%s" (oref section type)))
+          (value . ,(format "%s" (oref section value))))))))
 
 (defun capture-interactive--window-snapshot ()
   "Return live non-minibuffer windows ordered from the frame's first window."
@@ -163,6 +181,13 @@
                                   (window-buffer (selected-window))))))))
            (when capture-interactive--capture-windows
              `((windows . ,(capture-interactive--window-snapshot))))
+           (when capture-interactive--capture-section
+             `((point . ,(capture-interactive--point-snapshot
+                          (and capture-interactive--capture-selected (window-buffer (selected-window)))))
+               (section . ,(capture-interactive--section-snapshot
+                            (and capture-interactive--capture-selected (window-buffer (selected-window)))))))
+           (when capture-interactive--snapshot-data
+             (funcall capture-interactive--snapshot-data))
            )
           capture-interactive--snapshots))))
 
@@ -198,7 +223,8 @@
     ;; Some non-minibuffer cases deliberately enter `recursive-edit' so actions
     ;; are dispatched through the normal command loop.  Leave it after capture.
     (when (plist-get capture-interactive--case :recursive-edit)
-      (run-at-time delay nil #'capture-interactive--inject (list ?\C-])))))
+      (run-at-time (+ delay (or (plist-get capture-interactive--case :end-delay) 0))
+                   nil #'capture-interactive--inject (list ?\C-])))))
 
 (defun capture-interactive--stop-kill-emacs (&rest _args)
   (setq capture-interactive--stopped t)
@@ -224,9 +250,12 @@
          (capture-interactive--capture-vertico nil)
          (capture-interactive--capture-final-buffer nil)
          (capture-interactive--visible-text nil)
-         (capture-interactive--normalizer nil)
+         ;; Setup may emit messages (e.g. package loading); normalize those too.
+         (capture-interactive--normalizer (plist-get case :normalize))
          (capture-interactive--action-commands nil)
          (capture-interactive--case case)
+         (capture-interactive--capture-section nil)
+         (capture-interactive--snapshot-data nil)
          (outcome "returned")
          (err nil)
          ;; Errors the command loop reports (e.g. undo-tree's "No further undo information")
@@ -241,7 +270,7 @@
             command-error-function))
          (_ nil))
     ;; Ivy remains the default recorder display; Vertico cases opt in explicitly.
-    (unless (plist-get case :capture-vertico)
+    (unless (or (plist-get case :capture-vertico) (plist-get case :no-ivy))
       (ivy-mode 1))
     (global-set-key [f24] #'capture-interactive--marker-command)
     ;; Do not define this interactive command for ordinary cases: it would appear
@@ -265,6 +294,8 @@
                     capture-interactive--capture-vertico (plist-get case :capture-vertico)
                     capture-interactive--capture-final-buffer (plist-get case :capture-final-buffer)
                     capture-interactive--visible-text (plist-get case :visible-text)
+                    capture-interactive--capture-section (plist-get case :capture-section)
+                    capture-interactive--snapshot-data (plist-get case :snapshot-data)
                     capture-interactive--normalizer (plist-get case :normalize))
               (capture-interactive--schedule-actions (plist-get case :actions))
               (eval (plist-get case :start) t)
@@ -292,13 +323,17 @@
 (defun capture-interactive-main (cases-file out-file &optional case-index)
   (setq capture-interactive--root default-directory
         capture-interactive--cases-file (expand-file-name cases-file))
-  (setq package-user-dir (expand-file-name ".cache/ivy-elpa" capture-interactive--root))
+  (setq package-user-dir
+        (expand-file-name (or (getenv "RECORD_INTERACTIVE_PACKAGE_DIR")
+                              ".cache/ivy-elpa")
+                          capture-interactive--root))
   (package-initialize)
   (let* ((cases (with-temp-buffer (insert-file-contents cases-file) (read (current-buffer))))
          (cases (if case-index (list (nth case-index cases)) cases))
          (requires (delete-dups
                     (cl-mapcan (lambda (case) (copy-sequence (plist-get case :requires))) cases))))
-    (when (cl-some (lambda (case) (not (plist-get case :capture-vertico))) cases)
+    (when (cl-some (lambda (case) (not (or (plist-get case :capture-vertico)
+                                             (plist-get case :no-ivy)))) cases)
       (require 'ivy))
     (when requires
       (let ((package-user-dir (expand-file-name "~/.emacs.d/elpa")))
