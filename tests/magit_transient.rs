@@ -28,6 +28,7 @@ fn open_status(repository: &MagitReplayRepo) -> Editor {
         ("staged-diff", &["-c", "core.quotepath=false", "diff", "--cached", "--no-ext-diff", "--unified=3"][..]),
         ("stashes", &["stash", "list", "--format=%gd %s"][..]),
         ("unpushed", &["log", "--format=%h %s", "@{upstream}..HEAD"][..]),
+        ("recent", &["log", "-10", "--format=%h %D %s"][..]),
     ] {
         editor.deliver_magit_status_result(request_id, key, repository.git_output(arguments));
     }
@@ -67,8 +68,11 @@ fn recorded_static_popups_replay_text_faces_and_windows() {
             "diff" => "d",
             "stash" => "z",
             "revert" => "V",
-            // push, pull, fetch, branch, rebase and ignore show repository state (T7, T9, T10);
-            // the commit editor case is replayed in tests/magit_commit.rs.
+            "push" => "P",
+            "pull" => "F",
+            "fetch" => "f",
+            // Branch, rebase and ignore carry repository state from later tasks; the commit
+            // editor case is replayed in tests/magit_commit.rs.
             _ => continue,
         };
         let snapshots = case["snapshots"].as_array().expect("snapshots");
@@ -89,7 +93,8 @@ fn recorded_static_popups_replay_text_faces_and_windows() {
         replayed.push(name);
     }
     assert_eq!(replayed, [
-        "commit transient closes with C-g", "commit transient all argument toggles", "log transient closes with C-g",
+        "commit transient closes with C-g", "commit transient all argument toggles", "push transient closes with C-g",
+        "pull transient closes with C-g", "fetch transient closes with C-g", "log transient closes with C-g",
         "diff transient closes with C-g", "stash transient closes with C-g", "revert transient closes with C-g",
     ]);
 }
