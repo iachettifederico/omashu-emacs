@@ -506,6 +506,120 @@
       "background": null,
       "weight": null,
       "slant": null
+    },
+    "magit-section-heading": {
+      "foreground": "#96CBFE",
+      "background": null,
+      "weight": "bold",
+      "slant": null
+    },
+    "magit-section-highlight": {
+      "foreground": null,
+      "background": "#121212",
+      "weight": null,
+      "slant": null
+    },
+    "magit-branch-local": {
+      "foreground": "#C6C5FE",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "magit-branch-remote": {
+      "foreground": "#A8FF60",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "magit-hash": {
+      "foreground": "#5B6268",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "magit-filename": {
+      "foreground": "#a9a1e1",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "magit-diff-context": {
+      "foreground": "#93918b",
+      "background": "#000000",
+      "weight": null,
+      "slant": null
+    },
+    "magit-diff-context-highlight": {
+      "foreground": "#f6f3e8",
+      "background": "#121212",
+      "weight": null,
+      "slant": null
+    },
+    "magit-diff-added": {
+      "foreground": "#86cc4c",
+      "background": "#101909",
+      "weight": null,
+      "slant": null
+    },
+    "magit-diff-added-highlight": {
+      "foreground": "#A8FF60",
+      "background": "#213313",
+      "weight": "bold",
+      "slant": null
+    },
+    "magit-diff-removed": {
+      "foreground": "#cc564c",
+      "background": "#392d33",
+      "weight": null,
+      "slant": null
+    },
+    "magit-diff-removed-highlight": {
+      "foreground": "#ff6c60",
+      "background": "#4f3438",
+      "weight": "bold",
+      "slant": null
+    },
+    "magit-diff-file-heading": {
+      "foreground": "#f6f3e8",
+      "background": null,
+      "weight": "bold",
+      "slant": null
+    },
+    "magit-diff-file-heading-selection": {
+      "foreground": "#FF73FD",
+      "background": "#2257A0",
+      "weight": "bold",
+      "slant": null
+    },
+    "magit-diff-hunk-heading": {
+      "foreground": "#000000",
+      "background": "#323043",
+      "weight": null,
+      "slant": null
+    },
+    "magit-diff-hunk-heading-highlight": {
+      "foreground": "#000000",
+      "background": "#a9a1e1",
+      "weight": "bold",
+      "slant": null
+    },
+    "magit-diff-lines-heading": {
+      "foreground": "#FFFFB6",
+      "background": "#ff6c60",
+      "weight": null,
+      "slant": null
+    },
+    "magit-diffstat-added": {
+      "foreground": "#A8FF60",
+      "background": null,
+      "weight": null,
+      "slant": null
+    },
+    "magit-diffstat-removed": {
+      "foreground": "#ff6c60",
+      "background": null,
+      "weight": null,
+      "slant": null
     }
   }
 }
