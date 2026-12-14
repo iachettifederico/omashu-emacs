@@ -108,3 +108,9 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   `Trash "<file>"? (y or n) ` (magit-apply.el 616-627, magit-base.el 839-851). The parent caught a first
   version that removed the file permanently; it now moves it to the freedesktop trash (src/trash.rs, like
   Emacs move-file-to-trash; tests use a temporary XDG_DATA_HOME).
+- L9: T6a (90486e1): commit recordings were nondeterministic because Magit's own git commit inherited Emacs's
+  ambient environment (no fixed dates); the recorder now installs the builder's fixed environment in
+  process-environment (two runs cmp-identical; 20 non-commit snapshots unchanged). fixtures/magit-transient:
+  13 cases (c popup, -a toggle, C-g, c c COMMIT_EDITMSG layout and summary-limit face; P F f l d b z r V i
+  popups) with data categories. The first T6a worker run failed on an expired OpenAI login (worker model
+  openai/gpt-5.6-terra); rerun after the user re-authenticated.
