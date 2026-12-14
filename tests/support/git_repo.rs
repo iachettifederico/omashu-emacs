@@ -12,6 +12,8 @@ pub struct GitRepo {
 pub struct MagitReplayRepo {
     _temporary: tempfile::TempDir,
     repository: PathBuf,
+    /// The recorded Git environment (fixed author, dates, isolated config) plus PATH.
+    environment: Vec<(OsString, OsString)>,
 }
 
 impl MagitReplayRepo {
@@ -25,6 +27,7 @@ impl MagitReplayRepo {
                 .filter(|directory| *directory != ".")
         }).ok_or("setup has no repository Git command")?;
         let repository = checked_relative(&root, repository_name)?;
+        let mut recorded_environment = Vec::new();
         for command in commands {
             match command.get("kind").and_then(serde_json::Value::as_str) {
                 Some("write") => {
@@ -45,8 +48,11 @@ impl MagitReplayRepo {
                     process.args(&args).current_dir(directory).env_clear();
                     // Git itself has already been resolved by Command; the transcript is the
                     // complete child environment, as it was in the recorder.
+                    recorded_environment.clear();
                     for (key, value) in environment {
-                        process.env(key, replace_root(value.as_str().ok_or("non-string Git environment value")?, &root));
+                        let value = replace_root(value.as_str().ok_or("non-string Git environment value")?, &root);
+                        process.env(key, &value);
+                        recorded_environment.push((OsString::from(key), OsString::from(value)));
                     }
                     let output = process.output().map_err(|error| format!("start recorded git {args:?}: {error}"))?;
                     if !output.status.success() { return Err(format!("recorded git {args:?} failed: {}", String::from_utf8_lossy(&output.stderr))); }
@@ -55,10 +61,12 @@ impl MagitReplayRepo {
                 None => return Err("setup command has no kind".into()),
             }
         }
-        Ok(Self { _temporary: temporary, repository })
+        recorded_environment.extend(std::env::var_os("PATH").map(|path| (OsString::from("PATH"), path)));
+        Ok(Self { _temporary: temporary, repository, environment: recorded_environment })
     }
 
     pub fn root(&self) -> &Path { &self.repository }
+    pub fn environment(&self) -> Vec<(OsString, OsString)> { self.environment.clone() }
 
     pub fn git_output(&self, arguments: &[&str]) -> String {
         let output = Command::new("git").args(arguments).current_dir(&self.repository).output().expect("run replay Git command");

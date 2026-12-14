@@ -75,6 +75,9 @@ struct State {
     next_magit_request_id: u64,
     transient: Option<TransientSession>,
     magit_commit: Option<MagitCommitSession>,
+    /// Base environment for Git processes that need one (Emacs's `process-environment`);
+    /// None inherits the editor's own environment.
+    process_environment: Option<Vec<(std::ffi::OsString, std::ffi::OsString)>>,
 }
 
 struct TransientSession {
@@ -85,8 +88,13 @@ struct TransientSession {
 
 struct MagitCommitSession {
     repository: PathBuf,
-    arguments: Vec<String>,
     saved_windows: Windows,
+    /// Private directory where git's waiting editor announces the file and reads its exit status.
+    channel: PathBuf,
+    /// COMMIT_EDITMSG once git announced it.
+    file: Option<PathBuf>,
+    /// The editor's exit status once C-c C-c (0) or C-c C-k (1) released it.
+    outcome: Option<i32>,
 }
 
 struct MagitStatusSession {
@@ -225,6 +233,7 @@ impl Editor {
             next_magit_request_id: 1,
             transient: None,
             magit_commit: None,
+            process_environment: None,
         }));
         let host_state = Rc::clone(&state);
         let mut ruby = Ruby::new(Box::new(move |name, args| host_action(&host_state, name, args)))?;
@@ -643,7 +652,8 @@ impl Editor {
             state.dired_listings.iter_mut().filter_map(|(name, listing)| listing.auto_revert_due(now).then(|| name.clone())).collect::<Vec<_>>()
         };
         for name in &due { self.refresh_dired_listing(name, false); }
-        started || publish_primary || !due.is_empty()
+        let commit_opened = self.open_ready_commit_message();
+        started || publish_primary || !due.is_empty() || commit_opened
     }
 
     /// Drains completed process output without blocking.
@@ -702,9 +712,14 @@ impl Editor {
                 buffer.insert_str(log);
                 buffer.set_read_only(true);
             }
+            // Status reads fail normally (no upstream, no stash) and Magit ignores them; a commit
+            // whose editor was cancelled exits non-zero by design.
+            let quiet = completion.tag.as_deref().is_some_and(|tag| tag.starts_with("magit-status:"))
+                || (completion.tag.as_deref() == Some("magit-commit")
+                    && self.state.borrow().magit_commit.as_ref().is_some_and(|session| session.outcome == Some(1)));
             self.receive_magit_completion(&completion);
             let message = completion.echo_message();
-            if !message.is_empty() { self.state.borrow_mut().echo_message = message; }
+            if !message.is_empty() && !quiet { self.state.borrow_mut().echo_message = message; }
         }
         started || changed || git_changed
     }
@@ -720,6 +735,9 @@ impl Editor {
             .into_iter()
             .chain(state.primary_selection_due)
             .chain(state.dired_listings.values().map(crate::dired::Listing::next_auto_revert_deadline))
+            // Waiting for git to hand over COMMIT_EDITMSG.
+            .chain(state.magit_commit.as_ref().filter(|session| session.file.is_none())
+                .map(|_| Instant::now() + std::time::Duration::from_millis(20)))
             .min()
     }
 
@@ -1834,55 +1852,41 @@ impl Editor {
     /// Consumes keys while a transient popup is displayed.  The popup is non-selected,
     /// so its bindings must be intercepted before the selected status buffer's keymap.
     fn handle_transient_key(&mut self, key: &Key) -> bool {
-        let quit = *key == Key::from_str("C-g").expect("static transient quit key is valid");
+        if self.state.borrow().transient.is_none() { return false; }
+        if *key == Key::from_str("C-g").expect("static transient quit key is valid") {
+            self.close_magit_transient();
+            return true;
+        }
         let character = match key {
-            Key {
-                modifiers,
-                base: KeyBase::Char(character),
-            } if *modifiers == Default::default() => Some(*character),
+            Key { modifiers, base: KeyBase::Char(character) } if *modifiers == Default::default() => Some(*character),
             _ => None,
         };
-        let action = {
+        // Any other event is an unbound suffix in transient: reported, and the popup stays.
+        let Some(character) = character else { return true; };
+        let (prefix, result) = {
             let mut state = self.state.borrow_mut();
-            let Some(session) = state.transient.as_mut() else {
-                return false;
-            };
-            if quit {
-                Some((true, false))
-            } else if let Some(character) = character {
-                if session.active.toggle(character) {
-                    Some((false, true))
-                } else if session
-                    .active
-                    .menu
-                    .suffixes
-                    .iter()
-                    .any(|suffix| suffix.key == character)
-                {
-                    Some((true, false))
-                } else {
-                    Some((false, false))
-                }
-            } else {
-                Some((false, false))
+            let session = state.transient.as_mut().expect("open transient");
+            (session.active.menu.key, session.active.key(character))
+        };
+        match result {
+            crate::transient::KeyResult::Toggled => self.redraw_magit_transient(),
+            crate::transient::KeyResult::Suffix(suffix) => {
+                let arguments = self.close_magit_transient();
+                if (prefix, suffix) == ('c', "c") { self.start_magit_commit(arguments); }
             }
-        };
-        let Some((close, redraw)) = action else {
-            return false;
-        };
-        let suffix = if close && !quit { character } else { None };
-        let arguments = if close {
-            self.close_magit_transient()
-        } else {
-            Vec::new()
-        };
-        if redraw {
-            self.redraw_magit_transient();
-        }
-        if suffix == Some('c') {
-            self.start_magit_commit(arguments);
+            crate::transient::KeyResult::Pending | crate::transient::KeyResult::Unbound => {}
         }
         true
+    }
+
+    /// Replaces the environment Git commands start from, like setting `process-environment`.
+    pub fn set_process_environment(&mut self, environment: Vec<(std::ffi::OsString, std::ffi::OsString)>) {
+        self.state.borrow_mut().process_environment = Some(environment);
+    }
+
+    /// The open transient popup's text and face runs, if a popup is displayed.
+    pub fn transient_popup(&self) -> Option<(String, Vec<crate::transient::FaceRun>)> {
+        self.state.borrow().transient.as_ref().map(|session| session.active.render_with_faces())
     }
 
     fn start_magit_transient(&mut self, key: char) {
@@ -1903,15 +1907,12 @@ impl Editor {
         {
             return;
         }
-        // A transient is bottom-aligned; its recorded height includes its mode line.
-        let boundary = height.saturating_sub(menu.height);
-        let _ = state.windows.resize_boundary(
-            Axis::Horizontal,
-            height.div_ceil(2).saturating_add(1),
-            boundary,
-            width,
-            height,
-        );
+        // The popup window shows exactly its text (no mode line in a terminal frame); the
+        // window above keeps at least four lines (window-min-height plus its mode line).
+        let popup_lines = crate::transient::Active::new(menu.clone()).height();
+        let current = state.windows.snapshots(width, height).iter().map(|window| window.edges[1]).max().unwrap_or(1);
+        let desired = height.saturating_sub(popup_lines).max(1 + 4);
+        let _ = state.windows.resize_boundary(Axis::Horizontal, current, desired, width, height);
         state.windows.other_window();
         let buffer = state.buffers.get_or_create(&buffer_name);
         buffer.set_mode_name("transient-mode");
@@ -1966,100 +1967,107 @@ impl Editor {
         arguments
     }
 
+    /// Runs `git commit` with a waiting editor, like with-editor: git writes its own template to
+    /// COMMIT_EDITMSG and runs `GIT_EDITOR`, which announces the file in a private directory and
+    /// waits.  [`Self::tick`] opens the file; C-c C-c saves it and lets the editor exit 0 (git
+    /// commits, applying its own cleanup), C-c C-k lets it exit 1 (git aborts, no commit).
     fn start_magit_commit(&mut self, arguments: Vec<String>) {
-        let repository = self
-            .state
-            .borrow()
-            .magit_status
-            .as_ref()
-            .map(|session| session.repository.clone())
+        if self.state.borrow().magit_commit.is_some() { return; }
+        let repository = self.state.borrow().magit_status.as_ref().map(|session| session.repository.clone())
             .unwrap_or_else(|| self.current_directory());
-        // The compact transient currently carries its selected arguments until it closes;
-        // retain the meaningful `--all` infix through the commit session.
-        let mut state = self.state.borrow_mut();
-        let saved_windows = state.windows.clone();
-        let (width, height) = state.frame_size;
-        if state
-            .windows
-            .split_selected(Axis::Horizontal, width, height)
-            .is_err()
+        static NEXT_SESSION: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let session = NEXT_SESSION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let channel = std::env::temp_dir().join(format!("my-emacs-commit-{}-{session}", std::process::id()));
+        if let Err(error) = fs::create_dir_all(&channel) { self.command_error(error.to_string()); return; }
+        let editor = "sh -c 'printf %s \"$1\" > \"$MY_EMACS_EDITOR_CHANNEL/ready\"; \
+            while [ ! -e \"$MY_EMACS_EDITOR_CHANNEL/done\" ]; do sleep 0.02; kill -0 \"$MY_EMACS_PID\" 2>/dev/null || exit 1; done; \
+            exit \"$(cat \"$MY_EMACS_EDITOR_CHANNEL/done\")\"' my-emacs-editor";
+        let base = self.state.borrow().process_environment.clone().unwrap_or_else(|| std::env::vars_os().collect());
+        let mut environment: Vec<(std::ffi::OsString, std::ffi::OsString)> = base.into_iter()
+            .filter(|(name, _)| name != "GIT_EDITOR" && name != "MY_EMACS_EDITOR_CHANNEL" && name != "MY_EMACS_PID").collect();
+        environment.push(("GIT_EDITOR".into(), editor.into()));
+        environment.push(("MY_EMACS_EDITOR_CHANNEL".into(), channel.clone().into()));
+        // If the editor goes away, the waiting editor exits non-zero and git aborts the commit.
+        environment.push(("MY_EMACS_PID".into(), std::process::id().to_string().into()));
+        let mut git_arguments = vec!["commit".to_owned()];
+        git_arguments.extend(arguments);
+        let saved_windows = self.state.borrow().windows.clone();
+        self.state.borrow_mut().magit_commit = Some(MagitCommitSession { repository: repository.clone(), saved_windows, channel, file: None, outcome: None });
+        if let Err(error) = self.run_git(GitCommand::new(repository, git_arguments, crate::git::GitCommandKind::Mutation)
+            .with_environment(environment).with_tag("magit-commit"))
         {
-            return;
+            self.state.borrow_mut().magit_commit = None;
+            self.command_error(error);
         }
+    }
+
+    /// Opens COMMIT_EDITMSG once git's editor announced it.  Returns true when it opened.
+    fn open_ready_commit_message(&mut self) -> bool {
+        let ready = {
+            let state = self.state.borrow();
+            let Some(session) = state.magit_commit.as_ref().filter(|session| session.file.is_none() && session.outcome.is_none()) else { return false; };
+            let Ok(path) = fs::read_to_string(session.channel.join("ready")) else { return false; };
+            if path.is_empty() { return false; }
+            session.repository.join(path)
+        };
+        let Ok(mut template) = fs::read_to_string(&ready) else { return false; };
+        // git-commit-ensure-comment-gap: an initial empty line before a comment gets a second one,
+        // so typed text is not tacked onto the comment.
+        if template.starts_with("\n#") { template.insert(0, '\n'); }
+        let mut state = self.state.borrow_mut();
+        let repository = state.magit_commit.as_ref().expect("commit session").repository.clone();
+        let (width, height) = state.frame_size;
+        let _ = state.windows.split_selected(Axis::Horizontal, width, height);
         let commit = state.buffers.get_or_create("COMMIT_EDITMSG");
         commit.set_mode_name("git-commit-mode");
         commit.set_default_directory(Some(repository.clone()));
         commit.set_read_only(false);
         let size = commit.size();
         let _ = commit.delete_range(0, size);
-        commit.insert_str("\n# Please enter the commit message for your changes. Lines starting\n# with '#' will be ignored, and an empty message aborts the commit.\n");
+        commit.insert_str(&template);
         let _ = commit.set_point(0);
         state.windows.set_selected_buffer("COMMIT_EDITMSG", 0);
-        let diff_name = format!(
-            "magit-diff: {}",
-            repository.file_name().unwrap_or_default().to_string_lossy()
-        );
+        // magit-commit-diff shows what is being committed beside the message (filled by T8).
+        let diff_name = format!("magit-diff: {}", repository.file_name().unwrap_or_default().to_string_lossy());
         let diff = state.buffers.get_or_create(&diff_name);
         diff.set_mode_name("magit-diff-mode");
-        diff.set_read_only(false);
-        let size = diff.size();
-        let _ = diff.delete_range(0, size);
-        diff.insert_str("\n");
         diff.set_read_only(true);
         state.windows.other_window();
         state.windows.set_selected_buffer(&diff_name, 0);
         state.windows.other_window();
         let _ = state.buffers.switch_to("COMMIT_EDITMSG");
-        state.magit_commit = Some(MagitCommitSession {
-            repository,
-            arguments,
-            saved_windows,
-        });
+        state.magit_commit.as_mut().expect("commit session").file = Some(ready);
         drop(state);
-        self.bind_in_mode("git-commit-mode", "C-c C-c", "magit-commit-finish")
-            .expect("static commit binding valid");
-        self.bind_in_mode("git-commit-mode", "C-c C-k", "magit-commit-cancel")
-            .expect("static commit binding valid");
+        self.bind_in_mode("git-commit-mode", "C-c C-c", "magit-commit-finish").expect("static commit binding valid");
+        self.bind_in_mode("git-commit-mode", "C-c C-k", "magit-commit-cancel").expect("static commit binding valid");
+        true
     }
 
-    fn cancel_magit_commit(&mut self) {
-        let session = self.state.borrow_mut().magit_commit.take();
-        let Some(session) = session else {
-            return;
-        };
+    /// Releases git's waiting editor with `status` and restores the windows from before the commit.
+    fn release_commit_editor(&mut self, status: i32) {
         let mut state = self.state.borrow_mut();
-        state.windows.restore(session.saved_windows);
+        let Some((file, channel, saved_windows, repository)) = state.magit_commit.as_ref().filter(|session| session.outcome.is_none())
+            .and_then(|session| session.file.clone().map(|file| (file, session.channel.clone(), session.saved_windows.clone(), session.repository.clone())))
+        else { return; };
+        if status == 0 {
+            let message = state.buffers.get("COMMIT_EDITMSG").map(|buffer| buffer.contents()).unwrap_or_default();
+            if let Err(error) = fs::write(&file, message) { drop(state); self.command_error(error.to_string()); return; }
+        }
+        state.magit_commit.as_mut().expect("commit session").outcome = Some(status);
+        let _ = fs::write(channel.join("done"), status.to_string());
+        state.windows.restore(saved_windows);
         let selected = state.windows.selected_buffer().to_owned();
         let _ = state.buffers.switch_to(&selected);
         state.buffers.remove_noncurrent("COMMIT_EDITMSG");
-        drop(state);
-        self.start_magit_status();
+        state.buffers.remove_noncurrent(&format!("magit-diff: {}", repository.file_name().unwrap_or_default().to_string_lossy()));
     }
 
-    fn finish_magit_commit(&mut self) {
-        let (repository, mut arguments, message) = {
-            let state = self.state.borrow();
-            let Some(session) = state.magit_commit.as_ref() else {
-                return;
-            };
-            (
-                session.repository.clone(),
-                session.arguments.clone(),
-                state.buffers.current().contents(),
-            )
-        };
-        arguments.insert(0, "commit".into());
-        arguments.push("--cleanup=strip".into());
-        arguments.push("-F".into());
-        arguments.push("-".into());
-        if let Err(error) = self.run_git(
-            GitCommand::new(repository, arguments, crate::git::GitCommandKind::Mutation)
-                .with_stdin(message)
-                .with_tag("magit-commit"),
-        ) {
-            self.command_error(error);
-        }
+    fn cancel_magit_commit(&mut self) {
+        self.release_commit_editor(1);
+        self.state.borrow_mut().echo_message = "Commit canceled".into();
     }
+
+    fn finish_magit_commit(&mut self) { self.release_commit_editor(0); }
 
     /// Opens a full-frame status buffer immediately, then fills it as independent Git reads finish.
     fn start_magit_status(&mut self) {
@@ -2258,7 +2266,18 @@ impl Editor {
             return;
         }
         if completion.tag.as_deref() == Some("magit-commit") {
-            if completion.status == 0 { self.cancel_magit_commit(); }
+            let session = self.state.borrow_mut().magit_commit.take();
+            if let Some(session) = &session { let _ = fs::remove_dir_all(&session.channel); }
+            // git exited before its editor was released (an error such as nothing to commit):
+            // the message buffer, if it opened, goes away with the editor.
+            if session.as_ref().is_some_and(|session| session.outcome.is_none() && session.file.is_some()) {
+                let mut state = self.state.borrow_mut();
+                state.windows.restore(session.as_ref().expect("commit session").saved_windows.clone());
+                let selected = state.windows.selected_buffer().to_owned();
+                let _ = state.buffers.switch_to(&selected);
+                state.buffers.remove_noncurrent("COMMIT_EDITMSG");
+            }
+            if self.state.borrow().magit_status.is_some() { self.start_magit_status(); }
             return;
         }
         let Some(key) = completion.tag.as_deref().and_then(|tag| tag.strip_prefix("magit-status:")) else { return; };

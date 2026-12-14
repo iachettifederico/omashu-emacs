@@ -1,250 +1,380 @@
-//! A small data-driven transient menu engine.
+//! Transient popup menus, laid out the way Emacs 31.1 `transient.el` draws them.
 //!
-//! A transient is an ephemeral, non-selected popup buffer.  It owns its infix
-//! state while displayed and maps a key either to an infix toggle or a suffix.
+//! A menu is a list of top-level groups separated by blank lines.  A column group prints its
+//! heading on its own line and one element per line.  A columns group prints its optional heading,
+//! then its columns side by side: every cell is aligned to its column's stop, and each stop is the
+//! previous stop plus that column's widest cell plus two (`transient--column-stops`).  An empty
+//! element still aligns to its stop, so it leaves trailing spaces; a missing cell inserts nothing.
+//! Elements above the default display level (4) are not listed here; their column headings stay.
 
+/// One element of a group.
 #[derive(Clone, Debug)]
-pub struct Infix {
-    pub key: char,
-    pub argument: &'static str,
-    pub description: &'static str,
+pub enum Item {
+    /// A switch such as `-a` / `--all`.
+    Switch { key: &'static str, description: &'static str, argument: &'static str },
+    /// An option such as `-A` / `--author=`, optionally with a default value.
+    Option { key: &'static str, description: &'static str, argument: &'static str, value: Option<&'static str> },
+    /// Mutually exclusive switches such as `--[topo|author-date|date]-order`.
+    Choices { key: &'static str, description: &'static str, prefix: &'static str, choices: &'static [&'static str], suffix: &'static str },
+    /// A command that exits the popup (`stack` when it opens another prefix).
+    Suffix { key: &'static str, description: &'static str, stack: bool },
+    /// The empty string element, used by Magit to leave a row blank.
+    Blank,
 }
 
+/// A group of elements.
 #[derive(Clone, Debug)]
-pub struct Suffix {
-    pub key: char,
-    pub description: &'static str,
+pub enum Group {
+    Column { heading: Option<&'static str>, items: Vec<Item> },
+    Columns { heading: Option<&'static str>, columns: Vec<Group> },
 }
 
+/// A complete transient prefix.
 #[derive(Clone, Debug)]
 pub struct Menu {
-    pub name: &'static str,
-    pub infixes: &'static [Infix],
-    pub suffixes: &'static [Suffix],
-    pub height: usize,
+    pub key: char,
+    pub groups: Vec<Group>,
+    /// Arguments enabled when the popup opens (the prefix's `:value`).
+    pub defaults: &'static [&'static str],
 }
 
+/// A face run over character offsets of the rendered text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FaceRun {
+    pub start: usize,
+    pub end: usize,
+    pub face: &'static str,
+}
+
+/// What a key does in an open popup.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum KeyResult {
+    /// The key starts a multi-event infix key (`-`, `=`, `+`); wait for the next event.
+    Pending,
+    /// An infix changed; redraw.
+    Toggled,
+    /// A suffix ran; close the popup and run it with the current arguments.
+    Suffix(&'static str),
+    /// No binding: transient reports it and stays open.
+    Unbound,
+}
+
+/// An open popup: its menu, enabled arguments and any pending infix prefix.
 #[derive(Clone, Debug)]
 pub struct Active {
     pub menu: Menu,
-    arguments: Vec<&'static str>,
+    arguments: Vec<String>,
+    pending: String,
 }
 
-const COMMIT_INFIXES: &[Infix] = &[
-    Infix {
-        key: 'a',
-        argument: "--all",
-        description: "Stage all modified and deleted files",
-    },
-    Infix {
-        key: 'e',
-        argument: "--allow-empty",
-        description: "Allow empty commit",
-    },
-    Infix {
-        key: 'v',
-        argument: "--verbose",
-        description: "Show diff of changes to be committed",
-    },
-    Infix {
-        key: 'n',
-        argument: "--no-verify",
-        description: "Disable hooks",
-    },
-];
-const NO_INFIXES: &[Infix] = &[];
-const COMMIT_SUFFIXES: &[Suffix] = &[
-    Suffix {
-        key: 'c',
-        description: "Commit",
-    },
-    Suffix {
-        key: 'a',
-        description: "Amend",
-    },
-];
-const PUSH_SUFFIXES: &[Suffix] = &[
-    Suffix {
-        key: 'p',
-        description: "pushremote",
-    },
-    Suffix {
-        key: 'u',
-        description: "upstream",
-    },
-    Suffix {
-        key: 'e',
-        description: "elsewhere",
-    },
-];
-const PULL_SUFFIXES: &[Suffix] = &[
-    Suffix {
-        key: 'p',
-        description: "pushremote",
-    },
-    Suffix {
-        key: 'u',
-        description: "upstream",
-    },
-    Suffix {
-        key: 'e',
-        description: "elsewhere",
-    },
-];
-const FETCH_SUFFIXES: &[Suffix] = &[
-    Suffix {
-        key: 'p',
-        description: "pushremote",
-    },
-    Suffix {
-        key: 'u',
-        description: "upstream",
-    },
-    Suffix {
-        key: 'a',
-        description: "all remotes",
-    },
-];
-const LOG_SUFFIXES: &[Suffix] = &[
-    Suffix {
-        key: 'l',
-        description: "current branch",
-    },
-    Suffix {
-        key: 'o',
-        description: "other",
-    },
-];
-const DIFF_SUFFIXES: &[Suffix] = &[
-    Suffix {
-        key: 'd',
-        description: "working tree",
-    },
-    Suffix {
-        key: 'r',
-        description: "range",
-    },
-];
-const BRANCH_SUFFIXES: &[Suffix] = &[
-    Suffix {
-        key: 'b',
-        description: "Checkout",
-    },
-    Suffix {
-        key: 'c',
-        description: "Create",
-    },
-];
-const STASH_SUFFIXES: &[Suffix] = &[
-    Suffix {
-        key: 'z',
-        description: "both",
-    },
-    Suffix {
-        key: 'p',
-        description: "Pop",
-    },
-];
-const REBASE_SUFFIXES: &[Suffix] = &[
-    Suffix {
-        key: 'r',
-        description: "elsewhere",
-    },
-    Suffix {
-        key: 'i',
-        description: "interactive",
-    },
-];
-const REVERT_SUFFIXES: &[Suffix] = &[
-    Suffix {
-        key: 'v',
-        description: "revert",
-    },
-    Suffix {
-        key: 'r',
-        description: "revert and reword",
-    },
-];
-const IGNORE_SUFFIXES: &[Suffix] = &[
-    Suffix {
-        key: 'i',
-        description: "file",
-    },
-    Suffix {
-        key: 'I',
-        description: "pattern",
-    },
-];
+struct Rendered {
+    text: String,
+    faces: Vec<FaceRun>,
+}
 
-pub fn menu(key: char) -> Option<Menu> {
-    let (name, infixes, suffixes, height) = match key {
-        'c' => ("Commit", COMMIT_INFIXES, COMMIT_SUFFIXES, 16),
-        'P' => ("Push", NO_INFIXES, PUSH_SUFFIXES, 19),
-        'F' => ("Pull", NO_INFIXES, PULL_SUFFIXES, 15),
-        'f' => ("Fetch", NO_INFIXES, FETCH_SUFFIXES, 18),
-        'l' => ("Log", NO_INFIXES, LOG_SUFFIXES, 19),
-        'd' => ("Diff", NO_INFIXES, DIFF_SUFFIXES, 19),
-        'b' => ("Branch", NO_INFIXES, BRANCH_SUFFIXES, 19),
-        'z' => ("Stash", NO_INFIXES, STASH_SUFFIXES, 9),
-        'r' => ("Rebase", NO_INFIXES, REBASE_SUFFIXES, 19),
-        'V' => ("Revert", NO_INFIXES, REVERT_SUFFIXES, 9),
-        'i' => ("Ignore", NO_INFIXES, IGNORE_SUFFIXES, 9),
-        _ => return None,
-    };
-    Some(Menu {
-        name,
-        infixes,
-        suffixes,
-        height,
-    })
+impl Rendered {
+    fn new() -> Self { Self { text: String::new(), faces: Vec::new() } }
+    fn column(&self) -> usize { self.text.rsplit('\n').next().unwrap_or("").chars().count() }
+    fn push(&mut self, text: &str, face: Option<&'static str>) {
+        let start = self.text.chars().count();
+        self.text.push_str(text);
+        if let Some(face) = face.filter(|_| !text.is_empty()) {
+            self.faces.push(FaceRun { start, end: start + text.chars().count(), face });
+        }
+    }
+    fn append(&mut self, other: Rendered) {
+        let offset = self.text.chars().count();
+        self.text.push_str(&other.text);
+        self.faces.extend(other.faces.into_iter().map(|run| FaceRun { start: run.start + offset, end: run.end + offset, face: run.face }));
+    }
+    fn align_to(&mut self, stop: usize) {
+        let column = self.column();
+        if column < stop { self.text.push_str(&" ".repeat(stop - column)); }
+    }
 }
 
 impl Active {
     pub fn new(menu: Menu) -> Self {
-        Self {
-            menu,
-            arguments: Vec::new(),
-        }
+        let arguments = menu.defaults.iter().map(|argument| (*argument).to_owned()).collect();
+        Self { menu, arguments, pending: String::new() }
     }
 
-    pub fn toggle(&mut self, key: char) -> bool {
-        let Some(infix) = self.menu.infixes.iter().find(|infix| infix.key == key) else {
-            return false;
-        };
-        if let Some(index) = self
-            .arguments
-            .iter()
-            .position(|argument| *argument == infix.argument)
-        {
-            self.arguments.remove(index);
-        } else {
-            self.arguments.push(infix.argument);
-        }
-        true
-    }
+    /// Enabled arguments in menu order, as Magit passes them to git.
+    pub fn arguments(&self) -> Vec<String> { self.arguments.clone() }
 
-    pub fn arguments(&self) -> &[&'static str] {
-        &self.arguments
-    }
+    pub fn is_enabled(&self, argument: &str) -> bool { self.arguments.iter().any(|enabled| enabled == argument) }
 
-    /// Plain text deliberately mirrors transient's compact key/description display.
-    pub fn render(&self) -> String {
-        let mut text = format!("{}\n\n", self.menu.name);
-        if !self.menu.infixes.is_empty() {
-            text.push_str("Arguments\n");
-            for infix in self.menu.infixes {
-                let state = if self.arguments.contains(&infix.argument) {
-                    "*"
-                } else {
-                    " "
-                };
-                text.push_str(&format!("{state}{}  {}\n", infix.key, infix.description));
+    /// Feeds one key event (a single character) to the popup.
+    pub fn key(&mut self, character: char) -> KeyResult {
+        let sequence = format!("{}{}", self.pending, character);
+        let mut prefix_of_some = false;
+        let mut found = None;
+        each_item(&self.menu.groups, &mut |item| {
+            let key = item_key(item);
+            if key.is_empty() { return; }
+            if key == sequence && found.is_none() { found = Some(item.clone()); }
+            else if key.starts_with(&sequence) { prefix_of_some = true; }
+        });
+        match found {
+            Some(Item::Switch { argument, .. }) => {
+                self.pending.clear();
+                if let Some(index) = self.arguments.iter().position(|enabled| enabled == argument) { self.arguments.remove(index); }
+                else { self.arguments.push(argument.to_owned()); }
+                KeyResult::Toggled
             }
-            text.push('\n');
+            Some(Item::Suffix { key, .. }) => { self.pending.clear(); KeyResult::Suffix(key) }
+            // Options and choices read a value from the minibuffer; not supported yet.
+            Some(_) => { self.pending.clear(); KeyResult::Unbound }
+            None if prefix_of_some => { self.pending = sequence; KeyResult::Pending }
+            None => { self.pending.clear(); KeyResult::Unbound }
         }
-        for suffix in self.menu.suffixes {
-            text.push_str(&format!("{}  {}\n", suffix.key, suffix.description));
-        }
-        text
     }
+
+    /// The popup buffer text.
+    pub fn render(&self) -> String { self.render_with_faces().0 }
+
+    /// The popup buffer text and its face runs.
+    pub fn render_with_faces(&self) -> (String, Vec<FaceRun>) {
+        let mut out = Rendered::new();
+        for (index, group) in self.menu.groups.iter().enumerate() {
+            if index > 0 { out.push("\n", None); }
+            self.insert_group(&mut out, group);
+        }
+        (out.text, out.faces)
+    }
+
+    /// Lines the popup occupies (its window shows exactly its text).
+    pub fn height(&self) -> usize { self.render().matches('\n').count() }
+
+    fn insert_group(&self, out: &mut Rendered, group: &Group) {
+        match group {
+            Group::Column { heading, items } => {
+                if let Some(heading) = heading { out.push(heading, Some("transient-heading")); out.push("\n", None); }
+                for item in items {
+                    let cell = self.format(item);
+                    if cell.text.is_empty() { continue; }
+                    out.append(cell);
+                    out.push("\n", None);
+                }
+            }
+            Group::Columns { heading, columns } => {
+                if let Some(heading) = heading { out.push(heading, Some("transient-heading")); out.push("\n", None); }
+                let cells: Vec<Vec<Rendered>> = columns.iter().map(|column| self.column_cells(column)).collect();
+                let mut stops = Vec::with_capacity(cells.len());
+                let mut stop = 0;
+                for column in &cells {
+                    stops.push(stop);
+                    stop += column.iter().map(|cell| cell.text.chars().count()).max().unwrap_or(0) + 2;
+                }
+                let rows = cells.iter().map(Vec::len).max().unwrap_or(0);
+                let mut cells: Vec<std::vec::IntoIter<Rendered>> = cells.into_iter().map(Vec::into_iter).collect();
+                for _ in 0..rows {
+                    let mut line = Rendered::new();
+                    for (column, stop) in cells.iter_mut().zip(&stops) {
+                        if let Some(cell) = column.next() {
+                            line.align_to(*stop);
+                            line.append(cell);
+                        }
+                    }
+                    out.append(line);
+                    out.push("\n", None);
+                }
+            }
+        }
+    }
+
+    fn column_cells(&self, column: &Group) -> Vec<Rendered> {
+        let Group::Column { heading, items } = column else { return Vec::new(); };
+        let mut cells = Vec::new();
+        if let Some(heading) = heading {
+            let mut cell = Rendered::new();
+            cell.push(heading, Some("transient-heading"));
+            cells.push(cell);
+        }
+        cells.extend(items.iter().map(|item| self.format(item)));
+        cells
+    }
+
+    fn format(&self, item: &Item) -> Rendered {
+        let mut out = Rendered::new();
+        match item {
+            Item::Blank => {}
+            Item::Suffix { key, description, stack } => {
+                out.push(" ", None);
+                out.push(key, Some(if *stack { "transient-key-stack" } else { "transient-key-exit" }));
+                out.push(" ", None);
+                out.push(description, None);
+            }
+            Item::Switch { key, description, argument } => {
+                self.infix_head(&mut out, key, description);
+                let face = if self.is_enabled(argument) { "transient-argument" } else { "transient-inactive-argument" };
+                out.push(argument, Some(face));
+                out.push(")", None);
+            }
+            Item::Option { key, description, argument, value } => {
+                self.infix_head(&mut out, key, description);
+                match value {
+                    Some(value) => { out.push(argument, Some("transient-argument")); out.push(value, Some("transient-value")); }
+                    None => out.push(argument.strip_suffix('=').unwrap_or(argument), Some("transient-inactive-argument")),
+                }
+                out.push(")", None);
+            }
+            Item::Choices { key, description, prefix, choices, suffix } => {
+                self.infix_head(&mut out, key, description);
+                out.push(prefix, Some("transient-inactive-argument"));
+                out.push("[", Some("transient-delimiter"));
+                for (index, choice) in choices.iter().enumerate() {
+                    if index > 0 { out.push("|", Some("transient-delimiter")); }
+                    out.push(choice, Some("transient-inactive-value"));
+                }
+                out.push("]", Some("transient-delimiter"));
+                out.push(suffix, Some("transient-inactive-argument"));
+                out.push(")", None);
+            }
+        }
+        out
+    }
+
+    fn infix_head(&self, out: &mut Rendered, key: &str, description: &str) {
+        out.push(" ", None);
+        out.push(key, Some("transient-key-stay"));
+        out.push(" ", None);
+        out.push(description, None);
+        out.push(" (", None);
+    }
+}
+
+fn item_key(item: &Item) -> &'static str {
+    match item {
+        Item::Switch { key, .. } | Item::Option { key, .. } | Item::Choices { key, .. } | Item::Suffix { key, .. } => key,
+        Item::Blank => "",
+    }
+}
+
+fn each_item(groups: &[Group], visit: &mut impl FnMut(&Item)) {
+    for group in groups {
+        match group {
+            Group::Column { items, .. } => items.iter().for_each(&mut *visit),
+            Group::Columns { columns, .. } => each_item(columns, visit),
+        }
+    }
+}
+
+fn switch(key: &'static str, description: &'static str, argument: &'static str) -> Item { Item::Switch { key, description, argument } }
+fn option(key: &'static str, description: &'static str, argument: &'static str) -> Item { Item::Option { key, description, argument, value: None } }
+fn suffix(key: &'static str, description: &'static str) -> Item { Item::Suffix { key, description, stack: false } }
+fn column(heading: &'static str, items: Vec<Item>) -> Group { Group::Column { heading: Some(heading), items } }
+fn bare(items: Vec<Item>) -> Group { Group::Column { heading: None, items } }
+
+/// The Magit prefix bound to `key` in a status buffer, for the menus implemented so far.
+pub fn menu(key: char) -> Option<Menu> {
+    let menu = match key {
+        // magit-commit.el `magit-commit`.
+        'c' => Menu { key, defaults: &["--verbose"], groups: vec![
+            column("Arguments", vec![
+                switch("-a", "Stage all modified and deleted files", "--all"),
+                switch("-e", "Allow empty commit", "--allow-empty"),
+                switch("-v", "Show diff of changes to be committed", "--verbose"),
+                switch("-n", "Disable hooks", "--no-verify"),
+                switch("-R", "Claim authorship and reset author date", "--reset-author"),
+                option("-A", "Override the author", "--author="),
+                option("-C", "Reuse commit message", "--reuse-message="),
+                option("-c", "Reedit commit message", "--reedit-message="),
+            ]),
+            Group::Columns { heading: None, columns: vec![
+                column("Create", vec![suffix("c", "Commit")]),
+                column("Edit HEAD", vec![suffix("e", "Extend"), Item::Blank, suffix("a", "Amend"), Item::Blank, suffix("w", "Reword")]),
+                column("Edit", vec![suffix("f", "Fixup"), suffix("s", "Squash"), suffix("A", "Alter"), suffix("n", "Augment"), suffix("W", "Revise")]),
+                column("Edit and rebase", vec![suffix("F", "Instant fixup"), suffix("S", "Instant squash"), Item::Blank, Item::Blank]),
+                column("Spread across commits", vec![]),
+            ]},
+        ]},
+        // magit-log.el `magit-log`.
+        'l' => Menu { key, defaults: &["-n256", "--graph", "--decorate"], groups: vec![
+            column("Commit limiting", vec![
+                Item::Option { key: "-n", description: "Limit number of commits", argument: "-n", value: Some("256") },
+                option("-A", "Limit to author", "--author="),
+                option("-F", "Search messages", "--grep="),
+                option("-G", "Search changes", "-G"),
+                option("-S", "Search occurrences", "-S"),
+                option("-L", "Trace line evolution", "-L"),
+            ]),
+            column("History simplification", vec![
+                switch("-D", "Simplify by decoration", "--simplify-by-decoration"),
+                option("--", "Limit to files", "--"),
+                switch("-f", "Follow renames when showing single-file log", "--follow"),
+            ]),
+            column("Commit ordering", vec![
+                Item::Choices { key: "-o", description: "Order commits by", prefix: "--", choices: &["topo", "author-date", "date"], suffix: "-order" },
+                switch("-r", "Reverse order", "--reverse"),
+            ]),
+            column("Formatting", vec![
+                switch("-g", "Show graph", "--graph"),
+                switch("-c", "Show graph in color", "--color"),
+                switch("-d", "Show refnames", "--decorate"),
+                switch("=S", "Show signatures", "--show-signature"),
+                switch("-h", "Show header", "++header"),
+                switch("-p", "Show diffs", "--patch"),
+                switch("-s", "Show diffstats", "--stat"),
+            ]),
+            Group::Columns { heading: None, columns: vec![
+                column("Log", vec![suffix("l", "current"), suffix("o", "other"), suffix("u", "related")]),
+                column("", vec![suffix("L", "local branches"), suffix("b", "all branches"), suffix("a", "all references")]),
+                column("Reflog", vec![suffix("r", "current"), suffix("O", "other"), suffix("H", "HEAD")]),
+                column("Other", vec![Item::Suffix { key: "s", description: "shortlog", stack: true }]),
+            ]},
+        ]},
+        // magit-diff.el `magit-diff`.
+        'd' => Menu { key, defaults: &["--no-ext-diff", "--stat"], groups: vec![
+            column("Limit arguments", vec![
+                option("--", "Limit to files", "--"),
+                option("-i", "Ignore submodules", "--ignore-submodules="),
+                switch("-b", "Ignore whitespace changes", "--ignore-space-change"),
+                switch("-w", "Ignore all whitespace", "--ignore-all-space"),
+            ]),
+            column("Context arguments", vec![
+                option("-U", "Context lines", "-U"),
+                switch("-W", "Show surrounding functions", "--function-context"),
+            ]),
+            column("Tune arguments", vec![
+                option("-A", "Diff algorithm", "--diff-algorithm="),
+                option("-X", "Diff merges", "--diff-merges="),
+                option("-M", "Detect renames", "-M"),
+                switch("-x", "Disallow external diff drivers", "--no-ext-diff"),
+                switch("-s", "Show stats", "--stat"),
+                switch("=g", "Show signature", "--show-signature"),
+            ]),
+            Group::Columns { heading: Some("Actions"), columns: vec![
+                bare(vec![suffix("d", "Dwim"), suffix("r", "Diff range"), suffix("p", "Diff paths")]),
+                bare(vec![suffix("u", "Diff unstaged"), suffix("s", "Diff staged"), suffix("w", "Diff worktree")]),
+                bare(vec![suffix("c", "Show commit"), suffix("t", "Show stash")]),
+            ]},
+        ]},
+        // magit-stash.el `magit-stash`.
+        'z' => Menu { key, defaults: &[], groups: vec![
+            column("Arguments", vec![
+                switch("-u", "Also save untracked files", "--include-untracked"),
+                switch("-a", "Also save untracked and ignored files", "--all"),
+            ]),
+            Group::Columns { heading: None, columns: vec![
+                column("Stash", vec![suffix("z", "both"), suffix("i", "index"), suffix("w", "worktree"), suffix("x", "keeping index")]),
+                column("Snapshot", vec![suffix("Z", "both"), suffix("I", "index"), suffix("W", "worktree"), suffix("r", "to wip ref")]),
+                column("Use", vec![suffix("a", "Apply"), suffix("p", "Pop"), suffix("k", "Drop")]),
+                column("Inspect", vec![suffix("l", "List"), suffix("v", "Show")]),
+                column("Transform", vec![suffix("b", "Branch"), suffix("B", "Branch here"), suffix("f", "Format patch")]),
+            ]},
+        ]},
+        // magit-sequence.el `magit-revert`.
+        'V' => Menu { key, defaults: &["--edit"], groups: vec![
+            column("Arguments", vec![
+                option("-m", "Replay merge relative to parent", "--mainline="),
+                switch("-e", "Edit commit message", "--edit"),
+                switch("-E", "Don't edit commit message", "--no-edit"),
+                option("=s", "Strategy", "--strategy="),
+            ]),
+            column("Actions", vec![suffix("V", "Revert commit(s)"), suffix("v", "Revert changes")]),
+        ]},
+        _ => return None,
+    };
+    Some(menu)
 }
