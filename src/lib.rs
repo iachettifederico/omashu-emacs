@@ -24,5 +24,6 @@ pub mod ripgrep; // M6 T5: Consult-compatible ripgrep command construction
 pub mod ruby; // T2
 pub mod syntax; // M5 T3: incremental Tree-sitter parsing and query highlights
 pub mod theme; // M5 T4: recorded Emacs theme and capture mapping
+pub mod trash; // M11 T5c: freedesktop.org trash for Magit untracked discard
 pub mod undo; // M3 T6: per-buffer branching undo
 pub mod windows; // M4 T3: frame-level window tree

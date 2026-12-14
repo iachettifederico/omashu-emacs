@@ -4,7 +4,7 @@ use std::{fs, str::FromStr};
 
 use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 use serde_json::Value;
-use support::git_repo::MagitReplayRepo;
+use support::git_repo::{GitRepo, MagitReplayRepo};
 
 fn recorded() -> Vec<Value> {
     serde_json::from_str(
@@ -26,8 +26,8 @@ fn open_status(repository: &MagitReplayRepo) -> Editor {
         ("status", &["-c", "core.quotepath=false", "status", "--porcelain=v1", "--branch"][..]),
         ("subject", &["log", "-1", "--format=%s"][..]),
         ("upstream-subject", &["log", "-1", "--format=%s", "@{upstream}"][..]),
-        ("unstaged-diff", &["diff", "--no-ext-diff", "--unified=3"][..]),
-        ("staged-diff", &["diff", "--cached", "--no-ext-diff", "--unified=3"][..]),
+        ("unstaged-diff", &["-c", "core.quotepath=false", "diff", "--no-ext-diff", "--unified=3"][..]),
+        ("staged-diff", &["-c", "core.quotepath=false", "diff", "--cached", "--no-ext-diff", "--unified=3"][..]),
         ("stashes", &["stash", "list", "--format=%gd %s"][..]),
         ("unpushed", &["log", "--format=%h %s", "@{upstream}..HEAD"][..]),
     ] {
@@ -49,8 +49,8 @@ fn deliver_status_from_repository(editor: &mut Editor, repository: &MagitReplayR
         ("status", &["-c", "core.quotepath=false", "status", "--porcelain=v1", "--branch"][..]),
         ("subject", &["log", "-1", "--format=%s"][..]),
         ("upstream-subject", &["log", "-1", "--format=%s", "@{upstream}"][..]),
-        ("unstaged-diff", &["diff", "--no-ext-diff", "--unified=3"][..]),
-        ("staged-diff", &["diff", "--cached", "--no-ext-diff", "--unified=3"][..]),
+        ("unstaged-diff", &["-c", "core.quotepath=false", "diff", "--no-ext-diff", "--unified=3"][..]),
+        ("staged-diff", &["-c", "core.quotepath=false", "diff", "--cached", "--no-ext-diff", "--unified=3"][..]),
         ("stashes", &["stash", "list", "--format=%gd %s"][..]),
         ("unpushed", &["log", "--format=%h %s", "@{upstream}..HEAD"][..]),
     ] {
@@ -100,6 +100,93 @@ fn refresh_status(editor: &mut Editor, status: &str, unstaged_diff: &str, staged
     editor.handle_key(Key::from_str("g").expect("refresh key"));
     let request_id = editor.magit_status_request_id().expect("refresh request");
     deliver_status_document(editor, request_id, status, "subject\n", unstaged_diff, staged_diff);
+}
+
+fn write_tracked_change(repository: &GitRepo, name: &str) {
+    fs::write(repository.root().join(name), "one\ntwo\nthree\n").expect("write tracked file");
+    repository.git(&["add", "--", name]);
+    repository.git(&["commit", "-qm", "initial"]);
+    fs::write(repository.root().join(name), "one changed\ntwo\nthree\n").expect("modify tracked file");
+}
+
+fn open_live_status(repository: &GitRepo) -> Editor {
+    let mut buffer = Buffer::new();
+    buffer.set_default_directory(Some(repository.root().to_path_buf()));
+    let mut editor = Editor::new(buffer).expect("editor");
+    editor.run_command_by_name("magit-status").expect("open status");
+    wait_for_magit(&mut editor);
+    editor
+}
+
+#[test]
+fn stage_hunks_for_quoted_and_non_ascii_file_names() {
+    for name in ["café.txt", "two words.txt", "tab\tname.txt", "quote\"name.txt"] {
+        let repository = GitRepo::new();
+        write_tracked_change(&repository, name);
+        let mut editor = open_live_status(&repository);
+
+        editor.goto_magit_section("file", name).unwrap_or_else(|| panic!("status section for {name:?}: {}", editor.buffer().contents()));
+        editor.handle_key(Key::from_str("TAB").expect("show hunk"));
+        let hunk_point = {
+            let contents = editor.buffer().contents().to_owned();
+            let hunk = contents.find("@@").expect("rendered hunk");
+            contents[..hunk].chars().count()
+        };
+        editor.goto_char(hunk_point).expect("hunk point");
+        editor.handle_key(Key::from_str("s").expect("stage hunk"));
+        wait_for_magit(&mut editor);
+
+        let object = format!(":{name}");
+        assert_eq!(repository.git_output(&["show", &object]), "one changed\ntwo\nthree\n", "staged hunk for {name:?}");
+        assert!(editor.buffer().contents().contains(name), "refreshed status includes {name:?}");
+    }
+}
+
+#[test]
+fn declining_discard_of_an_unstaged_file_preserves_file_index_and_status() {
+    let repository = GitRepo::new();
+    write_tracked_change(&repository, "tracked.txt");
+    let mut editor = open_live_status(&repository);
+    let before_contents = fs::read_to_string(repository.root().join("tracked.txt")).expect("read worktree file");
+    let before_index = repository.git_output(&["show", ":tracked.txt"]);
+    let before_status = editor.buffer().contents().to_owned();
+
+    editor.goto_magit_section("file", "tracked.txt").expect("unstaged file section");
+    editor.handle_key(Key::from_str("k").expect("discard"));
+    editor.handle_key(Key::from_str("n").expect("decline discard"));
+
+    assert_eq!(fs::read_to_string(repository.root().join("tracked.txt")).expect("read worktree file"), before_contents);
+    assert_eq!(repository.git_output(&["show", ":tracked.txt"]), before_index);
+    assert_eq!(editor.buffer().contents(), before_status);
+}
+
+#[test]
+fn discard_untracked_file_uses_magits_trash_prompt_and_respects_answer() {
+    // magit-discard-files--delete uses `trash` with the default
+    // `magit-delete-by-moving-to-trash` (magit-apply.el:616-627), and
+    // magit-confirm-files renders it as `Trash "<file>"?` (magit-base.el:839-851).
+    for (answer, remains) in [("y", false), ("n", true)] {
+        let data_home = tempfile::tempdir().expect("temporary XDG data home");
+        // SAFETY: this test is the only Magit test that reads XDG_DATA_HOME.
+        unsafe { std::env::set_var("XDG_DATA_HOME", data_home.path()); }
+        let repository = GitRepo::new();
+        let path = repository.root().join("untracked.txt");
+        fs::write(&path, "untracked\n").expect("write untracked file");
+        let mut editor = open_live_status(&repository);
+
+        editor.goto_magit_section("file", "untracked.txt").expect("untracked file section");
+        editor.handle_key(Key::from_str("k").expect("discard"));
+        assert_eq!(editor.minibuffer().expect("discard prompt").display_prompt, "Trash \"untracked.txt\"? (y or n) ");
+        editor.handle_key(Key::from_str(answer).expect("answer"));
+        if answer == "y" { wait_for_magit(&mut editor); }
+
+        assert_eq!(path.exists(), remains, "{answer} answer");
+        let trashed = data_home.path().join("Trash/files/untracked.txt");
+        assert_eq!(trashed.exists(), answer == "y", "{answer} trash result");
+        if answer == "y" {
+            assert_eq!(fs::read_to_string(&trashed).expect("trashed contents"), "untracked\n");
+        }
+    }
 }
 
 #[test]
@@ -240,9 +327,14 @@ fn recorded_navigation_and_folding_replay_visible_snapshots() {
 
 fn wait_for_magit(editor: &mut Editor) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    let mut idle_since = None;
     while std::time::Instant::now() < deadline {
-        editor.poll_processes();
-        if editor.git_live_count() == 0 && !editor.buffer().contents().starts_with("Loading status") { return; }
+        let changed = editor.poll_processes();
+        if changed || editor.git_live_count() != 0 || editor.buffer().contents().starts_with("Loading status") {
+            idle_since = None;
+        } else if idle_since.get_or_insert_with(std::time::Instant::now).elapsed() >= std::time::Duration::from_millis(20) {
+            return;
+        }
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     panic!("Magit Git work did not finish");

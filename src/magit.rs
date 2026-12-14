@@ -26,9 +26,11 @@ impl StatusData {
         prefix.push('\n');
 
         let entries = status.lines().skip(1).filter_map(parse_status).collect::<Vec<_>>();
-        let untracked = entries.iter().filter(|entry| entry.0 == "??").map(|entry| entry.1.to_owned()).collect::<Vec<_>>();
-        let unstaged = entries.iter().copied().filter(|entry| entry.0.as_bytes().get(1).is_some_and(|code| *code != b' ' && *code != b'?')).collect::<Vec<_>>();
-        let staged = entries.iter().copied().filter(|entry| entry.0.as_bytes().first().is_some_and(|code| *code != b' ' && *code != b'?')).collect::<Vec<_>>();
+        let untracked = entries.iter().filter(|entry| entry.0 == "??").map(|entry| entry.1.clone()).collect::<Vec<_>>();
+        let unstaged = entries.iter().filter(|entry| entry.0.as_bytes().get(1).is_some_and(|code| *code != b' ' && *code != b'?'))
+            .map(|(status, file)| (*status, file.as_str())).collect::<Vec<_>>();
+        let staged = entries.iter().filter(|entry| entry.0.as_bytes().first().is_some_and(|code| *code != b' ' && *code != b'?'))
+            .map(|(status, file)| (*status, file.as_str())).collect::<Vec<_>>();
         let mut sections = Vec::new();
         if !untracked.is_empty() {
             sections.push(group("untracked", "Untracked files", untracked.into_iter().map(|file| leaf("file", file.clone(), format!("{file}\n"))).collect()));
@@ -271,7 +273,7 @@ fn change_group(section_type: &str, heading: &str, entries: Vec<(&str, &str)>, d
     let mut children = entries.into_iter().map(|entry| {
         let label = if section_type == "unstaged" { worktree_label(entry.0) } else { index_label(entry.0) };
         let mut file = leaf("file", entry.1.to_owned(), format!("{label}   {}\n", entry.1));
-        let diff = file_diff(diff.unwrap_or_default(), entry.1);
+        let diff = diff_for_file(diff.unwrap_or_default(), entry.1);
         file.children = diff_hunks(&diff);
         file.body = visible_diff(Some(&diff));
         file.hidden = !file.body.is_empty();
@@ -293,18 +295,81 @@ fn visible_diff(diff: Option<&str>) -> String {
     visible
 }
 
-fn file_diff(diff: &str, file: &str) -> String {
-    let marker = format!(" b/{file}");
-    let mut selected = false;
-    let mut result = String::new();
-    for line in diff.split_inclusive('\n') {
-        if line.starts_with("diff --git ") {
-            if selected { break; }
-            selected = line.trim_end().ends_with(&marker);
-        }
-        if selected { result.push_str(line); }
+/// Gets the new-side filename from Git's `diff --git` header.  Prefer the
+/// `+++` line because Git may quote either header form depending on its config.
+fn diff_header_path(header: &str) -> Option<String> {
+    let paths = header.strip_prefix("diff --git ")?;
+    if paths.starts_with('"') {
+        let (_, paths) = git_path_token(paths)?;
+        let (new_path, _) = git_path_token(paths)?;
+        return new_path.strip_prefix("b/").map(str::to_owned);
     }
-    result
+    paths.split_once(" b/").map(|(_, new_path)| format!("b/{new_path}"))
+        .and_then(|path| path.strip_prefix("b/").map(str::to_owned))
+}
+
+fn diff_file_path(line: &str) -> Option<String> {
+    let path = line.strip_prefix("+++ ")?;
+    let path = if path.starts_with('"') { git_path_token(path)?.0 } else { path.trim_end_matches('\t').to_owned() };
+    path.strip_prefix("b/").map(str::to_owned)
+}
+
+/// Decodes one Git pathname token.  Quoted tokens use Git's C-style escapes;
+/// octal escapes are bytes and are decoded as UTF-8 only after collection.
+fn git_path_token(input: &str) -> Option<(String, &str)> {
+    let input = input.strip_prefix(' ' ).unwrap_or(input);
+    if !input.starts_with('"') {
+        let end = input.find(' ').unwrap_or(input.len());
+        return Some((input[..end].to_owned(), &input[end..]));
+    }
+    let bytes = input.as_bytes();
+    let mut decoded = Vec::new();
+    let mut index = 1;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'"' => return String::from_utf8(decoded).ok().map(|path| (path, &input[index + 1..])),
+            b'\\' => {
+                index += 1;
+                let escaped = *bytes.get(index)?;
+                match escaped {
+                    b't' => decoded.push(b'\t'),
+                    b'n' => decoded.push(b'\n'),
+                    b'"' => decoded.push(b'"'),
+                    b'\\' => decoded.push(b'\\'),
+                    b'0'..=b'7' => {
+                        let second = *bytes.get(index + 1)?;
+                        let third = *bytes.get(index + 2)?;
+                        if !matches!(second, b'0'..=b'7') || !matches!(third, b'0'..=b'7') { return None; }
+                        decoded.push((escaped - b'0') * 64 + (second - b'0') * 8 + third - b'0');
+                        index += 2;
+                    }
+                    _ => return None,
+                }
+            }
+            byte => decoded.push(byte),
+        }
+        index += 1;
+    }
+    None
+}
+
+fn diff_for_file(diff: &str, file: &str) -> String {
+    let mut current = String::new();
+    for line in diff.split_inclusive('\n') {
+        if line.starts_with("diff --git ") && !current.is_empty() {
+            if diff_block_path(&current).as_deref() == Some(file) { return current; }
+            current.clear();
+        }
+        current.push_str(line);
+    }
+    if diff_block_path(&current).as_deref() == Some(file) { current } else { String::new() }
+}
+
+/// Git's `+++ b/<name>` is unambiguous for a complete diff block.  The
+/// `diff --git` header remains the fallback for binary or otherwise header-only
+/// blocks, where its two paths are parsed below.
+fn diff_block_path(block: &str) -> Option<String> {
+    block.lines().find_map(diff_file_path).or_else(|| block.lines().next().and_then(diff_header_path))
 }
 
 fn diff_hunks(diff: &str) -> Vec<Section> {
@@ -421,14 +486,15 @@ fn collect_visible_paths(section: &Section, path: Vec<usize>, paths: &mut Vec<Ve
     }
 }
 
-fn parse_status(line: &str) -> Option<(&str, &str)> {
+fn parse_status(line: &str) -> Option<(&str, String)> {
     let mut characters = line.chars();
     let first = characters.next()?;
     let second = characters.next()?;
     (characters.next() == Some(' ')).then(|| {
         let status_end = first.len_utf8() + second.len_utf8();
-        (&line[..status_end], &line[status_end + 1..])
-    })
+        let path = &line[status_end + 1..];
+        git_path_token(path).map(|(path, _)| (&line[..status_end], path))
+    }).flatten()
 }
 fn worktree_label(status: &str) -> &'static str { match status.as_bytes().get(1) { Some(b'M') => "modified", Some(b'D') => "deleted", _ => "changed" } }
 fn index_label(status: &str) -> &'static str { match status.as_bytes().first() { Some(b'A') => "new file", Some(b'M') => "modified", Some(b'D') => "deleted", _ => "changed" } }
