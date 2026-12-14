@@ -322,18 +322,19 @@ fn dynamic(text: String) -> &'static str { Box::leak(text.into_boxed_str()) }
 
 /// Builds the repository-dependent remote menus after the asynchronous status gather has
 /// established the checked-out branch and its upstream.
-pub fn remote_menu(key: char, branch: &str, upstream: &str, rebase: &str) -> Option<Menu> {
+pub fn remote_menu(key: char, branch: &str, upstream: &str, rebase: &str, push_remote: &str) -> Option<Menu> {
     let branch = dynamic(branch.to_owned());
     let no_upstream = upstream.is_empty();
     let upstream = dynamic(upstream.to_owned());
     let remote = upstream.split_once('/').map(|(remote, _)| remote).unwrap_or("origin");
+    let push_remote = dynamic(if push_remote.is_empty() { "pushRemote, setting that".into() } else { push_remote.into() });
     let push_upstream = if no_upstream { "@{upstream}, creating it" } else { upstream };
     let pull_upstream = if no_upstream { "@{upstream}, setting that" } else { upstream };
     let pull_target = if no_upstream { "nil" } else { upstream };
     let menu = match key {
         'P' => Menu { key, defaults: &[], groups: vec![
             column("Arguments", vec![switch("-f", "Force with lease", "--force-with-lease"), switch("-F", "Force", "--force"), switch("-h", "Disable hooks", "--no-verify"), switch("-n", "Dry run", "--dry-run"), switch("-T", "Include all tags", "--tags"), switch("-t", "Include related annotated tags", "--follow-tags")]),
-            column(dynamic(format!("Push {branch} to")), vec![suffix("p", "pushRemote, setting that"), suffix("u", push_upstream), suffix("e", "elsewhere")]),
+            column(dynamic(format!("Push {branch} to")), vec![suffix("p", push_remote), suffix("u", push_upstream), suffix("e", "elsewhere")]),
             Group::Columns { heading: Some("Push"), columns: vec![bare(vec![suffix("o", "another branch"), suffix("r", "explicit refspecs"), suffix("m", "matching branches")]), bare(vec![suffix("T", "a tag"), suffix("t", "all tags")])] },
             column("Configure", vec![suffix("C", "Set variables...")]),
         ]},
