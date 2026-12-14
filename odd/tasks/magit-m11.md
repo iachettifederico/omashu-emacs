@@ -38,7 +38,7 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
 | T6 | S1, S6 | workers + parent (inline after quota): transient engine; commit message buffer | 90486e1, fd5c362, a90e561, 54368ba |
 | T7 | S2, S6 | worker runs + parent review and fixes: push, pull, fetch | f69e90d, 3298a62, 983464c, 09917e8, 9da5ffe, a1be693, 9d39799, 0345f21, d7dcb92, cc5ff4d |
 | T8 | S3 | worker runs + parent review: log, revision, diff buffers | 6723bc7, d0a2e15, f237ba2, a3d0c95, afedf40, f4c2be4 |
-| T9 | S4 | worker: branches and stash | |
+| T9 | S4 | worker runs + parent review: branches and stash | f74bd92, 0a74853, 1ba6a41, 2fb3f0a |
 | T10 | S5 | worker: rebase, revert, ignore | |
 | T12 | S9 | worker + parent diagnosis: C-< / C-> beginning/end of buffer | d20e99a, e93b24c, d14eb33 |
 | T11 | S1-S9 | verify: tests, independent verify, user hands-on check | |
@@ -239,3 +239,14 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   transforms a command found in a less-specific map; direct local bindings still win), so dired maps both pairs to
   fiachetti/dired-top / dired-bottom; Magit buffers need no remap (the section at the end is the buffer root:
   status/logbuf/diffbuf). tests/buffer_ends.rs replays all 19 snapshots. Suite exit 0; clippy clean.
+- L24: T9 closed. f74bd92: branch/stash recordings (standard minibuffer; ivy isn't in the recorder's package path,
+  matching the other Magit fixtures). 0a74853: the b popup is Magit's (branch config read asynchronously; the first
+  worker version was invented and rejected) and b b checks out (default = previous branch from the reflog).
+  1ba6a41: b c with Magit's two prompts; empty/invalid names change nothing. 2fb3f0a: z z / z p. Review rejected
+  render-time stripping of "On <branch>: " (it fitted the fixture and mislabelled stashes made with plain git).
+  Stashes now store Magit's exact message: default route `git stash create` → `stash store -m MSG SHA` →
+  `reset --hard -q` (a failure at any step loses nothing); with -u/-a `stash push` → rev-parse → drop → store,
+  and a store failure echoes the SHA and `git stash store <sha>` for recovery. The parent's first reorder idea
+  (store the same SHA, then drop stash@{1}) was disproven by the worker: storing the SHA already at refs/stash is a
+  no-op. z p runs `git stash pop --index`; conflicts go to the echo area. Suite exit 0; magit_branch 10x stress
+  clean; clippy clean.
