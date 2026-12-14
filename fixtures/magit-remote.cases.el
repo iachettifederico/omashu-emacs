@@ -16,4 +16,10 @@
           (magit-record-prepare-transient "remote-fetch" "magit-remote" t))
   :no-ivy t :normalize magit-record-normalize :visible-text t :capture-buffer t :capture-selected t :capture-windows t :capture-section t :snapshot-data magit-record-remote-snapshot-data
   :recursive-edit t :start (magit-record-open)
-  :actions ((:keys "f" :snapshot "popup") (:keys "C-g" :snapshot "closed") (:keys "f u" :snapshot "running") (:wait 1 :snapshot "finished"))))
+  :actions ((:keys "f" :snapshot "popup") (:keys "C-g" :snapshot "closed") (:keys "f u" :snapshot "running") (:wait 1 :snapshot "finished")))
+ (:name "push rejected non-fast-forward"
+  :setup ((load (expand-file-name "magit-support.el" (file-name-directory capture-interactive--cases-file)))
+          (magit-record-prepare-rejected-push "remote-rejected" "magit-remote"))
+  :no-ivy t :normalize magit-record-normalize :visible-text t :capture-buffer t :capture-selected t :capture-windows t :capture-section t :snapshot-data magit-record-remote-snapshot-data
+  :recursive-edit t :start (magit-record-open)
+  :actions ((:keys "P u" :snapshot "running") (:wait 1 :snapshot "failed"))))

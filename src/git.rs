@@ -64,7 +64,7 @@ impl GitCompletion {
         if self.status == 0 { return String::new(); }
         let summary = self.stderr.lines().chain(self.stdout.lines()).find_map(error_summary)
             .unwrap_or_else(|| format!("git {} failed with code {}", self.arguments.join(" "), self.status));
-        format!("Git error: {summary} [See \"{}\" for details]", self.process_buffer_name)
+        format!("Git error: {summary} [Type $ to see #<buffer {}> for details]", self.process_buffer_name)
     }
 }
 
@@ -158,7 +158,7 @@ impl GitManager {
     fn record(&mut self, result: &GitCompletion) {
         let repository = result.repository.as_ref().expect("regular result has repository");
         let log = self.process_logs.entry(repository.clone()).or_insert_with(|| "\n".into());
-        log.push_str(&format!("{:>3} git … {}\n", result.status, result.arguments.join(" ")));
+        log.push_str(&format!("{:>3} git … {}\n", result.status, result.arguments.join(" ").replace(':', "\\:")));
         log.push_str(&result.stdout);
         log.push_str(&result.stderr);
         if !(result.stdout.is_empty() && result.stderr.is_empty()) && !log.ends_with('\n') { log.push('\n'); }
