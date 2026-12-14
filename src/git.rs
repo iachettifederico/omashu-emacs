@@ -1,0 +1,190 @@
+//! Asynchronous Git commands and their Magit-style process logs.
+//!
+//! [`GitManager`] never waits on the GUI thread.  Each child has independent stdout and stderr
+//! readers, and [`GitManager::poll`] is the sole completion handoff for the editor loop.
+//! Mutations are serialized per repository; reads start immediately, and refreshes retain at
+//! most one queued request while another refresh for that repository is running.
+
+use std::{
+    collections::{HashMap, HashSet, VecDeque},
+    ffi::OsString,
+    io::{Read, Write},
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    sync::{mpsc::{self, Receiver, Sender}, Arc},
+    thread,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GitCommandKind { Read, Mutation, Refresh }
+
+#[derive(Debug, Clone)]
+pub struct GitCommand {
+    pub repository: PathBuf,
+    pub arguments: Vec<String>,
+    pub stdin: Option<Vec<u8>>,
+    environment: Option<Vec<(OsString, OsString)>>,
+    pub kind: GitCommandKind,
+}
+
+impl GitCommand {
+    pub fn new(repository: impl Into<PathBuf>, arguments: Vec<String>, kind: GitCommandKind) -> Self {
+        Self { repository: repository.into(), arguments, stdin: None, environment: None, kind }
+    }
+    pub fn with_stdin(mut self, stdin: impl Into<Vec<u8>>) -> Self { self.stdin = Some(stdin.into()); self }
+    /// Replaces the inherited environment.  Tests use this to isolate Git configuration.
+    pub fn with_environment(mut self, environment: Vec<(OsString, OsString)>) -> Self { self.environment = Some(environment); self }
+}
+
+#[derive(Debug, Clone)]
+pub struct GitCompletion {
+    pub repository: Option<PathBuf>,
+    pub arguments: Vec<String>,
+    pub stdout: String,
+    pub stderr: String,
+    pub status: i32,
+    process_buffer_name: String,
+    discovery: bool,
+    kind: GitCommandKind,
+}
+
+impl GitCompletion {
+    pub fn process_buffer_name(&self) -> &str { &self.process_buffer_name }
+
+    pub fn echo_message(&self) -> String {
+        if self.discovery && self.status != 0 { return "Not inside a Git repository".into(); }
+        if self.status == 0 { return String::new(); }
+        let summary = self.stderr.lines().chain(self.stdout.lines()).find_map(error_summary)
+            .unwrap_or_else(|| format!("git {} failed with code {}", self.arguments.join(" "), self.status));
+        format!("Git error: {summary} [See \"{}\" for details]", self.process_buffer_name)
+    }
+}
+
+pub struct GitManager {
+    sender: Sender<GitCompletion>,
+    receiver: Receiver<GitCompletion>,
+    mutations: VecDeque<GitCommand>,
+    active_mutations: HashSet<PathBuf>,
+    active_refreshes: HashSet<PathBuf>,
+    pending_refreshes: HashMap<PathBuf, GitCommand>,
+    process_logs: HashMap<PathBuf, String>,
+    wake: Option<Arc<dyn Fn() + Send + Sync>>,
+}
+
+impl GitManager {
+    pub fn new() -> Self {
+        let (sender, receiver) = mpsc::channel();
+        Self { sender, receiver, mutations: VecDeque::new(), active_mutations: HashSet::new(), active_refreshes: HashSet::new(), pending_refreshes: HashMap::new(), process_logs: HashMap::new(), wake: None }
+    }
+
+    pub fn set_wake(&mut self, wake: Option<Arc<dyn Fn() + Send + Sync>>) { self.wake = wake; }
+
+    /// Queues or starts a command without waiting for any child output or exit status.
+    pub fn run(&mut self, command: GitCommand) -> Result<(), String> {
+        match command.kind {
+            GitCommandKind::Read => self.spawn(command),
+            GitCommandKind::Mutation => {
+                if self.active_mutations.contains(&command.repository) { self.mutations.push_back(command); Ok(()) }
+                else { self.active_mutations.insert(command.repository.clone()); self.spawn(command) }
+            }
+            GitCommandKind::Refresh => {
+                if self.active_refreshes.contains(&command.repository) {
+                    self.pending_refreshes.entry(command.repository.clone()).or_insert(command);
+                    Ok(())
+                } else {
+                    self.active_refreshes.insert(command.repository.clone());
+                    self.spawn(command)
+                }
+            }
+        }
+    }
+
+    /// Resolves `git rev-parse --show-toplevel` through the normal asynchronous completion queue.
+    pub fn discover(&mut self, directory: impl Into<PathBuf>, environment: Vec<(OsString, OsString)>) -> Result<(), String> {
+        let directory = directory.into();
+        let command = GitCommand::new(&directory, vec!["rev-parse".into(), "--show-toplevel".into()], GitCommandKind::Read).with_environment(environment);
+        self.spawn_discovery(command)
+    }
+
+    /// Drains completed commands without waiting.  Completion callbacks always run on the caller,
+    /// which is the editor's GUI-loop thread.
+    pub fn poll(&mut self, mut completion: impl FnMut(GitCompletion)) -> bool {
+        let mut changed = false;
+        while let Ok(result) = self.receiver.try_recv() {
+            changed = true;
+            if !result.discovery { self.record(&result); }
+            let repository = result.repository.clone();
+            let kind = (!result.discovery).then_some(result.kind);
+            completion(result);
+            if let (Some(repository), Some(kind)) = (repository, kind) {
+                match kind {
+                    GitCommandKind::Mutation => {
+                        self.active_mutations.remove(&repository);
+                        if let Some(index) = self.mutations.iter().position(|command| command.repository == repository) {
+                            let command = self.mutations.remove(index).expect("queued command index exists");
+                            self.active_mutations.insert(repository);
+                            let _ = self.spawn(command);
+                        }
+                    }
+                    GitCommandKind::Refresh => {
+                        self.active_refreshes.remove(&repository);
+                        if let Some(command) = self.pending_refreshes.remove(&repository) {
+                            self.active_refreshes.insert(repository);
+                            let _ = self.spawn(command);
+                        }
+                    }
+                    GitCommandKind::Read => {}
+                }
+            }
+        }
+        changed
+    }
+
+    pub fn process_buffer(&self, repository: &Path) -> Option<&str> { self.process_logs.get(repository).map(String::as_str) }
+
+    fn spawn(&self, command: GitCommand) -> Result<(), String> { spawn(command, false, self.sender.clone(), self.wake.clone()) }
+    fn spawn_discovery(&self, command: GitCommand) -> Result<(), String> { spawn(command, true, self.sender.clone(), self.wake.clone()) }
+
+    fn record(&mut self, result: &GitCompletion) {
+        let repository = result.repository.as_ref().expect("regular result has repository");
+        let log = self.process_logs.entry(repository.clone()).or_insert_with(|| "\n".into());
+        log.push_str(&format!("{:>3} git … {}\n", result.status, result.arguments.join(" ")));
+        log.push_str(&result.stdout);
+        log.push_str(&result.stderr);
+        if !(result.stdout.is_empty() && result.stderr.is_empty()) && !log.ends_with('\n') { log.push('\n'); }
+    }
+}
+
+impl Default for GitManager { fn default() -> Self { Self::new() } }
+
+fn spawn(command: GitCommand, discovery: bool, sender: Sender<GitCompletion>, wake: Option<Arc<dyn Fn() + Send + Sync>>) -> Result<(), String> {
+    let mut child_command = Command::new("git");
+    child_command.args(&command.arguments).current_dir(&command.repository).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    if let Some(environment) = &command.environment { child_command.env_clear().envs(environment.iter().cloned()); }
+    let mut child = child_command.spawn().map_err(|error| format!("could not start git: {error}"))?;
+    let stdout = child.stdout.take().expect("stdout is piped");
+    let stderr = child.stderr.take().expect("stderr is piped");
+    let stdin = child.stdin.take();
+    let input = command.stdin.clone();
+    thread::spawn(move || {
+        let out_reader = thread::spawn(move || read_all(stdout));
+        let err_reader = thread::spawn(move || read_all(stderr));
+        let input_writer = thread::spawn(move || if let (Some(mut stdin), Some(input)) = (stdin, input) { let _ = stdin.write_all(&input); });
+        let status = child.wait().ok().and_then(|status| status.code()).unwrap_or(-1);
+        let _ = input_writer.join();
+        let stdout = String::from_utf8_lossy(&out_reader.join().unwrap_or_default()).into_owned();
+        let stderr = String::from_utf8_lossy(&err_reader.join().unwrap_or_default()).into_owned();
+        let repository = if discovery && status == 0 { Some(PathBuf::from(stdout.trim_end())) } else if discovery { None } else { Some(command.repository.clone()) };
+        let name_root = repository.as_ref().unwrap_or(&command.repository);
+        let process_buffer_name = format!("magit-process: {}", name_root.file_name().unwrap_or_default().to_string_lossy());
+        let _ = sender.send(GitCompletion { repository, arguments: command.arguments, stdout, stderr, status, process_buffer_name, discovery, kind: command.kind });
+        if let Some(wake) = wake { wake(); }
+    });
+    Ok(())
+}
+
+fn read_all(mut reader: impl Read) -> Vec<u8> { let mut bytes = Vec::new(); let _ = reader.read_to_end(&mut bytes); bytes }
+
+fn error_summary(line: &str) -> Option<String> {
+    ["fatal: ", "error: ", "git: "].into_iter().find_map(|prefix| line.strip_prefix(prefix).map(str::to_owned))
+}
