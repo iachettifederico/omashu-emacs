@@ -103,10 +103,34 @@
   (magit-record--call magit-record-repo "add" "staged.txt")
   (magit-record-write "untracked-ß.txt" "untracked café\n"))
 
+(defun magit-record-prepare-log (case)
+  "Build CASE with a stable multi-commit history and an unstaged change for S3."
+  (setq magit-record-captured-git-log nil
+        magit-record-setup-commands nil
+        magit-record-capturing-setup t)
+  (unwind-protect
+      (progn
+        (magit-record-configure)
+        (magit-record-make-repo case)
+        ;; Keep the commits fixed through magit-record--environment.  The third
+        ;; commit deliberately changes two files so revision buffers show both.
+        (magit-record-write "log.txt" "log history\n")
+        (magit-record-commit "add log history")
+        (magit-record-write "tracked.txt" "base\ncommit detail\n")
+        (magit-record-write "café-λ.txt" "olá λ\ncommit detail\n")
+        (magit-record-commit "change two files")
+        ;; `main' is the branch ref displayed beside HEAD; retain one worktree
+        ;; change for d d's unstaged diff.
+        (magit-record-write "tracked.txt" "base\ncommit detail\nunstaged line\n"))
+    (setq magit-record-capturing-setup nil)))
+
 (defun magit-record-normalize (value)
   "Replace throwaway repository paths in recorder output."
   (when value
     (let ((text (format "%s" value)))
+      ;; Normalize the isolated HOME before its parent directory, so recordings
+      ;; retain no literal home-directory component.
+      (setq text (replace-regexp-in-string (regexp-quote magit-record-home) "<MAGIT-HOME>" text t t))
       (setq text (replace-regexp-in-string (regexp-quote magit-record-root) "<MAGIT-REPOS>" text t t))
       (setq text (replace-regexp-in-string (regexp-quote (abbreviate-file-name magit-record-root)) "<MAGIT-REPOS>" text t t))
       ;; Recorder load messages can mention machine-specific source and scratch paths.
@@ -210,6 +234,23 @@ Other magit buffers are only buried unless KILL-BUFFER is non-nil."
           (magit-record-write "local.txt" "local\n")
           (magit-record-commit "local commit"))
       (setq magit-record-capturing-setup nil))))
+
+(defun magit-record-buffer-face-data ()
+  "Return the current live buffer's text and face runs in recorder coordinates."
+  (let ((runs nil) (position (point-min)))
+    (while (< position (point-max))
+      (let ((next (next-single-property-change position 'face nil (point-max)))
+            (face (get-text-property position 'face)))
+        (when face
+          (push (vector (1- position) (1- next) (format "%S" face)) runs))
+        (setq position next)))
+    `((text . ,(buffer-substring-no-properties (point-min) (point-max)))
+      (faces . ,(vconcat (nreverse runs))))))
+
+(defun magit-record-buffer-face-snapshot-data ()
+  "Record the visible Magit buffer's text and face runs for S3 snapshots."
+  (append (magit-record-snapshot-data)
+          `((buffer_faces . ,(magit-record-buffer-face-data)))))
 
 (defun magit-record-transient-popup-data ()
   "Return the live transient popup's text and face runs, or nil without a popup."
