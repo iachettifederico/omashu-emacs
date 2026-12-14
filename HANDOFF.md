@@ -36,9 +36,9 @@ State of the project when work moved to another computer (2026-12-13), and what 
 5. Session helpers lived in `/tmp` and are gone. Recreate them if wanted (they are personal, so they
    are not in the repository):
    - `alert.sh "<msg>"`: `notify-send` plus a chime, run before asking the user anything.
-   - `smoke.sh [file] [seconds]`: runs the editor for N seconds on Hyprland workspace 4, silently
+   - `smoke.sh [file] [seconds]`: runs the editor for N seconds on Hyprland workspace 2, silently
      (user preference), and prints `smoke_exit` (124 = it kept running). On Hyprland 0.57 (Lua config)
-     launch with `hyprctl eval "hl.exec_cmd('[workspace 4 silent] <script>')"`; the script must run
+     launch with `hyprctl eval "hl.exec_cmd('[workspace 2 silent] <script>')"`; the script must run
      `devenv shell -- bash -c "timeout N cargo run -q -- FILE; echo \$? > <exit file>"`.
 
 ## How work is done here
