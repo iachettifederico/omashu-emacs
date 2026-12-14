@@ -79,17 +79,81 @@ fn recorded_status_builders_replay_their_setup_commands() {
 }
 
 fn deliver_status(editor: &mut Editor, request_id: u64, subject: &str, file: &str) {
+    deliver_status_document(editor, request_id, &format!("## main\n?? {file}\n"), &format!("{subject}\n"), "", "");
+}
+
+fn deliver_status_document(editor: &mut Editor, request_id: u64, status: &str, subject: &str, unstaged_diff: &str, staged_diff: &str) {
     for (key, output) in [
-        ("status", format!("## main\n?? {file}\n")),
-        ("subject", format!("{subject}\n")),
+        ("status", status.to_owned()),
+        ("subject", subject.to_owned()),
         ("upstream-subject", String::new()),
-        ("unstaged-diff", String::new()),
-        ("staged-diff", String::new()),
+        ("unstaged-diff", unstaged_diff.to_owned()),
+        ("staged-diff", staged_diff.to_owned()),
         ("stashes", String::new()),
         ("unpushed", String::new()),
     ] {
         editor.deliver_magit_status_result(request_id, key, output);
     }
+}
+
+fn refresh_status(editor: &mut Editor, status: &str, unstaged_diff: &str, staged_diff: &str) {
+    editor.handle_key(Key::from_str("g").expect("refresh key"));
+    let request_id = editor.magit_status_request_id().expect("refresh request");
+    deliver_status_document(editor, request_id, status, "subject\n", unstaged_diff, staged_diff);
+}
+
+#[test]
+fn status_refresh_keeps_the_same_section_and_relative_column() {
+    let mut editor = Editor::new(Buffer::new()).expect("editor");
+    editor.run_command_by_name("magit-status").expect("open status");
+    let request_id = editor.magit_status_request_id().expect("status request");
+    deliver_status_document(&mut editor, request_id, "## main\n M first.txt\n M second.txt\n", "subject\n", "", "");
+    editor.goto_magit_section("file", "second.txt").expect("second file");
+    let start = editor.buffer().point_char_index();
+    editor.goto_char(start + 4).expect("file column");
+
+    refresh_status(&mut editor, "## main\n M first.txt\n M second.txt\n", "", "");
+
+    assert_eq!(editor.magit_section_at_point(), Some(("file".into(), "second.txt".into())));
+    assert_eq!(editor.buffer().point_char_index(), editor.buffer().contents().find("modified   second.txt").expect("second file heading") + 4);
+}
+
+#[test]
+fn status_refresh_uses_successor_then_predecessor_then_parent_for_missing_sections() {
+    let mut editor = Editor::new(Buffer::new()).expect("editor");
+    editor.run_command_by_name("magit-status").expect("open status");
+    let request_id = editor.magit_status_request_id().expect("status request");
+    deliver_status_document(&mut editor, request_id, "## main\n?? first.txt\n?? second.txt\n?? third.txt\n", "subject\n", "", "");
+
+    editor.goto_magit_section("file", "second.txt").expect("middle file");
+    refresh_status(&mut editor, "## main\n?? first.txt\n?? third.txt\n", "", "");
+    assert_eq!(editor.magit_section_at_point(), Some(("file".into(), "third.txt".into())), "next sibling wins");
+
+    editor.goto_magit_section("file", "third.txt").expect("last file");
+    refresh_status(&mut editor, "## main\n?? first.txt\n", "", "");
+    assert_eq!(editor.magit_section_at_point(), Some(("file".into(), "first.txt".into())), "previous sibling follows when no next sibling exists");
+
+    let unstaged_diff = "diff --git a/first.txt b/first.txt\nindex 0000000..1111111 100644\n--- a/first.txt\n+++ b/first.txt\n@@ -1 +1 @@\n-old\n+new\n";
+    refresh_status(&mut editor, "## main\n M first.txt\n", unstaged_diff, "");
+    editor.goto_magit_section("file", "first.txt").expect("file section");
+    editor.handle_key(Key::from_str("TAB").expect("show hunk"));
+    let hunk = editor.buffer().contents().find("@@").expect("hunk");
+    editor.goto_char(hunk).expect("hunk point");
+    refresh_status(&mut editor, "## main\n M first.txt\n", "", "");
+    assert_eq!(editor.magit_section_at_point(), Some(("file".into(), "first.txt".into())), "parent follows when a hunk disappears");
+}
+
+#[test]
+fn status_refresh_moves_a_staged_file_to_the_staged_section_heading() {
+    let mut editor = Editor::new(Buffer::new()).expect("editor");
+    editor.run_command_by_name("magit-status").expect("open status");
+    let request_id = editor.magit_status_request_id().expect("status request");
+    deliver_status_document(&mut editor, request_id, "## main\n M moved.txt\n", "subject\n", "", "");
+    editor.goto_magit_section("file", "moved.txt").expect("unstaged file");
+
+    refresh_status(&mut editor, "## main\nM  moved.txt\n", "", "");
+
+    assert_eq!(editor.magit_section_at_point(), Some(("staged".into(), "nil".into())), "Magit falls back through the vanished file's parent to the related staged section");
 }
 
 #[test]
@@ -172,6 +236,90 @@ fn recorded_navigation_and_folding_replay_visible_snapshots() {
         replayed.push(name.to_owned());
     }
     assert_eq!(replayed, ["next and previous status sections", "tab folds file and section"], "selected action keys are limited to n, p, TAB");
+}
+
+fn wait_for_magit(editor: &mut Editor) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    while std::time::Instant::now() < deadline {
+        editor.poll_processes();
+        if editor.git_live_count() == 0 && !editor.buffer().contents().starts_with("Loading status") { return; }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    panic!("Magit Git work did not finish");
+}
+
+fn assert_magit_snapshot(editor: &Editor, snapshot: &Value, case: &str) {
+    assert_eq!(editor.buffer().contents(), visible_recording(snapshot), "{case}: visible text at {}", snapshot["label"]);
+    let point = &snapshot["point"];
+    assert_eq!(editor.buffer().point_char_index(), point_offset(&editor.buffer().contents(), point["line"].as_u64().unwrap() as usize, point["column"].as_u64().unwrap() as usize), "{case}: point at {}", snapshot["label"]);
+    let section = &snapshot["section"];
+    assert_eq!(editor.magit_section_at_point(), Some((section["type"].as_str().unwrap().into(), section["value"].as_str().unwrap().into())), "{case}: section at {}", snapshot["label"]);
+    assert_eq!(editor.minibuffer().map(|view| view.display_prompt).unwrap_or_default(), snapshot["display_prompt"].as_str().unwrap_or_default(), "{case}: prompt at {}", snapshot["label"]);
+}
+
+#[test]
+fn recorded_stage_unstage_and_discard_actions_replay_every_snapshot() {
+    let source = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/magit-status.cases.el")).expect("read recorded actions");
+    let selected = source.split("(:name ").skip(1).filter_map(|case| {
+        let name = case.split('"').nth(1)?;
+        let actions = case.split(":actions ").nth(1)?.split("))").next()?;
+        actions.split(":keys ").skip(1).filter_map(|action| action.split('"').nth(1)).any(|keys| keys.split_whitespace().any(|key| matches!(key, "s" | "u" | "k"))).then_some(name)
+    }).collect::<Vec<_>>();
+    assert_eq!(selected, ["stage and unstage file", "stage and unstage hunk", "discard unstaged file confirmation"]);
+    let recorded = recorded();
+
+    for name in selected {
+        let case = recorded.iter().find(|case| case["name"].as_str() == Some(name)).expect("JSON case for recorded action");
+        let snapshots = case["snapshots"].as_array().expect("snapshots");
+        let repository = MagitReplayRepo::from_setup_commands(snapshots[0]["setup_commands"].as_array().expect("setup commands")).unwrap_or_else(|error| panic!("{name}: {error}"));
+        let mut buffer = Buffer::new();
+        buffer.set_default_directory(Some(repository.root().to_path_buf()));
+        let mut editor = Editor::new(buffer).expect("editor");
+        editor.run_command_by_name("magit-status").expect("open status");
+        wait_for_magit(&mut editor);
+
+        if name == "stage and unstage hunk" {
+            editor.goto_magit_section("file", "tracked.txt").expect("hunk file");
+            editor.handle_key(Key::from_str("TAB").expect("TAB"));
+            let contents = editor.buffer().contents();
+            let hunk = contents.find("@@").expect("rendered hunk");
+            let hunk = contents[..hunk].chars().count();
+            editor.goto_char(hunk + 5).expect("hunk body point");
+            assert_magit_snapshot(&editor, snapshots.iter().find(|snapshot| snapshot["label"] == "hunk").expect("hunk snapshot"), name);
+        } else {
+            editor.goto_magit_section("file", "tracked.txt").expect("file");
+            if name == "discard unstaged file confirmation" {
+                let snapshot = snapshots.iter().find(|snapshot| snapshot["label"] == "confirm").expect("confirm snapshot");
+                let point = &snapshot["point"];
+                let point = point_offset(&editor.buffer().contents(), point["line"].as_u64().unwrap() as usize, point["column"].as_u64().unwrap() as usize);
+                editor.goto_char(point).expect("discard file point");
+            }
+        }
+
+        for key in match name {
+            "stage and unstage file" | "stage and unstage hunk" => ["s", "u"].as_slice(),
+            "discard unstaged file confirmation" => ["k", "y"].as_slice(),
+            _ => unreachable!(),
+        } {
+            editor.handle_key(Key::from_str(key).expect("recorded key"));
+            if *key == "k" {
+                assert_magit_snapshot(&editor, snapshots.iter().find(|snapshot| snapshot["label"] == "confirm").expect("confirm snapshot"), name);
+            } else if *key == "y" || *key == "s" || *key == "u" {
+                wait_for_magit(&mut editor);
+                let label = if *key == "s" { "staged" } else if *key == "u" { "unstaged" } else { "discarded" };
+                assert_magit_snapshot(&editor, snapshots.iter().find(|snapshot| snapshot["label"] == label).expect("result snapshot"), name);
+                if *key == "s" && name == "stage and unstage file" { editor.goto_magit_section("file", "staged.txt").expect("staged file"); }
+                if *key == "s" && name == "stage and unstage hunk" {
+                    editor.goto_magit_section("file", "staged.txt").expect("staged hunk file");
+                    editor.handle_key(Key::from_str("TAB").expect("TAB"));
+                    let contents = editor.buffer().contents();
+                    let hunk = contents.find("@@").expect("staged hunk");
+                    let hunk = contents[..hunk].chars().count();
+                    editor.goto_char(hunk + 5).expect("staged hunk body point");
+                }
+            }
+        }
+    }
 }
 
 #[test]
