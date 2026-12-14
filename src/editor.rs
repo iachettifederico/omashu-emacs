@@ -114,6 +114,8 @@ struct MagitCommitSession {
 struct MagitLogSession {
     repository: PathBuf,
     buffer_name: String,
+    /// Layout before the log replaced the full-frame status buffer.
+    saved_windows: Windows,
     request_id: u64,
     document: Option<crate::magit::StatusDocument>,
     faces: Vec<(usize, usize, String)>,
@@ -122,6 +124,8 @@ struct MagitLogSession {
 struct MagitRevisionSession {
     repository: PathBuf,
     buffer_name: String,
+    /// Layout before the revision split below its log buffer.
+    saved_windows: Windows,
     request_id: u64,
     pending: usize,
     data: crate::magit::RevisionData,
@@ -2219,7 +2223,7 @@ impl Editor {
     /// Starts `magit-log-current` after the log transient closes.  The process is a read,
     /// so it runs concurrently with the UI and installs its document only on completion.
     fn start_magit_log(&mut self, arguments: Vec<String>) {
-        for (keys, command) in [("n", "magit-section-forward"), ("p", "magit-section-backward"), ("RET", "magit-visit-thing")] {
+        for (keys, command) in [("n", "magit-section-forward"), ("p", "magit-section-backward"), ("RET", "magit-visit-thing"), ("q", "magit-quit-session")] {
             self.bind_in_mode("magit-log-mode", keys, command).expect("static Magit log binding is valid");
         }
         let repository = self.state.borrow().magit_status.as_ref().map(|session| session.repository.clone()).unwrap_or_else(|| self.current_directory());
@@ -2228,6 +2232,9 @@ impl Editor {
             let mut state = self.state.borrow_mut();
             let request_id = state.next_magit_request_id;
             state.next_magit_request_id += 1;
+            let point = state.buffers.current().point_char_index();
+            state.windows.save_selected_point(point);
+            let saved_windows = state.windows.clone();
             let buffer = state.buffers.get_or_create(&name);
             buffer.set_mode_name("magit-log-mode");
             buffer.set_default_directory(Some(repository.clone()));
@@ -2239,7 +2246,7 @@ impl Editor {
             state.buffers.switch_to(&name);
             state.windows.set_selected_buffer(&name, 0);
             state.windows.delete_other_windows();
-            state.magit_log = Some(MagitLogSession { repository: repository.clone(), buffer_name: name, request_id, document: None, faces: Vec::new() });
+            state.magit_log = Some(MagitLogSession { repository: repository.clone(), buffer_name: name, saved_windows, request_id, document: None, faces: Vec::new() });
             request_id
         };
         let mut command = vec!["log".into(), "--format=%h%x0c%D%x0c%aN%x0c%at%x0c%s".into()];
@@ -2255,6 +2262,8 @@ impl Editor {
     /// Opens the shared per-repository revision buffer and gathers every component through
     /// independent read processes, just as Magit's section inserters do.
     fn start_magit_revision(&mut self, repository: PathBuf, revision: String) {
+        self.bind_in_mode("magit-revision-mode", "q", "magit-quit-session")
+            .expect("static Magit revision binding is valid");
         let name = format!("magit-revision: {}", repository.file_name().unwrap_or_default().to_string_lossy());
         let request_id = {
             let mut state = self.state.borrow_mut();
@@ -2263,6 +2272,7 @@ impl Editor {
             let (width, height) = state.frame_size;
             let point = state.buffers.current().point_char_index();
             state.windows.save_selected_point(point);
+            let saved_windows = state.windows.clone();
             let _ = state.windows.split_selected(Axis::Horizontal, width, height);
             state.windows.other_window();
             let buffer = state.buffers.get_or_create(&name);
@@ -2275,7 +2285,7 @@ impl Editor {
             buffer.set_read_only(true);
             state.buffers.switch_to(&name);
             state.windows.set_selected_buffer(&name, 0);
-            state.magit_revision = Some(MagitRevisionSession { repository: repository.clone(), buffer_name: name, request_id, pending: 3, data: crate::magit::RevisionData { stat_width: width, ..Default::default() }, document: None, faces: Vec::new() });
+            state.magit_revision = Some(MagitRevisionSession { repository: repository.clone(), buffer_name: name, saved_windows, request_id, pending: 3, data: crate::magit::RevisionData { stat_width: width, ..Default::default() }, document: None, faces: Vec::new() });
             request_id
         };
         for (part, arguments) in [
@@ -2454,17 +2464,30 @@ impl Editor {
         })));
     }
 
+    /// Implements the user's `fiachetti/magit-quit-session`: restore the layout
+    /// captured by the buffer being quit, killing only status buffers.  Log and
+    /// revision buffers are left in the buffer list (Magit's "bury" behavior).
     fn magit_quit_session(&mut self) {
         let mut state = self.state.borrow_mut();
-        let Some(session) = state.magit_status.take() else { state.last_command_error = Some("No Magit status".into()); return; };
-        let status_name = session.buffer_name;
-        state.windows.restore(session.saved_windows);
+        let current = state.buffers.current().name().to_owned();
+        let (saved_windows, kill_status) = if state.magit_status.as_ref().is_some_and(|session| session.buffer_name == current) {
+            let session = state.magit_status.take().expect("checked active status session");
+            (session.saved_windows, Some(session.buffer_name))
+        } else if let Some(session) = state.magit_revision.as_ref().filter(|session| session.buffer_name == current) {
+            (session.saved_windows.clone(), None)
+        } else if let Some(session) = state.magit_log.as_ref().filter(|session| session.buffer_name == current) {
+            (session.saved_windows.clone(), None)
+        } else {
+            state.last_command_error = Some("No Magit session".into());
+            return;
+        };
+        state.windows.restore(saved_windows);
         let selected = state.windows.selected_buffer().to_owned();
         if state.buffers.switch_to(&selected) {
             let point = state.windows.selected_point();
             let _ = state.buffers.current_mut().set_point(point);
         }
-        state.buffers.remove_noncurrent(&status_name);
+        if let Some(status_name) = kill_status { state.buffers.remove_noncurrent(&status_name); }
     }
 
     fn receive_magit_completion(&mut self, completion: &crate::git::GitCompletion) {
