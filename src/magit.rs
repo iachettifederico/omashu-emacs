@@ -94,6 +94,11 @@ impl StatusDocument {
         self.sections.iter().find_map(|section| find_section(section, section_type, value).map(|section| section.start))
     }
 
+    /// Returns the file section containing point, even when the point is in a nested hunk.
+    pub fn file_at(&self, point: usize) -> Option<&Section> {
+        self.sections.iter().find_map(|section| file_at(section, point))
+    }
+
     pub fn toggle_at(&mut self, point: usize) -> Option<usize> {
         let path = self.section_path_at(point)?;
         let section = section_mut_at(&mut self.sections, &path)?;
@@ -225,6 +230,12 @@ fn section_at(section: &Section, point: usize) -> Option<&Section> {
 fn find_section<'a>(section: &'a Section, section_type: &str, value: &str) -> Option<&'a Section> {
     if section.section_type == section_type && section.value == value { return Some(section); }
     section.children.iter().find_map(|child| find_section(child, section_type, value))
+}
+
+fn file_at(section: &Section, point: usize) -> Option<&Section> {
+    if point < section.start || point > section.end { return None; }
+    section.children.iter().find_map(|child| file_at(child, point))
+        .or_else(|| (section.section_type == "file").then_some(section))
 }
 
 fn path_at(sections: &[Section], point: usize, prefix: &mut Vec<usize>) -> Option<Vec<usize>> {

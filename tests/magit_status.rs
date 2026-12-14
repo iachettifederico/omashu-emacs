@@ -44,6 +44,20 @@ fn visible_recording(snapshot: &Value) -> String {
     snapshot["buffer"].as_str().expect("recorded visible buffer").replace(['▮', '◆'], "")
 }
 
+fn deliver_status_from_repository(editor: &mut Editor, repository: &MagitReplayRepo, request_id: u64) {
+    for (key, arguments) in [
+        ("status", &["-c", "core.quotepath=false", "status", "--porcelain=v1", "--branch"][..]),
+        ("subject", &["log", "-1", "--format=%s"][..]),
+        ("upstream-subject", &["log", "-1", "--format=%s", "@{upstream}"][..]),
+        ("unstaged-diff", &["diff", "--no-ext-diff", "--unified=3"][..]),
+        ("staged-diff", &["diff", "--cached", "--no-ext-diff", "--unified=3"][..]),
+        ("stashes", &["stash", "list", "--format=%gd %s"][..]),
+        ("unpushed", &["log", "--format=%h %s", "@{upstream}..HEAD"][..]),
+    ] {
+        editor.deliver_magit_status_result(request_id, key, repository.git_output(arguments));
+    }
+}
+
 #[test]
 fn recorded_status_builders_replay_their_setup_commands() {
     let recorded = recorded();
@@ -158,4 +172,76 @@ fn recorded_navigation_and_folding_replay_visible_snapshots() {
         replayed.push(name.to_owned());
     }
     assert_eq!(replayed, ["next and previous status sections", "tab folds file and section"], "selected action keys are limited to n, p, TAB");
+}
+
+#[test]
+fn recorded_visit_refresh_and_quit_actions_replay() {
+    let source = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/magit-status.cases.el"))
+        .expect("read recorded actions");
+    let recorded = recorded();
+    let selected = source.split("(:name ").skip(1).filter_map(|case| {
+        let name = case.split('"').nth(1)?;
+        let actions = case.split(":actions ").nth(1)?.split("))").next()?;
+        let keys = actions.split(":keys ").skip(1).filter_map(|action| action.split('"').nth(1));
+        keys.into_iter().any(|keys| keys.split_whitespace().any(|key| matches!(key, "RET" | "g" | "q"))).then_some((name, actions))
+    });
+
+    let mut replayed = Vec::new();
+    for (name, actions) in selected {
+        let case = recorded.iter().find(|case| case["name"].as_str() == Some(name)).expect("JSON case for recorded action");
+        let snapshots = case["snapshots"].as_array().expect("snapshots");
+        let repository = MagitReplayRepo::from_setup_commands(snapshots[0]["setup_commands"].as_array().expect("setup commands"))
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
+        let mut buffer = Buffer::new();
+        buffer.set_default_directory(Some(repository.root().to_path_buf()));
+        let mut editor = Editor::new(buffer).expect("editor");
+        if actions.contains(":keys \"q\"") {
+            editor.get_or_create_buffer(" *magit-left*");
+            editor.select_or_create_buffer(" *magit-left*");
+            editor.run_command_by_name("split-window-right").expect("recorded split");
+            editor.run_command_by_name("other-window").expect("recorded right window");
+            editor.select_or_create_buffer(" *magit-right*");
+            editor.run_command_by_name("other-window").expect("recorded left window");
+        }
+        editor.run_command_by_name("magit-status").expect("open status");
+        let request_id = editor.magit_status_request_id().expect("status request");
+        deliver_status_from_repository(&mut editor, &repository, request_id);
+
+        if actions.contains("magit-record-goto-file") {
+            editor.goto_magit_section("file", "tracked.txt").expect("recorded file target");
+        }
+        if actions.contains("magit-record-goto-hunk") {
+            editor.goto_magit_section("file", "tracked.txt").expect("recorded hunk file target");
+            editor.handle_key(Key::from_str("TAB").expect("TAB"));
+            let hunk = editor.buffer().contents().find("@@").expect("rendered hunk");
+            editor.goto_char(hunk + 3).expect("recorded hunk target");
+        }
+        if actions.contains("magit-record-external-change") {
+            fs::write(repository.root().join("external.txt"), "external\n").expect("recorded external change");
+        }
+        let keys = actions.split(":keys ").skip(1).filter_map(|action| action.split('"').nth(1));
+        for key in keys.flat_map(str::split_whitespace) {
+            editor.handle_key(Key::from_str(key).expect("recorded key"));
+            if key == "g" {
+                let request_id = editor.magit_status_request_id().expect("refresh request");
+                deliver_status_from_repository(&mut editor, &repository, request_id);
+            }
+        }
+        let snapshot = snapshots.last().expect("recorded result");
+        assert_eq!(editor.buffer().contents(), visible_recording(snapshot), "{name}: visible buffer");
+        let expected_windows = snapshot["windows"].as_array();
+        if let Some(expected_windows) = expected_windows {
+            let actual = editor.window_snapshots();
+            assert_eq!(actual.len(), expected_windows.len(), "{name}: window count");
+            for (actual, expected) in actual.iter().zip(expected_windows) {
+                assert_eq!(actual.buffer, expected["buffer"].as_str().expect("window buffer"), "{name}: window buffer");
+                let edges: [usize; 4] = expected["edges"].as_array().expect("window edges").iter()
+                    .map(|edge| edge.as_u64().unwrap() as usize).collect::<Vec<_>>().try_into().expect("four window edges");
+                assert_eq!(actual.edges, edges, "{name}: window edges");
+                assert_eq!(actual.selected, expected["selected"].as_bool().expect("window selected"), "{name}: selected window");
+            }
+        }
+        replayed.push(name);
+    }
+    assert_eq!(replayed, ["full frame status and quit restores split", "return visits file", "return visits hunk line", "refresh shows external change"]);
 }

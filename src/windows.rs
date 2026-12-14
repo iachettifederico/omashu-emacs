@@ -107,6 +107,9 @@ impl Windows {
         self.root = Node::Leaf(leaf);
     }
 
+    /// Restores a previously captured frame configuration, including selected window.
+    pub fn restore(&mut self, configuration: Windows) { *self = configuration; }
+
     pub fn balance(&mut self, width: usize, height: usize) { Self::balance_node(&mut self.root, [0, 1, width, height]); }
 
     pub fn snapshots(&self, width: usize, bottom: usize) -> Vec<WindowSnapshot> {
