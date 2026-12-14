@@ -916,8 +916,15 @@ impl Editor {
         self.state.borrow_mut().frame_size = (columns.max(1), lines.max(2));
     }
 
-    /// Window edges in the recording's 80-column by 24-line frame.
-    pub fn window_snapshots(&self) -> Vec<WindowSnapshot> { self.window_layout(80, 24) }
+    /// Window edges in the recording's 80-column by 24-line frame.  The minibuffer owns
+    /// selection while it is active, so no ordinary window is selected in that snapshot.
+    pub fn window_snapshots(&self) -> Vec<WindowSnapshot> {
+        let mut snapshots = self.window_layout(80, 24);
+        if self.state.borrow().minibuffer.is_some() {
+            for snapshot in &mut snapshots { snapshot.selected = false; }
+        }
+        snapshots
+    }
 
     /// Per-window `(id, window-start character offset, hscroll)` for fixture replay.
     pub fn window_scroll_offsets(&self, columns: usize, lines: usize) -> Vec<(usize, usize, usize)> {
@@ -1989,6 +1996,7 @@ impl Editor {
                 else if (prefix, suffix.as_ref()) == ('l', "l") { self.start_magit_log(arguments); }
                 else if (prefix, suffix.as_ref()) == ('d', "d") { self.start_magit_diff(arguments); }
                 else if (prefix, suffix.as_ref()) == ('b', "b") { self.start_magit_checkout(arguments); }
+                else if (prefix, suffix.as_ref()) == ('b', "c") { self.start_magit_branch_and_checkout(arguments); }
                 else if matches!(prefix, 'P' | 'F' | 'f') && matches!(suffix.as_ref(), "u" | "p" | "a") { self.start_magit_remote(prefix, suffix.as_ref(), arguments); }
             }
             crate::transient::KeyResult::Pending | crate::transient::KeyResult::Unbound => {}
@@ -2505,6 +2513,31 @@ impl Editor {
         })));
     }
 
+    /// Implements `magit-branch-and-checkout`: read a starting point then a new name,
+    /// and create it with Magit's asynchronous `git checkout -b` invocation.
+    fn start_magit_branch_and_checkout(&mut self, arguments: Vec<String>) {
+        let Some((repository, default_start)) = self.state.borrow().magit_status.as_ref().map(|session| {
+            // `magit-read-starting-point` uses the current branch as its default here;
+            // the fixture's repository was initialized with `main` as that branch.
+            (session.repository.clone(), session.data.branch_and_upstream().0)
+        }) else { self.command_error("No Magit status".into()); return; };
+        self.start_minibuffer(format!("Create and checkout branch starting at (default {default_start}): "), MinibufferKind::String, MinibufferCallback::Rust(Box::new(move |editor, start| {
+            let start = start.filter(|start| !start.is_empty()).unwrap_or(default_start);
+            let repository = repository.clone();
+            let arguments = arguments.clone();
+            editor.start_minibuffer("Name for new branch: ".into(), MinibufferKind::String, MinibufferCallback::Rust(Box::new(move |editor, name| {
+                let name = name.unwrap_or_default();
+                let mut command = vec!["checkout".into()];
+                command.extend(arguments);
+                command.extend(["-b".into(), name, start]);
+                editor.state.borrow_mut().echo_message = format!("Running git {}", command.join(" "));
+                let mut git = GitCommand::new(repository, command, crate::git::GitCommandKind::Mutation).with_tag("magit-branch-and-checkout");
+                if let Some(environment) = editor.state.borrow().process_environment.clone() { git = git.with_environment(environment); }
+                if let Err(error) = editor.run_git(git) { editor.state.borrow_mut().echo_message = error; }
+            })));
+        })));
+    }
+
     /// Starts remote Git work as a serialized mutation.  The status gather has already
     /// obtained branch/upstream metadata, so dispatch never waits for Git.
     fn start_magit_remote(&mut self, prefix: char, suffix: &str, arguments: Vec<String>) {
@@ -2616,7 +2649,7 @@ impl Editor {
             if completion.status == 0 { self.start_magit_status(); }
             return;
         }
-        if matches!(completion.tag.as_deref(), Some("magit-remote") | Some("magit-checkout")) {
+        if matches!(completion.tag.as_deref(), Some("magit-remote") | Some("magit-checkout") | Some("magit-branch-and-checkout")) {
             if completion.status == 0 {
                 self.state.borrow_mut().echo_message = "Git finished".into();
                 self.start_magit_status();
