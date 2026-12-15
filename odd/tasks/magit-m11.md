@@ -25,6 +25,8 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   against deterministic throwaway repositories (fixed author, dates, branch names); diverge only with
   user confirmation.
 - S9: User addition (verbatim, 2026-12-14): "I'd like you to implement C-< and C-> to go to the beginning and end of the file", then "sorry, I meant beginning and end of buffer. Also, make sure beginning and end of buffer do the right thing in magit. I think you already have that behavior in the documentation, but I don't know if it's implemented yet". Bound globally to beginning-of-buffer / end-of-buffer; the user's config remaps those in dired to fiachetti/dired-top / fiachetti/dired-bottom (features.org:349), so C-< / C-> follow the remap; Magit behavior recorded from real Emacs.
+- S10: User addition (verbatim, 2026-12-15): "branch spin-off doesn't work" → "add both" (magit-branch-spinoff b s and magit-branch-spinout b S), recorded from real Emacs.
+- S11: User addition (verbatim, 2026-12-15): "switching branches should show me the list off branches to choose in the minibuffer (I don't know how that feature in the minibuffer is called)". Magit's branch prompts (b b, b c start point, b s / b S names where Magit completes) use the user's Ivy completion with the candidates, ordering and default Magit supplies, recorded with Ivy loaded.
 
 ## Tasks
 
@@ -41,7 +43,8 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
 | T9 | S4 | worker runs + parent review: branches and stash | f74bd92, 0a74853, 1ba6a41, 2fb3f0a |
 | T10 | S5 | worker: rebase, revert, ignore | |
 | T12 | S9 | worker + parent diagnosis: C-< / C-> beginning/end of buffer | d20e99a, e93b24c, d14eb33 |
-| T11 | S1-S9 | verify: tests, independent verify, user hands-on check | |
+| T13 | S10, S11 | worker: b s / b S spin-off and spin-out; Ivy completion for branch prompts | |
+| T11 | S1-S11 | verify: tests, independent verify, user hands-on check | |
 
 ## Log
 
@@ -250,3 +253,9 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   (store the same SHA, then drop stash@{1}) was disproven by the worker: storing the SHA already at refs/stash is a
   no-op. z p runs `git stash pop --index`; conflicts go to the echo area. Suite exit 0; magit_branch 10x stress
   clean; clippy clean.
+- L25 (user, 2026-12-15): "branch spin-off doesn't work" (b s was shown in the popup but inert; S4 covered only b b
+  and b c, which the parent failed to mention when closing T9). Asked whether to add b s or also b S; answer:
+  "add both". Same message: "switching branches should show me the list off branches to choose in the minibuffer
+  (I don't know how that feature in the minibuffer is called)". That is completion through Ivy (the user's
+  completing-read UI). The T9 recordings were made without Ivy (the recorder's package path lacked it), so the
+  branch prompts showed no candidates: a recording-environment gap that must be closed by recording with Ivy.
