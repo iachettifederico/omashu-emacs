@@ -106,6 +106,54 @@ fn revert_selected_log_commit_replays_every_recorded_label() {
     assert!(repository.git_output(&["log", "-1", "--format=%s"]).contains("Revert \"add second line\""));
 }
 
+fn editor_with_revert_in_progress() -> (MagitReplayRepo, Editor, String, String) {
+    let case = recorded("revert unstaged hunk");
+    let hunk = case["snapshots"].as_array().expect("snapshots").iter().find(|snapshot| snapshot["label"] == "hunk").expect("hunk snapshot");
+    let repository = MagitReplayRepo::from_setup_commands(hunk["setup_commands"].as_array().expect("setup")).expect("replay repository");
+    let mut editor = editor_for(&repository);
+    editor.goto_magit_section("file", "tracked.txt").expect("tracked file section");
+    key(&mut editor, "TAB");
+    let point = hunk["windows"].as_array().expect("windows")[0]["point"].as_u64().expect("point") as usize - 1;
+    editor.goto_char(point - 1).expect("point before recorded hunk point");
+    key(&mut editor, "C-f");
+    let worktree_before_revert = fs::read_to_string(repository.root().join("tracked.txt")).expect("read pre-revert worktree");
+    let index_before_revert = repository.git_output(&["diff", "--cached", "--"]);
+    key(&mut editor, "V");
+    wait_for(&mut editor, |editor| editor.transient_popup().is_some(), "revert popup did not open");
+    key(&mut editor, "v");
+    wait_for(&mut editor, |editor| editor.minibuffer().is_some(), "revert changes prompt did not open");
+    key(&mut editor, "RET");
+    wait_for_status(&mut editor);
+    assert!(repository.root().join(".git/REVERT_HEAD").exists(), "V v must leave Git's revert sequencer active");
+    (repository, editor, worktree_before_revert, index_before_revert)
+}
+
+#[test]
+fn revert_in_progress_popup_actions_use_the_sequencer_and_release_the_workflow_lock() {
+    let (repository, mut editor, worktree_before_revert, index_before_revert) = editor_with_revert_in_progress();
+    key(&mut editor, "V");
+    wait_for(&mut editor, |editor| editor.transient_popup().is_some(), "revert sequencer popup did not open");
+    assert_eq!(editor.transient_popup().expect("revert sequencer popup").0, "Actions\n V Continue\n s Skip\n a Abort\n");
+    key(&mut editor, "a");
+    wait_for_status(&mut editor);
+    assert!(!repository.root().join(".git/REVERT_HEAD").exists(), "abort clears REVERT_HEAD");
+    assert_eq!(fs::read_to_string(repository.root().join("tracked.txt")).expect("read restored worktree"), worktree_before_revert, "abort restores the worktree");
+    assert_eq!(repository.git_output(&["diff", "--cached", "--"]), index_before_revert, "abort restores the index");
+
+    let (repository, mut editor, _, _) = editor_with_revert_in_progress();
+    key(&mut editor, "V"); wait_for(&mut editor, |editor| editor.transient_popup().is_some(), "revert sequencer popup did not open"); key(&mut editor, "V");
+    wait_for_status(&mut editor);
+    assert!(!repository.root().join(".git/REVERT_HEAD").exists(), "continue clears REVERT_HEAD");
+    fs::write(repository.root().join("after-continue.txt"), "workflow lock released\n").expect("write stage target");
+    key(&mut editor, "g"); wait_for_status(&mut editor); editor.goto_magit_section("file", "after-continue.txt").expect("stage target"); key(&mut editor, "s"); wait_for_status(&mut editor);
+    assert_eq!(repository.git_output(&["diff", "--cached", "--name-only"]), "after-continue.txt", "continue releases the workflow lock");
+
+    let (repository, mut editor, _, _) = editor_with_revert_in_progress();
+    key(&mut editor, "V"); wait_for(&mut editor, |editor| editor.transient_popup().is_some(), "revert sequencer popup did not open"); key(&mut editor, "s");
+    wait_for_status(&mut editor);
+    assert!(!repository.root().join(".git/REVERT_HEAD").exists(), "skip clears REVERT_HEAD");
+}
+
 #[test]
 fn revert_unstaged_hunk_replays_every_recorded_label() {
     let case = recorded("revert unstaged hunk");

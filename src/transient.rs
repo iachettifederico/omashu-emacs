@@ -420,6 +420,13 @@ pub fn rebase_in_progress_menu() -> Menu {
     ])] }
 }
 
+/// Builds `magit-revert`'s sequencer variant while `REVERT_HEAD` exists.
+pub fn revert_in_progress_menu() -> Menu {
+    Menu { key: 'V', defaults: &[], groups: vec![column("Actions", vec![
+        suffix("V", "Continue"), suffix("s", "Skip"), suffix("a", "Abort"),
+    ])] }
+}
+
 pub fn branch_menu(branch: &str, values: &std::collections::HashMap<String, String>) -> Menu {
     let value = |name: &str| values.get(name).filter(|value| !value.is_empty()).cloned().unwrap_or_else(|| "unset".into());
     // Magit labels an explicit Git `false` as its `default:false` choice, rather than
