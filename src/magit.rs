@@ -176,19 +176,35 @@ impl LogData {
 /// Decorations are ordered as Git supplied them, with `HEAD ->` deciding whether a
 /// local branch gets the current-branch face rather than the ordinary local face.
 fn log_ref_labels(refs: &str) -> Vec<(String, String)> {
-    refs.split(", ").filter_map(|reference| {
-        let (reference, current) = match reference.strip_prefix("HEAD -> ") {
+    let mut current = None;
+    let mut branches = Vec::new();
+    let mut remotes = Vec::new();
+    let mut tags = Vec::new();
+    for reference in refs.split(", ") {
+        let (reference, is_current) = match reference.strip_prefix("HEAD -> ") {
             Some(reference) => (reference, true),
             None => (reference, false),
         };
         if let Some(name) = reference.strip_prefix("refs/heads/") {
-            Some((name.to_owned(), if current { "magit-branch-current" } else { "magit-branch-local" }.into()))
+            if is_current { current = Some(name.to_owned()); }
+            else { branches.push(name.to_owned()); }
         } else if let Some(name) = reference.strip_prefix("refs/remotes/") {
-            Some((name.to_owned(), "magit-branch-remote".into()))
-        } else {
-            reference.strip_prefix("tag: refs/tags/").map(|name| (name.to_owned(), "magit-tag".into()))
+            // `magit-format-ref-labels` omits remote symbolic refs.  `origin/HEAD`
+            // is metadata for a remote's default branch, not a commit decoration.
+            if !name.ends_with("/HEAD") { remotes.push(name.to_owned()); }
+        } else if let Some(name) = reference.strip_prefix("tag: refs/tags/") {
+            tags.push(name.to_owned());
         }
-    }).collect()
+    }
+
+    let mut labels = Vec::new();
+    if let Some(current) = current {
+        labels.push((current, "magit-branch-current".into()));
+    }
+    labels.extend(tags.into_iter().map(|name| (name, "magit-tag".into())));
+    labels.extend(branches.into_iter().map(|name| (name, "magit-branch-local".into())));
+    labels.extend(remotes.into_iter().map(|name| (name, "magit-branch-remote".into())));
+    labels
 }
 
 impl StatusData {

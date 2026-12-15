@@ -2,7 +2,7 @@ mod support;
 #[path = "support/magit_faces.rs"]
 mod magit_faces;
 
-use std::{fs, str::FromStr, thread, time::{Duration, Instant}};
+use std::{fs, process::Command, str::FromStr, thread, time::{Duration, Instant}};
 use magit_faces::without_l38_hunk_body_faces;
 
 use my_emacs::{buffer::Buffer, editor::Editor, keys::Key, magit::RevisionData};
@@ -203,4 +203,54 @@ fn recorded_graph_log_snapshot_replays_exactly() {
         (face[0].as_u64().unwrap() as usize, face[1].as_u64().unwrap() as usize, face[2].as_str().unwrap().to_owned())
     }).collect();
     assert_eq!(editor.magit_buffer_faces(), expected_faces);
+}
+
+#[test]
+fn log_navigation_and_revision_handle_a_remote_head_and_shared_remote_refs() {
+    let repository = support::git_repo::GitRepo::new();
+    fs::write(repository.root().join("history.txt"), "root\n").expect("write root");
+    repository.git(&["add", "history.txt"]);
+    repository.git(&["commit", "-qm", "root"]);
+    repository.git(&["checkout", "-qb", "snth"]);
+    fs::write(repository.root().join("history.txt"), "root\nmiddle\n").expect("write middle");
+    repository.git(&["commit", "-am", "middle"]);
+    fs::write(repository.root().join("history.txt"), "root\nmiddle\ntop\n").expect("write top");
+    repository.git(&["commit", "-am", "top"]);
+
+    let origin = repository.root().parent().expect("fixture parent").join("origin.git");
+    assert!(Command::new("git").args(["init", "--bare", "-q"]).arg(&origin).status().expect("create bare origin").success());
+    repository.git(&["remote", "add", "origin", origin.to_str().expect("UTF-8 origin")]);
+    repository.git(&["push", "-qu", "origin", "snth"]);
+    for branch in ["ththt", "chore/rails-main-upgrade"] {
+        repository.git(&["push", "-q", "origin", &format!("HEAD:refs/heads/{branch}")]);
+    }
+    repository.git(&["push", "-q", "origin", "main"]);
+    assert!(Command::new("git").args(["symbolic-ref", "HEAD", "refs/heads/snth"]).current_dir(&origin).status().expect("set origin HEAD").success());
+    repository.git(&["fetch", "-q", "origin"]);
+    repository.git(&["remote", "set-head", "origin", "-a"]);
+
+    let top = repository.git_output(&["rev-parse", "HEAD"]).trim().to_owned();
+    let middle = repository.git_output(&["rev-parse", "HEAD~1"]).trim().to_owned();
+    let mut buffer = Buffer::new();
+    buffer.set_default_directory(Some(repository.root().to_path_buf()));
+    let mut editor = Editor::new(buffer).expect("editor");
+    editor.set_process_environment(repository.environment());
+    for notation in ["C-c", "g"] { key(&mut editor, notation); }
+    wait_for_status(&mut editor);
+    key(&mut editor, "l");
+    key(&mut editor, "l");
+    wait_for_log(&mut editor);
+
+    let log = editor.buffer().contents();
+    assert!(log.contains("snth"));
+    assert!(log.contains("origin/ththt"));
+    assert!(log.contains("origin/chore/rails-main-upgrade"));
+    assert!(!log.contains("origin/HEAD"), "Magit hides a remote symbolic HEAD label: {log}");
+    key(&mut editor, "n");
+    assert_eq!(editor.magit_section_at_point(), Some(("commit".into(), middle[..7].into())));
+    key(&mut editor, "p");
+    assert_eq!(editor.magit_section_at_point(), Some(("commit".into(), top[..7].into())));
+    key(&mut editor, "RET");
+    wait_for_revision(&mut editor);
+    assert!(editor.buffer().contents().starts_with(&top));
 }
