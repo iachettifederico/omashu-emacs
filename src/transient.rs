@@ -425,17 +425,20 @@ pub fn branch_menu(branch: &str, values: &std::collections::HashMap<String, Stri
     // Magit labels an explicit Git `false` as its `default:false` choice, rather than
     // treating it as a configured branch/repository override.
     let configured = |name: &str| values.get(name).filter(|value| value.as_str() != "false").cloned().unwrap_or_default();
+    // The asynchronous context read supplies every configured remote; the
+    // transient must not fit its variable choices to the fixture's `origin`.
+    let remotes = values.get("remotes").map(|remotes| remotes.lines().filter(|remote| !remote.is_empty()).collect::<Vec<_>>().join("|")).unwrap_or_default();
     Menu { key: 'b', defaults: &[], groups: vec![
         column(format!("Configure {branch}"), vec![
             Item::Value { key: Some("d".into()), description: format!("branch.{branch}.description").into(), value: value("description").into(), exit: true, inactive: true },
             Item::Value { key: Some("u".into()), description: format!("branch.{branch}.merge").into(), value: value("merge").into(), exit: false, inactive: false },
             Item::Value { key: None, description: format!("branch.{branch}.remote").into(), value: value("remote").into(), exit: false, inactive: false },
             Item::Config { key: "r".into(), description: format!("branch.{branch}.rebase").into(), choices: "true|merges|interactive|false".into(), value: configured("rebase").into(), default: Some("default:false".into()) },
-            Item::Config { key: "p".into(), description: format!("branch.{branch}.pushRemote").into(), choices: "origin".into(), value: configured("push-remote").into(), default: None },
+            Item::Config { key: "p".into(), description: format!("branch.{branch}.pushRemote").into(), choices: remotes.clone().into(), value: configured("push-remote").into(), default: None },
         ]),
         column("Configure repository defaults", vec![
             Item::Config { key: "R".into(), description: "pull.rebase".into(), choices: "true|merges|interactive|false".into(), value: configured("pull-rebase").into(), default: Some("default:false".into()) },
-            Item::Config { key: "P".into(), description: "remote.pushDefault".into(), choices: "origin".into(), value: configured("push-default").into(), default: None },
+            Item::Config { key: "P".into(), description: "remote.pushDefault".into(), choices: remotes.into(), value: configured("push-default").into(), default: None }, 
             suffix("B", "Update default branch"),
         ]),
         // Both real infixes are above transient's default level four, so the heading remains
