@@ -38,6 +38,11 @@
 
 (defun magit-record--install-environment ()
   "Make all Magit subprocesses inherit the deterministic builder environment."
+  ;; devenv exports GIT_EDITOR=true and GIT_SEQUENCE_EDITOR=true.  Those make
+  ;; Git silently skip Magit's with-editor buffers, unlike the user's GUI
+  ;; shell.  Clear editor/pager overrides so Magit supplies its own handlers.
+  (dolist (variable '("GIT_EDITOR" "GIT_SEQUENCE_EDITOR" "GIT_PAGER"))
+    (setenv variable nil))
   (dolist (entry (magit-record--environment))
     (setenv (car entry) (cdr entry))))
 
@@ -466,6 +471,130 @@ Other magit buffers are only buried unless KILL-BUFFER is non-nil."
     ;; Stored with every snapshot so the generic recorder needs no Magit-only case
     ;; format.  Replayers consume the first snapshot's immutable builder transcript.
     (setup_commands . ,(vconcat (reverse magit-record-setup-commands)))))
+(defun magit-record-prepare-rebase (case &optional conflict push-default)
+  "Build CASE with local commits and an independently advanced bare origin."
+  (setq magit-record-captured-git-log nil
+        magit-record-setup-commands nil
+        magit-record-capturing-setup t)
+  (unwind-protect
+      (progn
+        (magit-record-configure)
+        (magit-record-make-repo case t)
+        (when push-default
+          (magit-record--call magit-record-repo "config" "remote.pushDefault" "origin"))
+        (let ((origin (expand-file-name (concat case "-origin.git") magit-record-root))
+              (other (expand-file-name (concat case "-other") magit-record-root)))
+          (if conflict
+              (progn
+                (magit-record-write "conflict.txt" "base\n")
+                (magit-record-commit "add conflict")
+                (magit-record--call magit-record-repo "push" "origin" "main")
+                (magit-record-write "conflict.txt" "base\nlocal\n")
+                (magit-record-commit "local conflict"))
+            (progn
+              (magit-record-write "local-1.txt" "local one\n")
+              (magit-record-commit "local one")
+              (magit-record-write "local-2.txt" "local two\n")
+              (magit-record-commit "local two")))
+          (magit-record--call magit-record-root "clone" origin other)
+          (let ((magit-record-repo other)
+                (magit-record-write-directory t))
+            (if conflict
+                (magit-record-write "conflict.txt" "base\nremote\n")
+              (magit-record-write "remote.txt" "remote\n"))
+            (magit-record-commit "remote one")
+            (magit-record--call other "push" "origin" "main"))
+          (magit-record--call magit-record-repo "fetch" "origin")))
+    (setq magit-record-capturing-setup nil)))
+
+(defun magit-record-prepare-interactive-rebase (case)
+  "Build CASE with exactly three local commits to edit in a todo buffer."
+  (setq magit-record-captured-git-log nil
+        magit-record-setup-commands nil
+        magit-record-capturing-setup t)
+  (unwind-protect
+      (progn
+        (magit-record-configure)
+        (magit-record-make-repo case)
+        (dolist (name '("one" "two" "three"))
+          (magit-record-write (concat name ".txt") (concat name "\n"))
+          (magit-record-commit name)))
+    (setq magit-record-capturing-setup nil)))
+
+(defun magit-record-prepare-ignore (case)
+  "Build CASE with an untracked file selected by the ignore commands."
+  (magit-record-prepare case)
+  (setq magit-record-capturing-setup t)
+  (unwind-protect
+      (magit-record-write "ignore-me.tmp" "ignore me\n")
+    (setq magit-record-capturing-setup nil)))
+
+(defun magit-record-prepare-revert (case)
+  "Build CASE with a revertible commit and an unstaged hunk."
+  (setq magit-record-captured-git-log nil
+        magit-record-setup-commands nil
+        magit-record-capturing-setup t)
+  (unwind-protect
+      (progn
+        (magit-record-configure)
+        (magit-record-make-repo case)
+        (magit-record-write "revert.txt" "first\n")
+        (magit-record-commit "add revert file")
+        (magit-record-write "revert.txt" "first\nsecond\n")
+        (magit-record-commit "add second line")
+        (magit-record-write "tracked.txt" "base\nunstaged hunk\n"))
+    (setq magit-record-capturing-setup nil)))
+
+(defun magit-record-resolve-conflict ()
+  "Resolve the deterministic conflict left by `magit-record-prepare-rebase'."
+  (interactive)
+  (magit-record-write "conflict.txt" "base\nremote\nlocal\n"))
+
+(defun magit-record-goto-untracked ()
+  (interactive)
+  (magit-record-goto "^untracked ignore-me.tmp"))
+
+(defun magit-record-goto-revert-hunk ()
+  (interactive)
+  (magit-record-goto "^modified   tracked.txt")
+  (magit-section-show (magit-current-section))
+  (magit-record-goto "^@@" 3))
+
+(defun magit-record-goto-conflict ()
+  (interactive)
+  (magit-record-goto "conflict.txt"))
+
+(defun magit-record-goto-revert-commit ()
+  (interactive)
+  (magit-record-goto "add second line"))
+
+(defun magit-record-goto-rebase-one ()
+  (interactive)
+  (magit-record-goto " one$"))
+
+(defun magit-record-rebase-snapshot-data ()
+  "Capture status, faces, refs, and setup transcript for every M11 snapshot."
+  (append (magit-record-buffer-face-snapshot-data)
+          `((mode_line . ,(format-mode-line mode-line-format))
+            (decorated_log . ,(string-trim-right
+                               (magit-record--call magit-record-repo "log" "--oneline"
+                                                   "--all" "--decorate" "-6"))))))
+
+(defun magit-record-rebase-transient-snapshot-data ()
+  "Also capture the transient text and faces while a rebase is stopped."
+  (append (magit-record-rebase-snapshot-data)
+          `((transient . ,(magit-record-transient-popup-data)))))
+
+(defun magit-record-ignore-snapshot-data ()
+  "Capture both local and repository ignore files if they exist."
+  (append (magit-record-rebase-snapshot-data)
+          `((info_exclude . ,(let ((path (expand-file-name ".git/info/exclude" magit-record-repo)))
+                               (when (file-exists-p path)
+                                 (with-temp-buffer (insert-file-contents path) (buffer-string)))))
+            (gitignore . ,(let ((path (expand-file-name ".gitignore" magit-record-repo)))
+                            (when (file-exists-p path)
+                              (with-temp-buffer (insert-file-contents path) (buffer-string))))))))
+
 (defun magit-record-snapshot-data-cached ()
   `((git_log . ,magit-record-captured-git-log)))
 
