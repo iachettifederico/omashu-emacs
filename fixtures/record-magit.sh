@@ -6,7 +6,9 @@ cases=${1:-fixtures/magit-status.cases.el}
 out=${2:-fixtures/magit-status.json}
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/magit-record.XXXXXX")
 printf 'Magit recorder scratch: %s\n' "$scratch" >&2
-exec env RECORD_INTERACTIVE_PACKAGE_DIR=.cache/magit-elpa \
+# Magit is loaded directly by magit-support.el; make Ivy's package cache available
+# to the shared recorder so Magit's completing-read prompts use the user's Ivy.
+exec env RECORD_INTERACTIVE_PACKAGE_DIR=.cache/ivy-elpa \
   RECORD_INTERACTIVE_RUN_BASE="$scratch" \
   .agents/skills/port-from-emacs/assets/record-interactive.sh \
   "$cases" "$out"
