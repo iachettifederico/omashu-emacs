@@ -275,3 +275,9 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   upstream, detached HEAD, existing name, and a failed ref move keeps the commits on the new branch.
   magit-get-indirect-upstream-branch is never taken: it needs magit-branch-prefer-remote-upstream, which the
   user's config leaves at its default nil. Suite exit 0; clippy clean.
+- L28 (user, 2026-12-15): "cmp and then to T10" → main fast-forwarded 9cbb7ce..888f446 and pushed after explicit
+  confirmation. T10 scope question (rebase actions); answer, all four offered: "Onto upstream / pushRemote" (r u,
+  r p), "Onto elsewhere" (r e, Ivy branch choice), "Interactive rebase" (r i, the git-rebase-todo buffer: pick,
+  reword, squash, fixup, drop, reorder), "Continue / skip / abort" (the r popup while a rebase is stopped).
+  Revert: V V (commit) and V v (changes at point). Ignore "local and regular": i p (.git/info/exclude) and
+  i t (.gitignore at toplevel). T10 is split: T10a recordings, then rebase basic, interactive, revert, ignore.
