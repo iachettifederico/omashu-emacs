@@ -122,6 +122,23 @@ fn failing_pre_commit_hook_cleans_up_the_unopened_waiting_editor_and_releases_th
     poll_until(&mut editor, "stage after failed commit", |_| repo.git_output(&["diff", "--cached", "--name-only"]) == "file\nlater.txt\n");
 }
 
+#[cfg(unix)]
+#[test]
+fn failing_commit_msg_hook_cleans_up_the_editor_and_releases_the_lock() {
+    // The waiting-editor channel lives in the process temp dir; this test doesn't change TMPDIR
+    // (process-global, it races sibling tests), so channel cleanup is proven by the session ending.
+    let repo = staged_repo(); let before = repo.git_output(&["rev-parse", "HEAD"]);
+    fs::write(repo.root().join("later.txt"), "stage after failed commit\n").unwrap();
+    let hook = repo.root().join(".git/hooks/commit-msg");
+    fs::write(&hook, "#!/bin/sh\necho 'error: commitlint refused' >&2\nexit 1\n").unwrap();
+    let mut permissions = fs::metadata(&hook).unwrap().permissions(); permissions.set_mode(0o755); fs::set_permissions(&hook, permissions).unwrap();
+    let mut editor = editor_at(&repo); let status_windows = editor.window_snapshots(); open_commit_buffer(&mut editor);
+    keys(&mut editor, "message"); key(&mut editor, "C-c"); key(&mut editor, "C-c");
+    poll_until(&mut editor, "commit-msg failure", |editor| editor.git_live_count() == 0 && editor.echo_message().starts_with("Git error: commitlint refused [Type $ to see #<buffer magit-process:"));
+    assert_eq!(repo.git_output(&["rev-parse", "HEAD"]), before); assert_eq!(editor.buffer().name(), status_windows[0].buffer); assert_eq!(editor.window_snapshots().len(), 1);
+    editor.goto_magit_section("file", "later.txt").unwrap(); key(&mut editor, "s"); poll_until(&mut editor, "stage after failed commit", |_| repo.git_output(&["diff", "--cached", "--name-only"]) == "file\nlater.txt\n");
+}
+
 #[test]
 fn commit_diff_window_shows_staged_changes() {
     let repo = staged_repo();
