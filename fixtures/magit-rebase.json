@@ -13205,7 +13205,1222 @@
   },
   {
     "name": "revert selected log commit",
-    "outcome": "timeout"
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Loading <HOME> (source)...done",
+      "Mark set",
+      "Running git revert --edit main",
+      "Running git revert --edit main",
+      "Message saved",
+      "Diffing changes to be committed (C-g to abort diffing)",
+      "Diffing changes to be committed (C-g to abort diffing)",
+      "When done with a buffer, type C-c C-c",
+      "Type C-c C-c to finish, C-c C-k to cancel, and M-p and M-n to recover older messages",
+      "Message saved",
+      "Git finished",
+      "Git finished"
+    ],
+    "snapshots": [
+      {
+        "label": "log",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "8f5a75f * main add second line\n52c15b6 * add revert file\nef7a2a3 * initial\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "52c15b6 * add revert file",
+          "ef7a2a3 * initial",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "52c15b6 * add revert file",
+        "ivy_height": 10,
+        "buffer": "▮8f5a75f * main add second line\n52c15b6 * add revert file\nef7a2a3 * initial\n",
+        "windows": [
+          {
+            "buffer": "magit-log: revert-commit",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 1
+          }
+        ],
+        "point": {
+          "line": 1,
+          "column": 0
+        },
+        "section": {
+          "type": "commit",
+          "value": "8f5a75f"
+        },
+        "git_log": "add second line\nadd revert file\ninitial",
+        "setup_commands": [
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "init"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "tracked.txt",
+            "contents": "base\n"
+          },
+          {
+            "kind": "write",
+            "path": "café-λ.txt",
+            "contents": "olá λ\n"
+          },
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "commit",
+              "-m",
+              "initial"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "revert.txt",
+            "contents": "first\n"
+          },
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "commit",
+              "-m",
+              "add revert file"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "revert.txt",
+            "contents": "first\nsecond\n"
+          },
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "commit",
+              "-m",
+              "add second line"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "tracked.txt",
+            "contents": "base\nunstaged hunk\n"
+          }
+        ],
+        "buffer_faces": {
+          "text": "8f5a75f * main add second line\n52c15b6 * add revert file\nef7a2a3 * initial\n",
+          "faces": [
+            [
+              0,
+              7,
+              "magit-hash"
+            ],
+            [
+              10,
+              14,
+              "magit-branch-current"
+            ],
+            [
+              31,
+              38,
+              "magit-hash"
+            ],
+            [
+              57,
+              64,
+              "magit-hash"
+            ]
+          ]
+        },
+        "mode_line": "-UUU:%%- F1  magit-log: revert-commit   All L1     [(Magit Log ivy)] ---",
+        "decorated_log": "8f5a75f (HEAD -> main) add second line\n52c15b6 add revert file\nef7a2a3 initial"
+      },
+      {
+        "label": "revert-prompt",
+        "prompt": "Revert commit: ",
+        "display_prompt": "2    Revert commit: ",
+        "contents": "\nmain\nHEAD",
+        "minibuffer_text": "2    Revert commit: \nmain\nHEAD",
+        "candidate_lines": [
+          "main",
+          "HEAD"
+        ],
+        "selected_index": 0,
+        "selected": "main",
+        "ivy_height": 10,
+        "buffer": "2    Revert commit: ▮\nmain\nHEAD",
+        "windows": [
+          {
+            "buffer": "magit-log: revert-commit",
+            "edges": [
+              0,
+              1,
+              80,
+              22
+            ],
+            "selected": false,
+            "point": 31
+          }
+        ],
+        "point": {
+          "line": 1,
+          "column": 20
+        },
+        "section": null,
+        "git_log": "add second line\nadd revert file\ninitial",
+        "setup_commands": [
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "init"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "tracked.txt",
+            "contents": "base\n"
+          },
+          {
+            "kind": "write",
+            "path": "café-λ.txt",
+            "contents": "olá λ\n"
+          },
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "commit",
+              "-m",
+              "initial"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "revert.txt",
+            "contents": "first\n"
+          },
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "commit",
+              "-m",
+              "add revert file"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "revert.txt",
+            "contents": "first\nsecond\n"
+          },
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "commit",
+              "-m",
+              "add second line"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "tracked.txt",
+            "contents": "base\nunstaged hunk\n"
+          }
+        ],
+        "buffer_faces": {
+          "text": "2    Revert commit: \nmain\nHEAD",
+          "faces": [
+            [
+              0,
+              20,
+              "minibuffer-prompt"
+            ],
+            [
+              21,
+              25,
+              "((:foreground \"white\") ivy-current-match)"
+            ]
+          ]
+        },
+        "mode_line": "-UUU:**- F1   *Minibuf-1*   All L1     [(Minibuffer ivy)] ---",
+        "decorated_log": "8f5a75f (HEAD -> main) add second line\n52c15b6 add revert file\nef7a2a3 initial"
+      },
+      {
+        "label": "revert-message",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Revert \"add second line\"\n\nThis reverts commit 8f5a75fd54282a2d2e3247d915e6f310db3b3dbb.\n\n# Please enter the commit message for your changes. Lines starting\n# with '#' will be ignored, and an empty message aborts the commit.\n#\n# On branch main\n# Changes to be committed:\n#\tmodified:   revert.txt\n#\n# Changes not staged for commit:\n#\tmodified:   tracked.txt\n#\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "",
+          "This reverts commit 8f5a75fd54282a2d2e3247d915e6f310db3b3dbb.",
+          "",
+          "# Please enter the commit message for your changes. Lines starting",
+          "# with '#' will be ignored, and an empty message aborts the commit.",
+          "#",
+          "# On branch main",
+          "# Changes to be committed:",
+          "#\tmodified:   revert.txt",
+          "#",
+          "# Changes not staged for commit:",
+          "#\tmodified:   tracked.txt",
+          "#",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "",
+        "ivy_height": 10,
+        "buffer": "▮Revert \"add second line\"\n\nThis reverts commit 8f5a75fd54282a2d2e3247d915e6f310db3b3dbb.\n\n# Please enter the commit message for your changes. Lines starting\n# with '#' will be ignored, and an empty message aborts the commit.\n#\n# On branch main\n# Changes to be committed:\n#\tmodified:   revert.txt\n#\n# Changes not staged for commit:\n#\tmodified:   tracked.txt\n#\n",
+        "windows": [
+          {
+            "buffer": "COMMIT_EDITMSG",
+            "edges": [
+              0,
+              1,
+              80,
+              13
+            ],
+            "selected": true,
+            "point": 1
+          },
+          {
+            "buffer": "magit-diff: revert-commit",
+            "edges": [
+              0,
+              13,
+              80,
+              23
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ],
+        "point": {
+          "line": 1,
+          "column": 0
+        },
+        "section": null,
+        "git_log": "add second line\nadd revert file\ninitial",
+        "setup_commands": [
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "init"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "tracked.txt",
+            "contents": "base\n"
+          },
+          {
+            "kind": "write",
+            "path": "café-λ.txt",
+            "contents": "olá λ\n"
+          },
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "commit",
+              "-m",
+              "initial"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "revert.txt",
+            "contents": "first\n"
+          },
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "commit",
+              "-m",
+              "add revert file"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "revert.txt",
+            "contents": "first\nsecond\n"
+          },
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "commit",
+              "-m",
+              "add second line"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "tracked.txt",
+            "contents": "base\nunstaged hunk\n"
+          }
+        ],
+        "buffer_faces": {
+          "text": "Revert \"add second line\"\n\nThis reverts commit 8f5a75fd54282a2d2e3247d915e6f310db3b3dbb.\n\n# Please enter the commit message for your changes. Lines starting\n# with '#' will be ignored, and an empty message aborts the commit.\n#\n# On branch main\n# Changes to be committed:\n#\tmodified:   revert.txt\n#\n# Changes not staged for commit:\n#\tmodified:   tracked.txt\n#\n",
+          "faces": [
+            [
+              0,
+              24,
+              "git-commit-summary"
+            ],
+            [
+              89,
+              155,
+              "(font-lock-comment-face)"
+            ],
+            [
+              156,
+              223,
+              "(font-lock-comment-face)"
+            ],
+            [
+              224,
+              225,
+              "(font-lock-comment-face)"
+            ],
+            [
+              226,
+              238,
+              "(font-lock-comment-face)"
+            ],
+            [
+              238,
+              242,
+              "git-commit-comment-branch-local"
+            ],
+            [
+              243,
+              245,
+              "(font-lock-comment-face)"
+            ],
+            [
+              245,
+              269,
+              "git-commit-comment-heading"
+            ],
+            [
+              270,
+              272,
+              "(font-lock-comment-face)"
+            ],
+            [
+              272,
+              280,
+              "git-commit-comment-action"
+            ],
+            [
+              280,
+              284,
+              "(font-lock-comment-face)"
+            ],
+            [
+              284,
+              294,
+              "git-commit-comment-file"
+            ],
+            [
+              295,
+              296,
+              "(font-lock-comment-face)"
+            ],
+            [
+              297,
+              299,
+              "(font-lock-comment-face)"
+            ],
+            [
+              299,
+              329,
+              "git-commit-comment-heading"
+            ],
+            [
+              330,
+              332,
+              "(font-lock-comment-face)"
+            ],
+            [
+              332,
+              340,
+              "git-commit-comment-action"
+            ],
+            [
+              340,
+              344,
+              "(font-lock-comment-face)"
+            ],
+            [
+              344,
+              355,
+              "git-commit-comment-file"
+            ],
+            [
+              356,
+              357,
+              "(font-lock-comment-face)"
+            ]
+          ]
+        },
+        "mode_line": "-UU-:--- F1  COMMIT_EDITMSG   Top L1     [(Text WE ivy Fill)] ---",
+        "decorated_log": "8f5a75f (HEAD -> main) add second line\n52c15b6 add revert file\nef7a2a3 initial"
+      },
+      {
+        "label": "reverted",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "4f60d8a * main Revert \"add second line\"\n8f5a75f * add second line\n52c15b6 * add revert file\nef7a2a3 * initial\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "8f5a75f * add second line",
+          "52c15b6 * add revert file",
+          "ef7a2a3 * initial",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "8f5a75f * add second line",
+        "ivy_height": 10,
+        "buffer": "4f60d8a * main Revert \"add second line\"\n▮8f5a75f * add second line\n52c15b6 * add revert file\nef7a2a3 * initial\n",
+        "windows": [
+          {
+            "buffer": "magit-log: revert-commit",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 41
+          }
+        ],
+        "point": {
+          "line": 2,
+          "column": 0
+        },
+        "section": {
+          "type": "commit",
+          "value": "8f5a75f"
+        },
+        "git_log": "Revert \"add second line\"\nadd second line\nadd revert file\ninitial",
+        "setup_commands": [
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "init"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "tracked.txt",
+            "contents": "base\n"
+          },
+          {
+            "kind": "write",
+            "path": "café-λ.txt",
+            "contents": "olá λ\n"
+          },
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "commit",
+              "-m",
+              "initial"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "revert.txt",
+            "contents": "first\n"
+          },
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "commit",
+              "-m",
+              "add revert file"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "revert.txt",
+            "contents": "first\nsecond\n"
+          },
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "revert-commit",
+            "args": [
+              "commit",
+              "-m",
+              "add second line"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "tracked.txt",
+            "contents": "base\nunstaged hunk\n"
+          }
+        ],
+        "buffer_faces": {
+          "text": "4f60d8a * main Revert \"add second line\"\n8f5a75f * add second line\n52c15b6 * add revert file\nef7a2a3 * initial\n",
+          "faces": [
+            [
+              0,
+              7,
+              "magit-hash"
+            ],
+            [
+              10,
+              14,
+              "magit-branch-current"
+            ],
+            [
+              40,
+              47,
+              "magit-hash"
+            ],
+            [
+              66,
+              73,
+              "magit-hash"
+            ],
+            [
+              92,
+              99,
+              "magit-hash"
+            ]
+          ]
+        },
+        "mode_line": "-UUU:%%- F1  magit-log: revert-commit   All L2     [(Magit Log ivy)] ---",
+        "decorated_log": "4f60d8a (HEAD -> main) Revert \"add second line\"\n8f5a75f add second line\n52c15b6 add revert file\nef7a2a3 initial"
+      }
+    ]
   },
   {
     "name": "revert unstaged hunk",
