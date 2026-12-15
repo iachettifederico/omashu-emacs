@@ -43,7 +43,7 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
 | T9 | S4 | worker runs + parent review: branches and stash | f74bd92, 0a74853, 1ba6a41, 2fb3f0a |
 | T10 | S5 | worker: rebase, revert, ignore | |
 | T12 | S9 | worker + parent diagnosis: C-< / C-> beginning/end of buffer | d20e99a, e93b24c, d14eb33 |
-| T13 | S10, S11 | worker: b s / b S spin-off and spin-out; Ivy completion for branch prompts | |
+| T13 | S10, S11 | worker runs + parent review: spin-off/out, Ivy branch prompts | b85386e, 0683753, 49ceb5b |
 | T11 | S1-S11 | verify: tests, independent verify, user hands-on check | |
 
 ## Log
@@ -266,3 +266,12 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   are made with Ivy loaded (never :no-ivy unless impossible, stated in the Log). S11 widens to every Magit
   completing prompt (b b, b c start point, b s / b S where they complete, z p's stash choice, and P p's
   unset-pushRemote choice when it lands), plus an audit of earlier features.
+- L27: T13 closed. 0683753: branch prompts recorded with Ivy (the recorder now loads .cache/ivy-elpa; the other Magit
+  fixtures re-record byte-identically); b b, b c's starting point and z p complete through the Ivy minibuffer, with
+  candidates read asynchronously from git. 49ceb5b: b s / b S following magit--branch-spinoff (magit-branch.el:560-600).
+  Parent review caught a data-loss bug in the first version: spin-out ran `reset --hard` unconditionally; Magit
+  first checks for staged/unstaged tracked changes and, if any, echoes "Staying on HEAD due to uncommitted changes"
+  and spins off instead. Fixed and tested (both diffs survive). Also covered: nothing unpushed (no move), no
+  upstream, detached HEAD, existing name, and a failed ref move keeps the commits on the new branch.
+  magit-get-indirect-upstream-branch is never taken: it needs magit-branch-prefer-remote-upstream, which the
+  user's config leaves at its default nil. Suite exit 0; clippy clean.
