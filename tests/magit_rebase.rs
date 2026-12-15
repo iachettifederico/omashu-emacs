@@ -62,6 +62,25 @@ fn assert_snapshot(editor: &Editor, snapshot: &Value) {
     assert_eq!(editor.magit_buffer_faces(), expected_faces);
 }
 
+fn assert_contents_windows_point(editor: &Editor, snapshot: &Value, description: &str) {
+    assert_eq!(editor.buffer().contents(), snapshot["contents"].as_str().expect(description));
+    assert_windows(editor, snapshot);
+    let selected = snapshot["windows"].as_array().expect("windows").iter().find(|window| window["selected"] == true).expect("selected window");
+    assert_eq!(editor.buffer().point_char_index(), selected["point"].as_u64().expect("point") as usize - 1);
+}
+
+fn assert_todo_snapshot(editor: &Editor, snapshot: &Value) {
+    assert_contents_windows_point(editor, snapshot, "todo contents");
+    // Log L34 permits divergence only in comment-face runs in the generated
+    // help block.  Faces for the todo entries and headings remain exact.
+    let commands = editor.buffer().contents().find("# Commands:").expect("Commands heading");
+    let expected = snapshot["buffer_faces"]["faces"].as_array().expect("faces").iter().map(|face| {
+        (face[0].as_u64().expect("face start") as usize, face[1].as_u64().expect("face end") as usize, face[2].as_str().expect("face").to_owned())
+    }).filter(|(_, end, _)| *end <= commands).collect::<Vec<_>>();
+    let actual = editor.magit_buffer_faces().into_iter().filter(|(_, end, _)| *end <= commands).collect::<Vec<_>>();
+    assert_eq!(actual, expected);
+}
+
 #[test]
 fn status_reads_configured_push_branch_and_decorates_every_unpushed_ref() {
     let repository = GitRepo::new();
@@ -195,16 +214,24 @@ fn recorded_interactive_rebases_replay_todo_edits_and_cancel() {
         key(&mut editor, "C-n"); key(&mut editor, "C-n"); key(&mut editor, "C-c"); key(&mut editor, "C-c");
         let todo = snapshots.iter().find(|snapshot| snapshot["label"] == "todo").expect("todo snapshot");
         wait_for(&mut editor, |editor| editor.buffer().name() == "git-rebase-todo", "interactive todo did not open");
-        // Help-block comment face runs diverge, see Log L34.  Keep every
-        // presentation assertion before the Commands heading strict.
-        assert_eq!(editor.buffer().contents(), todo["contents"].as_str().expect("todo contents"));
-        assert_windows(&editor, todo);
-        let selected = todo["windows"].as_array().expect("windows").iter().find(|window| window["selected"] == true).expect("selected window");
-        assert_eq!(editor.buffer().point_char_index(), selected["point"].as_u64().expect("point") as usize - 1);
-        let commands = editor.buffer().contents().find("# Commands:").expect("Commands heading");
-        let expected = todo["buffer_faces"]["faces"].as_array().expect("faces").iter().map(|face| (face[0].as_u64().unwrap() as usize, face[1].as_u64().unwrap() as usize, face[2].as_str().unwrap().to_owned())).filter(|(_, end, _)| *end <= commands).collect::<Vec<_>>();
-        let actual = editor.magit_buffer_faces().into_iter().filter(|(_, end, _)| *end <= commands).collect::<Vec<_>>();
-        assert_eq!(actual, expected);
+        assert_todo_snapshot(&editor, todo);
+        if name == "interactive rebase edit todo" {
+            let snapshot = |label: &str| snapshots.iter().find(|snapshot| snapshot["label"] == label).expect("recorded snapshot");
+            key(&mut editor, "M-n"); assert_todo_snapshot(&editor, snapshot("moved-down"));
+            key(&mut editor, "s"); assert_todo_snapshot(&editor, snapshot("squash"));
+            key(&mut editor, "n"); key(&mut editor, "k"); assert_todo_snapshot(&editor, snapshot("drop"));
+            key(&mut editor, "C-c"); key(&mut editor, "C-c");
+            wait_for(&mut editor, |editor| editor.buffer().name() == "COMMIT_EDITMSG", "squash message did not open");
+            assert_contents_windows_point(&editor, snapshot("squash-message"), "squash message contents");
+            key(&mut editor, "C-c"); key(&mut editor, "C-c");
+        } else {
+            key(&mut editor, "C-c"); key(&mut editor, "C-k");
+        }
+        wait_for_status(&mut editor);
+        let final_snapshot = snapshots.iter().find(|snapshot| snapshot["label"] == final_label).expect("final snapshot");
+        assert_snapshot(&editor, final_snapshot);
+        assert_eq!(editor.echo_message(), "Git finished");
+        assert_eq!(repository.git_output(&["log", "--all", "--decorate=short", "--format=%h%d %s"]), final_snapshot["decorated_log"].as_str().expect("decorated log"));
     }
 }
 
