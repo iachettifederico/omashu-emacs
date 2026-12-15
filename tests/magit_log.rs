@@ -164,6 +164,16 @@ new file mode 100644\n\
 }
 
 #[test]
+fn deletion_and_addition_diff_headings_use_their_non_null_side() {
+    let diff = "diff --git a/deleted.txt b/deleted.txt\ndeleted file mode 100644\nindex 1111111..0000000\n--- a/deleted.txt\n+++ /dev/null\n@@ -1 +0,0 @@\n-old\n\ndiff --git a/added.txt b/added.txt\nnew file mode 100644\nindex 0000000..2222222\n--- /dev/null\n+++ b/added.txt\n@@ -0,0 +1 @@\n+new\n".to_owned();
+    let (mut document, _) = revision_data(diff).document();
+    let rendered = document.render();
+    assert!(rendered.contains("deleted   deleted.txt\n"), "deletion heading must use a/: {rendered}");
+    assert!(rendered.contains("new file   added.txt\n"), "addition heading must use b/: {rendered}");
+    assert!(!rendered.contains("/dev/null"), "null marker is not a Magit file path: {rendered}");
+}
+
+#[test]
 fn revision_decodes_quoted_file_headings_with_shared_diff_helpers() {
     let diff = r#"1 file changed, 1 insertion(+)
 

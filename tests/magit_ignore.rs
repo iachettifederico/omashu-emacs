@@ -110,6 +110,35 @@ fn recorded_ignore_replays_ivy_status_and_written_file_for_private_and_shared_ru
 }
 
 #[test]
+fn failed_shared_ignore_write_preserves_the_existing_target() {
+    let repository = support::git_repo::GitRepo::new();
+    fs::write(repository.root().join("generated.tmp"), "generated\n").expect("write untracked file");
+    // A directory cannot be atomically replaced by the ignore-file rename.  It
+    // stands in for a failed final write while retaining a visible original target.
+    fs::create_dir(repository.root().join(".gitignore")).expect("create target directory");
+    let mut buffer = Buffer::new();
+    buffer.set_default_directory(Some(repository.root().to_path_buf()));
+    let mut editor = Editor::new(buffer).expect("editor");
+    editor.set_process_environment(repository.environment());
+    key(&mut editor, "C-c"); key(&mut editor, "g"); wait_for_status(&mut editor);
+    let before = editor.buffer().contents().to_owned();
+    key(&mut editor, "i"); wait_for(&mut editor, |editor| editor.transient_popup().is_some(), "ignore popup did not open");
+    key(&mut editor, "t"); wait_for(&mut editor, |editor| editor.minibuffer().is_some(), "ignore prompt did not open");
+    key(&mut editor, "RET");
+    wait_for(&mut editor, |editor| editor.git_live_count() == 0, "ignore write workflow did not settle");
+
+    assert!(repository.root().join(".gitignore").is_dir(), "failed ignore write must preserve the original target");
+    assert_eq!(editor.buffer().contents(), before, "failed ignore write must not refresh a mutated status");
+    assert!(editor.echo_message().starts_with("Write "), "write failure is reported: {}", editor.echo_message());
+
+    // The failed write released its operation id, so a later mutation can run.
+    key(&mut editor, "i"); wait_for(&mut editor, |editor| editor.transient_popup().is_some(), "second ignore popup did not open");
+    key(&mut editor, "p"); wait_for(&mut editor, |editor| editor.minibuffer().is_some(), "private ignore prompt did not open");
+    key(&mut editor, "RET"); wait_for_status(&mut editor);
+    assert!(fs::read_to_string(repository.root().join(".git/info/exclude")).expect("read private exclude").contains("*.tmp\n"), "failure must not retain the workflow lock");
+}
+
+#[test]
 fn private_ignore_in_a_linked_worktree_uses_the_common_git_directory() {
     let repository = support::git_repo::GitRepo::new();
     fs::write(repository.root().join("tracked.txt"), "base\n").expect("write tracked file");

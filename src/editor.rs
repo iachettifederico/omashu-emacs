@@ -2991,21 +2991,42 @@ impl Editor {
 
     /// Writes an ignore rule after its target has been resolved by Git.
     fn write_magit_ignore(&mut self, repository: PathBuf, file: PathBuf, rule: String, stage: bool, operation_id: u64) {
-        let mut contents = match fs::read_to_string(&file) { Ok(contents) => contents, Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(), Err(error) => { self.command_error(format!("Write {}: {error}", file.display())); return; } };
+        let mut contents = match fs::read_to_string(&file) {
+            Ok(contents) => contents,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
+            Err(error) => { self.finish_magit_workflow(&repository, operation_id); self.command_error(format!("Write {}: {error}", file.display())); return; }
+        };
         if !contents.is_empty() && !contents.ends_with('\n') { contents.push('\n'); }
         contents.push_str(&rule);
         contents.push('\n');
-        if let Some(parent) = file.parent() && let Err(error) = fs::create_dir_all(parent) { self.command_error(format!("Write {}: {error}", file.display())); return; }
-        if let Err(error) = fs::write(&file, contents) { self.command_error(format!("Write {}: {error}", file.display())); return; }
+        let Some(parent) = file.parent() else { self.finish_magit_workflow(&repository, operation_id); self.command_error(format!("Write {}: no parent directory", file.display())); return; };
+        if let Err(error) = fs::create_dir_all(parent) { self.finish_magit_workflow(&repository, operation_id); self.command_error(format!("Write {}: {error}", file.display())); return; }
+        static NEXT_IGNORE_TEMP: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let serial = NEXT_IGNORE_TEMP.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let temporary = parent.join(format!(".{}.my-emacs-{serial}", file.file_name().unwrap_or_default().to_string_lossy()));
+        let write_result = (|| -> io::Result<()> {
+            use io::Write;
+            let mut temporary_file = fs::OpenOptions::new().write(true).create_new(true).open(&temporary)?;
+            temporary_file.write_all(contents.as_bytes())?;
+            temporary_file.sync_all()?;
+            fs::rename(&temporary, &file)?;
+            fs::File::open(parent)?.sync_all()
+        })();
+        if let Err(error) = write_result {
+            let _ = fs::remove_file(&temporary);
+            self.finish_magit_workflow(&repository, operation_id);
+            self.command_error(format!("Write {}: {error}", file.display()));
+            return;
+        }
         {
             let mut state = self.state.borrow_mut();
             state.echo_message = format!("Wrote {}", file.display());
             state.reset_magit_status_point = true;
         }
         if stage {
-            let mut command = GitCommand::new(repository, vec!["add".into(), ".gitignore".into()], crate::git::GitCommandKind::Mutation).with_tag("magit-ignore-add").with_operation_id(operation_id);
+            let mut command = GitCommand::new(&repository, vec!["add".into(), ".gitignore".into()], crate::git::GitCommandKind::Mutation).with_tag("magit-ignore-add").with_operation_id(operation_id);
             if let Some(environment) = self.state.borrow().process_environment.clone() { command = command.with_environment(environment); }
-            if let Err(error) = self.run_git(command) { self.command_error(error); }
+            if let Err(error) = self.run_git(command) { self.finish_magit_workflow(&repository, operation_id); self.command_error(error); }
         } else {
             self.finish_magit_workflow(&repository, operation_id);
             self.start_magit_status();
