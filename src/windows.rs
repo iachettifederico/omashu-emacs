@@ -118,6 +118,19 @@ impl Windows {
         out
     }
 
+    /// Returns the normal layout with mini-window growth removed from only the
+    /// bottom-most ordinary windows.  Emacs resizes the root window from its
+    /// bottom edge; it does not recompute the proportions of prior splits.
+    pub fn snapshots_with_bottom_shrink(&self, width: usize, bottom: usize, shrink: usize) -> Vec<WindowSnapshot> {
+        let mut snapshots = self.snapshots(width, bottom);
+        for snapshot in &mut snapshots {
+            if snapshot.edges[3] == bottom {
+                snapshot.edges[3] = snapshot.edges[3].saturating_sub(shrink);
+            }
+        }
+        snapshots
+    }
+
     /// Updates one leaf's retained first visible line after front-end layout.
     pub fn set_top_line(&mut self, id: usize, top_line: usize) {
         self.leaf_mut(id).expect("window leaf exists").top_line = top_line;

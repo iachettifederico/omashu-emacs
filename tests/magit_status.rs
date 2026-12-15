@@ -77,27 +77,13 @@ fn deliver_status(editor: &mut Editor, request_id: u64, subject: &str, file: &st
 }
 
 fn deliver_status_document(editor: &mut Editor, request_id: u64, status: &str, subject: &str, unstaged_diff: &str, staged_diff: &str) {
-    for (key, output) in [
-        ("status", status.to_owned()),
-        ("subject", subject.to_owned()),
-        ("upstream-subject", String::new()),
-        ("unstaged-diff", unstaged_diff.to_owned()),
-        ("staged-diff", staged_diff.to_owned()),
-        ("stashes", String::new()),
-        ("unpushed", String::new()),
-        ("unpulled", String::new()),
-        ("recent", String::new()),
-        ("push-remotes", String::new()),
-        ("push-default", String::new()),
-        ("push-subject", String::new()),
-        // No conflict and no rebase in progress: git prints nothing for these reads.
-        ("unmerged-diff", String::new()),
-        ("rebase-patch", String::new()),
-        ("rebase-branch", String::new()),
-        ("rebase-head", String::new()),
-        ("rebase-onto", String::new()),
-    ] {
-        editor.deliver_magit_status_result(request_id, key, output);
+    // Every read the editor issues; reads this synthetic status doesn't set print nothing,
+    // as git does with no upstream, stash, conflict or rebase in progress.
+    for (key, _) in my_emacs::editor::MAGIT_STATUS_READS {
+        let output = match *key {
+            "status" => status, "subject" => subject, "unstaged-diff" => unstaged_diff, "staged-diff" => staged_diff, _ => "",
+        };
+        editor.deliver_magit_status_result(request_id, key, output.to_owned());
     }
 }
 
