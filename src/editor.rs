@@ -184,7 +184,7 @@ struct MagitWaitingEditorSession {
 /// Font-lock subset from git-rebase.el:803-852.  Offsets are character offsets,
 /// matching Emacs buffer properties and the editor's Magit face API.
 fn git_rebase_faces(text: &str) -> Vec<(usize, usize, String)> {
-    let mut faces = Vec::new(); let mut offset = 0; let mut fixup_description = false;
+    let mut faces = Vec::new(); let mut offset = 0; let mut fixup_description = false; let mut commands = false;
     for line in text.split_inclusive('\n') {
         let line = line.strip_suffix('\n').unwrap_or(line); let len = line.chars().count();
         if let Some((action, rest)) = line.split_once(' ') && !line.starts_with('#') && matches!(action, "pick" | "reword" | "edit" | "squash" | "fixup" | "drop") {
@@ -193,7 +193,7 @@ fn git_rebase_faces(text: &str) -> Vec<(usize, usize, String)> {
         } else if line.starts_with("# Rebase ") {
             let first = "# Rebase ".chars().count(); faces.push((offset, offset + first, "font-lock-comment-face".into()));
             let fields = line[first..].split_whitespace().collect::<Vec<_>>(); if let Some(hash) = fields.first() { let start = offset + first; faces.push((start, start + hash.chars().count(), "git-rebase-comment-hash".into())); if let Some(second) = fields.get(2) { let second_start = start + hash.chars().count() + " onto ".chars().count(); faces.push((start + hash.chars().count(), second_start, "font-lock-comment-face".into())); faces.push((second_start, second_start + second.chars().count(), "git-rebase-comment-hash".into())); faces.push((second_start + second.chars().count(), offset + len, "font-lock-comment-face".into())); } }
-        } else if line == "# Commands:" { faces.push((offset, offset + 2, "font-lock-comment-face".into())); faces.push((offset + 2, offset + len, "git-rebase-comment-heading".into()));
+        } else if line == "# Commands:" { commands = true; faces.push((offset, offset + 2, "font-lock-comment-face".into())); faces.push((offset + 2, offset + len, "git-rebase-comment-heading".into()));
         } else if let Some(body) = line.strip_prefix("# ") {
             // git-rebase-mode-show-keybindings' `line` regexp (854-903) requires
             // a non-space key before `,`; its rewritten descriptions use two
@@ -202,21 +202,28 @@ fn git_rebase_faces(text: &str) -> Vec<(usize, usize, String)> {
             if let Some(key_end) = body.find("  ").filter(|end| *end > 0) {
                 let key = &body[..key_end];
                 fixup_description = matches!(key, "S" | "f" | "F");
-                // git-rebase-mode-show-keybindings:895-900 applies
-                // font-lock-comment-face from line-beginning through
-                // (1+ line-end), i.e. including this row's newline.
-                let key_end = offset + 2 + key_end;
-                faces.push((offset, offset + 2, "font-lock-comment-face".into()));
-                faces.push((offset + 2, key_end, "help-key-binding".into()));
-                faces.push((key_end, offset + len + 1, "font-lock-comment-face".into()));
-            } else {
-                // The fixup branch deletes Git's source rows and inserts the
-                // descriptions at 223-232 through git-rebase--insert-descriptions
-                // (899-901), whose propertized format includes the newline.
-                let end = offset + len + usize::from(fixup_description);
-                faces.push((offset, end, "font-lock-comment-face".into()));
+                // git-rebase-mode-show-keybindings replaces these descriptions
+                // after font-lock has handled the leading comment.  The inserted
+                // padding is unpropertized; only the #, key, and description are
+                // drawn with faces (git-rebase.el:895-901).
+                if (body.contains(" = ") || key == "M M") && !matches!(key, "S" | "f" | "F") {
+                    faces.push((offset, offset + 1, "font-lock-comment-face".into()));
+                    faces.push((offset + 2, offset + 2 + key.chars().count(), "help-key-binding".into()));
+                    faces.push((offset + 10, offset + len, "font-lock-comment-face".into()));
+                } else {
+                    // Ordinary keybindings retain their syntactic comment face,
+                    // including the row newline.
+                    let key_end = offset + 2 + key_end;
+                    faces.push((offset, offset + 2, "font-lock-comment-face".into()));
+                    faces.push((offset + 2, key_end, "help-key-binding".into()));
+                    faces.push((key_end, offset + len + 1, "font-lock-comment-face".into()));
+                }
+            } else if fixup_description {
+                // The fixup descriptions are inserted with a comment face;
+                // continuations of rewritten ordinary descriptions are plain.
+                faces.push((offset, offset + len + 1, "font-lock-comment-face".into()));
             }
-        } else if line.starts_with('#') { faces.push((offset, offset + len, "font-lock-comment-face".into())); }
+        } else if line == "#" && !commands { faces.push((offset, offset + len, "font-lock-comment-face".into())); }
         offset += len + 1;
     }
     // next-single-property-change reports one run for adjacent equal faces;

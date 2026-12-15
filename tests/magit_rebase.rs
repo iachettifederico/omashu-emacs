@@ -79,14 +79,29 @@ fn assert_contents_windows_point(editor: &Editor, snapshot: &Value, description:
 
 fn assert_todo_snapshot(editor: &Editor, snapshot: &Value) {
     assert_contents_windows_point(editor, snapshot, "todo contents");
-    // Log L34 permits divergence only in comment-face runs in the generated
-    // help block.  Faces for the todo entries and headings remain exact.
     let commands = editor.buffer().contents().find("# Commands:").expect("Commands heading");
     let expected = snapshot["buffer_faces"]["faces"].as_array().expect("faces").iter().map(|face| {
         (face[0].as_u64().expect("face start") as usize, face[1].as_u64().expect("face end") as usize, face[2].as_str().expect("face").to_owned())
-    }).filter(|(_, end, _)| *end <= commands).collect::<Vec<_>>();
-    let actual = editor.magit_buffer_faces().into_iter().filter(|(_, end, _)| *end <= commands).collect::<Vec<_>>();
-    assert_eq!(actual, expected);
+    }).collect::<Vec<_>>();
+    let actual = editor.magit_buffer_faces();
+
+    // Preserve the exact run-level assertion for the part L34 already covered.
+    assert_eq!(actual.iter().filter(|(_, end, _)| *end <= commands).cloned().collect::<Vec<_>>(), expected.iter().filter(|(_, end, _)| *end <= commands).cloned().collect::<Vec<_>>());
+
+    let face_at = |faces: &[(usize, usize, String)], offset| faces.iter()
+        .find(|(start, end, _)| *start <= offset && offset < *end)
+        .map(|(_, _, face)| face.clone()).unwrap_or_else(|| "default".to_owned());
+    let mut differences = Vec::new();
+    for (offset, character) in editor.buffer().contents().chars().enumerate() {
+        if character == '\n' { continue; }
+        let recorded = face_at(&expected, offset);
+        let rendered = face_at(&actual, offset);
+        if recorded != rendered {
+            let prefix = editor.buffer().contents().chars().take(offset).collect::<String>();
+            differences.push(format!("{}:{} {:?}: recording={recorded}, render={rendered}", prefix.matches('\n').count() + 1, prefix.rsplit('\n').next().expect("line prefix").chars().count() + 1, character));
+        }
+    }
+    assert!(differences.is_empty(), "todo drawn-character face differences:\n{}", differences.join("\n"));
 }
 
 #[test]
