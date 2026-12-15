@@ -6,7 +6,6 @@
     "error": null,
     "messages": [
       "Loading <HOME> (source)...",
-      "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
       "Loading <HOME> (source)...done",
       "Loading <HOME> (source)...done",
       "Mark set",
@@ -17,15 +16,17 @@
     "snapshots": [
       {
         "label": "checkout-prompt",
-        "prompt": "Checkout (default feature): ",
-        "display_prompt": "Checkout (default feature): ",
-        "contents": "",
-        "minibuffer_text": "Checkout (default feature): ",
-        "candidate_lines": [],
-        "selected_index": null,
-        "selected": null,
-        "ivy_height": null,
-        "buffer": "Checkout (default feature): ▮",
+        "prompt": "Checkout: ",
+        "display_prompt": "1    Checkout: ",
+        "contents": "\nfeature",
+        "minibuffer_text": "1    Checkout: \nfeature",
+        "candidate_lines": [
+          "feature"
+        ],
+        "selected_index": 0,
+        "selected": "feature",
+        "ivy_height": 10,
+        "buffer": "1    Checkout: ▮\nfeature",
         "windows": [
           {
             "buffer": "magit: branch-checkout",
@@ -33,7 +34,7 @@
               0,
               1,
               80,
-              24
+              23
             ],
             "selected": false,
             "point": 25
@@ -41,7 +42,7 @@
         ],
         "point": {
           "line": 1,
-          "column": 28
+          "column": 15
         },
         "section": null,
         "git_log": "initial",
@@ -55,7 +56,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -91,7 +92,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -118,7 +119,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -145,7 +146,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -176,7 +177,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -203,7 +204,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -229,7 +230,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -265,7 +266,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -283,12 +284,17 @@
           }
         ],
         "buffer_faces": {
-          "text": "Checkout (default feature): ",
+          "text": "1    Checkout: \nfeature",
           "faces": [
             [
               0,
-              28,
+              15,
               "minibuffer-prompt"
+            ],
+            [
+              16,
+              23,
+              "((:foreground \"white\") ivy-current-match)"
             ]
           ]
         }
@@ -318,9 +324,9 @@
           "",
           ""
         ],
-        "selected_index": null,
-        "selected": null,
-        "ivy_height": null,
+        "selected_index": 0,
+        "selected": "",
+        "ivy_height": 10,
         "buffer": "Head:     feature feature commit\n\n▮Unstaged changes (1)\nmodified   tracked.txt\n\nStaged changes (1)\nnew file   staged.txt\n\nRecent commits\na454832 feature feature commit\nef7a2a3 main initial\n\n",
         "windows": [
           {
@@ -354,7 +360,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -390,7 +396,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -417,7 +423,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -444,7 +450,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -475,7 +481,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -502,7 +508,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -528,7 +534,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -564,7 +570,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -676,7 +682,6 @@
     "error": null,
     "messages": [
       "Loading <HOME> (source)...",
-      "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
       "Loading <HOME> (source)...done",
       "Loading <HOME> (source)...done",
       "Mark set",
@@ -687,15 +692,19 @@
     "snapshots": [
       {
         "label": "start-prompt",
-        "prompt": "Create and checkout branch starting at (default main): ",
-        "display_prompt": "Create and checkout branch starting at (default main): ",
-        "contents": "",
-        "minibuffer_text": "Create and checkout branch starting at (default main): ",
-        "candidate_lines": [],
-        "selected_index": null,
-        "selected": null,
-        "ivy_height": null,
-        "buffer": "Create and checkout branch starting at (default main): ▮",
+        "prompt": "Create and checkout branch starting at: ",
+        "display_prompt": "3    Create and checkout branch starting at: ",
+        "contents": "\nfeature\nmain\nHEAD",
+        "minibuffer_text": "3    Create and checkout branch starting at: \nfeature\nmain\nHEAD",
+        "candidate_lines": [
+          "feature",
+          "main",
+          "HEAD"
+        ],
+        "selected_index": 1,
+        "selected": "main",
+        "ivy_height": 10,
+        "buffer": "3    Create and checkout branch starting at: ▮\nfeature\nmain\nHEAD",
         "windows": [
           {
             "buffer": "magit: branch-create",
@@ -703,7 +712,7 @@
               0,
               1,
               80,
-              24
+              21
             ],
             "selected": false,
             "point": 25
@@ -711,7 +720,7 @@
         ],
         "point": {
           "line": 1,
-          "column": 55
+          "column": 45
         },
         "section": null,
         "git_log": "initial",
@@ -725,7 +734,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -761,7 +770,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -788,7 +797,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -815,7 +824,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -846,7 +855,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -873,7 +882,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -899,7 +908,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -935,7 +944,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -953,12 +962,17 @@
           }
         ],
         "buffer_faces": {
-          "text": "Create and checkout branch starting at (default main): ",
+          "text": "3    Create and checkout branch starting at: \nfeature\nmain\nHEAD",
           "faces": [
             [
               0,
-              55,
+              45,
               "minibuffer-prompt"
+            ],
+            [
+              54,
+              58,
+              "((:foreground \"white\") ivy-current-match)"
             ]
           ]
         }
@@ -966,14 +980,14 @@
       {
         "label": "name-prompt",
         "prompt": "Name for new branch: ",
-        "display_prompt": "Name for new branch: ",
+        "display_prompt": "0    Name for new branch: ",
         "contents": "",
-        "minibuffer_text": "Name for new branch: ",
+        "minibuffer_text": "0    Name for new branch: ",
         "candidate_lines": [],
-        "selected_index": null,
+        "selected_index": 0,
         "selected": null,
-        "ivy_height": null,
-        "buffer": "Name for new branch: ▮",
+        "ivy_height": 10,
+        "buffer": "0    Name for new branch: ▮",
         "windows": [
           {
             "buffer": "magit: branch-create",
@@ -989,7 +1003,7 @@
         ],
         "point": {
           "line": 1,
-          "column": 21
+          "column": 26
         },
         "section": null,
         "git_log": "initial",
@@ -1003,7 +1017,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -1039,7 +1053,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -1066,7 +1080,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -1093,7 +1107,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -1124,7 +1138,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -1151,7 +1165,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -1177,7 +1191,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -1213,7 +1227,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -1231,11 +1245,11 @@
           }
         ],
         "buffer_faces": {
-          "text": "Name for new branch: ",
+          "text": "0    Name for new branch: ",
           "faces": [
             [
               0,
-              21,
+              26,
               "minibuffer-prompt"
             ]
           ]
@@ -1265,9 +1279,9 @@
           "",
           ""
         ],
-        "selected_index": null,
-        "selected": null,
-        "ivy_height": null,
+        "selected_index": 0,
+        "selected": "",
+        "ivy_height": 10,
         "buffer": "Head:     topic initial\n\n▮Unstaged changes (1)\nmodified   tracked.txt\n\nStaged changes (1)\nnew file   staged.txt\n\nRecent commits\nef7a2a3 topic main initial\n\n",
         "windows": [
           {
@@ -1301,7 +1315,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -1337,7 +1351,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -1364,7 +1378,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -1391,7 +1405,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -1422,7 +1436,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -1449,7 +1463,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -1475,7 +1489,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -1511,7 +1525,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -1618,7 +1632,6 @@
     "error": null,
     "messages": [
       "Loading <HOME> (source)...",
-      "../../../../..<HOME> Warning: ‘when-let’ is an obsolete macro (as of 31.1); use ‘when-let*’ or ‘and-let*’ instead.",
       "Loading <HOME> (source)...done",
       "Loading <HOME> (source)...done",
       "Mark set"
@@ -1631,9 +1644,9 @@
         "contents": "",
         "minibuffer_text": "Stash message (default: On…:…): ",
         "candidate_lines": [],
-        "selected_index": null,
+        "selected_index": 0,
         "selected": null,
-        "ivy_height": null,
+        "ivy_height": 10,
         "buffer": "Stash message (default: On…:…): ▮",
         "windows": [
           {
@@ -1664,7 +1677,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -1700,7 +1713,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -1727,7 +1740,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -1754,7 +1767,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -1785,7 +1798,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -1812,7 +1825,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -1838,7 +1851,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -1874,7 +1887,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -1918,9 +1931,9 @@
           "",
           ""
         ],
-        "selected_index": null,
-        "selected": null,
-        "ivy_height": null,
+        "selected_index": 0,
+        "selected": "",
+        "ivy_height": 10,
         "buffer": "▮Head:     main initial\n\nStashes (1)\nRecent commits\nef7a2a3 main initial\n\n",
         "windows": [
           {
@@ -1954,7 +1967,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -1990,7 +2003,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -2017,7 +2030,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -2044,7 +2057,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -2075,7 +2088,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -2102,7 +2115,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -2128,7 +2141,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -2164,7 +2177,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -2224,15 +2237,17 @@
       },
       {
         "label": "pop-prompt",
-        "prompt": "Pop stash (default stash@{0} wip): ",
-        "display_prompt": "Pop stash (default stash@{0} wip): ",
-        "contents": "",
-        "minibuffer_text": "Pop stash (default stash@{0} wip): ",
-        "candidate_lines": [],
-        "selected_index": null,
-        "selected": null,
-        "ivy_height": null,
-        "buffer": "Pop stash (default stash@{0} wip): ▮",
+        "prompt": "Pop stash: ",
+        "display_prompt": "1    Pop stash: ",
+        "contents": "\nstash@{0} wip",
+        "minibuffer_text": "1    Pop stash: \nstash@{0} wip",
+        "candidate_lines": [
+          "stash@{0} wip"
+        ],
+        "selected_index": 0,
+        "selected": "stash@{0} wip",
+        "ivy_height": 10,
+        "buffer": "1    Pop stash: ▮\nstash@{0} wip",
         "windows": [
           {
             "buffer": "magit: branch-stash",
@@ -2240,7 +2255,7 @@
               0,
               1,
               80,
-              24
+              23
             ],
             "selected": false,
             "point": 1
@@ -2248,7 +2263,7 @@
         ],
         "point": {
           "line": 1,
-          "column": 35
+          "column": 16
         },
         "section": null,
         "git_log": "initial",
@@ -2262,7 +2277,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -2298,7 +2313,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -2325,7 +2340,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -2352,7 +2367,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -2383,7 +2398,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -2410,7 +2425,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -2436,7 +2451,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -2472,7 +2487,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -2490,22 +2505,22 @@
           }
         ],
         "buffer_faces": {
-          "text": "Pop stash (default stash@{0} wip): ",
+          "text": "1    Pop stash: \nstash@{0} wip",
           "faces": [
             [
               0,
-              19,
+              16,
               "minibuffer-prompt"
             ],
             [
-              19,
-              28,
-              "(magit-hash minibuffer-prompt)"
+              17,
+              26,
+              "((:foreground \"white\") ivy-current-match magit-hash)"
             ],
             [
-              28,
-              35,
-              "minibuffer-prompt"
+              26,
+              30,
+              "((:foreground \"white\") ivy-current-match)"
             ]
           ]
         }
@@ -2534,9 +2549,9 @@
           "",
           ""
         ],
-        "selected_index": null,
-        "selected": null,
-        "ivy_height": null,
+        "selected_index": 0,
+        "selected": "",
+        "ivy_height": 10,
         "buffer": "▮Head:     main initial\n\nUnstaged changes (1)\nmodified   tracked.txt\n\nStaged changes (1)\nnew file   staged.txt\n\nRecent commits\nef7a2a3 main initial\n\n",
         "windows": [
           {
@@ -2570,7 +2585,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -2606,7 +2621,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -2633,7 +2648,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -2660,7 +2675,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -2691,7 +2706,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -2718,7 +2733,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -2744,7 +2759,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -2780,7 +2795,7 @@
             "env": {
               "GIT_CONFIG_GLOBAL": "/dev/null",
               "GIT_CONFIG_NOSYSTEM": "1",
-              "HOME": "<MAGIT-HOME>",
+              "HOME": "<MAGIT-REPOS>/home",
               "GIT_AUTHOR_NAME": "Magit Recorder",
               "GIT_AUTHOR_EMAIL": "magit@example.test",
               "GIT_COMMITTER_NAME": "Magit Recorder",
@@ -2872,6 +2887,1778 @@
             ]
           ]
         }
+      }
+    ]
+  },
+  {
+    "name": "spin off unpushed commits",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "spin-off-name-prompt",
+        "prompt": "Spin off branch: ",
+        "display_prompt": "Spin off branch: ",
+        "contents": "",
+        "minibuffer_text": "Spin off branch: ",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "Spin off branch: ▮",
+        "windows": [
+          {
+            "buffer": "magit: branch-spin-off",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 70
+          }
+        ],
+        "point": {
+          "line": 1,
+          "column": 17
+        },
+        "section": null,
+        "git_log": "second unpushed commit\nfirst unpushed commit\ninitial",
+        "setup_commands": [
+          {
+            "kind": "git",
+            "directory": "branch-spin-off",
+            "args": [
+              "init"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "tracked.txt",
+            "contents": "base\n"
+          },
+          {
+            "kind": "write",
+            "path": "café-λ.txt",
+            "contents": "olá λ\n"
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-off",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-off",
+            "args": [
+              "commit",
+              "-m",
+              "initial"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": ".",
+            "args": [
+              "init",
+              "--bare",
+              "<MAGIT-REPOS>/branch-spin-off-origin.git"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-off",
+            "args": [
+              "remote",
+              "add",
+              "origin",
+              "<MAGIT-REPOS>/branch-spin-off-origin.git"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-off",
+            "args": [
+              "push",
+              "-u",
+              "origin",
+              "main"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "spin.txt",
+            "contents": "first unpushed commit\n"
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-off",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-off",
+            "args": [
+              "commit",
+              "-m",
+              "first unpushed commit"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "spin.txt",
+            "contents": "first unpushed commit\nsecond unpushed commit\n"
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-off",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-off",
+            "args": [
+              "commit",
+              "-m",
+              "second unpushed commit"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          }
+        ],
+        "head_branch": "main",
+        "decorated_log": "36b9f6f (HEAD -> main) second unpushed commit\nef7a2a3 (origin/main) initial\nd795eb8 first unpushed commit"
+      },
+      {
+        "label": "spun-off",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     spun second unpushed commit\n\nRecent commits\n36b9f6f spun second unpushed commit\nd795eb8 first unpushed commit\nef7a2a3 main origin/main initial\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "",
+          "Recent commits",
+          "36b9f6f spun second unpushed commit",
+          "d795eb8 first unpushed commit",
+          "ef7a2a3 main origin/main initial",
+          "",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "",
+        "ivy_height": 10,
+        "buffer": "Head:     spun second unpushed commit\n\n▮Recent commits\n36b9f6f spun second unpushed commit\nd795eb8 first unpushed commit\nef7a2a3 main origin/main initial\n\n",
+        "windows": [
+          {
+            "buffer": "magit: branch-spin-off",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 40
+          }
+        ],
+        "point": {
+          "line": 3,
+          "column": 0
+        },
+        "section": {
+          "type": "unpushed",
+          "value": "@{upstream}.."
+        },
+        "git_log": "second unpushed commit\nfirst unpushed commit\ninitial",
+        "setup_commands": [
+          {
+            "kind": "git",
+            "directory": "branch-spin-off",
+            "args": [
+              "init"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "tracked.txt",
+            "contents": "base\n"
+          },
+          {
+            "kind": "write",
+            "path": "café-λ.txt",
+            "contents": "olá λ\n"
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-off",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-off",
+            "args": [
+              "commit",
+              "-m",
+              "initial"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": ".",
+            "args": [
+              "init",
+              "--bare",
+              "<MAGIT-REPOS>/branch-spin-off-origin.git"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-off",
+            "args": [
+              "remote",
+              "add",
+              "origin",
+              "<MAGIT-REPOS>/branch-spin-off-origin.git"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-off",
+            "args": [
+              "push",
+              "-u",
+              "origin",
+              "main"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "spin.txt",
+            "contents": "first unpushed commit\n"
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-off",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-off",
+            "args": [
+              "commit",
+              "-m",
+              "first unpushed commit"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "spin.txt",
+            "contents": "first unpushed commit\nsecond unpushed commit\n"
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-off",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-off",
+            "args": [
+              "commit",
+              "-m",
+              "second unpushed commit"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          }
+        ],
+        "head_branch": "spun",
+        "decorated_log": "ef7a2a3 (origin/main, main) initial\n36b9f6f (HEAD -> spun) second unpushed commit\nd795eb8 first unpushed commit"
+      }
+    ]
+  },
+  {
+    "name": "spin out unpushed commits",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "spin-out-name-prompt",
+        "prompt": "Spin out branch: ",
+        "display_prompt": "Spin out branch: ",
+        "contents": "",
+        "minibuffer_text": "Spin out branch: ",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "Spin out branch: ▮",
+        "windows": [
+          {
+            "buffer": "magit: branch-spin-out",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 70
+          }
+        ],
+        "point": {
+          "line": 1,
+          "column": 17
+        },
+        "section": null,
+        "git_log": "second unpushed commit\nfirst unpushed commit\ninitial",
+        "setup_commands": [
+          {
+            "kind": "git",
+            "directory": "branch-spin-out",
+            "args": [
+              "init"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "tracked.txt",
+            "contents": "base\n"
+          },
+          {
+            "kind": "write",
+            "path": "café-λ.txt",
+            "contents": "olá λ\n"
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-out",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-out",
+            "args": [
+              "commit",
+              "-m",
+              "initial"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": ".",
+            "args": [
+              "init",
+              "--bare",
+              "<MAGIT-REPOS>/branch-spin-out-origin.git"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-out",
+            "args": [
+              "remote",
+              "add",
+              "origin",
+              "<MAGIT-REPOS>/branch-spin-out-origin.git"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-out",
+            "args": [
+              "push",
+              "-u",
+              "origin",
+              "main"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "spin.txt",
+            "contents": "first unpushed commit\n"
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-out",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-out",
+            "args": [
+              "commit",
+              "-m",
+              "first unpushed commit"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "spin.txt",
+            "contents": "first unpushed commit\nsecond unpushed commit\n"
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-out",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-out",
+            "args": [
+              "commit",
+              "-m",
+              "second unpushed commit"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          }
+        ],
+        "head_branch": "main",
+        "decorated_log": "36b9f6f (HEAD -> main) second unpushed commit\nef7a2a3 (origin/main) initial\nd795eb8 first unpushed commit"
+      },
+      {
+        "label": "spun-out",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     main initial\nMerge:    origin/main initial\n\nRecent commits\nef7a2a3 main origin/main initial\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "Merge:    origin/main initial",
+          "",
+          "Recent commits",
+          "ef7a2a3 main origin/main initial",
+          "",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "Merge:    origin/main initial",
+        "ivy_height": 10,
+        "buffer": "Head:     main initial\nMerge:    origin/main initial\n\n▮Recent commits\nef7a2a3 main origin/main initial\n\n",
+        "windows": [
+          {
+            "buffer": "magit: branch-spin-out",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 55
+          }
+        ],
+        "point": {
+          "line": 4,
+          "column": 0
+        },
+        "section": {
+          "type": "unpushed",
+          "value": "@{upstream}.."
+        },
+        "git_log": "initial",
+        "setup_commands": [
+          {
+            "kind": "git",
+            "directory": "branch-spin-out",
+            "args": [
+              "init"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "tracked.txt",
+            "contents": "base\n"
+          },
+          {
+            "kind": "write",
+            "path": "café-λ.txt",
+            "contents": "olá λ\n"
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-out",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-out",
+            "args": [
+              "commit",
+              "-m",
+              "initial"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": ".",
+            "args": [
+              "init",
+              "--bare",
+              "<MAGIT-REPOS>/branch-spin-out-origin.git"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-out",
+            "args": [
+              "remote",
+              "add",
+              "origin",
+              "<MAGIT-REPOS>/branch-spin-out-origin.git"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-out",
+            "args": [
+              "push",
+              "-u",
+              "origin",
+              "main"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "spin.txt",
+            "contents": "first unpushed commit\n"
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-out",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-out",
+            "args": [
+              "commit",
+              "-m",
+              "first unpushed commit"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "spin.txt",
+            "contents": "first unpushed commit\nsecond unpushed commit\n"
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-out",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-out",
+            "args": [
+              "commit",
+              "-m",
+              "second unpushed commit"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          }
+        ],
+        "head_branch": "main",
+        "decorated_log": "ef7a2a3 (HEAD -> main, origin/main) initial\n36b9f6f (spun) second unpushed commit\nd795eb8 first unpushed commit"
+      }
+    ]
+  },
+  {
+    "name": "spin off with nothing unpushed",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading <HOME> (source)...",
+      "Loading <HOME> (source)...done",
+      "Loading <HOME> (source)...done",
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "spin-off-clean-name-prompt",
+        "prompt": "Spin off branch: ",
+        "display_prompt": "Spin off branch: ",
+        "contents": "",
+        "minibuffer_text": "Spin off branch: ",
+        "candidate_lines": [],
+        "selected_index": 0,
+        "selected": null,
+        "ivy_height": 10,
+        "buffer": "Spin off branch: ▮",
+        "windows": [
+          {
+            "buffer": "magit: branch-spin-off-clean",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 55
+          }
+        ],
+        "point": {
+          "line": 1,
+          "column": 17
+        },
+        "section": null,
+        "git_log": "initial",
+        "setup_commands": [
+          {
+            "kind": "git",
+            "directory": "branch-spin-off-clean",
+            "args": [
+              "init"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "tracked.txt",
+            "contents": "base\n"
+          },
+          {
+            "kind": "write",
+            "path": "café-λ.txt",
+            "contents": "olá λ\n"
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-off-clean",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-off-clean",
+            "args": [
+              "commit",
+              "-m",
+              "initial"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": ".",
+            "args": [
+              "init",
+              "--bare",
+              "<MAGIT-REPOS>/branch-spin-off-clean-origin.git"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-off-clean",
+            "args": [
+              "remote",
+              "add",
+              "origin",
+              "<MAGIT-REPOS>/branch-spin-off-clean-origin.git"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-off-clean",
+            "args": [
+              "push",
+              "-u",
+              "origin",
+              "main"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          }
+        ],
+        "head_branch": "main",
+        "decorated_log": "ef7a2a3 (HEAD -> main, origin/main) initial"
+      },
+      {
+        "label": "spin-off-clean",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "Head:     spun initial\n\nRecent commits\nef7a2a3 spun main origin/main initial\n\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "",
+          "Recent commits",
+          "ef7a2a3 spun main origin/main initial",
+          "",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "",
+        "ivy_height": 10,
+        "buffer": "Head:     spun initial\n\n▮Recent commits\nef7a2a3 spun main origin/main initial\n\n",
+        "windows": [
+          {
+            "buffer": "magit: branch-spin-off-clean",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 25
+          }
+        ],
+        "point": {
+          "line": 3,
+          "column": 0
+        },
+        "section": {
+          "type": "unpushed",
+          "value": "@{upstream}.."
+        },
+        "git_log": "initial",
+        "setup_commands": [
+          {
+            "kind": "git",
+            "directory": "branch-spin-off-clean",
+            "args": [
+              "init"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "write",
+            "path": "tracked.txt",
+            "contents": "base\n"
+          },
+          {
+            "kind": "write",
+            "path": "café-λ.txt",
+            "contents": "olá λ\n"
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-off-clean",
+            "args": [
+              "add",
+              "-A"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-off-clean",
+            "args": [
+              "commit",
+              "-m",
+              "initial"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": ".",
+            "args": [
+              "init",
+              "--bare",
+              "<MAGIT-REPOS>/branch-spin-off-clean-origin.git"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-off-clean",
+            "args": [
+              "remote",
+              "add",
+              "origin",
+              "<MAGIT-REPOS>/branch-spin-off-clean-origin.git"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          },
+          {
+            "kind": "git",
+            "directory": "branch-spin-off-clean",
+            "args": [
+              "push",
+              "-u",
+              "origin",
+              "main"
+            ],
+            "env": {
+              "GIT_CONFIG_GLOBAL": "/dev/null",
+              "GIT_CONFIG_NOSYSTEM": "1",
+              "HOME": "<MAGIT-REPOS>/home",
+              "GIT_AUTHOR_NAME": "Magit Recorder",
+              "GIT_AUTHOR_EMAIL": "magit@example.test",
+              "GIT_COMMITTER_NAME": "Magit Recorder",
+              "GIT_COMMITTER_EMAIL": "magit@example.test",
+              "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000",
+              "GIT_CONFIG_COUNT": "3",
+              "GIT_CONFIG_KEY_0": "init.defaultBranch",
+              "GIT_CONFIG_VALUE_0": "main",
+              "GIT_CONFIG_KEY_1": "commit.gpgSign",
+              "GIT_CONFIG_VALUE_1": "false",
+              "GIT_CONFIG_KEY_2": "core.hooksPath",
+              "GIT_CONFIG_VALUE_2": "/dev/null"
+            }
+          }
+        ],
+        "head_branch": "spun",
+        "decorated_log": "ef7a2a3 (HEAD -> spun, origin/main, main) initial"
       }
     ]
   }

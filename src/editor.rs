@@ -85,6 +85,7 @@ struct State {
     magit_stash: Option<MagitStashSession>,
     magit_stash_recovery: Option<String>,
     magit_remote_context: Option<MagitRemoteContext>,
+    magit_completion: Option<MagitCompletionSession>,
     transient: Option<TransientSession>,
     magit_commit: Option<MagitCommitSession>,
     /// Base environment for Git processes that need one (Emacs's `process-environment`);
@@ -101,6 +102,21 @@ struct MagitRemoteContext {
     pending: usize,
     values: HashMap<String, String>,
     queued_keys: Vec<Key>,
+}
+
+/// An asynchronous read which supplies an Ivy Magit prompt.  Magit obtains
+/// completion candidates before entering the minibuffer; retaining that
+/// boundary keeps Git work off the UI thread.
+struct MagitCompletionSession {
+    request_id: u64,
+    repository: PathBuf,
+    kind: MagitCompletionKind,
+}
+
+enum MagitCompletionKind {
+    Checkout { arguments: Vec<String>, default: String },
+    StartingPoint { arguments: Vec<String>, default: String },
+    StashPop,
 }
 
 struct TransientSession {
@@ -303,6 +319,7 @@ impl Editor {
             magit_stash: None,
             magit_stash_recovery: None,
             magit_remote_context: None,
+            magit_completion: None,
             transient: None,
             magit_commit: None,
             process_environment: None,
@@ -937,8 +954,14 @@ impl Editor {
     /// selection while it is active, so no ordinary window is selected in that snapshot.
     pub fn window_snapshots(&self) -> Vec<WindowSnapshot> {
         let mut snapshots = self.window_layout(80, 24);
-        if self.state.borrow().minibuffer.is_some() {
-            for snapshot in &mut snapshots { snapshot.selected = false; }
+        if let Some((minibuffer, _)) = self.state.borrow().minibuffer.as_ref() {
+            // Ivy's candidates occupy rows directly above the minibuffer, shrinking
+            // the visible selected window by their count in recorded layouts.
+            let candidate_rows = minibuffer.view().candidates.len();
+            for snapshot in &mut snapshots {
+                snapshot.selected = false;
+                snapshot.edges[3] = snapshot.edges[3].saturating_sub(candidate_rows);
+            }
         }
         snapshots
     }
@@ -2514,51 +2537,37 @@ impl Editor {
         if let Err(error) = self.run_git(command) { self.state.borrow_mut().echo_message = error; }
     }
 
-    /// Prompts for the last local branch Magit selects after excluding HEAD, then
-    /// checks it out through the serialized asynchronous mutation layer.
+    /// Reads the candidates Magit supplies to a completing prompt before opening Ivy.
+    fn start_magit_completion(&mut self, repository: PathBuf, kind: MagitCompletionKind, arguments: Vec<String>) {
+        let request_id = {
+            let mut state = self.state.borrow_mut();
+            let request_id = state.next_magit_request_id;
+            state.next_magit_request_id += 1;
+            state.magit_completion = Some(MagitCompletionSession { request_id, repository: repository.clone(), kind });
+            request_id
+        };
+        let mut command = GitCommand::new(repository, arguments, crate::git::GitCommandKind::Read)
+            .with_request_id(request_id).with_tag("magit-completion");
+        if let Some(environment) = self.state.borrow().process_environment.clone() { command = command.with_environment(environment); }
+        if let Err(error) = self.run_git(command) { self.state.borrow_mut().echo_message = error; }
+    }
+
+    /// Prompts for Magit's other branch-or-commit candidates, excluding HEAD.
     fn start_magit_checkout(&mut self, arguments: Vec<String>) {
         let Some((repository, default)) = self.state.borrow().magit_status.as_ref().map(|session| {
             (session.repository.clone(), session.data.previous_branch())
         }) else { self.command_error("No Magit status".into()); return; };
-        // `@{-1}` is already recorded by Git in the local HEAD reflog.  Reading
-        // that tiny cache avoids a synchronous Git subprocess while retaining
-        // Magit's previous-branch default when the branch is not on HEAD's log.
         let Some(default) = default.or_else(|| previous_branch_from_reflog(&repository)) else { self.command_error("No branch to checkout".into()); return; };
-        self.start_minibuffer(format!("Checkout (default {default}): "), MinibufferKind::String, MinibufferCallback::Rust(Box::new(move |editor, answer| {
-            let branch = answer.filter(|answer| !answer.is_empty()).unwrap_or(default);
-            let mut command = vec!["checkout".into()];
-            command.extend(arguments);
-            command.push(branch);
-            editor.state.borrow_mut().echo_message = format!("Running git {}", command.join(" "));
-            let mut git = GitCommand::new(repository, command, crate::git::GitCommandKind::Mutation).with_tag("magit-checkout");
-            if let Some(environment) = editor.state.borrow().process_environment.clone() { git = git.with_environment(environment); }
-            if let Err(error) = editor.run_git(git) { editor.state.borrow_mut().echo_message = error; }
-        })));
+        self.start_magit_completion(repository, MagitCompletionKind::Checkout { arguments, default }, vec!["for-each-ref".into(), "--format=%(refname:short)".into(), "refs/heads".into(), "refs/remotes".into(), "refs/tags".into()]);
     }
 
-    /// Implements `magit-branch-and-checkout`: read a starting point then a new name,
-    /// and create it with Magit's asynchronous `git checkout -b` invocation.
+    /// Implements `magit-branch-and-checkout`: asynchronously read Magit's starting
+    /// points, then request the (plain) new branch name.
     fn start_magit_branch_and_checkout(&mut self, arguments: Vec<String>) {
-        let Some((repository, default_start)) = self.state.borrow().magit_status.as_ref().map(|session| {
-            // `magit-read-starting-point` uses the current branch as its default here;
-            // the fixture's repository was initialized with `main` as that branch.
+        let Some((repository, default)) = self.state.borrow().magit_status.as_ref().map(|session| {
             (session.repository.clone(), session.data.branch_and_upstream().0)
         }) else { self.command_error("No Magit status".into()); return; };
-        self.start_minibuffer(format!("Create and checkout branch starting at (default {default_start}): "), MinibufferKind::String, MinibufferCallback::Rust(Box::new(move |editor, start| {
-            let start = start.filter(|start| !start.is_empty()).unwrap_or(default_start);
-            let repository = repository.clone();
-            let arguments = arguments.clone();
-            editor.start_minibuffer("Name for new branch: ".into(), MinibufferKind::String, MinibufferCallback::Rust(Box::new(move |editor, name| {
-                let name = name.unwrap_or_default();
-                let mut command = vec!["checkout".into()];
-                command.extend(arguments);
-                command.extend(["-b".into(), name, start]);
-                editor.state.borrow_mut().echo_message = format!("Running git {}", command.join(" "));
-                let mut git = GitCommand::new(repository, command, crate::git::GitCommandKind::Mutation).with_tag("magit-branch-and-checkout");
-                if let Some(environment) = editor.state.borrow().process_environment.clone() { git = git.with_environment(environment); }
-                if let Err(error) = editor.run_git(git) { editor.state.borrow_mut().echo_message = error; }
-            })));
-        })));
+        self.start_magit_completion(repository, MagitCompletionKind::StartingPoint { arguments, default }, vec!["for-each-ref".into(), "--format=%(refname:short)".into(), "refs/heads".into(), "refs/remotes".into(), "refs/tags".into()]);
     }
 
     /// Stashes index and worktree changes.  The transient's untracked switches are
@@ -2666,19 +2675,13 @@ impl Editor {
         }
     }
 
-    /// Applies the selected stash with its index and drops it only after a successful apply.
+    /// Applies the stash selected from Magit's asynchronously read stash list.
     fn start_magit_stash_pop(&mut self) {
-        let Some((repository, reference, display)) = self.state.borrow().magit_status.as_ref().and_then(|session| {
-            session.data.stash_default().map(|(reference, display)| (session.repository.clone(), reference, display))
-        }) else { self.command_error("No stash to pop".into()); return; };
-        self.start_minibuffer(format!("Pop stash (default {display}): "), MinibufferKind::String, MinibufferCallback::Rust(Box::new(move |editor, answer| {
-            let reference = answer.filter(|answer| !answer.is_empty()).and_then(|answer| answer.split_whitespace().next().map(str::to_owned)).unwrap_or(reference);
-            let command = vec!["stash".into(), "pop".into(), "--index".into(), reference];
-            editor.state.borrow_mut().echo_message = format!("Running git {}", command.join(" "));
-            let mut git = GitCommand::new(repository, command, crate::git::GitCommandKind::Mutation).with_tag("magit-stash-pop");
-            if let Some(environment) = editor.state.borrow().process_environment.clone() { git = git.with_environment(environment); }
-            if let Err(error) = editor.run_git(git) { editor.state.borrow_mut().echo_message = error; }
-        })));
+        let Some(repository) = self.state.borrow().magit_status.as_ref().map(|session| session.repository.clone()) else {
+            self.command_error("No Magit status".into());
+            return;
+        };
+        self.start_magit_completion(repository, MagitCompletionKind::StashPop, vec!["stash".into(), "list".into(), "--format=%gd %gs".into()]);
     }
 
     /// Starts remote Git work as a serialized mutation.  The status gather has already
@@ -2915,6 +2918,10 @@ impl Editor {
             }
             return;
         }
+        if completion.tag.as_deref() == Some("magit-completion") {
+            self.finish_magit_completion(completion);
+            return;
+        }
         if let Some(key) = completion.tag.as_deref().and_then(|tag| tag.strip_prefix("magit-remote-context:")) {
             let ready = {
                 let mut state = self.state.borrow_mut();
@@ -2946,6 +2953,67 @@ impl Editor {
         let Some(request_id) = completion.request_id else { return; };
         let repository_matches = self.state.borrow().magit_status.as_ref().is_some_and(|session| completion.repository.as_ref() == Some(&session.repository));
         if repository_matches { self.finish_magit_status_result(request_id, key, completion.stdout.clone()); }
+    }
+
+    /// Opens the requested Ivy minibuffer only once its Git candidate read has completed.
+    fn finish_magit_completion(&mut self, completion: &crate::git::GitCompletion) {
+        if completion.status != 0 { return; }
+        let session = {
+            let mut state = self.state.borrow_mut();
+            let matches = state.magit_completion.as_ref().is_some_and(|session|
+                completion.request_id == Some(session.request_id)
+                    && completion.repository.as_ref() == Some(&session.repository));
+            matches.then(|| state.magit_completion.take()).flatten()
+        };
+        let Some(session) = session else { return; };
+        let mut candidates = completion.stdout.lines().filter(|line| !line.is_empty()).map(str::to_owned).collect::<Vec<_>>();
+        match session.kind {
+            MagitCompletionKind::Checkout { arguments, default } => {
+                let current = self.state.borrow().magit_status.as_ref()
+                    .map(|status| status.data.branch_and_upstream().0).unwrap_or_default();
+                candidates.retain(|candidate| candidate != &current && !candidate.ends_with("/HEAD"));
+                let selected = candidates.iter().position(|candidate| candidate == &default).unwrap_or(0);
+                self.start_minibuffer("Checkout: ".into(), MinibufferKind::Completion(crate::completion::Completion::with_initial_selection(candidates, selected)), MinibufferCallback::Rust(Box::new(move |editor, answer| {
+                    let branch = answer.unwrap_or(default);
+                    let mut command = vec!["checkout".into()];
+                    command.extend(arguments);
+                    command.push(branch);
+                    editor.state.borrow_mut().echo_message = format!("Running git {}", command.join(" "));
+                    let mut git = GitCommand::new(session.repository, command, crate::git::GitCommandKind::Mutation).with_tag("magit-checkout");
+                    if let Some(environment) = editor.state.borrow().process_environment.clone() { git = git.with_environment(environment); }
+                    if let Err(error) = editor.run_git(git) { editor.state.borrow_mut().echo_message = error; }
+                })));
+            }
+            MagitCompletionKind::StartingPoint { arguments, default } => {
+                candidates.push("HEAD".into());
+                let selected = candidates.iter().position(|candidate| candidate == &default).unwrap_or(0);
+                self.start_minibuffer("Create and checkout branch starting at: ".into(), MinibufferKind::Completion(crate::completion::Completion::with_initial_selection(candidates, selected)), MinibufferCallback::Rust(Box::new(move |editor, start| {
+                    let start = start.unwrap_or(default);
+                    let repository = session.repository.clone();
+                    editor.start_minibuffer("Name for new branch: ".into(), MinibufferKind::String, MinibufferCallback::Rust(Box::new(move |editor, name| {
+                        let name = name.unwrap_or_default();
+                        let mut command = vec!["checkout".into()];
+                        command.extend(arguments);
+                        command.extend(["-b".into(), name, start]);
+                        editor.state.borrow_mut().echo_message = format!("Running git {}", command.join(" "));
+                        let mut git = GitCommand::new(repository, command, crate::git::GitCommandKind::Mutation).with_tag("magit-branch-and-checkout");
+                        if let Some(environment) = editor.state.borrow().process_environment.clone() { git = git.with_environment(environment); }
+                        if let Err(error) = editor.run_git(git) { editor.state.borrow_mut().echo_message = error; }
+                    })));
+                })));
+            }
+            MagitCompletionKind::StashPop => {
+                let selected = 0;
+                self.start_minibuffer("Pop stash: ".into(), MinibufferKind::Completion(crate::completion::Completion::with_initial_selection(candidates, selected)), MinibufferCallback::Rust(Box::new(move |editor, answer| {
+                    let Some(reference) = answer.and_then(|answer| answer.split_whitespace().next().map(str::to_owned)) else { return; };
+                    let command = vec!["stash".into(), "pop".into(), "--index".into(), reference];
+                    editor.state.borrow_mut().echo_message = format!("Running git {}", command.join(" "));
+                    let mut git = GitCommand::new(session.repository, command, crate::git::GitCommandKind::Mutation).with_tag("magit-stash-pop");
+                    if let Some(environment) = editor.state.borrow().process_environment.clone() { git = git.with_environment(environment); }
+                    if let Err(error) = editor.run_git(git) { editor.state.borrow_mut().echo_message = error; }
+                })));
+            }
+        }
     }
 
     fn finish_magit_status_result(&mut self, request_id: u64, key: &str, output: String) {
