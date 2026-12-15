@@ -313,3 +313,10 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   the single public list the gather and every helper run; that exposed a real bug (git diff --cc without conflicts
   repeats the unstaged diff; only "diff --cc" blocks are kept). Suite exit 0; 5x stress of the Magit tests clean;
   clippy clean. Open: r r continue (waiting commit editor), test ignored for now.
+- L34 (user, 2026-12-15): interactive-rebase todo buffer. Everything matches the recording except where the comment
+  face starts and stops in the git-rebase-mode help block (Emacs merges some rewritten help lines across newlines
+  and not others; six worker runs modelled git-rebase-mode-show-keybindings' add-text-properties vs syntactic
+  comments and its fixup rewrite branch, git-rebase.el:854-903, and got close but not exact). Asked how to treat
+  it; answer: "Accept for now, revisit in T14". Known divergence, help-block comment face runs only; every other
+  todo face (action lines, hashes, descriptions, # Rebase, # Commands:) stays asserted exactly. Recheck in T14
+  when faces are drawn.
