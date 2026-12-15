@@ -295,3 +295,12 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   explicitly, never inherit), and V V first prompts for the commit.
 - L31 (user, 2026-12-15): "you can use the ~/code/fean/distribute repo to test if you need". Used read-only in place
   (status, log, diff, popups, prompts); anything that mutates runs on a throwaway clone in /tmp, never pushed.
+- L32: T10b (719e7f4): the r popup (repository-aware, exact) and r u / r p / r e (Ivy "Rebase onto: "), async through
+  the mutation queue with GIT_EDITOR / GIT_SEQUENCE_EDITOR set explicitly. Parent review rejected two fitted status
+  changes: the "Push:" header came from remembered editor state set by r p (now read from branch.<b>.pushRemote /
+  remote.pushDefault at every refresh, with the push branch's own subject), and the unpushed decoration was added by
+  position (now git's %D, any ref, its face). Test helpers now feed the editor's real git formats; the production
+  fallback for the old test-only format was removed. That exposed a real race: the status gather launched 11 reads
+  but waited for 8, so a late push-config answer re-rendered the buffer and reset point to the first section
+  (intermittent 62 vs recorded 99). Now all 11 are awaited and rendering/point restore happen once. Suite exit 0;
+  5x stress of magit_status/remote/rebase clean; clippy clean.
