@@ -259,6 +259,44 @@ fn recorded_interactive_rebases_replay_todo_edits_and_cancel() {
 }
 
 #[test]
+fn interactive_rebase_selector_quit_restores_status_and_leaves_workflow_free() {
+    for quit in [["C-c", "C-k"].as_slice(), ["q"].as_slice()] {
+        let repository = GitRepo::new();
+        fs::write(repository.root().join("tracked.txt"), "base\n").expect("write base");
+        repository.git(&["add", "tracked.txt"]);
+        repository.git(&["commit", "-m", "base"]);
+        fs::write(repository.root().join("tracked.txt"), "one\n").expect("write first change");
+        repository.git(&["commit", "-am", "one"]);
+
+        let mut editor = editor_for(&repository);
+        let windows_before_select = editor.window_snapshots();
+        let head_before_select = repository.git_output(&["rev-parse", "HEAD"]);
+        key(&mut editor, "r");
+        wait_for(&mut editor, |editor| editor.transient_popup().is_some(), "rebase popup did not open");
+        key(&mut editor, "i");
+        wait_for(&mut editor, |editor| editor.buffer().name().starts_with("magit-log-select:"), "interactive rebase selector did not open");
+        key(&mut editor, "C->");
+        for notation in quit { key(&mut editor, notation); }
+
+        assert!(editor.buffer().name().starts_with("magit: "), "selector quit must restore the status buffer, got {}", editor.buffer().name());
+        assert_eq!(editor.window_snapshots(), windows_before_select, "selector quit must restore the status windows");
+        assert_eq!(repository.git_output(&["rev-parse", "HEAD"]), head_before_select, "selector quit must not change HEAD");
+        assert!(repository.git_output(&["status", "--porcelain"]).is_empty(), "selector quit must not change the repository");
+
+        fs::write(repository.root().join("tracked.txt"), "two\n").expect("write stage target");
+        key(&mut editor, "g");
+        wait_for_status(&mut editor);
+        assert!(editor.goto_magit_section("file", "tracked.txt").is_some(), "status must expose the stage target");
+        key(&mut editor, "s");
+        wait_for_status(&mut editor);
+        assert_eq!(repository.git_output(&["diff", "--cached", "--name-only"]), "tracked.txt\n", "a following stage must run, proving the workflow lock is free");
+        key(&mut editor, "i");
+        wait_for(&mut editor, |editor| editor.transient_popup().is_some(), "status i must open the ignore popup after selector quit");
+        key(&mut editor, "C-g");
+    }
+}
+
+#[test]
 fn rebase_transient_arguments_reach_interactive_commands_and_i_infix_makes_targets_interactive() {
     let case = recorded("interactive rebase cancel todo");
     let snapshots = case["snapshots"].as_array().expect("snapshots");

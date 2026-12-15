@@ -3249,9 +3249,12 @@ impl Editor {
         let select = self.state.borrow_mut().magit_interactive_select.take();
         if let Some(select) = select {
             let mut state = self.state.borrow_mut();
-            state.buffers.remove_noncurrent(&select.buffer_name);
             let status_name = state.magit_status.as_ref().map(|status| status.buffer_name.clone());
-            if let Some(status_name) = status_name { let _ = state.buffers.switch_to(&status_name); }
+            if let Some(status_name) = status_name {
+                state.windows.set_selected_buffer(&status_name, 0);
+                let _ = state.buffers.switch_to(&status_name);
+            }
+            state.buffers.remove_noncurrent(&select.buffer_name);
         }
     }
 
@@ -3482,6 +3485,7 @@ impl Editor {
             state.echo_message = "Type C-c C-c on a commit to rebase it and all commits above it, or C-c C-k to abort".into();
             drop(state);
             self.bind_in_mode("magit-log-select-mode", "C-c C-c", "magit-interactive-rebase-finish").expect("static selector binding valid");
+            self.bind_in_mode("magit-log-select-mode", "q", "magit-interactive-rebase-cancel").expect("static selector binding valid");
             self.bind_in_mode("magit-log-select-mode", "C-c C-k", "magit-interactive-rebase-cancel").expect("static selector binding valid");
             return;
         }
