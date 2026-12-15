@@ -286,3 +286,10 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
 - L29 (user, 2026-12-15): "after this I'd like to add some colors to he magit buffers". Queued as T14 after T10:
   the Magit buffers' faces (status, log, revision, diff, popups) are already computed and tested against the
   recordings, but the editor's buffers carry no face properties and the GUI never draws them (open since L12).
+- L30: T10a recordings complete (92f7f18 + next commit): fixtures/magit-rebase.{cases.el,json}, 12 cases: r u, r p, r e
+  (Ivy "Rebase onto: "), conflicting r u with the stopped-rebase popup, then r a / r s / resolve + r r; r i todo
+  buffer (git-rebase-mode: M-n move down, s squash, k comment/drop, C-c C-c finish, C-c C-k cancel; mode line
+  "Git Rebase"), the squash COMMIT_EDITMSG; V V (Ivy "Revert commit: " → RET → --edit message → C-c C-c) and V v;
+  i t / i p (Ivy "File or pattern to ignore: "). Two causes found on the way: the agent/devenv shell exports
+  GIT_EDITOR=true and GIT_SEQUENCE_EDITOR=true (the recorder now unsets them; the editor must set its own editors
+  explicitly, never inherit), and V V first prompts for the commit.

@@ -75,8 +75,8 @@
   :actions ((:keys "l l" :wait 1 :snapshot "log")
             (:wait 2)
             (:command magit-record-goto-revert-commit)
-            (:keys "V" :snapshot "revert-popup")
-            (:keys "V" :wait 5 :snapshot "revert-message")
+            (:keys "V V" :snapshot "revert-prompt")
+            (:keys "RET" :wait 1 :snapshot "revert-message")
             (:keys "C-c C-c" :wait 1 :snapshot "reverted")))
  (:name "revert unstaged hunk"
   :setup ((load (expand-file-name "magit-support.el" (file-name-directory capture-interactive--cases-file)))
