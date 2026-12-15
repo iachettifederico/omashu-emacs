@@ -311,5 +311,5 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   message (resize-mini-windows grow-only, capped at max-mini-window-height 0.25), which the 130-char conflict echo
   needs (window bottom 23). Test helpers drifted from the status gather three times, so MAGIT_STATUS_READS is now
   the single public list the gather and every helper run; that exposed a real bug (git diff --cc without conflicts
-  repeats the unstaged diff; only  blocks are kept). Suite exit 0; 5x stress of the Magit tests clean;
+  repeats the unstaged diff; only "diff --cc" blocks are kept). Suite exit 0; 5x stress of the Magit tests clean;
   clippy clean. Open: r r continue (waiting commit editor), test ignored for now.
