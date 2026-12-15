@@ -27,6 +27,7 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
 - S9: User addition (verbatim, 2026-12-14): "I'd like you to implement C-< and C-> to go to the beginning and end of the file", then "sorry, I meant beginning and end of buffer. Also, make sure beginning and end of buffer do the right thing in magit. I think you already have that behavior in the documentation, but I don't know if it's implemented yet". Bound globally to beginning-of-buffer / end-of-buffer; the user's config remaps those in dired to fiachetti/dired-top / fiachetti/dired-bottom (features.org:349), so C-< / C-> follow the remap; Magit behavior recorded from real Emacs.
 - S10: User addition (verbatim, 2026-12-15): "branch spin-off doesn't work" → "add both" (magit-branch-spinoff b s and magit-branch-spinout b S), recorded from real Emacs.
 - S11: User additions (verbatim, 2026-12-15): "switching branches should show me the list off branches to choose in the minibuffer (I don't know how that feature in the minibuffer is called)". Magit's branch prompts (b b, b c start point, b s / b S names where Magit completes) use the user's Ivy completion with the candidates, ordering and default Magit supplies, recorded with Ivy loaded. And: "any emacs feature that uses Ivy it should use ivy in the new emacs" (L26: every completing prompt the user's Emacs routes through Ivy uses the editor's Ivy minibuffer).
+- S12: User addition (verbatim, 2026-12-15): "after this I'd like to add some colors to he magit buffers". Draw the recorded Magit faces in the GUI, using the user's theme colors.
 
 ## Tasks
 
@@ -44,7 +45,8 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
 | T10 | S5 | worker: rebase, revert, ignore | |
 | T12 | S9 | worker + parent diagnosis: C-< / C-> beginning/end of buffer | d20e99a, e93b24c, d14eb33 |
 | T13 | S10, S11 | worker runs + parent review: spin-off/out, Ivy branch prompts | b85386e, 0683753, 49ceb5b |
-| T11 | S1-S11 | verify: tests, independent verify, user hands-on check | |
+| T14 | S12 | colors in Magit buffers (draw recorded faces in the GUI) | |
+| T11 | S1-S12 | verify: tests, independent verify, user hands-on check | |
 
 ## Log
 
@@ -281,3 +283,6 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   reword, squash, fixup, drop, reorder), "Continue / skip / abort" (the r popup while a rebase is stopped).
   Revert: V V (commit) and V v (changes at point). Ignore "local and regular": i p (.git/info/exclude) and
   i t (.gitignore at toplevel). T10 is split: T10a recordings, then rebase basic, interactive, revert, ignore.
+- L29 (user, 2026-12-15): "after this I'd like to add some colors to he magit buffers". Queued as T14 after T10:
+  the Magit buffers' faces (status, log, revision, diff, popups) are already computed and tested against the
+  recordings, but the editor's buffers carry no face properties and the GUI never draws them (open since L12).
