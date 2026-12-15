@@ -2229,6 +2229,7 @@ impl Editor {
                 else if prefix == 'r' && matches!(suffix.as_ref(), "a" | "s" | "r") { self.start_magit_rebase_sequencer(suffix.as_ref()); }
                 else if (prefix, suffix.as_ref()) == ('V', "V") { self.start_magit_revert_commit(arguments, false); }
                 else if (prefix, suffix.as_ref()) == ('V', "v") { self.start_magit_revert_commit(arguments, true); }
+                else if prefix == 'i' && matches!(suffix.as_ref(), "t" | "p") { self.start_magit_ignore(suffix.as_ref()); }
             }
             crate::transient::KeyResult::Pending | crate::transient::KeyResult::Unbound => {}
         }
@@ -2860,6 +2861,44 @@ impl Editor {
         let mut command = GitCommand::new(repository, arguments, crate::git::GitCommandKind::Mutation).with_tag(tag);
         if let Some(environment) = self.state.borrow().process_environment.clone() { command = command.with_environment(environment); }
         if let Err(error) = self.run_git(command) { self.state.borrow_mut().echo_message = error; }
+    }
+
+    /// Adds a Magit ignore rule with the completion candidates Magit derives from
+    /// untracked paths.  Like `magit--gitignore`, file I/O preserves an existing final
+    /// newline and then refreshes status; only a top-level .gitignore is staged.
+    fn start_magit_ignore(&mut self, target: &str) {
+        let Some(repository) = self.state.borrow().magit_status.as_ref().map(|session| session.repository.clone()) else { self.command_error("No Magit status".into()); return; };
+        let mut patterns = std::collections::BTreeSet::new();
+        if let Some(status) = self.state.borrow().magit_status.as_ref().and_then(|session| session.data.outputs.get("status")) {
+            for path in status.lines().filter_map(|line| line.strip_prefix("?? ")) {
+                if let Some(extension) = Path::new(path).extension().and_then(|extension| extension.to_str()).filter(|extension| !extension.is_empty()) {
+                    patterns.insert(format!("*.{extension}"));
+                }
+                patterns.insert(format!("/{path}"));
+            }
+        }
+        let candidates = patterns.into_iter().collect::<Vec<_>>();
+        let stage = target == "t";
+        let file = if stage { repository.join(".gitignore") } else { repository.join(".git").join("info/exclude") };
+        self.start_minibuffer("File or pattern to ignore: ".into(), MinibufferKind::Completion(crate::completion::Completion::with_initial_selection(candidates, 0)), MinibufferCallback::Rust(Box::new(move |editor, answer| {
+            let Some(rule) = answer else { return; };
+            let mut contents = match fs::read_to_string(&file) { Ok(contents) => contents, Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(), Err(error) => { editor.command_error(format!("Write {}: {error}", file.display())); return; } };
+            if !contents.is_empty() && !contents.ends_with('\n') { contents.push('\n'); }
+            contents.push_str(&rule);
+            contents.push('\n');
+            if let Some(parent) = file.parent() && let Err(error) = fs::create_dir_all(parent) { editor.command_error(format!("Write {}: {error}", file.display())); return; }
+            if let Err(error) = fs::write(&file, contents) { editor.command_error(format!("Write {}: {error}", file.display())); return; }
+            {
+                let mut state = editor.state.borrow_mut();
+                state.echo_message = format!("Wrote {}", file.display());
+                state.reset_magit_status_point = true;
+            }
+            if stage {
+                editor.run_magit_mutation(repository, vec!["add".into(), ".gitignore".into()], None);
+            } else {
+                editor.start_magit_status();
+            }
+        })));
     }
 
     /// Stashes index and worktree changes.  The transient's untracked switches are
