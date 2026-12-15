@@ -12,3 +12,10 @@ See `HANDOFF.md` for the current state and new-machine setup.
 |---|---|---|
 | `port-from-emacs` | Porting any `features.org` entry, with real Emacs as test oracle | `.agents/skills/port-from-emacs/SKILL.md` |
 | `reverse-engineer-anything` | Shipped binaries only; not for open-source Emacs code | `.agents/skills/reverse-engineer-anything/SKILL.md` |
+
+## Completion rule
+
+The user's Emacs completes through Ivy. Any feature whose Emacs counterpart prompts through Ivy
+(`completing-read`, `read-file-name`, and similar) must use this editor's Ivy minibuffer, with the candidates,
+order and default the Emacs command supplies. Record such prompts with Ivy loaded; `:no-ivy` only when that is
+impossible, and say so in the feature document's Log.
