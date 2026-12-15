@@ -14,6 +14,7 @@ fn window(
         line_count: lines.len(),
         lines: lines.iter().map(|line| (*line).into()).collect(),
         dired_decorations: vec![],
+        face_runs: vec![],
         point,
         region: None,
         selected,
@@ -81,8 +82,8 @@ fn each_window_scrolls_its_same_buffer_view_independently() {
     let lines = (0..20).map(|line| format!("line-{line}")).collect::<Vec<_>>();
     let bottom = bottom_area_layout(12, "", None);
     let frame = layout_frame_windows(20, 12, &bottom, vec![
-        WindowRenderInput { id: 1, edges: [0, 1, 20, 6], buffer_name: "same".into(), first_line: 8, line_count: 20, lines: lines[8..12].to_vec(), dired_decorations: vec![], point: (10, 0), region: None, selected: true, modified: false },
-        WindowRenderInput { id: 2, edges: [0, 6, 20, 11], buffer_name: "same".into(), first_line: 0, line_count: 20, lines: lines[..4].to_vec(), dired_decorations: vec![], point: (1, 0), region: None, selected: false, modified: false },
+        WindowRenderInput { id: 1, edges: [0, 1, 20, 6], buffer_name: "same".into(), first_line: 8, line_count: 20, lines: lines[8..12].to_vec(), dired_decorations: vec![], face_runs: vec![], point: (10, 0), region: None, selected: true, modified: false },
+        WindowRenderInput { id: 2, edges: [0, 6, 20, 11], buffer_name: "same".into(), first_line: 0, line_count: 20, lines: lines[..4].to_vec(), dired_decorations: vec![], face_runs: vec![], point: (1, 0), region: None, selected: false, modified: false },
     ]);
     assert_eq!(frame.windows[0].top_line, 8);
     assert_eq!(frame.windows[1].top_line, 0);
@@ -121,12 +122,14 @@ fn selected_window_region_is_clipped_offset_and_drawn_as_region_background() {
             id: 1, edges: [0, 1, 6, 7], buffer_name: "left".into(), first_line: 0, line_count: 4,
             lines: vec!["aaaaaa".into(), "bbbbbb".into(), "cccccc".into(), "dddddd".into()],
             dired_decorations: vec![],
+            face_runs: vec![],
             point: (0, 0), region: Some(((0, 2), (3, 4))), selected: true, modified: false,
         },
         WindowRenderInput {
             id: 2, edges: [6, 1, 12, 7], buffer_name: "right".into(), first_line: 1, line_count: 4,
             lines: vec!["bbbbbb".into(), "cccccc".into(), "dddddd".into()],
             dired_decorations: vec![],
+            face_runs: vec![],
             point: (1, 0), region: Some(((0, 2), (3, 4))), selected: false, modified: false,
         },
     ]);
@@ -155,7 +158,7 @@ fn right_window_region_uses_its_left_edge_and_stays_in_its_text_columns() {
         window([0, 0, 6, 4], "left", &["aaaa"], (0, 0), 0, false, false),
         WindowRenderInput {
             id: 2, edges: [6, 0, 12, 4], buffer_name: "right".into(), first_line: 1, line_count: 3,
-            lines: vec!["bbbbbb".into(), "cccccc".into()], dired_decorations: vec![], point: (1, 0), region: Some(((0, 2), (2, 4))), selected: true, modified: false,
+            lines: vec!["bbbbbb".into(), "cccccc".into()], dired_decorations: vec![], face_runs: vec![], point: (1, 0), region: Some(((0, 2), (2, 4))), selected: true, modified: false,
         },
     ]);
     assert_eq!(frame.windows[1].region, vec![

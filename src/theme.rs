@@ -22,6 +22,7 @@ pub struct Face {
     pub background: Option<Rgb>,
     pub bold: bool,
     pub italic: bool,
+    pub underline: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -33,6 +34,7 @@ impl Theme {
     /// Loads the fixture into the executable at compile time, never at runtime.
     pub fn load() -> Self {
         let json = include_str!("../fixtures/theme.json");
+        let magit_json = include_str!("../fixtures/magit-faces.json");
         let names = [
             "default", "cursor", "region", "highlight", "hl-line", "mode-line", "mode-line-inactive",
             "vertical-border", "minibuffer-prompt", "line-number", "line-number-current-line", "font-lock-keyword-face", "font-lock-string-face",
@@ -53,6 +55,13 @@ impl Theme {
         let mut faces = names.into_iter().map(|name| {
             (name.to_owned(), parse_face(json, name, Some(default.foreground)).expect("theme fixture has listed face"))
         }).collect::<Vec<_>>();
+        let magit_names = [
+            "error", "git-commit-comment-action", "git-commit-comment-branch-local", "git-commit-comment-file", "git-commit-comment-heading", "git-commit-summary", "git-rebase-action", "git-rebase-comment-hash", "git-rebase-comment-heading", "git-rebase-description", "git-rebase-hash", "help-key-binding",
+            "magit-branch-current", "magit-branch-local", "magit-branch-remote", "magit-branch-remote-head", "magit-diff-added", "magit-diff-added-highlight", "magit-diff-context", "magit-diff-context-highlight", "magit-diff-file-heading", "magit-diff-hunk-heading", "magit-diff-revision-summary", "magit-diffstat-added", "magit-filename", "magit-hash", "magit-head", "magit-section-child-count", "magit-section-heading", "magit-sequence-head", "magit-sequence-part", "magit-tag",
+            "transient-argument", "transient-delimiter", "transient-heading", "transient-inactive-argument", "transient-inactive-value", "transient-inapt-suffix", "transient-key-exit", "transient-key-noop", "transient-key-stack", "transient-key-stay", "transient-value",
+        ];
+        faces.extend(magit_names.into_iter().map(|name| (name.to_owned(), parse_face(magit_json, name, Some(default.foreground)).or_else(|| parse_face(magit_json, &format!("({name})"), Some(default.foreground))).unwrap_or_else(|| panic!("Magit fixture has listed face {name}")))));
+        faces.push(("magit-branch-upstream".into(), parse_face(magit_json, "(magit-branch-upstream magit-branch-remote)", Some(default.foreground)).expect("Magit fixture has upstream composite")));
         // multiple-cursors records this face separately from the regular theme.
         // Its metadata leaves colors unspecified, so Emacs's inverse-video cursor
         // resolves by swapping the recorded default face rather than a hard-coded palette.
@@ -93,12 +102,15 @@ fn parse_mc_cursor_face(json: &str, default: Face) -> Face {
         background: Some(parse_color(object, "background").unwrap_or(default.foreground)),
         bold: field_value(object, "weight") == Some("bold"),
         italic: field_value(object, "slant") == Some("italic"),
+        underline: field_value(object, "underline").is_some(),
     }
 }
 
 fn parse_face(json: &str, name: &str, fallback_foreground: Option<Rgb>) -> Option<Face> {
-    let key = format!("\"{name}\": {{");
-    let start = json.find(&key)? + key.len();
+    let keyed = format!("\"{name}\": {{");
+    let recorded = format!("\"face\": \"{name}\"");
+    let start = json.find(&keyed).map(|start| start + keyed.len())
+        .or_else(|| json.find(&recorded).and_then(|start| json[..start].rfind('{').map(|offset| offset + 1)))?;
     let object = &json[start..json[start..].find("\n    }")? + start];
     let foreground = parse_color(object, "foreground").or(fallback_foreground)?;
     Some(Face {
@@ -106,6 +118,7 @@ fn parse_face(json: &str, name: &str, fallback_foreground: Option<Rgb>) -> Optio
         background: parse_color(object, "background"),
         bold: field_value(object, "weight") == Some("bold"),
         italic: field_value(object, "slant") == Some("italic"),
+        underline: field_value(object, "underline").is_some(),
     })
 }
 
@@ -119,8 +132,16 @@ fn field_value<'a>(object: &'a str, field: &str) -> Option<&'a str> {
 
 fn parse_color(object: &str, field: &str) -> Option<Rgb> {
     let value = field_value(object, field)?;
-    let hex = value.strip_prefix('#')?;
-    Some(Rgb(u8::from_str_radix(&hex[0..2], 16).ok()?, u8::from_str_radix(&hex[2..4], 16).ok()?, u8::from_str_radix(&hex[4..6], 16).ok()?))
+    match value {
+        "white" => Some(Rgb(0xff, 0xff, 0xff)),
+        "LightBlue" => Some(Rgb(0xad, 0xd8, 0xe6)),
+        "grey19" => Some(Rgb(48, 48, 48)),
+        "grey30" => Some(Rgb(77, 77, 77)),
+        _ => {
+            let hex = value.strip_prefix('#')?;
+            Some(Rgb(u8::from_str_radix(&hex[0..2], 16).ok()?, u8::from_str_radix(&hex[2..4], 16).ok()?, u8::from_str_radix(&hex[4..6], 16).ok()?))
+        }
+    }
 }
 
 /// Maps a syntax capture to the recorded Emacs face.  Injection layers prefix

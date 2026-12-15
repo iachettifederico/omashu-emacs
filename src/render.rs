@@ -332,6 +332,20 @@ pub struct StyledRun {
 /// Resolves Tree-sitter capture spans into clipped, contiguous character runs.
 /// The innermost span wins; equal-size overlaps use the later input span, matching
 /// the query-overlap rule.  Columns are Unicode scalar columns, never UTF-8 bytes.
+/// Resolves precomputed Magit/transient faces.  Face lists are ordered by Emacs
+/// display precedence; when a list was not explicitly recorded, the first face wins.
+pub fn magit_line_spans(line: &str, faces: &[(usize, usize, String)], columns: std::ops::Range<usize>) -> Vec<StyledRun> {
+    let characters = line.chars().collect::<Vec<_>>();
+    let range = columns.start.min(characters.len())..columns.end.min(characters.len());
+    let mut result = Vec::<StyledRun>::new();
+    for column in range {
+        let face = faces.iter().find(|(start, end, _)| *start <= column && column < *end).map_or("default", |(_, _, face)| face.as_str());
+        if result.last().is_some_and(|run| run.face == face) { result.last_mut().expect("checked above").text.push(characters[column]); }
+        else { result.push(StyledRun { text: characters[column].to_string(), face: face.to_owned() }); }
+    }
+    result
+}
+
 pub fn build_line_spans(line: &str, highlights: &[(usize, usize, String)], columns: std::ops::Range<usize>) -> Vec<StyledRun> {
     let characters = line.chars().collect::<Vec<_>>();
     let range = columns.start.min(characters.len())..columns.end.min(characters.len());
@@ -455,6 +469,15 @@ pub struct BottomAreaLayout {
 
 /// Front-end-independent input for one leaf of the window tree.
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FaceRun {
+    /// Viewport-relative source row.
+    pub line: usize,
+    /// Character-cell columns within that row, after horizontal scrolling.
+    pub start: usize,
+    pub end: usize,
+    pub face: String,
+}
+
 pub struct WindowRenderInput {
     pub id: usize,
     pub edges: [usize; 4],
@@ -467,6 +490,9 @@ pub struct WindowRenderInput {
     pub lines: Vec<String>,
     /// Dired-only, viewport-aligned metadata; never materialized in buffer text.
     pub dired_decorations: Vec<Option<crate::dired::LineDecoration>>,
+    /// Magit/transient face spans, viewport-aligned after horizontal scrolling.
+    /// File buffers retain the separate Tree-sitter highlighting route.
+    pub face_runs: Vec<FaceRun>,
     pub point: (usize, usize),
     /// Active region coordinates, supplied only for the selected window.
     pub region: Option<((usize, usize), (usize, usize))>,
@@ -499,6 +525,8 @@ pub struct WindowRenderLayout {
     pub gutter_columns: usize,
     /// Viewport-aligned Dired metadata retained for the final rich-text pass.
     pub dired_decorations: Vec<Option<crate::dired::LineDecoration>>,
+    /// Viewport-aligned Magit/transient face spans retained for the final rich-text pass.
+    pub face_runs: Vec<FaceRun>,
     pub mode_line_row: usize,
     pub text_columns: usize,
     pub top_line: usize,
@@ -585,7 +613,7 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
         // The mode line spans the entire window, including the left margin.
         rows.push(mode_line_text(&input.buffer_name, input.modified, input.point.0 + 1).chars().take(window_columns).collect());
         let cursor = (input.point.0.saturating_sub(top_line) < body_rows).then_some((top + input.point.0.saturating_sub(top_line), gutter_columns + input.point.1.min(text_columns.saturating_sub(1)), if input.selected { CursorStyle::Filled } else { CursorStyle::Hollow }));
-        WindowRenderLayout { id: input.id, edges: input.edges, rows, line_numbers, gutter_columns, dired_decorations: input.dired_decorations, mode_line_row, text_columns, top_line, cursor, region, selected: input.selected }
+        WindowRenderLayout { id: input.id, edges: input.edges, rows, line_numbers, gutter_columns, dired_decorations: input.dired_decorations, face_runs: input.face_runs, mode_line_row, text_columns, top_line, cursor, region, selected: input.selected }
     }).collect();
     FrameWindowLayout { columns, window_rows: bottom_start_row, bottom_start_row, bottom_rows: bottom.rows.clone(), windows, dividers }
 }
@@ -1028,6 +1056,8 @@ impl WindowState {
         let fake_cursors = editor.render_fake_cursors(&frame_layout.windows);
         let mut screen = vec![vec![' '; columns]; frame_rows];
         let mut screen_faces = vec![vec!["default".to_owned(); columns]; frame_rows];
+        let mut screen_backgrounds = vec![vec![None::<String>; columns]; frame_rows];
+        let mut screen_underlines = vec![vec![None::<String>; columns]; frame_rows];
         let mut screen_icons = vec![vec![false; columns]; frame_rows];
         let visible_highlights = frame_stats::measure(&mut stats, frame_stats::Phase::Highlights, || editor.visible_highlights(&frame_layout.windows));
         let rich_text_started = frame_stats::mark(&stats);
@@ -1060,11 +1090,22 @@ impl WindowState {
                     let source_line = window.top_line + offset;
                     let line_highlights = highlights.iter().filter(|(line, _, _, _)| *line == source_line)
                         .map(|(_, start, end, capture)| (*start, *end, capture.clone())).collect::<Vec<_>>();
-                    let runs = build_line_spans(text, &line_highlights, 0..window.text_columns);
+                    let magit_faces = window.face_runs.iter().filter(|run| run.line == offset)
+                        .map(|run| (run.start, run.end, run.face.clone())).collect::<Vec<_>>();
+                    let runs = if magit_faces.is_empty() {
+                        build_line_spans(text, &line_highlights, 0..window.text_columns)
+                    } else {
+                        magit_line_spans(text, &magit_faces, 0..window.text_columns)
+                    };
                     let mut column = 0;
                     for run in runs {
                         for _ in run.text.chars() {
-                            if text_left + column < columns { screen_faces[row][text_left + column] = run.face.clone(); }
+                            if text_left + column < columns {
+                                let cell = text_left + column;
+                                screen_faces[row][cell] = run.face.clone();
+                                if self.theme.face(&run.face).background.is_some() { screen_backgrounds[row][cell] = Some(run.face.clone()); }
+                                if self.theme.face(&run.face).underline { screen_underlines[row][cell] = Some(run.face.clone()); }
+                            }
                             column += 1;
                         }
                     }
@@ -1119,6 +1160,14 @@ impl WindowState {
         let mut rectangle = |left: f32, top: f32, right: f32, bottom: f32, color: [f32; 4]| {
             vertices.extend([RectVertex { position: [x(left), y(top)], color }, RectVertex { position: [x(right), y(top)], color }, RectVertex { position: [x(right), y(bottom)], color }, RectVertex { position: [x(left), y(top)], color }, RectVertex { position: [x(right), y(bottom)], color }, RectVertex { position: [x(left), y(bottom)], color }]);
         };
+        for (row, backgrounds) in screen_backgrounds.iter().enumerate() {
+            for (column, face) in backgrounds.iter().enumerate() {
+                if let Some(face) = face {
+                    let (left, top, right, bottom) = cell_rect_with_metrics(row..row + 1, column..column + 1, self.metrics);
+                    rectangle(left, top, right, bottom, gpu_color(self.theme.face(face).background.expect("recorded face background")));
+                }
+            }
+        }
         for background in background_rectangles_with_fake_cursors(&frame_layout, &fake_cursors) {
             let (left, top, right, bottom) = cell_rect_with_metrics(background.row..background.row + 1, background.start_col..background.end_col, self.metrics);
             match background.face {
@@ -1135,6 +1184,15 @@ impl WindowState {
             }
         }
         if let Some((row, column)) = bottom.cursor { let (left, top, right, bottom) = cell_rect_with_metrics(row..row + 1, column..column + 1, self.metrics); rectangle(left, top, right, bottom, gpu_color(self.theme.face("cursor").background.unwrap_or(self.theme.face("cursor").foreground))); }
+        for (row, underlines) in screen_underlines.iter().enumerate() {
+            for (column, face) in underlines.iter().enumerate() {
+                if let Some(face) = face {
+                    let (left, _top, right, bottom) = cell_rect_with_metrics(row..row + 1, column..column + 1, self.metrics);
+                    let stroke = self.metrics.factor.max(1.0);
+                    rectangle(left, bottom - stroke, right, bottom, gpu_color(self.theme.face(face).foreground));
+                }
+            }
+        }
         self.region_renderer.update(&self.queue, &vertices);
         self.viewport.update(&self.queue, Resolution { width: self.config.width, height: self.config.height });
         let bounds = TextBounds { left: 0, top: 0, right: self.config.width as i32, bottom: self.config.height as i32 };

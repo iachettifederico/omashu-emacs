@@ -1,6 +1,9 @@
 mod support;
+#[path = "support/magit_faces.rs"]
+mod magit_faces;
 
 use std::{fs, str::FromStr, thread, time::{Duration, Instant}};
+use magit_faces::without_l38_hunk_body_faces;
 
 use my_emacs::{buffer::Buffer, editor::Editor, keys::Key, magit::RevisionData};
 use serde_json::Value;
@@ -87,15 +90,15 @@ fn assert_snapshot(editor: &Editor, snapshot: &Value) {
         .and_then(|window| window["point"].as_u64()).expect("selected window point") as usize;
     assert_eq!(editor.buffer().point_char_index(), selected_point.saturating_sub(1));
     assert_eq!(editor.magit_section_at_point(), Some((snapshot["section"]["type"].as_str().unwrap().into(), snapshot["section"]["value"].as_str().unwrap().into())));
-    // Status faces are not yet exposed by `magit_buffer_faces`; this replay's
-    // status-restored assertion covers its recorded contents, layout, selection,
-    // point, section, and visibility instead.
-    if !editor.buffer().name().starts_with("magit: ") {
-        let expected_faces: Vec<(usize, usize, String)> = snapshot["buffer_faces"]["faces"].as_array().expect("faces").iter().map(|face| {
-            (face[0].as_u64().unwrap() as usize, face[1].as_u64().unwrap() as usize, face[2].as_str().unwrap().to_owned())
-        }).collect();
-        assert_eq!(editor.magit_buffer_faces(), expected_faces);
-    }
+    let expected_faces: Vec<(usize, usize, String)> = snapshot["buffer_faces"]["faces"].as_array().expect("faces").iter().map(|face| {
+        (face[0].as_u64().unwrap() as usize, face[1].as_u64().unwrap() as usize, face[2].as_str().unwrap().to_owned())
+    }).collect();
+    let actual_faces = editor.magit_buffer_faces();
+    let actual_faces = if editor.buffer().name().starts_with("magit: ") {
+        // L38
+        without_l38_hunk_body_faces(actual_faces, snapshot["contents"].as_str().expect("status contents"))
+    } else { actual_faces };
+    assert_eq!(actual_faces, expected_faces);
 }
 
 #[test]
