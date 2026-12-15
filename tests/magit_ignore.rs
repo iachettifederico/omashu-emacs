@@ -165,6 +165,37 @@ fn shared_ignore_preserves_permissions_and_writes_through_a_symlink() {
 }
 
 #[test]
+fn private_ignore_reads_untracked_candidates_after_refresh_when_section_is_folded() {
+    let repository = support::git_repo::GitRepo::new();
+    fs::write(repository.root().join("already-visible.tmp"), "existing\n").expect("write initial untracked file");
+    let mut buffer = Buffer::new();
+    buffer.set_default_directory(Some(repository.root().to_path_buf()));
+    let mut editor = Editor::new(buffer).expect("editor");
+    editor.set_process_environment(repository.environment());
+    key(&mut editor, "C-c"); key(&mut editor, "g"); wait_for_status(&mut editor);
+    editor.goto_magit_section("untracked", "nil").expect("untracked section");
+    key(&mut editor, "TAB");
+    key(&mut editor, "C-<");
+    assert_ne!(editor.magit_section_at_point().map(|section| section.0), Some("file".into()), "point is not on an untracked file");
+
+    // This mirrors the real-repository probe: refresh after a new untracked file,
+    // then invoke ignore while the status refresh has replaced its cached outputs.
+    fs::write(repository.root().join("after-refresh.tmp"), "new\n").expect("write newly untracked file");
+    key(&mut editor, "g");
+    key(&mut editor, "i");
+    assert!(editor.transient_popup().is_some(), "ignore popup opens without waiting for refresh");
+    key(&mut editor, "p");
+    wait_for(&mut editor, |editor| editor.minibuffer().is_some(), "ignore prompt did not open");
+    let prompt = editor.minibuffer().expect("Ivy prompt");
+    assert_eq!(prompt.candidates.iter().map(|candidate| candidate.text.as_str()).collect::<Vec<_>>(), ["*.tmp", "/after-refresh.tmp", "/already-visible.tmp"], "Magit candidates come from Git even while the rendered untracked section is folded");
+    assert_eq!(prompt.candidates.iter().find(|candidate| candidate.selected).map(|candidate| candidate.text.as_str()), Some("*.tmp"), "with no file at point, Ivy RET selects Magit's first sorted candidate");
+    key(&mut editor, "RET");
+    wait_for_status(&mut editor);
+    assert!(fs::read_to_string(repository.root().join(".git/info/exclude")).expect("read private exclude").ends_with("*.tmp\n"));
+    assert!(editor.echo_message().starts_with("Wrote "), "private ignore reports its write: {}", editor.echo_message());
+}
+
+#[test]
 fn private_ignore_in_a_linked_worktree_uses_the_common_git_directory() {
     let repository = support::git_repo::GitRepo::new();
     fs::write(repository.root().join("tracked.txt"), "base\n").expect("write tracked file");
