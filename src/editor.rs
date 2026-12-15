@@ -135,7 +135,8 @@ enum MagitCompletionKind {
 /// Carries the user-selected rule across the asynchronous Git path lookup.
 struct MagitIgnoreSession {
     repository: PathBuf,
-    rule: String,
+    target: String,
+    rule: Option<String>,
     operation_id: u64,
 }
 
@@ -2956,36 +2957,16 @@ impl Editor {
     /// newline and then refreshes status; only a top-level .gitignore is staged.
     fn start_magit_ignore(&mut self, target: &str) {
         let Some(repository) = self.state.borrow().magit_status.as_ref().map(|session| session.repository.clone()) else { self.command_error("No Magit status".into()); return; };
-        let mut patterns = std::collections::BTreeSet::new();
-        if let Some(status) = self.state.borrow().magit_status.as_ref().and_then(|session| session.data.outputs.get("status")) {
-            for path in status.lines().filter_map(|line| line.strip_prefix("?? ")) {
-                if let Some(extension) = Path::new(path).extension().and_then(|extension| extension.to_str()).filter(|extension| !extension.is_empty()) {
-                    patterns.insert(format!("*.{extension}"));
-                }
-                patterns.insert(format!("/{path}"));
-            }
-        }
-        let candidates = patterns.into_iter().collect::<Vec<_>>();
-        let stage = target == "t";
-        self.start_minibuffer("File or pattern to ignore: ".into(), MinibufferKind::Completion(crate::completion::Completion::with_initial_selection(candidates, 0)), MinibufferCallback::Rust(Box::new(move |editor, answer| {
-            let Some(rule) = answer else { return; };
-            if stage {
-                let operation_id = editor.next_magit_operation_id();
-                // The write and subsequent add are one workflow, so no mutation can observe
-                // the file half-updated.
-                if let Err(error) = editor.git.begin_workflow(GitCommand::new(repository.clone(), vec!["rev-parse".into(), "--git-dir".into()], crate::git::GitCommandKind::Read).with_tag("magit-ignore-ready"), operation_id) { editor.state.borrow_mut().echo_message = error; return; }
-                editor.write_magit_ignore(repository.clone(), repository.join(".gitignore"), rule, true, operation_id);
-                return;
-            }
-            // `--git-path` follows Git's GIT_COMMON_DIR indirection, unlike
-            // joining `.git`, which is a file in a linked worktree.
-            let operation_id = editor.next_magit_operation_id();
-            let session = MagitIgnoreSession { repository: repository.clone(), rule, operation_id };
-            let mut command = GitCommand::new(&repository, vec!["rev-parse".into(), "--git-path".into(), "info/exclude".into()], crate::git::GitCommandKind::Read).with_tag("magit-ignore-path");
-            if let Some(environment) = editor.state.borrow().process_environment.clone() { command = command.with_environment(environment); }
-            if let Err(error) = editor.git.begin_workflow(command, operation_id) { editor.command_error(error); return; }
-            editor.state.borrow_mut().magit_ignore = Some(session);
-        })));
+        // Magit queries untracked files when the command runs, rather than using the
+        // status buffer's render cache.  A just-started `g` resets that cache before
+        // its reads finish, so it cannot supply Ivy's candidates here.
+        let operation_id = self.next_magit_operation_id();
+        let session = MagitIgnoreSession { repository: repository.clone(), target: target.into(), rule: None, operation_id };
+        let mut command = GitCommand::new(&repository, vec!["status".into(), "--porcelain=v1".into(), "-z".into()], crate::git::GitCommandKind::Read)
+            .with_tag("magit-ignore-patterns").with_operation_id(operation_id);
+        if let Some(environment) = self.state.borrow().process_environment.clone() { command = command.with_environment(environment); }
+        if let Err(error) = self.run_git(command) { self.command_error(error); return; }
+        self.state.borrow_mut().magit_ignore = Some(session);
     }
 
     /// Writes an ignore rule after its target has been resolved by Git.
@@ -3419,6 +3400,46 @@ impl Editor {
         };
         let cancelled_interactive = waiting_editor.as_ref().is_some_and(|session| session.tag == "magit-rebase-interactive" && session.outcome == Some(1));
         if let Some(session) = &waiting_editor { let _ = fs::remove_dir_all(&session.channel); self.finish_magit_workflow(&session.repository, session.operation_id); }
+        if completion.tag.as_deref() == Some("magit-ignore-patterns") {
+            let session = {
+                let mut state = self.state.borrow_mut();
+                let matches = state.magit_ignore.as_ref().is_some_and(|session|
+                    completion.operation_id == Some(session.operation_id) && completion.repository.as_ref() == Some(&session.repository));
+                matches.then(|| state.magit_ignore.take()).flatten()
+            };
+            if let Some(session) = session {
+                if completion.status != 0 { return; }
+                let mut patterns = std::collections::BTreeSet::new();
+                for path in completion.stdout.split('\0').filter_map(|entry| entry.strip_prefix("?? ")) {
+                    if let Some(extension) = Path::new(path).extension().and_then(|extension| extension.to_str()).filter(|extension| !extension.is_empty()) {
+                        patterns.insert(format!("*.{extension}"));
+                    }
+                    patterns.insert(format!("/{path}"));
+                }
+                let candidates = patterns.into_iter().collect::<Vec<_>>();
+                let repository = session.repository;
+                let target = session.target;
+                let operation_id = session.operation_id;
+                self.start_minibuffer("File or pattern to ignore: ".into(), MinibufferKind::Completion(crate::completion::Completion::with_initial_selection(candidates, 0)), MinibufferCallback::Rust(Box::new(move |editor, answer| {
+                    let Some(rule) = answer else { return; };
+                    if target == "t" {
+                        // The write and subsequent add are one workflow, so no mutation can observe
+                        // the file half-updated.
+                        if let Err(error) = editor.git.begin_workflow(GitCommand::new(repository.clone(), vec!["rev-parse".into(), "--git-dir".into()], crate::git::GitCommandKind::Read).with_tag("magit-ignore-ready"), operation_id) { editor.state.borrow_mut().echo_message = error; return; }
+                        editor.write_magit_ignore(repository.clone(), repository.join(".gitignore"), rule, true, operation_id);
+                        return;
+                    }
+                    // `--git-path` follows Git's GIT_COMMON_DIR indirection, unlike
+                    // joining `.git`, which is a file in a linked worktree.
+                    let pending = MagitIgnoreSession { repository: repository.clone(), target, rule: Some(rule), operation_id };
+                    let mut command = GitCommand::new(&repository, vec!["rev-parse".into(), "--git-path".into(), "info/exclude".into()], crate::git::GitCommandKind::Read).with_tag("magit-ignore-path");
+                    if let Some(environment) = editor.state.borrow().process_environment.clone() { command = command.with_environment(environment); }
+                    if let Err(error) = editor.git.begin_workflow(command, operation_id) { editor.command_error(error); return; }
+                    editor.state.borrow_mut().magit_ignore = Some(pending);
+                })));
+            }
+            return;
+        }
         if completion.tag.as_deref() == Some("magit-ignore-path") {
             let session = {
                 let mut state = self.state.borrow_mut();
@@ -3430,7 +3451,7 @@ impl Editor {
                 if completion.status == 0 {
                     let path = PathBuf::from(completion.stdout.trim());
                     let file = if path.is_absolute() { path } else { session.repository.join(path) };
-                    self.write_magit_ignore(session.repository, file, session.rule, false, session.operation_id);
+                    self.write_magit_ignore(session.repository, file, session.rule.expect("ignore path has accepted rule"), false, session.operation_id);
                 } else {
                     self.finish_magit_workflow(&session.repository, session.operation_id);
                 }
