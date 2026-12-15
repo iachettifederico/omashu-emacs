@@ -3,6 +3,8 @@ mod support;
 mod magit_faces;
 
 use std::{fs, str::FromStr, thread, time::{Duration, Instant}};
+#[cfg(unix)]
+use std::os::unix::fs::{symlink, PermissionsExt};
 use magit_faces::without_l38_hunk_body_faces;
 
 use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
@@ -136,6 +138,30 @@ fn failed_shared_ignore_write_preserves_the_existing_target() {
     key(&mut editor, "p"); wait_for(&mut editor, |editor| editor.minibuffer().is_some(), "private ignore prompt did not open");
     key(&mut editor, "RET"); wait_for_status(&mut editor);
     assert!(fs::read_to_string(repository.root().join(".git/info/exclude")).expect("read private exclude").contains("*.tmp\n"), "failure must not retain the workflow lock");
+}
+
+#[cfg(unix)]
+#[test]
+fn shared_ignore_preserves_permissions_and_writes_through_a_symlink() {
+    let repository = support::git_repo::GitRepo::new();
+    fs::write(repository.root().join("generated.tmp"), "generated\n").expect("write untracked file");
+    let target = repository.root().join("shared-ignore");
+    fs::write(&target, "existing\n").expect("write ignore target");
+    fs::set_permissions(&target, fs::Permissions::from_mode(0o640)).expect("set target permissions");
+    symlink("shared-ignore", repository.root().join(".gitignore")).expect("link gitignore to target");
+
+    let mut buffer = Buffer::new();
+    buffer.set_default_directory(Some(repository.root().to_path_buf()));
+    let mut editor = Editor::new(buffer).expect("editor");
+    editor.set_process_environment(repository.environment());
+    key(&mut editor, "C-c"); key(&mut editor, "g"); wait_for_status(&mut editor);
+    key(&mut editor, "i"); wait_for(&mut editor, |editor| editor.transient_popup().is_some(), "ignore popup did not open");
+    key(&mut editor, "t"); wait_for(&mut editor, |editor| editor.minibuffer().is_some(), "ignore prompt did not open");
+    key(&mut editor, "RET"); wait_for_status(&mut editor);
+
+    assert!(fs::symlink_metadata(repository.root().join(".gitignore")).expect("gitignore metadata").file_type().is_symlink(), "writing an ignore rule must not replace its symlink");
+    assert_eq!(fs::read_to_string(&target).expect("read symlink target"), "existing\n*.tmp\n");
+    assert_eq!(fs::metadata(&target).expect("target metadata").permissions().mode() & 0o777, 0o640, "writing must retain target permissions");
 }
 
 #[test]
