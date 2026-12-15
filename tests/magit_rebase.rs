@@ -1,6 +1,6 @@
 mod support;
 
-use std::{fs, str::FromStr, thread, time::{Duration, Instant}};
+use std::{fs, process::Command, str::FromStr, thread, time::{Duration, Instant}};
 
 use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 use serde_json::Value;
@@ -174,9 +174,43 @@ fn conflicting_rebases_replay_stopped_status_popup_abort_and_skip() {
 }
 
 #[test]
-#[ignore = "r r continue is intentionally deferred to the next T10 run"]
 fn conflicting_rebase_resolve_and_continue_replay() {
-    // Kept separate so the stopped-state, abort, and skip oracle remains green
-    // while T10's continue implementation is completed in the next run.
-    let _ = recorded("conflicting rebase resolve and continue");
+    let case = recorded("conflicting rebase resolve and continue");
+    let snapshots = case["snapshots"].as_array().expect("snapshots");
+    let snapshot = |label: &str| snapshots.iter().find(|snapshot| snapshot["label"] == label).expect("recorded snapshot");
+    let stopped = snapshot("rebase-stopped");
+    let resolved = snapshot("resolved-and-staged");
+    let message = snapshot("continue-message");
+    let continued = snapshot("continued");
+    let repository = MagitReplayRepo::from_setup_commands(stopped["setup_commands"].as_array().expect("setup")).expect("replay repository");
+    let mut buffer = Buffer::new();
+    buffer.set_default_directory(Some(repository.root().to_path_buf()));
+    let mut editor = Editor::new(buffer).expect("editor");
+    editor.set_process_environment(repository.environment());
+    key(&mut editor, "C-c"); key(&mut editor, "g"); wait_for_status(&mut editor);
+
+    key(&mut editor, "r"); wait_for(&mut editor, |editor| editor.transient_popup().is_some(), "rebase popup did not open"); key(&mut editor, "u");
+    wait_for(&mut editor, |editor| editor.git_live_count() == 0, "conflicting rebase did not stop");
+    assert_snapshot(&editor, stopped);
+    assert_eq!(editor.echo_message(), case["messages"].as_array().expect("messages")[6].as_str().expect("rebase failure"));
+
+    fs::write(repository.root().join("conflict.txt"), "base\nremote\nlocal\n").expect("resolve conflict");
+    let staged = Command::new("git").args(["add", "conflict.txt"]).current_dir(repository.root())
+        .env_clear().envs(repository.environment()).status().expect("stage resolution");
+    assert!(staged.success(), "stage resolution");
+    key(&mut editor, "g"); wait_for_status(&mut editor);
+    assert_eq!(editor.buffer().contents(), resolved["contents"].as_str().expect("resolved contents"));
+
+    key(&mut editor, "r"); wait_for(&mut editor, |editor| editor.transient_popup().is_some(), "stopped rebase popup did not open"); key(&mut editor, "r");
+    wait_for(&mut editor, |editor| editor.buffer().name() == "COMMIT_EDITMSG", "continue message did not open");
+    assert_eq!(editor.buffer().contents(), message["contents"].as_str().expect("message contents"));
+    assert_windows(&editor, message);
+    let selected = message["windows"].as_array().expect("windows").iter().find(|window| window["selected"] == true).expect("selected window");
+    assert_eq!(editor.buffer().point_char_index(), selected["point"].as_u64().expect("point") as usize - 1);
+
+    key(&mut editor, "C-c"); key(&mut editor, "C-c");
+    wait_for_status(&mut editor);
+    assert_snapshot(&editor, continued);
+    assert_eq!(editor.echo_message(), "Git finished");
+    assert_eq!(repository.git_output(&["log", "--all", "--decorate=short", "--format=%h%d %s"]), continued["decorated_log"].as_str().expect("decorated log"));
 }

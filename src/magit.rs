@@ -227,8 +227,11 @@ impl StatusData {
             let mut current = self.outputs.get("rebase-head").map(String::as_str).unwrap_or_default().trim().split('\0');
             let current_hash = current.next().unwrap_or_default();
             let current_subject = current.next().unwrap_or_default();
+            // Magit calls the currently conflicting commit `join`; once its resolution
+            // is staged it is the sequencer's working commit (`work`).
+            let step = if status.lines().skip(1).any(|line| line.starts_with("UU ")) { "join" } else { "work" };
             if !onto_full.is_empty() && !current_hash.is_empty() {
-                prefix.push_str(&format!("\nRebasing {branch} onto {onto_full}\njoin {current_hash} {current_subject}\nonto {onto_short} {onto_subject}\n"));
+                prefix.push_str(&format!("\nRebasing {branch} onto {onto_full}\n{step} {current_hash} {current_subject}\nonto {onto_short} {onto_subject}\n"));
             }
         }
         if !upstream.is_empty() {
