@@ -8,6 +8,7 @@ fn window(id: usize, edges: [usize; 4], selected: bool, cursor: Option<(usize, u
         line_numbers: vec![None],
         gutter_columns: 0,
         dired_decorations: vec![None],
+        face_runs: vec![],
         mode_line_row: edges[3] - 1,
         text_columns: edges[2] - edges[0],
         top_line: 0,

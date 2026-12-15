@@ -19,7 +19,7 @@ fn input(edges: [usize; 4], lines: &[&str], point: (usize, usize), selected: boo
     WindowRenderInput {
         id: edges[0], edges, buffer_name: "numbers".into(), first_line: 0,
         line_count: lines.len(), lines: lines.iter().map(|line| (*line).into()).collect(),
-        dired_decorations: vec![None; lines.len()], point, region: None, selected, modified: false,
+        dired_decorations: vec![None; lines.len()], face_runs: vec![], point, region: None, selected, modified: false,
     }
 }
 

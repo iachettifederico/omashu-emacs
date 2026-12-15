@@ -22,7 +22,7 @@ use crate::{
     minibuffer::{InputResult, Minibuffer, MinibufferKind, MinibufferView},
     multiple_cursors::Cursor,
     ruby::Ruby,
-    render::{visible_top_line, FakeCursorRenderInput, WindowRenderInput, WindowRenderLayout},
+    render::{visible_top_line, FaceRun, FakeCursorRenderInput, WindowRenderInput, WindowRenderLayout},
     git::{GitCommand, GitManager},
     process::ProcessManager,
     windows::{Axis, WindowSnapshot, Windows},
@@ -393,6 +393,34 @@ fn remove_cursor_markers(buffer: &mut Buffer, cursors: Vec<Cursor>) {
 }
 
 /// The front-end-independent editor state and its Ruby configuration VM.
+/// Face spans owned by a Magit presentation buffer, including the transient popup.
+fn magit_faces_for(state: &State, buffer_name: &str, contents: &str) -> Vec<(usize, usize, String)> {
+    state.magit_status.as_ref().filter(|session| buffer_name == session.buffer_name)
+        .map(|session| session.data.faces_at_point(state.buffers.get(buffer_name).map(|buffer| buffer.point_char_index())))
+        .or_else(|| state.magit_log.as_ref().filter(|session| buffer_name == session.buffer_name).map(|session| session.faces.clone()))
+        .or_else(|| state.magit_revision.as_ref().filter(|session| buffer_name == session.buffer_name).map(|session| session.faces.clone()))
+        .or_else(|| state.magit_diff.as_ref().filter(|session| buffer_name == session.buffer_name).map(|session| session.faces.clone()))
+        .or_else(|| state.magit_interactive_select.as_ref().filter(|session| buffer_name == session.buffer_name).map(|session| session.faces.clone()))
+        .or_else(|| state.transient.as_ref().filter(|session| buffer_name == session.buffer_name).map(|session| session.active.render_with_faces().1.into_iter().map(|run| (run.start, run.end, run.face.into())).collect()))
+        .or_else(|| (state.buffers.get(buffer_name).is_some_and(|buffer| buffer.mode_name() == "Git Rebase")).then(|| git_rebase_faces(contents)))
+        .unwrap_or_default()
+}
+
+/// Converts buffer-global face offsets to viewport-local runs after horizontal scrolling.
+fn visible_magit_face_runs(contents: &str, faces: &[(usize, usize, String)], first_line: usize, hscroll: usize, lines: &[String]) -> Vec<FaceRun> {
+    lines.iter().enumerate().flat_map(|(line, text)| {
+        let source_line = first_line + line;
+        let line_start = contents.lines().take(source_line).map(|line| line.chars().count() + 1).sum::<usize>();
+        let start = line_start + hscroll;
+        let end = start + text.chars().count();
+        faces.iter().filter_map(move |(face_start, face_end, face)| {
+            let run_start = (*face_start).max(start);
+            let run_end = (*face_end).min(end);
+            (run_start < run_end).then(|| FaceRun { line, start: run_start - start, end: run_end - start, face: face.clone() })
+        }).collect::<Vec<_>>()
+    }).collect()
+}
+
 pub struct Editor {
     state: Rc<RefCell<State>>,
     ruby: Ruby,
@@ -1155,6 +1183,18 @@ impl Editor {
             let first_line = visible_top_line(body_rows, line_count, window.top_line, point.0);
             let mut lines = (first_line..first_line.saturating_add(body_rows).min(line_count)).filter_map(|line| buffer.line_text(line).map(|text| text.chars().skip(window.hscroll).collect::<String>())).collect::<Vec<_>>();
             let dired_decorations = state.dired_listings.get(buffer.name()).map(|listing| listing.visible_line_decorations().into_iter().skip(first_line).take(lines.len()).collect()).unwrap_or_else(|| vec![None; lines.len()]);
+            let has_magit_faces = state.magit_status.as_ref().is_some_and(|session| buffer.name() == session.buffer_name)
+                || state.magit_log.as_ref().is_some_and(|session| buffer.name() == session.buffer_name)
+                || state.magit_revision.as_ref().is_some_and(|session| buffer.name() == session.buffer_name)
+                || state.magit_diff.as_ref().is_some_and(|session| buffer.name() == session.buffer_name)
+                || state.magit_interactive_select.as_ref().is_some_and(|session| buffer.name() == session.buffer_name)
+                || state.transient.as_ref().is_some_and(|session| buffer.name() == session.buffer_name)
+                || buffer.mode_name() == "Git Rebase";
+            let face_runs = if has_magit_faces {
+                let contents = buffer.contents();
+                let magit_faces = magit_faces_for(&state, buffer.name(), &contents);
+                visible_magit_face_runs(&contents, &magit_faces, first_line, window.hscroll, &lines)
+            } else { Vec::new() };
             // Header suffixes are display-only: preserve recordings, point, and buffer columns.
             if first_line == 0 && buffer.mode_name() == "dired-mode"
                 && let Some(listing) = state.dired_listings.get(buffer.name())
@@ -1172,6 +1212,7 @@ impl Editor {
                 line_count,
                 lines,
                 dired_decorations,
+                face_runs,
                 point,
                 region: window.selected.then(|| buffer.region()).flatten(),
                 selected: window.selected,
@@ -1355,14 +1396,9 @@ impl Editor {
     /// Exact face spans assigned by the active Magit buffer's presentation layer.
     pub fn magit_buffer_faces(&self) -> Vec<(usize, usize, String)> {
         let state = self.state.borrow();
-        state.magit_status.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name)
-            .map(|session| session.faces.clone())
-            .or_else(|| state.magit_log.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name).map(|session| session.faces.clone()))
-            .or_else(|| state.magit_revision.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name).map(|session| session.faces.clone()))
-            .or_else(|| state.magit_diff.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name).map(|session| session.faces.clone()))
-            .or_else(|| state.magit_interactive_select.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name).map(|session| session.faces.clone()))
-            .or_else(|| (state.buffers.current().mode_name() == "Git Rebase").then(|| git_rebase_faces(&state.buffers.current().contents())))
-            .unwrap_or_default()
+        let buffer = state.buffers.current();
+        let contents = buffer.contents();
+        magit_faces_for(&state, buffer.name(), &contents)
     }
 
     /// Delivers one correlated status result through the same public editor handoff used by
@@ -2740,8 +2776,12 @@ impl Editor {
         let update = {
             let mut state = self.state.borrow_mut();
             let point = state.buffers.current().point_char_index();
-            let session = state.magit_status.as_mut().and_then(|session| session.document.as_mut());
-            session.and_then(|document| document.toggle_and_render(point))
+            let session = state.magit_status.as_mut();
+            session.and_then(|session| session.document.as_mut().and_then(|document| {
+                let (contents, point) = document.toggle_and_render(point)?;
+                session.faces = document.faces();
+                Some((contents, point))
+            }))
         };
         let Some((contents, point)) = update else { self.command_error("No section".into()); return; };
         let mut state = self.state.borrow_mut();
@@ -3651,7 +3691,7 @@ impl Editor {
                     session.point_before_refresh.take().and_then(|saved| document.goto_successor(&saved, &contents))
                         .or_else(|| document.sections.first().map(|section| section.start)).unwrap_or(0)
                 };
-                session.faces = session.data.faces();
+                session.faces = document.faces();
                 session.document = Some(document);
                 (session.buffer_name.clone(), contents, point)
             })

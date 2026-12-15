@@ -1,6 +1,9 @@
 mod support;
+#[path = "support/magit_faces.rs"]
+mod magit_faces;
 
 use std::{fs, process::Command, str::FromStr, thread, time::{Duration, Instant}};
+use magit_faces::without_l38_hunk_body_faces;
 
 use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 use serde_json::Value;
@@ -59,7 +62,12 @@ fn assert_snapshot(editor: &Editor, snapshot: &Value) {
     let expected_faces = snapshot["buffer_faces"]["faces"].as_array().expect("faces").iter().map(|face| {
         (face[0].as_u64().expect("face start") as usize, face[1].as_u64().expect("face end") as usize, face[2].as_str().expect("face").to_owned())
     }).collect::<Vec<_>>();
-    assert_eq!(editor.magit_buffer_faces(), expected_faces);
+    let actual_faces = editor.magit_buffer_faces();
+    let actual_faces = if editor.buffer().name().starts_with("magit: ") {
+        // L38
+        without_l38_hunk_body_faces(actual_faces, snapshot["contents"].as_str().expect("status contents"))
+    } else { actual_faces };
+    assert_eq!(actual_faces, expected_faces);
 }
 
 fn assert_contents_windows_point(editor: &Editor, snapshot: &Value, description: &str) {

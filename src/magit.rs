@@ -379,11 +379,15 @@ impl StatusData {
     /// Exact status face spans, including folded diff text.  Emacs keeps that
     /// text in the buffer with invisible properties, so its face coordinates do
     /// not collapse when a file section is folded.
-    pub fn faces(&self) -> Vec<(usize, usize, String)> {
+    pub fn faces(&self) -> Vec<(usize, usize, String)> { self.faces_at_point(None) }
+
+    /// Faces are laid out against Magit's complete status text, including the
+    /// level-two hunk bodies whose visibility is tracked separately by sections.
+    pub fn faces_at_point(&self, point: Option<usize>) -> Vec<(usize, usize, String)> {
         let mut document = self.document();
         show_all(&mut document.sections);
         let _ = document.render();
-        document.faces()
+        document.faces_at_point(point)
     }
 
     /// Compatibility convenience for callers that only need initial visible text.
@@ -445,7 +449,11 @@ impl StatusDocument {
 
     /// Face spans used by Magit's status presentation.  The ranges are character
     /// offsets, matching buffer point and Emacs text properties.
-    pub fn faces(&self) -> Vec<(usize, usize, String)> {
+    pub fn faces(&self) -> Vec<(usize, usize, String)> { self.faces_at_point(None) }
+
+    /// Status hunk bodies are painted after redisplay.  Compute that display
+    /// layer from the same document spans the public accessor and renderer use.
+    pub fn faces_at_point(&self, point: Option<usize>) -> Vec<(usize, usize, String)> {
         let mut faces = Vec::new();
         let mut offset = 0;
         for line in self.prefix.lines() {
@@ -480,7 +488,7 @@ impl StatusDocument {
         }
         let current = self.prefix.lines().find_map(|line| line.strip_prefix("Head:     ")).and_then(|line| line.split_whitespace().next()).unwrap_or_default();
         let upstream = self.prefix.lines().find_map(|line| line.strip_prefix("Merge:    ")).and_then(|line| line.split_whitespace().next()).unwrap_or_default();
-        for section in &self.sections { status_faces(section, current, upstream, &mut faces); }
+        for section in &self.sections { status_faces(section, current, upstream, point, &mut faces); }
         faces
     }
 
@@ -640,7 +648,7 @@ fn relative_point(contents: &str, section: &Section, line: usize, column: usize)
     (point + column).min(line_end).min(section.end.saturating_sub(1))
 }
 
-fn status_faces(section: &Section, current_branch: &str, upstream_branch: &str, faces: &mut Vec<(usize, usize, String)>) {
+fn status_faces(section: &Section, current_branch: &str, upstream_branch: &str, point: Option<usize>, faces: &mut Vec<(usize, usize, String)>) {
     match section.section_type.as_str() {
         "untracked" | "unstaged" | "staged" | "stashes" | "unpushed" | "unpulled" | "recent" => {
             let heading = section.text.trim_end();
@@ -674,7 +682,23 @@ fn status_faces(section: &Section, current_branch: &str, upstream_branch: &str, 
             let face = if section.text == format!("{}\n", section.value) { "magit-filename" } else { "magit-diff-file-heading" };
             faces.push((section.start, section.heading.end.saturating_sub(1), face.into()));
         }
-        "hunk" => faces.push((section.start, section.heading.end, "magit-diff-hunk-heading".into())), 
+        "hunk" if section.start < section.end => {
+            faces.push((section.start, section.heading.end, "magit-diff-hunk-heading".into()));
+            let highlight = point.is_some_and(|point| section.start <= point && point < section.end);
+            let mut offset = section.heading.end;
+            for line in section.body.split_inclusive('\n') {
+                let Some(face) = (match line.chars().next() {
+                    Some('+') => Some("magit-diff-added"),
+                    Some('-') => Some("magit-diff-removed"),
+                    Some(' ') => Some("magit-diff-context"),
+                    _ => None,
+                }) else { offset += line.chars().count(); continue; };
+                let face = if highlight { format!("{face}-highlight") } else { face.into() };
+                faces.push((offset, offset + line.chars().count(), face));
+                offset += line.chars().count();
+            }
+        }
+        "hunk" => {},
         "commit" => {
             let hash = section.text.split_whitespace().next().unwrap_or_default();
             if !hash.is_empty() {
@@ -699,7 +723,7 @@ fn status_faces(section: &Section, current_branch: &str, upstream_branch: &str, 
         }
         _ => {}
     }
-    for child in &section.children { status_faces(child, current_branch, upstream_branch, faces); }
+    for child in &section.children { status_faces(child, current_branch, upstream_branch, point, faces); }
 }
 
 fn show_all(sections: &mut [Section]) {

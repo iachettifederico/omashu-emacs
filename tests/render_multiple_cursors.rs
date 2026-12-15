@@ -12,6 +12,7 @@ fn window(id: usize, edges: [usize; 4], name: &str, first_line: usize, lines: &[
         line_count: first_line + lines.len(),
         lines: lines.iter().map(|line| (*line).into()).collect(),
         dired_decorations: vec![None; lines.len()],
+        face_runs: vec![],
         point: (first_line, 0),
         region: None,
         selected: true,
