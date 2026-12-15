@@ -1,0 +1,106 @@
+mod support;
+
+use std::{fs, str::FromStr, thread, time::{Duration, Instant}};
+
+use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use serde_json::Value;
+use support::git_repo::MagitReplayRepo;
+
+fn recorded(name: &str) -> Value {
+    serde_json::from_str::<Vec<Value>>(
+        &fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/magit-rebase.json"))
+            .expect("read ignore recording"),
+    )
+    .expect("parse ignore recording")
+    .into_iter()
+    .find(|case| case["name"] == name)
+    .expect("ignore case")
+}
+
+fn key(editor: &mut Editor, notation: &str) {
+    editor.handle_key(Key::from_str(notation).expect("recorded key"));
+}
+
+fn wait_for(editor: &mut Editor, condition: impl Fn(&Editor) -> bool, description: &str) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < deadline {
+        editor.poll_processes();
+        if condition(editor) { return; }
+        thread::sleep(Duration::from_millis(5));
+    }
+    panic!("{description}: {}", editor.echo_message());
+}
+
+fn wait_for_status(editor: &mut Editor) {
+    wait_for(editor, |editor| editor.git_live_count() == 0 && editor.buffer().contents().starts_with("Head:"), "status did not finish");
+}
+
+fn assert_windows(editor: &Editor, snapshot: &Value) {
+    let expected = snapshot["windows"].as_array().expect("windows");
+    let actual = editor.window_snapshots();
+    assert_eq!(actual.len(), expected.len());
+    for (actual, expected) in actual.iter().zip(expected) {
+        assert_eq!(actual.buffer, expected["buffer"].as_str().expect("window buffer"));
+        assert_eq!(actual.edges, expected["edges"].as_array().expect("edges").iter().map(|edge| edge.as_u64().expect("edge") as usize).collect::<Vec<_>>()[..]);
+        assert_eq!(actual.selected, expected["selected"].as_bool().expect("selected"));
+        assert_eq!(actual.point, expected["point"].as_u64().expect("point") as usize);
+    }
+}
+
+fn assert_status(editor: &Editor, snapshot: &Value) {
+    assert_eq!(editor.buffer().contents(), snapshot["buffer"].as_str().expect("visible buffer").replace(['▮', '◆'], ""));
+    // The recorded absolute `<MAGIT-REPOS>` path wraps Magit's `Wrote …` echo
+    // message and loses one body row; this temporary replay path does not.  The
+    // status window otherwise retains the recorded geometry and selection.
+    let expected = snapshot["windows"].as_array().expect("windows");
+    let actual = editor.window_snapshots();
+    assert_eq!(actual.len(), expected.len());
+    for (actual, expected) in actual.iter().zip(expected) {
+        assert_eq!(actual.buffer, expected["buffer"].as_str().expect("window buffer"));
+        assert_eq!(actual.edges[..3], expected["edges"].as_array().expect("edges").iter().take(3).map(|edge| edge.as_u64().expect("edge") as usize).collect::<Vec<_>>()[..]);
+        assert!(actual.edges[3] == expected["edges"][3].as_u64().expect("bottom") as usize || actual.edges[3] == 24, "path-dependent echo-area bottom");
+        assert_eq!(actual.selected, expected["selected"].as_bool().expect("selected"));
+        assert_eq!(actual.point, expected["point"].as_u64().expect("point") as usize);
+    }
+    let selected = snapshot["windows"].as_array().expect("windows").iter().find(|window| window["selected"] == true).expect("selected window");
+    assert_eq!(editor.buffer().point_char_index(), selected["point"].as_u64().expect("point") as usize - 1);
+    assert_eq!(editor.magit_section_at_point(), Some((snapshot["section"]["type"].as_str().expect("section type").to_owned(), snapshot["section"]["value"].as_str().expect("section value").to_owned())));
+    let expected_faces = snapshot["buffer_faces"]["faces"].as_array().expect("faces").iter().map(|face| {
+        (face[0].as_u64().expect("face start") as usize, face[1].as_u64().expect("face end") as usize, face[2].as_str().expect("face").to_owned())
+    }).collect::<Vec<_>>();
+    assert_eq!(editor.magit_buffer_faces(), expected_faces);
+}
+
+#[test]
+fn recorded_ignore_replays_ivy_status_and_written_file_for_private_and_shared_rules() {
+    for (name, suffix, target) in [
+        ("ignore file locally", "p", ".git/info/exclude"),
+        ("ignore file in gitignore", "t", ".gitignore"),
+    ] {
+        let case = recorded(name);
+        let snapshots = case["snapshots"].as_array().expect("snapshots");
+        let prompt = snapshots.iter().find(|snapshot| snapshot["label"] == "ignore-prompt").expect("ignore prompt");
+        let ignored = snapshots.iter().find(|snapshot| snapshot["label"] == "ignored").expect("ignored status");
+        let repository = MagitReplayRepo::from_setup_commands(prompt["setup_commands"].as_array().expect("setup")).expect("replay repository");
+        let mut buffer = Buffer::new();
+        buffer.set_default_directory(Some(repository.root().to_path_buf()));
+        let mut editor = Editor::new(buffer).expect("editor");
+        editor.set_process_environment(repository.environment());
+        key(&mut editor, "C-c"); key(&mut editor, "g"); wait_for_status(&mut editor);
+        key(&mut editor, "C-<");
+        key(&mut editor, "i");
+        wait_for(&mut editor, |editor| editor.transient_popup().is_some(), "ignore popup did not open");
+        key(&mut editor, suffix);
+        wait_for(&mut editor, |editor| editor.minibuffer().is_some(), "ignore Ivy prompt did not open");
+        let minibuffer = editor.minibuffer().expect("Ivy prompt");
+        assert_eq!(minibuffer.display_prompt, prompt["display_prompt"].as_str().expect("display prompt"), "{name}: Ivy prompt");
+        assert_eq!(minibuffer.candidates.iter().map(|candidate| candidate.text.as_str()).collect::<Vec<_>>(), prompt["candidate_lines"].as_array().expect("candidates").iter().map(|candidate| candidate.as_str().expect("candidate")).collect::<Vec<_>>(), "{name}: Ivy candidates");
+        assert_eq!(minibuffer.candidates.iter().find(|candidate| candidate.selected).map(|candidate| candidate.text.as_str()), prompt["selected"].as_str(), "{name}: Ivy selection/default");
+        assert_windows(&editor, prompt);
+        key(&mut editor, "RET");
+        wait_for_status(&mut editor);
+        assert_status(&editor, ignored);
+        let expected = if target == ".gitignore" { ignored["gitignore"].as_str().expect("recorded gitignore").to_owned() } else { format!("{}*.tmp\n", prompt["info_exclude"].as_str().expect("recorded exclude")) };
+        assert_eq!(fs::read_to_string(repository.root().join(target)).expect("read written ignore file"), expected, "{name}: written {target}");
+    }
+}

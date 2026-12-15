@@ -656,8 +656,8 @@ fn status_faces(section: &Section, current_branch: &str, upstream_branch: &str, 
             } else { faces.push((section.start, name_end, "magit-section-heading".into())); }
             if !matches!(section.section_type.as_str(), "unpushed" | "unpulled") && let Some(count) = heading.strip_prefix(name).and_then(|suffix| suffix.strip_prefix(' ')) {
                 let count_start = name_end;
-                if section.section_type == "stashes" {
-                    // The stash heading's entire ` (N)` carries one child-count face.
+                if matches!(section.section_type.as_str(), "stashes" | "untracked") {
+                    // The stash and untracked headings' complete ` (N)` carry one child-count face.
                     faces.push((count_start, count_start + count.chars().count() + 1, "magit-section-child-count".into()));
                 } else if count.len() >= 2 {
                     // Magit's other section headings split the count before the closing paren.
@@ -670,7 +670,10 @@ fn status_faces(section: &Section, current_branch: &str, upstream_branch: &str, 
             let reference = section.text.split_whitespace().next().unwrap_or_default();
             faces.push((section.start, section.start + reference.chars().count(), "magit-hash".into()));
         }
-        "file" => faces.push((section.start, section.heading.end.saturating_sub(1), "magit-diff-file-heading".into())), 
+        "file" => {
+            let face = if section.text == format!("{}\n", section.value) { "magit-filename" } else { "magit-diff-file-heading" };
+            faces.push((section.start, section.heading.end.saturating_sub(1), face.into()));
+        }
         "hunk" => faces.push((section.start, section.heading.end, "magit-diff-hunk-heading".into())), 
         "commit" => {
             let hash = section.text.split_whitespace().next().unwrap_or_default();

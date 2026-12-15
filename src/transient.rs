@@ -20,6 +20,8 @@ pub enum Item {
     Choices { key: Text, description: Text, prefix: Text, choices: &'static [&'static str], suffix: Text },
     /// A command that exits the popup (`stack` when it opens another prefix).
     Suffix { key: Text, description: Text, stack: bool },
+    /// An unavailable suffix, drawn by transient with its no-op and inapt faces.
+    Inapt { key: Text, description: Text },
     /// A Git variable with its configured/default value and finite choices.
     Config { key: Text, description: Text, choices: Text, value: Text, default: Option<Text> },
     /// A Git variable whose value is not chosen from a finite list.  The key is absent for
@@ -280,6 +282,12 @@ impl Active {
                     out.push(description, face);
                 }
             }
+            Item::Inapt { key, description } => {
+                out.push(" ", None);
+                out.push(key, Some("transient-key-noop"));
+                out.push(" ", None);
+                out.push(description, Some("transient-inapt-suffix"));
+            }
             Item::Switch { key, description, argument } => {
                 self.infix_head(&mut out, key, description);
                 let face = if self.is_enabled(argument) { "transient-argument" } else { "transient-inactive-argument" };
@@ -322,6 +330,7 @@ impl Active {
 fn item_key(item: &Item) -> &str {
     match item {
         Item::Switch { key, .. } | Item::Option { key, .. } | Item::Choices { key, .. } | Item::Suffix { key, .. } | Item::Config { key, .. } => key,
+        Item::Inapt { .. } => "",
         Item::Value { key: Some(key), .. } => key,
         Item::Value { key: None, .. } | Item::Blank => "",
     }
@@ -542,6 +551,17 @@ pub fn menu(key: char) -> Option<Menu> {
                 column("Inspect", vec![suffix("l", "List"), suffix("v", "Show")]),
                 column("Transform", vec![suffix("b", "Branch"), suffix("B", "Branch here"), suffix("f", "Format patch")]),
             ]},
+        ]},
+        // magit-gitignore.el `magit-gitignore`.
+        'i' => Menu { key, defaults: &[], groups: vec![
+            column("Gitignore", vec![
+                suffix("t", "shared at toplevel (.gitignore)"),
+                suffix("s", "shared in subdirectory (path/to/.gitignore)"),
+                suffix("p", "privately (.git/info/exclude)"),
+                Item::Inapt { key: "g".into(), description: "privately for all repositories (core.excludesfile is not set)".into() },
+            ]),
+            column("Skip worktree", vec![]),
+            column("Assume unchanged", vec![]),
         ]},
         // magit-sequence.el `magit-revert`.
         'V' => Menu { key, defaults: &["--edit"], groups: vec![
