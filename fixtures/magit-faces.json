@@ -1,0 +1,456 @@
+{
+  "theme": "doom-ir-black",
+  "display": "graphic",
+  "faces": [
+    {
+      "face": "((:foreground \"white\") ivy-current-match magit-hash)",
+      "foreground": "white",
+      "background": "#2257A0",
+      "weight": "normal",
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "((:foreground \"white\") ivy-current-match)",
+      "foreground": "white",
+      "background": "#2257A0",
+      "weight": "normal",
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "(font-lock-comment-face)",
+      "foreground": "#5B6268",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "(magit-branch-upstream magit-branch-remote)",
+      "foreground": "#A8FF60",
+      "background": null,
+      "weight": null,
+      "slant": "italic",
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "(magit-diff-revision-summary)",
+      "foreground": "#000000",
+      "background": "#323043",
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": "magit-diff-hunk-heading"
+    },
+    {
+      "face": "bold",
+      "foreground": null,
+      "background": null,
+      "weight": "bold",
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "error",
+      "foreground": "#ff6c60",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "font-lock-comment-face",
+      "foreground": "#5B6268",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "git-commit-comment-action",
+      "foreground": null,
+      "background": null,
+      "weight": "bold",
+      "slant": null,
+      "underline": null,
+      "inherit": "bold"
+    },
+    {
+      "face": "git-commit-comment-branch-local",
+      "foreground": "#FF73FD",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "git-commit-comment-file",
+      "foreground": "#a9a1e1",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "git-commit-comment-heading",
+      "foreground": "#96CBFE",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "git-commit-summary",
+      "foreground": "#A8FF60",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "git-rebase-action",
+      "foreground": "#96CBFE",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": "font-lock-keyword-face"
+    },
+    {
+      "face": "git-rebase-comment-hash",
+      "foreground": "#5B6268",
+      "background": null,
+      "weight": "bold",
+      "slant": null,
+      "underline": null,
+      "inherit": "git-rebase-hash"
+    },
+    {
+      "face": "git-rebase-comment-heading",
+      "foreground": "#96CBFE",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": "font-lock-keyword-face"
+    },
+    {
+      "face": "git-rebase-description",
+      "foreground": null,
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "git-rebase-hash",
+      "foreground": "#5B6268",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": "magit-hash"
+    },
+    {
+      "face": "help-key-binding",
+      "foreground": "LightBlue",
+      "background": "grey19",
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": "fixed-pitch"
+    },
+    {
+      "face": "magit-branch-current",
+      "foreground": "#96CBFE",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "magit-branch-local",
+      "foreground": "#C6C5FE",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "magit-branch-remote",
+      "foreground": "#A8FF60",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "magit-branch-remote-head",
+      "foreground": "#A8FF60",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": "magit-branch-remote"
+    },
+    {
+      "face": "magit-diff-added",
+      "foreground": "#86cc4c",
+      "background": "#101909",
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "magit-diff-added-highlight",
+      "foreground": "#A8FF60",
+      "background": "#213313",
+      "weight": "bold",
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "magit-diff-context",
+      "foreground": "#93918b",
+      "background": "#000000",
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "magit-diff-context-highlight",
+      "foreground": "#f6f3e8",
+      "background": "#121212",
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "magit-diff-file-heading",
+      "foreground": "#f6f3e8",
+      "background": null,
+      "weight": "bold",
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "magit-diff-hunk-heading",
+      "foreground": "#000000",
+      "background": "#323043",
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "magit-diffstat-added",
+      "foreground": "#A8FF60",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "magit-filename",
+      "foreground": "#a9a1e1",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "magit-hash",
+      "foreground": "#5B6268",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "magit-head",
+      "foreground": "#C6C5FE",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": "magit-branch-local"
+    },
+    {
+      "face": "magit-section-child-count",
+      "foreground": null,
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "magit-section-heading",
+      "foreground": "#96CBFE",
+      "background": null,
+      "weight": "bold",
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "magit-sequence-head",
+      "foreground": "#96CBFE",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "magit-sequence-part",
+      "foreground": "#E9C062",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "magit-tag",
+      "foreground": "#FFFFB6",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "minibuffer-prompt",
+      "foreground": "#96CBFE",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": null
+    },
+    {
+      "face": "transient-argument",
+      "foreground": "#A8FF60",
+      "background": null,
+      "weight": "bold",
+      "slant": null,
+      "underline": null,
+      "inherit": "font-lock-string-face"
+    },
+    {
+      "face": "transient-delimiter",
+      "foreground": "#5B6268",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": "shadow"
+    },
+    {
+      "face": "transient-heading",
+      "foreground": "#96CBFE",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": "font-lock-keyword-face"
+    },
+    {
+      "face": "transient-inactive-argument",
+      "foreground": "#5B6268",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": "shadow"
+    },
+    {
+      "face": "transient-inactive-value",
+      "foreground": "#5B6268",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": "shadow"
+    },
+    {
+      "face": "transient-inapt-suffix",
+      "foreground": "#5B6268",
+      "background": null,
+      "weight": null,
+      "slant": "italic",
+      "underline": null,
+      "inherit": "shadow"
+    },
+    {
+      "face": "transient-key-exit",
+      "foreground": "#ffdddd",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": "transient-key"
+    },
+    {
+      "face": "transient-key-noop",
+      "foreground": "grey30",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": "transient-key"
+    },
+    {
+      "face": "transient-key-stack",
+      "foreground": "#ff6699",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": "transient-key"
+    },
+    {
+      "face": "transient-key-stay",
+      "foreground": "#ddffdd",
+      "background": null,
+      "weight": null,
+      "slant": null,
+      "underline": null,
+      "inherit": "transient-key"
+    },
+    {
+      "face": "transient-value",
+      "foreground": "#A8FF60",
+      "background": null,
+      "weight": "bold",
+      "slant": null,
+      "underline": null,
+      "inherit": "font-lock-string-face"
+    }
+  ]
+}
