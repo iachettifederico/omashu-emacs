@@ -324,3 +324,9 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   message) replay every label. T10g: the parent's handoff wrongly described V v as reversing the hunk at point; in
   Magit V v is magit-revert-no-commit (prompt "Revert changes: ", git revert --no-commit), and the worker stopped
   on the fixture conflict instead of overriding it. The recording is followed.
+- L36: T10g (d3caf1a): V V (Ivy "Revert commit: ", git revert --edit through the shared waiting editor) and V v
+  (Ivy "Revert changes: ", git revert --no-commit, Reverting section) replay exactly. The shared waiting editor now
+  echoes git-commit's 84-char usage message, which wraps to 2 lines; per Emacs, the grown mini-window takes rows
+  only from the window above it (the bottom window), not proportionally (src/windows.rs). The missing staged hunk
+  was an early render before all status reads arrived; every status test helper now runs MAGIT_STATUS_READS.
+  Suite exit 0; 5x stress of revert/commit/status/rebase/echo tests clean; clippy clean.
