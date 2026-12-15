@@ -202,6 +202,15 @@ fn spawn(command: GitCommand, discovery: bool, sender: Sender<GitCompletion>, wa
 
 fn read_all(mut reader: impl Read) -> Vec<u8> { let mut bytes = Vec::new(); let _ = reader.read_to_end(&mut bytes); bytes }
 
+/// Magit's `magit-process-error-message-regexps`: retain the first stderr/stdout
+/// line matching one of its summaries, rather than falling back to a command echo.
 fn error_summary(line: &str) -> Option<String> {
-    ["fatal: ", "error: ", "git: "].into_iter().find_map(|prefix| line.strip_prefix(prefix).map(str::to_owned))
+    if line == "*ERROR*: Canceled by user" { return Some(line.to_owned()); }
+    if let Some(summary) = ["error: ", "fatal: ", "git: "].into_iter().find_map(|prefix| line.strip_prefix(prefix)) {
+        return Some(summary.to_owned());
+    }
+    // Git's rebase helper can prefix this diagnostic (for example with an
+    // ANSI sequence) before writing it to the process buffer.
+    if let Some(start) = line.find("could not apply ") { return Some(line[start..].to_owned()); }
+    line.strip_prefix("Cannot rebase:").map(|_| line.to_owned())
 }

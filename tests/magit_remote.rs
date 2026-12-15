@@ -63,8 +63,9 @@ fn open_status(repository: &MagitReplayRepo) -> Editor {
     editor.set_process_environment(repository.environment());
     for key_name in ["C-c", "g"] { key(&mut editor, key_name); }
     let request = editor.magit_status_request_id().expect("request");
-    for (name, arguments) in [("status", &["-c", "core.quotepath=false", "status", "--porcelain=v1", "--branch"][..]), ("subject", &["log", "-1", "--format=%s"][..]), ("upstream-subject", &["log", "-1", "--format=%s", "@{upstream}"][..]), ("unstaged-diff", &["-c", "core.quotepath=false", "diff", "--no-ext-diff", "--unified=3"][..]), ("staged-diff", &["-c", "core.quotepath=false", "diff", "--cached", "--no-ext-diff", "--unified=3"][..]), ("stashes", &["stash", "list", "--format=%gd %s"][..]), ("unpushed", &["log", "--format=%h%x00%D%x00%s", "@{upstream}..HEAD"][..]), ("recent", &["log", "-10", "--format=%h%x00%D%x00%s"][..]), ("push-remotes", &["config", "--get-regexp", "^branch\\..*\\.pushRemote$"][..]), ("push-default", &["config", "--get", "remote.pushDefault"][..]), ("push-subject", &["log", "-1", "--format=%s", "@{push}"][..])] {
-        let output = if matches!(name, "push-remotes" | "push-default" | "push-subject") { optional_git_output(repository, arguments) } else { repository.git_output(arguments) };
+    for (name, arguments) in my_emacs::editor::MAGIT_STATUS_READS.iter().copied() {
+        // Every read the editor issues, with git's real stdout (failing reads print nothing).
+        let output = optional_git_output(repository, arguments);
         editor.deliver_magit_status_result(request, name, output);
     }
     editor

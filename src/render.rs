@@ -655,6 +655,33 @@ pub fn background_rectangles_with_fake_cursors(frame: &FrameWindowLayout, fake_c
 }
 
 /// Lay out the bottom area while retaining at least one row for the buffer.
+/// Number of screen rows the echo message occupies.  This models Emacs's
+/// `resize-mini-windows` grow-only default with `max-mini-window-height` at its
+/// default quarter-frame limit; clearing the message returns the mini-window to
+/// its one-line baseline.
+pub fn echo_area_height(columns: usize, frame_rows: usize, echo: &str) -> usize {
+    if echo.is_empty() { return 1; }
+    let columns = columns.max(1);
+    let screen_lines = echo.split('\n').map(|line| line.chars().count().max(1).div_ceil(columns)).sum::<usize>().max(1);
+    screen_lines.min((frame_rows / 4).max(1))
+}
+
+/// Lays out a width-aware echo area for the desktop renderer.  The existing
+/// width-independent helper remains the API for terminal-oriented pure-layout tests.
+pub fn bottom_area_layout_with_width(columns: usize, window_rows: usize, echo: &str, minibuffer: Option<&MinibufferView>) -> BottomAreaLayout {
+    if minibuffer.is_some() { return bottom_area_layout(window_rows, echo, minibuffer); }
+    let height = echo_area_height(columns, window_rows, echo);
+    let columns = columns.max(1);
+    let characters = echo.chars().collect::<Vec<_>>();
+    let rows = if characters.is_empty() {
+        vec![BottomRow { text: String::new(), selected: false }]
+    } else {
+        characters.chunks(columns).take(height).map(|chunk| BottomRow { text: chunk.iter().collect(), selected: false }).collect()
+    };
+    let buffer_rows = window_rows.saturating_sub(rows.len()).max(1);
+    BottomAreaLayout { buffer_rows, rows, cursor: None }
+}
+
 pub fn bottom_area_layout(window_rows: usize, echo: &str, minibuffer: Option<&MinibufferView>) -> BottomAreaLayout {
     let maximum_bottom_rows = window_rows.saturating_sub(1);
     let mut rows = Vec::new();
@@ -989,9 +1016,10 @@ impl WindowState {
         }
         let (columns, frame_rows) = frame_cell_counts(logical_width, logical_height, self.metrics);
         let (bottom, frame_layout) = frame_stats::measure(&mut stats, frame_stats::Phase::LayoutInputs, || {
-            let bottom = bottom_area_layout(frame_rows, echo, minibuffer);
-            // Splits, balance and windmove must use the real frame size (windows-m4 L7).
-            editor.set_frame_size(columns, bottom.buffer_rows);
+            let bottom = bottom_area_layout_with_width(columns, frame_rows, echo, minibuffer);
+            // Splits, balance and windmove must use the total real frame size; echo-area
+            // height is applied when the editor derives ordinary window snapshots.
+            editor.set_frame_size(columns, frame_rows);
             let frame_layout = layout_frame_windows(columns, frame_rows, &bottom, editor.render_window_inputs(columns, bottom.buffer_rows));
             editor.save_window_top_lines(&frame_layout.windows);
             (bottom, frame_layout)
