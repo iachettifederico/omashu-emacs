@@ -46,7 +46,7 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
 | T12 | S9 | worker + parent diagnosis: C-< / C-> beginning/end of buffer | d20e99a, e93b24c, d14eb33 |
 | T13 | S10, S11 | worker runs + parent review: spin-off/out, Ivy branch prompts | b85386e, 0683753, 49ceb5b |
 | T14 | S12 | worker runs + parent review: colours in Magit buffers | 880ee48, 0f5d6f0, b9c5326 |
-| T11 | S1-S12 | verify: tests, independent verify, user hands-on check | |
+| T11 | S1-S12 | verify: tests, independent verify, user hands-on check | 24b96a2..6f35731 (done; user hands-on check pending) |
 
 ## Log
 
@@ -376,3 +376,14 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   path; temp names lack a PID and a create_new collision removes the existing path; replacement drops
   permissions/symlinks; waiting-editor launch failure leaks its channel dir (editor.rs ~2448-2465); the diffstat
   change was a rename of 54 into 50+4 (no behavior change; its test passes on the old code too).
+- L43 (T11 closed): all L42 findings fixed (94c9223, ccd56e5) with audit tests for failed spin, stash, pre-commit
+  and commit-msg hooks (c9b373d, 5ae14a5, d6d1e49, b3c4db0). Real-repo exercise: a throwaway headless driver ran
+  status, log, revision, diff, every popup + C-g, stage/unstage, c c, b c, b b, z z/z p, r i cancel, V v + V a
+  and i p on a /tmp clone of the user's repository (push disabled; original verified unchanged; driver and
+  clone deleted). It found and fixed: the ignore prompt read candidates from the status cache, empty during a
+  refresh (6500920); C-c C-k / q in the r i commit selector did not return to status (daa66a1); V lacked
+  Magit's in-progress Continue/Skip/Abort variant (6f35731). Final driver run on a fresh clone: pass. Full
+  suite exit 0, clippy clean outside tests/support. Remaining known limits: value-option infixes and some
+  suffixes are inert; no unset-pushRemote prompt; deferred audits (spin-then-spin overlap, ignore rename
+  failure, other middle-step failures). Branch is ~2800 authored lines in 31 commits, delivered as one
+  fast-forward per the user's pre-approved push.
