@@ -358,3 +358,12 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   --autostash; r -i u takes the non-interactive route; ignore writes are read/truncate/write, not atomic; a deleted
   file shows /dev/null as its path; fitted constants (rebase split row 13, "origin" in transient, graph pad 8,
   diffstat 54); queued spawn errors are dropped; displayed option infixes (-A author, …) and some suffixes are inert.
+- L41: L40 findings fixed. HIGH: 24b96a2 (C-g cancels every Magit prompt; tests/magit_cancel.rs on a dirty repo),
+  38917ff + 30c91ab (per-repository workflow lock queues other mutations; operation ids; queued spawn failures
+  report; editor-level proofs fail with the lock disabled). MEDIUM: 452d590 (rebase args reach r i; -i makes u/p/e
+  interactive), a371bf0 (atomic ignore writes, lock released on failure; deleted files keep their path), f1ca8e5
+  (remote choices from the context read), 28a5558 (graph continuation from git's hash width), 534ef93 (rebase split via
+  the shared rule; diffstat name width = stat-width - 50 graph - 4, magit-diff.el:2623-2626, 26 at 80 cols). Also
+  85d2456 (i p via git --git-path for linked worktrees) and 2f4c75c (log hides origin/HEAD). Known limits: displayed
+  option infixes that read a value (-A author, …) are inert; an external file write between spin-out's dirty check and
+  its reset can't be covered by a git lock (Magit has the same window).
