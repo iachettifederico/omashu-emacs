@@ -15,7 +15,9 @@ See `HANDOFF.md` for the current state and new-machine setup.
 
 ## Completion rule
 
-The user's Emacs completes through Ivy. Any feature whose Emacs counterpart prompts through Ivy
-(`completing-read`, `read-file-name`, and similar) must use this editor's Ivy minibuffer, with the candidates,
+The user (2026-12-15): "any emacs feature that uses Ivy it should use ivy in the new emacs". This editor's
+minibuffer is Ivy-style (M2 decision; their current Emacs uses Vertico + orderless, ~/.emacs.d/Readme.org:705-737).
+Any feature whose Emacs counterpart prompts with completion (`completing-read`, `read-file-name`, and similar)
+must use this editor's Ivy minibuffer, with the candidates,
 order and default the Emacs command supplies. Record such prompts with Ivy loaded; `:no-ivy` only when that is
 impossible, and say so in the feature document's Log.

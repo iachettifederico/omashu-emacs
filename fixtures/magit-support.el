@@ -2,6 +2,10 @@
 
 (require 'cl-lib)
 
+(defconst magit-record-source-root
+  (file-name-directory
+   (directory-file-name
+    (file-name-directory (or load-file-name buffer-file-name default-directory)))))
 (defconst magit-record-root (expand-file-name ".cache/magit-repos" default-directory))
 (defconst magit-record-home (expand-file-name "home" magit-record-root))
 (defvar capture-interactive--root)
@@ -151,10 +155,10 @@
   "Replace throwaway repository paths in recorder output."
   (when value
     (let ((text (format "%s" value)))
-      ;; Normalize the isolated HOME before its parent directory, so recordings
-      ;; retain no literal home-directory component.
-      (setq text (replace-regexp-in-string (regexp-quote magit-record-home) "<MAGIT-HOME>" text t t))
+      ;; Normalize the repository root first to preserve existing setup-command
+      ;; paths as <MAGIT-REPOS>/home.
       (setq text (replace-regexp-in-string (regexp-quote magit-record-root) "<MAGIT-REPOS>" text t t))
+      (setq text (replace-regexp-in-string (regexp-quote magit-record-home) "<MAGIT-HOME>" text t t))
       (setq text (replace-regexp-in-string (regexp-quote (abbreviate-file-name magit-record-root)) "<MAGIT-REPOS>" text t t))
       ;; Recorder load messages can mention machine-specific source and scratch paths.
       (setq text (replace-regexp-in-string (concat "/" "home/[^[:space:]’]+") "<HOME>" text))
@@ -172,7 +176,10 @@
   (make-directory server-socket-dir t)
   (set-file-modes server-socket-dir #o700)
   (server-start)
-  (setq magit-record-package-dir (expand-file-name ".cache/magit-elpa" capture-interactive--root))
+  ;; The shared recorder exposes Ivy's package cache in each isolated run;
+  ;; Magit itself remains loaded directly from the source checkout's cache.
+  (setq magit-record-package-dir
+        (expand-file-name ".cache/magit-elpa" magit-record-source-root))
   (add-to-list 'load-path (expand-file-name "magit-20261024.1444" magit-record-package-dir))
   (add-to-list 'load-path (expand-file-name "magit-section-20261024.1048" magit-record-package-dir))
   (add-to-list 'load-path (expand-file-name "with-editor-20260101.1848" magit-record-package-dir))
@@ -330,7 +337,7 @@ Other magit buffers are only buried unless KILL-BUFFER is non-nil."
 (defun magit-record-remote-snapshot-data ()
   "Record the process buffer alongside remote-operation snapshots."
   (append (magit-record-transient-snapshot-data)
-          `((process_buffer . ,(when-let ((buffer (magit-process-buffer t)))
+          `((process_buffer . ,(when-let* ((buffer (magit-process-buffer t)))
                                 (with-current-buffer buffer
                                   (buffer-substring-no-properties (point-min) (point-max))))))))
 

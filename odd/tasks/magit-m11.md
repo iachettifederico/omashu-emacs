@@ -260,7 +260,8 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   completing-read UI). The T9 recordings were made without Ivy (the recorder's package path lacked it), so the
   branch prompts showed no candidates: a recording-environment gap that must be closed by recording with Ivy.
 - L26 (user, 2026-12-15): "any emacs feature that uses Ivy it should use ivy in the new emacs". Project-wide rule
-  (also in AGENTS.md): wherever the user's Emacs completes through Ivy (completing-read and read-file-name; plain
+  (also in AGENTS.md): wherever the user's Emacs completes (their Emacs uses Vertico + orderless; this editor's
+  minibuffer is Ivy-style by the M2 decision) (completing-read and read-file-name; plain
   read-string prompts such as the stash message stay plain), the editor uses its Ivy minibuffer, and recordings
   are made with Ivy loaded (never :no-ivy unless impossible, stated in the Log). S11 widens to every Magit
   completing prompt (b b, b c start point, b s / b S where they complete, z p's stash choice, and P p's
