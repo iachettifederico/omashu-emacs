@@ -367,3 +367,12 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   85d2456 (i p via git --git-path for linked worktrees) and 2f4c75c (log hides origin/HEAD). Known limits: displayed
   option infixes that read a value (-A author, …) are inert; an external file write between spin-out's dirty check and
   its reset can't be covered by a git lock (Magit has the same window).
+- L42: re-verify (candidate 5939948): its test run was again stopped for environment reasons (devenv downloads in its
+  isolated copy); the parent's own runs are the run evidence (suite exit 0, clippy clean). New source findings:
+  HIGH (a) failed spin phases (CheckModified / MergeBase, editor.rs ~3669, ~3675) never release the workflow lock,
+  so later mutations queue forever (merge-base fails on unrelated histories); (b) spin and stash install their
+  session before begin_workflow checks busy, and on rejection clear it, destroying a running same-kind workflow's
+  session (editor.rs ~2938-2941, ~3049-3052). MEDIUM: the failed-ignore-write test fails before the temp/rename
+  path; temp names lack a PID and a create_new collision removes the existing path; replacement drops
+  permissions/symlinks; waiting-editor launch failure leaks its channel dir (editor.rs ~2448-2465); the diffstat
+  change was a rename of 54 into 50+4 (no behavior change; its test passes on the old code too).
