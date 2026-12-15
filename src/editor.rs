@@ -166,6 +166,8 @@ struct TransientSession {
 struct MagitInteractiveSelect {
     repository: PathBuf,
     buffer_name: String,
+    /// The rebase transient's active infixes, retained through commit selection.
+    arguments: Vec<String>,
     faces: Vec<(usize, usize, String)>,
 }
 
@@ -2302,7 +2304,7 @@ impl Editor {
                 else if (prefix, suffix.as_ref()) == ('z', "p") { self.start_magit_stash_pop(); }
                 else if matches!(prefix, 'P' | 'F' | 'f') && matches!(suffix.as_ref(), "u" | "p" | "a") { self.start_magit_remote(prefix, suffix.as_ref(), arguments); }
                 else if prefix == 'r' && matches!(suffix.as_ref(), "u" | "p") { self.start_magit_rebase(suffix.as_ref(), arguments); }
-                else if (prefix, suffix.as_ref()) == ('r', "i") { self.start_magit_interactive_select(); }
+                else if (prefix, suffix.as_ref()) == ('r', "i") { self.start_magit_interactive_select(arguments); }
                 else if (prefix, suffix.as_ref()) == ('r', "e") { self.start_magit_rebase_elsewhere(arguments); }
                 else if prefix == 'r' && matches!(suffix.as_ref(), "a" | "s" | "r") { self.start_magit_rebase_sequencer(suffix.as_ref()); }
                 else if (prefix, suffix.as_ref()) == ('V', "V") { self.start_magit_revert_commit(arguments, false); }
@@ -3181,10 +3183,10 @@ impl Editor {
     /// Opens Magit's commit selector before `magit-rebase-interactive-1` starts
     /// `git rebase -i <selected>^`.  The log is read asynchronously, like other
     /// Magit displays, rather than probing Git on the UI thread.
-    fn start_magit_interactive_select(&mut self) {
+    fn start_magit_interactive_select(&mut self, arguments: Vec<String>) {
         let repository = self.state.borrow().magit_status.as_ref().map(|session| session.repository.clone()).unwrap_or_else(|| self.current_directory());
         let buffer_name = format!("magit-log-select: {}", repository.file_name().unwrap_or_default().to_string_lossy());
-        self.state.borrow_mut().magit_interactive_select = Some(MagitInteractiveSelect { repository: repository.clone(), buffer_name, faces: Vec::new() });
+        self.state.borrow_mut().magit_interactive_select = Some(MagitInteractiveSelect { repository: repository.clone(), buffer_name, arguments, faces: Vec::new() });
         if let Err(error) = self.run_git(GitCommand::new(repository, vec!["log".into(), "--format=%h%x00%D%x00%s".into()], crate::git::GitCommandKind::Read).with_tag("magit-interactive-select")) {
             self.state.borrow_mut().magit_interactive_select = None;
             self.command_error(error);
@@ -3217,7 +3219,10 @@ impl Editor {
             buffer.contents().chars().skip(start).collect::<String>().lines().next().map(|line| line.split_whitespace().next().unwrap_or_default().to_owned())
         }).unwrap_or_default();
         if hash.is_empty() { return; }
-        let command = vec!["rebase".into(), "-i".into(), "--autostash".into(), format!("{hash}^")];
+        let mut command = vec!["rebase".into()];
+        command.extend(select.arguments);
+        if !command.iter().any(|argument| argument == "--interactive" || argument == "-i") { command.push("--interactive".into()); }
+        command.push(format!("{hash}^"));
         self.state.borrow_mut().echo_message = format!("Running git {}", command.join(" "));
         self.start_magit_waiting_editor(select.repository, command, "magit-rebase-interactive");
     }
@@ -3240,8 +3245,13 @@ impl Editor {
     /// Starts the non-interactive sequencer through the serialized mutation queue.
     /// Rebase must never inherit a shell's editor settings (L30).
     fn start_magit_rebase_command(&mut self, repository: PathBuf, arguments: Vec<String>, target: String) {
+        let interactive = arguments.iter().any(|argument| argument == "--interactive" || argument == "-i");
         let mut command = vec!["rebase".into()]; command.extend(arguments); command.push(target);
         self.state.borrow_mut().echo_message = format!("Running git {}", command.join(" "));
+        if interactive {
+            self.start_magit_waiting_editor(repository, command, "magit-rebase-interactive");
+            return;
+        }
         let base = self.state.borrow().process_environment.clone().unwrap_or_else(|| std::env::vars_os().collect());
         let mut environment: Vec<(std::ffi::OsString, std::ffi::OsString)> = base.into_iter()
             .filter(|(name, _)| name != "GIT_EDITOR" && name != "GIT_SEQUENCE_EDITOR").collect();

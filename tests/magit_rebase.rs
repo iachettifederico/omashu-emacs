@@ -259,6 +259,50 @@ fn recorded_interactive_rebases_replay_todo_edits_and_cancel() {
 }
 
 #[test]
+fn rebase_transient_arguments_reach_interactive_commands_and_i_infix_makes_targets_interactive() {
+    let case = recorded("interactive rebase cancel todo");
+    let snapshots = case["snapshots"].as_array().expect("snapshots");
+    let select = snapshots.iter().find(|snapshot| snapshot["label"] == "select-commits").expect("selection snapshot");
+
+    // `r i` is a suffix, but it must retain every transient infix rather than
+    // reconstructing a fixed `--autostash` command.
+    let repository = MagitReplayRepo::from_setup_commands(select["setup_commands"].as_array().expect("setup")).expect("replay repository");
+    let mut buffer = Buffer::new();
+    buffer.set_default_directory(Some(repository.root().to_path_buf()));
+    let mut editor = Editor::new(buffer).expect("editor");
+    editor.set_process_environment(repository.environment());
+    key(&mut editor, "C-c"); key(&mut editor, "g"); wait_for_status(&mut editor);
+    key(&mut editor, "r"); wait_for(&mut editor, |editor| editor.transient_popup().is_some(), "rebase popup did not open");
+    key(&mut editor, "-"); key(&mut editor, "A"); // turn the default --autostash off
+    key(&mut editor, "-"); key(&mut editor, "k"); // retain a non-default argument
+    key(&mut editor, "i");
+    wait_for(&mut editor, |editor| editor.buffer().name().starts_with("magit-log-select:"), "interactive rebase selector did not open");
+    key(&mut editor, "C-c"); key(&mut editor, "C-c");
+    wait_for(&mut editor, |editor| editor.buffer().name() == "git-rebase-todo", "interactive rebase todo did not open");
+    key(&mut editor, "C-c"); key(&mut editor, "C-k");
+    wait_for_status(&mut editor);
+    let process = editor.buffer_names().into_iter().find(|name| name.starts_with("magit-process: ")).expect("rebase process buffer");
+    assert!(editor.switch_to_buffer(&process), "select rebase process buffer");
+    let process = editor.buffer().contents();
+    assert!(process.contains("rebase --keep-empty --interactive"), "toggled transient args reach git argv: {process}");
+    assert!(!process.contains("--autostash"), "disabled transient default stays disabled: {process}");
+
+    // `-i` is equivalent to the interactive suffix for all target suffixes.
+    let upstream_case = recorded("rebase onto upstream");
+    let upstream = upstream_case["snapshots"].as_array().expect("snapshots").iter()
+        .find(|snapshot| snapshot["label"] == "rebased-onto-upstream").expect("upstream setup");
+    let repository = MagitReplayRepo::from_setup_commands(upstream["setup_commands"].as_array().expect("setup")).expect("replay repository");
+    let mut buffer = Buffer::new();
+    buffer.set_default_directory(Some(repository.root().to_path_buf()));
+    let mut editor = Editor::new(buffer).expect("editor");
+    editor.set_process_environment(repository.environment());
+    key(&mut editor, "C-c"); key(&mut editor, "g"); wait_for_status(&mut editor);
+    key(&mut editor, "r"); wait_for(&mut editor, |editor| editor.transient_popup().is_some(), "rebase popup did not open");
+    key(&mut editor, "-"); key(&mut editor, "i"); key(&mut editor, "u");
+    wait_for(&mut editor, |editor| editor.buffer().name() == "git-rebase-todo", "r -i u must open the todo through the waiting editor");
+}
+
+#[test]
 fn conflicting_rebase_resolve_and_continue_replay() {
     let case = recorded("conflicting rebase resolve and continue");
     let snapshots = case["snapshots"].as_array().expect("snapshots");
