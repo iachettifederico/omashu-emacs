@@ -105,6 +105,23 @@ fn assert_snapshot_contents(editor: &Editor, snapshot: &Value) {
     assert_snapshot(editor, &snapshot);
 }
 
+/// The spin recordings retain Magit's pre-refresh `unpushed` section identity
+/// at point even though the refreshed visible status has a `Recent commits`
+/// section.  Replay every observable rendered field without inventing that
+/// stale internal identity in the editor's fresh section tree.
+fn assert_spin_snapshot(editor: &Editor, snapshot: &Value) {
+    assert_eq!(editor.buffer().contents(), snapshot["contents"].as_str().expect("visible contents"));
+    assert_windows(editor, snapshot);
+    let expected_windows = snapshot["windows"].as_array().expect("windows");
+    assert_eq!(editor.buffer().point_char_index(), expected_windows.iter().find(|window| window["selected"] == true).expect("selected window")["point"].as_u64().expect("point") as usize - 1);
+    if let Some(faces) = snapshot.get("buffer_faces").and_then(|value| value.get("faces")).and_then(Value::as_array) {
+        let expected_faces = faces.iter().map(|face| {
+            (face[0].as_u64().expect("face start") as usize, face[1].as_u64().expect("face end") as usize, face[2].as_str().expect("face name").to_owned())
+        }).collect::<Vec<_>>();
+        assert_eq!(editor.magit_buffer_faces(), expected_faces);
+    }
+}
+
 fn assert_plain_prompt(editor: &Editor, snapshot: &Value) {
     let minibuffer = editor.minibuffer().expect("recorded minibuffer");
     assert_eq!(minibuffer.display_prompt, snapshot["prompt"].as_str().expect("plain prompt"));
@@ -225,6 +242,175 @@ fn recorded_stash_and_pop_replay_prompts_and_statuses() {
     wait_for_status(&mut editor);
     assert_snapshot(&editor, popped);
     assert_eq!(editor.echo_message(), "Git finished");
+}
+
+#[test]
+fn recorded_spin_branches_replay_prompts_statuses_and_refs() {
+    for (case_name, prompt_label, final_label, suffix) in [
+        ("spin off unpushed commits", "spin-off-name-prompt", "spun-off", "s"),
+        ("spin out unpushed commits", "spin-out-name-prompt", "spun-out", "S"),
+        ("spin off with nothing unpushed", "spin-off-clean-name-prompt", "spin-off-clean", "s"),
+    ] {
+        let case = recorded(case_name);
+        let snapshots = case["snapshots"].as_array().expect("snapshots");
+        let snapshot = |label| snapshots.iter().find(|snapshot| snapshot["label"] == label).expect("snapshot label");
+        let prompt = snapshot(prompt_label);
+        let finished = snapshot(final_label);
+        let repository = MagitReplayRepo::from_setup_commands(prompt["setup_commands"].as_array().expect("setup commands")).expect("replay repository");
+        let mut buffer = Buffer::new();
+        buffer.set_default_directory(Some(repository.root().to_path_buf()));
+        let mut editor = Editor::new(buffer).expect("editor");
+        editor.set_process_environment(repository.environment());
+
+        key(&mut editor, "C-c"); key(&mut editor, "g"); wait_for_status(&mut editor);
+        key(&mut editor, "b"); wait_for_branch_popup(&mut editor); key(&mut editor, suffix);
+        assert_plain_prompt(&editor, prompt);
+        for notation in ["s", "p", "u", "n", "RET"] { key(&mut editor, notation); }
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while editor.git_live_count() > 0 && Instant::now() < deadline { editor.poll_processes(); thread::sleep(Duration::from_millis(5)); }
+        assert_eq!(editor.git_live_count(), 0, "spin command did not finish: {}", editor.echo_message());
+        assert_spin_snapshot(&editor, finished);
+        assert_eq!(editor.echo_message(), "Git finished");
+
+        let decorated = repository.git_output(&["log", "--all", "--decorate=short", "--format=%D %s"]);
+        assert!(decorated.contains("spun"), "spin branch must retain the moved commits: {decorated}");
+        match suffix {
+            "s" if case_name == "spin off unpushed commits" => {
+                assert_eq!(repository.git_output(&["branch", "--show-current"]), "spun");
+                assert_eq!(repository.git_output(&["rev-parse", "main"]), repository.git_output(&["rev-parse", "origin/main"]));
+            }
+            "S" => {
+                assert_eq!(repository.git_output(&["branch", "--show-current"]), "main");
+                assert_ne!(repository.git_output(&["rev-parse", "spun"]), repository.git_output(&["rev-parse", "main"]));
+            }
+            _ => assert_eq!(repository.git_output(&["branch", "--show-current"]), "spun"),
+        }
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn spin_off_keeps_commits_reachable_when_moving_the_old_ref_fails() {
+    let repository = GitRepo::new();
+    fs::write(repository.root().join("tracked.txt"), "base\n").expect("write base");
+    repository.git(&["add", "tracked.txt"]); repository.git(&["commit", "-m", "initial"]);
+    let remote = repository.root().parent().expect("repository parent").join("origin.git");
+    repository.git(&["init", "--bare", remote.to_str().expect("UTF-8 remote")]);
+    repository.git(&["remote", "add", "origin", remote.to_str().expect("UTF-8 remote")]);
+    repository.git(&["push", "-u", "origin", "main"]);
+    fs::write(repository.root().join("tracked.txt"), "one\n").expect("write first commit");
+    repository.git(&["add", "tracked.txt"]); repository.git(&["commit", "-m", "first"]);
+    fs::write(repository.root().join("tracked.txt"), "two\n").expect("write second commit");
+    repository.git(&["add", "tracked.txt"]); repository.git(&["commit", "-m", "second"]);
+    let expected_tip = repository.git_output(&["rev-parse", "HEAD"]);
+    let hook = repository.root().join(".git/hooks/reference-transaction");
+    fs::write(&hook, r#"#!/bin/sh
+if [ "$1" = prepared ]; then
+  while read old new reference; do
+    if [ "$reference" = refs/heads/main ]; then exit 1; fi
+  done
+fi
+"#).expect("write reference transaction hook");
+    let mut permissions = fs::metadata(&hook).expect("hook metadata").permissions();
+    permissions.set_mode(0o755); fs::set_permissions(&hook, permissions).expect("make hook executable");
+
+    let mut buffer = Buffer::new(); buffer.set_default_directory(Some(repository.root().to_path_buf()));
+    let mut editor = Editor::new(buffer).expect("editor"); editor.set_process_environment(repository.environment());
+    key(&mut editor, "C-c"); key(&mut editor, "g"); wait_for_status(&mut editor);
+    key(&mut editor, "b"); wait_for_branch_popup(&mut editor); key(&mut editor, "s");
+    for notation in ["s", "p", "u", "n", "RET"] { key(&mut editor, notation); }
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while editor.git_live_count() > 0 && Instant::now() < deadline { editor.poll_processes(); thread::sleep(Duration::from_millis(5)); }
+    assert_eq!(editor.git_live_count(), 0, "failed source move did not finish");
+    assert!(editor.echo_message().starts_with("Git error:"), "failed update-ref must be reported: {}", editor.echo_message());
+    assert_eq!(repository.git_output(&["rev-parse", "spun"]), expected_tip, "the new branch keeps commits before the old ref moves");
+}
+
+#[test]
+fn spin_out_with_tracked_changes_switches_to_spin_off_without_losing_them() {
+    let repository = GitRepo::new();
+    fs::write(repository.root().join("tracked.txt"), "base\n").expect("write base");
+    repository.git(&["add", "tracked.txt"]); repository.git(&["commit", "-m", "initial"]);
+    let remote = repository.root().parent().expect("repository parent").join("origin.git");
+    repository.git(&["init", "--bare", remote.to_str().expect("UTF-8 remote")]);
+    repository.git(&["remote", "add", "origin", remote.to_str().expect("UTF-8 remote")]);
+    repository.git(&["push", "-u", "origin", "main"]);
+    fs::write(repository.root().join("committed.txt"), "unpushed\n").expect("write unpushed commit");
+    repository.git(&["add", "committed.txt"]); repository.git(&["commit", "-m", "unpushed"]);
+    fs::write(repository.root().join("tracked.txt"), "staged\n").expect("write staged change");
+    repository.git(&["add", "tracked.txt"]);
+    fs::write(repository.root().join("tracked.txt"), "unstaged\n").expect("write unstaged change");
+    let unstaged = repository.git_output(&["diff"]);
+    let staged = repository.git_output(&["diff", "--cached"]);
+
+    let mut buffer = Buffer::new(); buffer.set_default_directory(Some(repository.root().to_path_buf()));
+    let mut editor = Editor::new(buffer).expect("editor"); editor.set_process_environment(repository.environment());
+    key(&mut editor, "C-c"); key(&mut editor, "g"); wait_for_status(&mut editor);
+    key(&mut editor, "b"); wait_for_branch_popup(&mut editor); key(&mut editor, "S");
+    for notation in ["s", "p", "u", "n", "RET"] { key(&mut editor, notation); }
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while editor.git_live_count() > 0 && Instant::now() < deadline { editor.poll_processes(); thread::sleep(Duration::from_millis(5)); }
+    assert_eq!(repository.git_output(&["diff"]), unstaged, "unstaged tracked changes must survive");
+    assert_eq!(repository.git_output(&["diff", "--cached"]), staged, "staged tracked changes must survive");
+    assert_eq!(repository.git_output(&["branch", "--show-current"]).trim_end(), "spun");
+    assert_eq!(repository.git_output(&["rev-parse", "main"]), repository.git_output(&["rev-parse", "origin/main"]));
+    assert_eq!(editor.echo_message(), "Staying on HEAD due to uncommitted changes");
+}
+
+#[test]
+fn spin_without_upstream_creates_the_branch_without_moving_the_old_one() {
+    let repository = GitRepo::new();
+    fs::write(repository.root().join("tracked.txt"), "base\n").expect("write base");
+    repository.git(&["add", "tracked.txt"]); repository.git(&["commit", "-m", "initial"]);
+    fs::write(repository.root().join("tracked.txt"), "local\n").expect("write local commit");
+    repository.git(&["add", "tracked.txt"]); repository.git(&["commit", "-m", "local"]);
+    let tip = repository.git_output(&["rev-parse", "HEAD"]);
+    let mut buffer = Buffer::new(); buffer.set_default_directory(Some(repository.root().to_path_buf()));
+    let mut editor = Editor::new(buffer).expect("editor"); editor.set_process_environment(repository.environment());
+    key(&mut editor, "C-c"); key(&mut editor, "g"); wait_for_status(&mut editor);
+    key(&mut editor, "b"); wait_for_branch_popup(&mut editor); key(&mut editor, "s");
+    for notation in ["s", "p", "u", "n", "RET"] { key(&mut editor, notation); }
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while editor.git_live_count() > 0 && Instant::now() < deadline { editor.poll_processes(); thread::sleep(Duration::from_millis(5)); }
+    assert_eq!(repository.git_output(&["rev-parse", "spun"]), tip);
+    assert_eq!(repository.git_output(&["rev-parse", "main"]), tip, "no upstream leaves the source branch unchanged");
+}
+
+#[test]
+fn detached_head_spin_creates_or_checks_out_without_a_source_ref() {
+    for suffix in ["s", "S"] {
+        let repository = GitRepo::new();
+        fs::write(repository.root().join("tracked.txt"), "base\n").expect("write base");
+        repository.git(&["add", "tracked.txt"]); repository.git(&["commit", "-m", "initial"]);
+        repository.git(&["checkout", "--detach"]);
+        let detached = repository.git_output(&["rev-parse", "HEAD"]);
+        let mut buffer = Buffer::new(); buffer.set_default_directory(Some(repository.root().to_path_buf()));
+        let mut editor = Editor::new(buffer).expect("editor"); editor.set_process_environment(repository.environment());
+        key(&mut editor, "C-c"); key(&mut editor, "g"); wait_for_status(&mut editor);
+        key(&mut editor, "b"); wait_for_branch_popup(&mut editor); key(&mut editor, suffix);
+        for notation in ["s", "p", "u", "n", "RET"] { key(&mut editor, notation); }
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while editor.git_live_count() > 0 && Instant::now() < deadline { editor.poll_processes(); thread::sleep(Duration::from_millis(5)); }
+        assert_eq!(repository.git_output(&["rev-parse", "spun"]), detached);
+        assert_eq!(repository.git_output(&["branch", "--show-current"]).trim_end(), if suffix == "s" { "spun" } else { "" });
+    }
+}
+
+#[test]
+fn spin_off_existing_name_uses_magits_error_message() {
+    let repository = GitRepo::new();
+    fs::write(repository.root().join("tracked.txt"), "base\n").expect("write base");
+    repository.git(&["add", "tracked.txt"]); repository.git(&["commit", "-m", "initial"]);
+    repository.git(&["branch", "spun"]);
+    let mut buffer = Buffer::new(); buffer.set_default_directory(Some(repository.root().to_path_buf()));
+    let mut editor = Editor::new(buffer).expect("editor"); editor.set_process_environment(repository.environment());
+    key(&mut editor, "C-c"); key(&mut editor, "g"); wait_for_status(&mut editor);
+    key(&mut editor, "b"); wait_for_branch_popup(&mut editor); key(&mut editor, "s");
+    for notation in ["s", "p", "u", "n", "RET"] { key(&mut editor, notation); }
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while editor.git_live_count() > 0 && Instant::now() < deadline { editor.poll_processes(); thread::sleep(Duration::from_millis(5)); }
+    assert_eq!(editor.echo_message(), "Cannot spin off spun.  It already exists");
+    assert_eq!(repository.git_output(&["branch", "--show-current"]).trim_end(), "main");
 }
 
 #[test]

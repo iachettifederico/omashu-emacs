@@ -84,6 +84,9 @@ struct State {
     reset_magit_status_point: bool,
     magit_stash: Option<MagitStashSession>,
     magit_stash_recovery: Option<String>,
+    magit_spin: Option<MagitSpinSession>,
+    /// A Magit spin-out guard message that must outlive its successful Git completion.
+    magit_spin_notice: Option<String>,
     magit_remote_context: Option<MagitRemoteContext>,
     magit_completion: Option<MagitCompletionSession>,
     transient: Option<TransientSession>,
@@ -118,6 +121,23 @@ enum MagitCompletionKind {
     StartingPoint { arguments: Vec<String>, default: String },
     StashPop,
 }
+
+/// The ordered Git phases of `magit--branch-spinoff`.  Each mutation is only
+/// queued after the previous one succeeds, so moving the source ref can never
+/// make commits unreachable when branch creation or upstream setup fails.
+struct MagitSpinSession {
+    repository: PathBuf,
+    current: String,
+    branch: String,
+    checkout: bool,
+    notice: Option<String>,
+    upstream: Option<String>,
+    base: Option<String>,
+    phase: MagitSpinPhase,
+}
+
+#[derive(Clone, Copy)]
+enum MagitSpinPhase { CheckExisting, CheckModified, MergeBase, Create, MoveSource }
 
 struct TransientSession {
     active: crate::transient::Active,
@@ -318,6 +338,8 @@ impl Editor {
             reset_magit_status_point: false,
             magit_stash: None,
             magit_stash_recovery: None,
+            magit_spin: None,
+            magit_spin_notice: None,
             magit_remote_context: None,
             magit_completion: None,
             transient: None,
@@ -818,6 +840,13 @@ impl Editor {
             let mut message = completion.echo_message();
             if let Some(recovery) = self.state.borrow_mut().magit_stash_recovery.take() { message.push_str(&recovery); }
             if !message.is_empty() && !quiet { self.state.borrow_mut().echo_message = message; }
+            if completion.tag.as_deref() == Some("magit-spin") {
+                let notice = {
+                    let mut state = self.state.borrow_mut();
+                    state.magit_spin.is_none().then(|| state.magit_spin_notice.take()).flatten()
+                };
+                if let Some(notice) = notice { self.state.borrow_mut().echo_message = notice; }
+            }
         }
         started || changed || git_changed
     }
@@ -2037,6 +2066,8 @@ impl Editor {
                 else if (prefix, suffix.as_ref()) == ('d', "d") { self.start_magit_diff(arguments); }
                 else if (prefix, suffix.as_ref()) == ('b', "b") { self.start_magit_checkout(arguments); }
                 else if (prefix, suffix.as_ref()) == ('b', "c") { self.start_magit_branch_and_checkout(arguments); }
+                else if (prefix, suffix.as_ref()) == ('b', "s") { self.start_magit_branch_spin(true); }
+                else if (prefix, suffix.as_ref()) == ('b', "S") { self.start_magit_branch_spin(false); }
                 else if (prefix, suffix.as_ref()) == ('z', "z") { self.start_magit_stash(arguments); }
                 else if (prefix, suffix.as_ref()) == ('z', "p") { self.start_magit_stash_pop(); }
                 else if matches!(prefix, 'P' | 'F' | 'f') && matches!(suffix.as_ref(), "u" | "p" | "a") { self.start_magit_remote(prefix, suffix.as_ref(), arguments); }
@@ -2570,6 +2601,31 @@ impl Editor {
         self.start_magit_completion(repository, MagitCompletionKind::StartingPoint { arguments, default }, vec!["for-each-ref".into(), "--format=%(refname:short)".into(), "refs/heads".into(), "refs/remotes".into(), "refs/tags".into()]);
     }
 
+    /// Prompts for the new branch and begins Magit's spin-off/spin-out workflow.
+    fn start_magit_branch_spin(&mut self, checkout: bool) {
+        let Some((repository, current, upstream)) = self.state.borrow().magit_status.as_ref().map(|session| {
+            let (current, upstream) = session.data.branch_and_upstream();
+            // `magit-get-current-branch` is nil on detached HEAD; that takes
+            // the final cond-let branches and must not be passed as a revision.
+            let current = if !current.starts_with("HEAD") { current } else { String::new() };
+            (session.repository.clone(), current, (!upstream.is_empty()).then_some(upstream))
+        }) else { self.command_error("No Magit status".into()); return; };
+        let prompt = if checkout { "Spin off branch: " } else { "Spin out branch: " };
+        self.start_minibuffer(prompt.into(), MinibufferKind::String, MinibufferCallback::Rust(Box::new(move |editor, answer| {
+            let branch = answer.unwrap_or_default();
+            let session = MagitSpinSession { repository: repository.clone(), current, branch: branch.clone(), checkout, notice: None, upstream, base: None, phase: MagitSpinPhase::CheckExisting };
+            editor.state.borrow_mut().magit_spin = Some(session);
+            editor.run_magit_spin_command(repository, vec!["show-ref".into(), "--verify".into(), "--quiet".into(), format!("refs/heads/{branch}")], "magit-spin");
+        })));
+    }
+
+    /// Runs one serialized phase of Magit's branch spin workflow.
+    fn run_magit_spin_command(&mut self, repository: PathBuf, arguments: Vec<String>, tag: &'static str) {
+        let mut command = GitCommand::new(repository, arguments, crate::git::GitCommandKind::Mutation).with_tag(tag);
+        if let Some(environment) = self.state.borrow().process_environment.clone() { command = command.with_environment(environment); }
+        if let Err(error) = self.run_git(command) { self.state.borrow_mut().echo_message = error; }
+    }
+
     /// Stashes index and worktree changes.  The transient's untracked switches are
     /// forwarded to Git, while an empty answer retains Magit's branch/HEAD default.
     fn start_magit_stash(&mut self, arguments: Vec<String>) {
@@ -2799,6 +2855,10 @@ impl Editor {
             self.receive_magit_stash_completion(completion);
             return;
         }
+        if completion.tag.as_deref() == Some("magit-spin") {
+            self.receive_magit_spin_completion(completion);
+            return;
+        }
         if matches!(completion.tag.as_deref(), Some("magit-remote") | Some("magit-checkout") | Some("magit-branch-and-checkout") | Some("magit-stash-pop")) {
             if completion.status == 0 {
                 let mut state = self.state.borrow_mut();
@@ -2953,6 +3013,90 @@ impl Editor {
         let Some(request_id) = completion.request_id else { return; };
         let repository_matches = self.state.borrow().magit_status.as_ref().is_some_and(|session| completion.repository.as_ref() == Some(&session.repository));
         if repository_matches { self.finish_magit_status_result(request_id, key, completion.stdout.clone()); }
+    }
+
+    /// Advances `magit--branch-spinoff` after each serialized Git phase.
+    fn receive_magit_spin_completion(&mut self, completion: &crate::git::GitCompletion) {
+        let Some(session) = self.state.borrow_mut().magit_spin.take() else { return; };
+        match session.phase {
+            MagitSpinPhase::CheckExisting if completion.status == 0 => {
+                self.state.borrow_mut().echo_message = format!("Cannot spin off {}.  It already exists", session.branch);
+            }
+            MagitSpinPhase::CheckExisting => {
+                let mut session = session;
+                if !session.checkout {
+                    session.phase = MagitSpinPhase::CheckModified;
+                    let repository = session.repository.clone();
+                    self.state.borrow_mut().magit_spin = Some(session);
+                    // Magit's `magit-anything-modified-p` considers staged and unstaged
+                    // tracked changes, but ignores untracked files.
+                    self.run_magit_spin_command(repository, vec!["status".into(), "--porcelain".into(), "--untracked-files=no".into()], "magit-spin");
+                } else { self.start_magit_spin_merge_base(session); }
+            }
+            MagitSpinPhase::CheckModified if completion.status == 0 => {
+                let mut session = session;
+                if !completion.stdout.is_empty() {
+                    session.checkout = true;
+                    session.notice = Some("Staying on HEAD due to uncommitted changes".into());
+                }
+                self.start_magit_spin_merge_base(session);
+            }
+            MagitSpinPhase::CheckModified => {}
+            MagitSpinPhase::MergeBase if completion.status == 0 => {
+                let mut session = session;
+                session.base = (!completion.stdout.trim().is_empty()).then(|| completion.stdout.trim().to_owned());
+                self.start_magit_spin_create(session);
+            }
+            MagitSpinPhase::MergeBase => {}
+            MagitSpinPhase::Create if completion.status == 0 => self.start_magit_spin_move(session),
+            MagitSpinPhase::MoveSource if completion.status == 0 => {
+                let mut state = self.state.borrow_mut();
+                state.echo_message = "Git finished".into();
+                state.magit_spin_notice = session.notice;
+                drop(state);
+                self.start_magit_status();
+            }
+            _ => {}
+        }
+    }
+
+    fn start_magit_spin_merge_base(&mut self, mut session: MagitSpinSession) {
+        if session.upstream.is_some() {
+            session.phase = MagitSpinPhase::MergeBase;
+            let upstream = session.upstream.clone().expect("upstream checked");
+            let command = vec!["merge-base".into(), session.current.clone(), upstream];
+            let repository = session.repository.clone();
+            self.state.borrow_mut().magit_spin = Some(session);
+            self.run_magit_spin_command(repository, command, "magit-spin");
+        } else { self.start_magit_spin_create(session); }
+    }
+
+    fn start_magit_spin_create(&mut self, mut session: MagitSpinSession) {
+        session.phase = MagitSpinPhase::Create;
+        let mut command = if session.checkout { vec!["checkout".into(), "-b".into()] } else { vec!["branch".into()] };
+        command.push(session.branch.clone());
+        if !session.current.is_empty() { command.push(session.current.clone()); }
+        let repository = session.repository.clone();
+        self.state.borrow_mut().magit_spin = Some(session);
+        self.run_magit_spin_command(repository, command, "magit-spin");
+    }
+
+    fn start_magit_spin_move(&mut self, mut session: MagitSpinSession) {
+        let Some(base) = session.base.clone().filter(|base| base != &session.current) else {
+            let mut state = self.state.borrow_mut();
+            state.echo_message = "Git finished".into();
+            state.magit_spin_notice = session.notice;
+            drop(state);
+            self.start_magit_status();
+            return;
+        };
+        session.phase = MagitSpinPhase::MoveSource;
+        let command = if session.checkout {
+            vec!["update-ref".into(), "-m".into(), format!("reset: moving to {base}"), format!("refs/heads/{}", session.current), base]
+        } else { vec!["reset".into(), "--hard".into(), base] };
+        let repository = session.repository.clone();
+        self.state.borrow_mut().magit_spin = Some(session);
+        self.run_magit_spin_command(repository, command, "magit-spin");
     }
 
     /// Opens the requested Ivy minibuffer only once its Git candidate read has completed.
