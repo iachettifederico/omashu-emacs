@@ -349,3 +349,12 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   test filter, tests/support/magit_faces.rs). b9c5326: the L34 recheck found visible cells (default vs comment grey on
   rewritten help rows); fixed, and the todo replay now compares every drawn character of the whole buffer, so the
   L34 exemption is gone. Suite exit 0; 5x stress clean; clippy clean; GUI smoke exit 124.
+- L40: T11 independent verify (baseline 07873d3, candidate ca96b20; its full-suite run was invalidated by a launch
+  error, so no run evidence from it). Source findings, to fix before sign-off: HIGH (a) C-g in the stash / checkout /
+  revert / branch-start prompts starts the mutation with the default instead of cancelling (editor.rs ~2957, ~3613,
+  ~3646, ~3627); (b) multi-step workflows (stash create/store/reset, spin check/create/reset) can interleave with
+  other queued mutations between steps (git.rs ~102-126 starts the next queued mutation before the editor handles
+  the completion), and their sessions have no operation id. MEDIUM: r i drops the popup args and hard-codes
+  --autostash; r -i u takes the non-interactive route; ignore writes are read/truncate/write, not atomic; a deleted
+  file shows /dev/null as its path; fitted constants (rebase split row 13, "origin" in transient, graph pad 8,
+  diffstat 54); queued spawn errors are dropped; displayed option infixes (-A author, …) and some suffixes are inert.
