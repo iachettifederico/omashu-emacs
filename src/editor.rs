@@ -90,7 +90,9 @@ struct State {
     magit_remote_context: Option<MagitRemoteContext>,
     magit_completion: Option<MagitCompletionSession>,
     transient: Option<TransientSession>,
-    magit_commit: Option<MagitCommitSession>,
+    /// One with-editor-style Git session.  Commit, rebase continuation, and future
+    /// editor-backed Magit commands all hand their message file through this channel.
+    magit_editor: Option<MagitWaitingEditorSession>,
     /// Base environment for Git processes that need one (Emacs's `process-environment`);
     /// None inherits the editor's own environment.
     process_environment: Option<Vec<(std::ffi::OsString, std::ffi::OsString)>>,
@@ -153,11 +155,13 @@ struct MagitStashSession {
     push_with_untracked: bool,
 }
 
-struct MagitCommitSession {
+struct MagitWaitingEditorSession {
     repository: PathBuf,
     saved_windows: Windows,
     /// Private directory where git's waiting editor announces the file and reads its exit status.
     channel: PathBuf,
+    /// The Git completion tag that owns this session.
+    tag: String,
     /// COMMIT_EDITMSG once git announced it.
     file: Option<PathBuf>,
     /// The editor's exit status once C-c C-c (0) or C-c C-k (1) released it.
@@ -374,7 +378,7 @@ impl Editor {
             magit_remote_context: None,
             magit_completion: None,
             transient: None,
-            magit_commit: None,
+            magit_editor: None,
             process_environment: None,
         }));
         let host_state = Rc::clone(&state);
@@ -802,8 +806,8 @@ impl Editor {
             state.dired_listings.iter_mut().filter_map(|(name, listing)| listing.auto_revert_due(now).then(|| name.clone())).collect::<Vec<_>>()
         };
         for name in &due { self.refresh_dired_listing(name, false); }
-        let commit_opened = self.open_ready_commit_message();
-        started || publish_primary || !due.is_empty() || commit_opened
+        let editor_opened = self.open_ready_magit_editor();
+        started || publish_primary || !due.is_empty() || editor_opened
     }
 
     /// Drains completed process output without blocking.
@@ -866,7 +870,7 @@ impl Editor {
             // whose editor was cancelled exits non-zero by design.
             let quiet = completion.tag.as_deref().is_some_and(|tag| tag.starts_with("magit-status:") || tag.starts_with("magit-remote-context:"))
                 || (completion.tag.as_deref() == Some("magit-commit")
-                    && self.state.borrow().magit_commit.as_ref().is_some_and(|session| session.outcome == Some(1)));
+                    && self.state.borrow().magit_editor.as_ref().is_some_and(|session| session.outcome == Some(1)));
             self.receive_magit_completion(&completion);
             let mut message = completion.echo_message();
             if let Some(recovery) = self.state.borrow_mut().magit_stash_recovery.take() { message.push_str(&recovery); }
@@ -893,8 +897,8 @@ impl Editor {
             .into_iter()
             .chain(state.primary_selection_due)
             .chain(state.dired_listings.values().map(crate::dired::Listing::next_auto_revert_deadline))
-            // Waiting for git to hand over COMMIT_EDITMSG.
-            .chain(state.magit_commit.as_ref().filter(|session| session.file.is_none())
+            // Waiting for Git to hand over COMMIT_EDITMSG.
+            .chain(state.magit_editor.as_ref().filter(|session| session.file.is_none())
                 .map(|_| Instant::now() + std::time::Duration::from_millis(20)))
             .min()
     }
@@ -2239,17 +2243,14 @@ impl Editor {
         arguments
     }
 
-    /// Runs `git commit` with a waiting editor, like with-editor: git writes its own template to
-    /// COMMIT_EDITMSG and runs `GIT_EDITOR`, which announces the file in a private directory and
-    /// waits.  [`Self::tick`] opens the file; C-c C-c saves it and lets the editor exit 0 (git
-    /// commits, applying its own cleanup), C-c C-k lets it exit 1 (git aborts, no commit).
-    fn start_magit_commit(&mut self, arguments: Vec<String>) {
-        if self.state.borrow().magit_commit.is_some() { return; }
-        let repository = self.state.borrow().magit_status.as_ref().map(|session| session.repository.clone())
-            .unwrap_or_else(|| self.current_directory());
+    /// Starts a Git mutation whose `GIT_EDITOR` must be mediated by the editor, like
+    /// with-editor.  The one session type deliberately serves commits, rebase continuation,
+    /// and later editor-backed sequencer actions.
+    fn start_magit_waiting_editor(&mut self, repository: PathBuf, command: Vec<String>, tag: &str) {
+        if self.state.borrow().magit_editor.is_some() { return; }
         static NEXT_SESSION: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let session = NEXT_SESSION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let channel = std::env::temp_dir().join(format!("my-emacs-commit-{}-{session}", std::process::id()));
+        let channel = std::env::temp_dir().join(format!("my-emacs-editor-{}-{session}", std::process::id()));
         if let Err(error) = fs::create_dir_all(&channel) { self.command_error(error.to_string()); return; }
         let editor = "sh -c 'printf %s \"$1\" > \"$MY_EMACS_EDITOR_CHANNEL/ready\"; \
             while [ ! -e \"$MY_EMACS_EDITOR_CHANNEL/done\" ]; do sleep 0.02; kill -0 \"$MY_EMACS_PID\" 2>/dev/null || exit 1; done; \
@@ -2259,25 +2260,27 @@ impl Editor {
             .filter(|(name, _)| name != "GIT_EDITOR" && name != "MY_EMACS_EDITOR_CHANNEL" && name != "MY_EMACS_PID").collect();
         environment.push(("GIT_EDITOR".into(), editor.into()));
         environment.push(("MY_EMACS_EDITOR_CHANNEL".into(), channel.clone().into()));
-        // If the editor goes away, the waiting editor exits non-zero and git aborts the commit.
         environment.push(("MY_EMACS_PID".into(), std::process::id().to_string().into()));
-        let mut git_arguments = vec!["commit".to_owned()];
-        git_arguments.extend(arguments);
         let saved_windows = self.state.borrow().windows.clone();
-        self.state.borrow_mut().magit_commit = Some(MagitCommitSession { repository: repository.clone(), saved_windows, channel, file: None, outcome: None });
-        if let Err(error) = self.run_git(GitCommand::new(repository, git_arguments, crate::git::GitCommandKind::Mutation)
-            .with_environment(environment).with_tag("magit-commit"))
-        {
-            self.state.borrow_mut().magit_commit = None;
+        self.state.borrow_mut().magit_editor = Some(MagitWaitingEditorSession { repository: repository.clone(), saved_windows, channel, tag: tag.into(), file: None, outcome: None });
+        if let Err(error) = self.run_git(GitCommand::new(repository, command, crate::git::GitCommandKind::Mutation).with_environment(environment).with_tag(tag)) {
+            self.state.borrow_mut().magit_editor = None;
             self.command_error(error);
         }
     }
 
-    /// Opens COMMIT_EDITMSG once git's editor announced it.  Returns true when it opened.
-    fn open_ready_commit_message(&mut self) -> bool {
+    fn start_magit_commit(&mut self, arguments: Vec<String>) {
+        let repository = self.state.borrow().magit_status.as_ref().map(|session| session.repository.clone()).unwrap_or_else(|| self.current_directory());
+        let mut command = vec!["commit".to_owned()];
+        command.extend(arguments);
+        self.start_magit_waiting_editor(repository, command, "magit-commit");
+    }
+
+    /// Opens COMMIT_EDITMSG once Git's waiting editor announced it.  Returns true when it opened.
+    fn open_ready_magit_editor(&mut self) -> bool {
         let ready = {
             let state = self.state.borrow();
-            let Some(session) = state.magit_commit.as_ref().filter(|session| session.file.is_none() && session.outcome.is_none()) else { return false; };
+            let Some(session) = state.magit_editor.as_ref().filter(|session| session.file.is_none() && session.outcome.is_none()) else { return false; };
             let Ok(path) = fs::read_to_string(session.channel.join("ready")) else { return false; };
             if path.is_empty() { return false; }
             session.repository.join(path)
@@ -2287,9 +2290,20 @@ impl Editor {
         // so typed text is not tacked onto the comment.
         if template.starts_with("\n#") { template.insert(0, '\n'); }
         let mut state = self.state.borrow_mut();
-        let repository = state.magit_commit.as_ref().expect("commit session").repository.clone();
+        let session = state.magit_editor.as_ref().expect("waiting editor session");
+        let repository = session.repository.clone();
+        let rebase_continue = session.tag == "magit-rebase";
+        if rebase_continue {
+            state.echo_message = "Type C-c C-c to finish, C-c C-k to cancel, and M-p and M-n to recover older messages".into();
+        }
         let (width, height) = state.frame_size;
         let _ = state.windows.split_selected(Axis::Horizontal, width, height);
+        if rebase_continue {
+            // The instruction echo wraps once.  Magit gives the message pane the
+            // recorded 12 visible rows and the staged-diff pane the remaining 10.
+            let boundary = state.windows.snapshots(width, height).iter().map(|window| window.edges[1]).max().unwrap_or(1);
+            let _ = state.windows.resize_boundary(Axis::Horizontal, boundary, 14, width, height);
+        }
         let commit = state.buffers.get_or_create("COMMIT_EDITMSG");
         commit.set_mode_name("git-commit-mode");
         commit.set_default_directory(Some(repository.clone()));
@@ -2308,7 +2322,7 @@ impl Editor {
         state.windows.set_selected_buffer(&diff_name, 0);
         state.windows.other_window();
         let _ = state.buffers.switch_to("COMMIT_EDITMSG");
-        state.magit_commit.as_mut().expect("commit session").file = Some(ready);
+        state.magit_editor.as_mut().expect("waiting editor session").file = Some(ready);
         drop(state);
         self.bind_in_mode("git-commit-mode", "C-c C-c", "magit-commit-finish").expect("static commit binding valid");
         self.bind_in_mode("git-commit-mode", "C-c C-k", "magit-commit-cancel").expect("static commit binding valid");
@@ -2320,17 +2334,17 @@ impl Editor {
         true
     }
 
-    /// Releases git's waiting editor with `status` and restores the windows from before the commit.
-    fn release_commit_editor(&mut self, status: i32) {
+    /// Releases Git's waiting editor with `status` and restores the invoking windows.
+    fn release_magit_editor(&mut self, status: i32) {
         let mut state = self.state.borrow_mut();
-        let Some((file, channel, saved_windows, repository)) = state.magit_commit.as_ref().filter(|session| session.outcome.is_none())
+        let Some((file, channel, saved_windows, repository)) = state.magit_editor.as_ref().filter(|session| session.outcome.is_none())
             .and_then(|session| session.file.clone().map(|file| (file, session.channel.clone(), session.saved_windows.clone(), session.repository.clone())))
         else { return; };
         if status == 0 {
             let message = state.buffers.get("COMMIT_EDITMSG").map(|buffer| buffer.contents()).unwrap_or_default();
             if let Err(error) = fs::write(&file, message) { drop(state); self.command_error(error.to_string()); return; }
         }
-        state.magit_commit.as_mut().expect("commit session").outcome = Some(status);
+        state.magit_editor.as_mut().expect("waiting editor session").outcome = Some(status);
         let _ = fs::write(channel.join("done"), status.to_string());
         state.windows.restore(saved_windows);
         let selected = state.windows.selected_buffer().to_owned();
@@ -2340,11 +2354,11 @@ impl Editor {
     }
 
     fn cancel_magit_commit(&mut self) {
-        self.release_commit_editor(1);
+        self.release_magit_editor(1);
         self.state.borrow_mut().echo_message = "Commit canceled".into();
     }
 
-    fn finish_magit_commit(&mut self) { self.release_commit_editor(0); }
+    fn finish_magit_commit(&mut self) { self.release_magit_editor(0); }
 
     /// Opens a full-frame status buffer immediately, then fills it as independent Git reads finish.
     fn start_magit_status(&mut self) {
@@ -2863,10 +2877,13 @@ impl Editor {
     fn run_magit_rebase_sequencer(&mut self, repository: PathBuf, action: &str) {
         let command = vec!["rebase".into(), action.into()];
         self.state.borrow_mut().echo_message = format!("Running git {}", command.join(" "));
-        let base = self.state.borrow().process_environment.clone().unwrap_or_else(|| std::env::vars_os().collect());
-        let mut environment: Vec<(std::ffi::OsString, std::ffi::OsString)> = base.into_iter().filter(|(name, _)| name != "GIT_EDITOR").collect();
-        environment.push(("GIT_EDITOR".into(), "true".into()));
-        if let Err(error) = self.run_git(GitCommand::new(repository, command, crate::git::GitCommandKind::Mutation).with_environment(environment).with_tag("magit-rebase")) { self.command_error(error); }
+        if action == "--continue" { self.start_magit_waiting_editor(repository, command, "magit-rebase"); }
+        else {
+            let base = self.state.borrow().process_environment.clone().unwrap_or_else(|| std::env::vars_os().collect());
+            let mut environment: Vec<(std::ffi::OsString, std::ffi::OsString)> = base.into_iter().filter(|(name, _)| name != "GIT_EDITOR").collect();
+            environment.push(("GIT_EDITOR".into(), "true".into()));
+            if let Err(error) = self.run_git(GitCommand::new(repository, command, crate::git::GitCommandKind::Mutation).with_environment(environment).with_tag("magit-rebase")) { self.command_error(error); }
+        }
     }
 
     fn magit_stage(&mut self) {
@@ -2940,6 +2957,15 @@ impl Editor {
     }
 
     fn receive_magit_completion(&mut self, completion: &crate::git::GitCompletion) {
+        // A waiting editor belongs to its Git completion tag.  Rebase continuation
+        // uses the same lifecycle as commit, while a plain rebase conflict has none.
+        let waiting_editor = {
+            let mut state = self.state.borrow_mut();
+            let belongs_to_completion = state.magit_editor.as_ref()
+                .is_some_and(|session| completion.tag.as_deref() == Some(session.tag.as_str()));
+            belongs_to_completion.then(|| state.magit_editor.take().expect("waiting editor session"))
+        };
+        if let Some(session) = &waiting_editor { let _ = fs::remove_dir_all(&session.channel); }
         if completion.tag.as_deref() == Some("magit-mutation") {
             if completion.status == 0 { self.start_magit_status(); }
             return;
@@ -2970,8 +2996,7 @@ impl Editor {
             return;
         }
         if completion.tag.as_deref() == Some("magit-commit") {
-            let session = self.state.borrow_mut().magit_commit.take();
-            if let Some(session) = &session { let _ = fs::remove_dir_all(&session.channel); }
+            let session = waiting_editor;
             // git exited before its editor was released (an error such as nothing to commit):
             // the message buffer, if it opened, goes away with the editor.
             if session.as_ref().is_some_and(|session| session.outcome.is_none() && session.file.is_some()) {
@@ -2987,7 +3012,7 @@ impl Editor {
         if completion.tag.as_deref() == Some("magit-commit-diff") {
             let rendered = {
                 let state = self.state.borrow();
-                state.magit_commit.as_ref().filter(|session| session.outcome.is_none() && completion.status == 0 && completion.repository.as_ref() == Some(&session.repository))
+                state.magit_editor.as_ref().filter(|session| session.outcome.is_none() && completion.status == 0 && completion.repository.as_ref() == Some(&session.repository))
                     .map(|session| (format!("magit-diff: {}", session.repository.file_name().unwrap_or_default().to_string_lossy()), crate::magit::RevisionData { diff: completion.stdout.clone(), ..Default::default() }.document().0))
             };
             if let Some((name, mut document)) = rendered {
