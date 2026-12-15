@@ -108,3 +108,31 @@ fn recorded_ignore_replays_ivy_status_and_written_file_for_private_and_shared_ru
         assert_eq!(fs::read_to_string(repository.root().join(target)).expect("read written ignore file"), expected, "{name}: written {target}");
     }
 }
+
+#[test]
+fn private_ignore_in_a_linked_worktree_uses_the_common_git_directory() {
+    let repository = support::git_repo::GitRepo::new();
+    fs::write(repository.root().join("tracked.txt"), "base\n").expect("write tracked file");
+    repository.git(&["add", "tracked.txt"]);
+    repository.git(&["commit", "-m", "initial"]);
+    let worktree = repository.root().parent().expect("repository has temporary parent").join("linked-worktree");
+    repository.git(&["worktree", "add", "-b", "linked", worktree.to_str().expect("UTF-8 worktree path")]);
+    fs::write(worktree.join("generated.tmp"), "generated\n").expect("write untracked file");
+
+    let mut buffer = Buffer::new();
+    buffer.set_default_directory(Some(worktree.clone()));
+    let mut editor = Editor::new(buffer).expect("editor");
+    editor.set_process_environment(repository.environment());
+    key(&mut editor, "C-c"); key(&mut editor, "g"); wait_for_status(&mut editor);
+    key(&mut editor, "i");
+    wait_for(&mut editor, |editor| editor.transient_popup().is_some(), "ignore popup did not open");
+    key(&mut editor, "p");
+    wait_for(&mut editor, |editor| editor.minibuffer().is_some(), "ignore Ivy prompt did not open");
+    key(&mut editor, "RET");
+    wait_for_status(&mut editor);
+
+    let common_exclude = repository.root().join(".git/info/exclude");
+    assert!(fs::read_to_string(&common_exclude).expect("read common exclude").contains("*.tmp\n"));
+    assert!(!worktree.join(".git/info/exclude").exists(), "the worktree .git entry is a file, not an exclude directory");
+    assert!(editor.echo_message().is_empty() || editor.echo_message().starts_with("Wrote "), "unexpected error: {}", editor.echo_message());
+}

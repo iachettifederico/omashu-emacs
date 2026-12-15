@@ -89,6 +89,8 @@ struct State {
     magit_spin_notice: Option<String>,
     magit_remote_context: Option<MagitRemoteContext>,
     magit_completion: Option<MagitCompletionSession>,
+    /// A private ignore rule awaiting Git's worktree-aware exclude-file path.
+    magit_ignore: Option<MagitIgnoreSession>,
     /// The log-style commit selector used before an interactive rebase.
     magit_interactive_select: Option<MagitInteractiveSelect>,
     transient: Option<TransientSession>,
@@ -126,6 +128,12 @@ enum MagitCompletionKind {
     RebaseTarget { arguments: Vec<String> },
     RevertCommit { arguments: Vec<String>, default: String, no_commit: bool },
     StashPop,
+}
+
+/// Carries the user-selected rule across the asynchronous Git path lookup.
+struct MagitIgnoreSession {
+    repository: PathBuf,
+    rule: String,
 }
 
 /// The ordered Git phases of `magit--branch-spinoff`.  Each mutation is only
@@ -503,6 +511,7 @@ impl Editor {
             magit_spin_notice: None,
             magit_remote_context: None,
             magit_completion: None,
+            magit_ignore: None,
             magit_interactive_select: None,
             transient: None,
             magit_editor: None,
@@ -2926,26 +2935,36 @@ impl Editor {
         }
         let candidates = patterns.into_iter().collect::<Vec<_>>();
         let stage = target == "t";
-        let file = if stage { repository.join(".gitignore") } else { repository.join(".git").join("info/exclude") };
         self.start_minibuffer("File or pattern to ignore: ".into(), MinibufferKind::Completion(crate::completion::Completion::with_initial_selection(candidates, 0)), MinibufferCallback::Rust(Box::new(move |editor, answer| {
             let Some(rule) = answer else { return; };
-            let mut contents = match fs::read_to_string(&file) { Ok(contents) => contents, Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(), Err(error) => { editor.command_error(format!("Write {}: {error}", file.display())); return; } };
-            if !contents.is_empty() && !contents.ends_with('\n') { contents.push('\n'); }
-            contents.push_str(&rule);
-            contents.push('\n');
-            if let Some(parent) = file.parent() && let Err(error) = fs::create_dir_all(parent) { editor.command_error(format!("Write {}: {error}", file.display())); return; }
-            if let Err(error) = fs::write(&file, contents) { editor.command_error(format!("Write {}: {error}", file.display())); return; }
-            {
-                let mut state = editor.state.borrow_mut();
-                state.echo_message = format!("Wrote {}", file.display());
-                state.reset_magit_status_point = true;
-            }
             if stage {
-                editor.run_magit_mutation(repository, vec!["add".into(), ".gitignore".into()], None);
-            } else {
-                editor.start_magit_status();
+                editor.write_magit_ignore(repository.clone(), repository.join(".gitignore"), rule, true);
+                return;
             }
+            // `--git-path` follows Git's GIT_COMMON_DIR indirection, unlike
+            // joining `.git`, which is a file in a linked worktree.
+            editor.state.borrow_mut().magit_ignore = Some(MagitIgnoreSession { repository: repository.clone(), rule });
+            let mut command = GitCommand::new(&repository, vec!["rev-parse".into(), "--git-path".into(), "info/exclude".into()], crate::git::GitCommandKind::Read).with_tag("magit-ignore-path");
+            if let Some(environment) = editor.state.borrow().process_environment.clone() { command = command.with_environment(environment); }
+            if let Err(error) = editor.run_git(command) { editor.state.borrow_mut().magit_ignore = None; editor.command_error(error); }
         })));
+    }
+
+    /// Writes an ignore rule after its target has been resolved by Git.
+    fn write_magit_ignore(&mut self, repository: PathBuf, file: PathBuf, rule: String, stage: bool) {
+        let mut contents = match fs::read_to_string(&file) { Ok(contents) => contents, Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(), Err(error) => { self.command_error(format!("Write {}: {error}", file.display())); return; } };
+        if !contents.is_empty() && !contents.ends_with('\n') { contents.push('\n'); }
+        contents.push_str(&rule);
+        contents.push('\n');
+        if let Some(parent) = file.parent() && let Err(error) = fs::create_dir_all(parent) { self.command_error(format!("Write {}: {error}", file.display())); return; }
+        if let Err(error) = fs::write(&file, contents) { self.command_error(format!("Write {}: {error}", file.display())); return; }
+        {
+            let mut state = self.state.borrow_mut();
+            state.echo_message = format!("Wrote {}", file.display());
+            state.reset_magit_status_point = true;
+        }
+        if stage { self.run_magit_mutation(repository, vec!["add".into(), ".gitignore".into()], None); }
+        else { self.start_magit_status(); }
     }
 
     /// Stashes index and worktree changes.  The transient's untracked switches are
@@ -3291,6 +3310,20 @@ impl Editor {
         };
         let cancelled_interactive = waiting_editor.as_ref().is_some_and(|session| session.tag == "magit-rebase-interactive" && session.outcome == Some(1));
         if let Some(session) = &waiting_editor { let _ = fs::remove_dir_all(&session.channel); }
+        if completion.tag.as_deref() == Some("magit-ignore-path") {
+            let session = {
+                let mut state = self.state.borrow_mut();
+                let matches = completion.status == 0 && state.magit_ignore.as_ref().is_some_and(|session|
+                    completion.repository.as_ref() == Some(&session.repository));
+                matches.then(|| state.magit_ignore.take()).flatten()
+            };
+            if let Some(session) = session {
+                let path = PathBuf::from(completion.stdout.trim());
+                let file = if path.is_absolute() { path } else { session.repository.join(path) };
+                self.write_magit_ignore(session.repository, file, session.rule, false);
+            }
+            return;
+        }
         if completion.tag.as_deref() == Some("magit-interactive-select") {
             let Some(select) = self.state.borrow().magit_interactive_select.as_ref().map(|select| (select.buffer_name.clone(), select.repository.clone())) else { return; };
             let mut text = String::new();
