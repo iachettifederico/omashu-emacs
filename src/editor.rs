@@ -1690,6 +1690,14 @@ impl Editor {
             }
             return;
         }
+        let cancelling_magit_selector = if name == "keyboard-quit" {
+            self.state.borrow().magit_interactive_select.is_some()
+        } else { false };
+        if cancelling_magit_selector {
+            self.cancel_magit_interactive_select();
+            self.state.borrow_mut().echo_message = "Quit".into();
+            return;
+        }
         match name {
             "mc/mark-all-like-this" => { self.mark_all_like_this(); return; }
             "mc/mark-next-like-this" => { self.mark_more_like_this(true, false); return; }
@@ -2905,7 +2913,9 @@ impl Editor {
         }) else { self.command_error("No Magit status".into()); return; };
         let prompt = if checkout { "Spin off branch: " } else { "Spin out branch: " };
         self.start_minibuffer(prompt.into(), MinibufferKind::String, MinibufferCallback::Rust(Box::new(move |editor, answer| {
-            let branch = answer.unwrap_or_default();
+            // C-g is a quit, not an empty branch name.  RET on an empty prompt
+            // still supplies Some("") and retains Magit's ordinary validation.
+            let Some(branch) = answer else { return; };
             let session = MagitSpinSession { repository: repository.clone(), current, branch: branch.clone(), checkout, notice: None, upstream, base: None, phase: MagitSpinPhase::CheckExisting };
             editor.state.borrow_mut().magit_spin = Some(session);
             editor.run_magit_spin_command(repository, vec!["show-ref".into(), "--verify".into(), "--quiet".into(), format!("refs/heads/{branch}")], "magit-spin");
@@ -2974,7 +2984,10 @@ impl Editor {
             (session.repository.clone(), session.data.stash_message_default())
         }) else { self.command_error("No Magit status".into()); return; };
         self.start_minibuffer("Stash message (default: On…:…): ".into(), MinibufferKind::String, MinibufferCallback::Rust(Box::new(move |editor, answer| {
-            let message = answer.filter(|answer| !answer.is_empty()).unwrap_or(default);
+            // RET on empty retains Magit's default message, whereas C-g is a
+            // distinct None outcome that must not start the stash workflow.
+            let Some(answer) = answer else { return; };
+            let message = if answer.is_empty() { default } else { answer };
             let push_with_untracked = arguments.iter().any(|argument| argument == "--include-untracked" || argument == "--all");
             let mut command = if push_with_untracked { vec!["stash".into(), "push".into()] } else { vec!["stash".into(), "create".into()] };
             command.extend(arguments);
@@ -3162,7 +3175,8 @@ impl Editor {
     }
 
     fn cancel_magit_interactive_select(&mut self) {
-        if let Some(select) = self.state.borrow_mut().magit_interactive_select.take() {
+        let select = self.state.borrow_mut().magit_interactive_select.take();
+        if let Some(select) = select {
             let mut state = self.state.borrow_mut();
             state.buffers.remove_noncurrent(&select.buffer_name);
             let status_name = state.magit_status.as_ref().map(|status| status.buffer_name.clone());
@@ -3644,7 +3658,9 @@ impl Editor {
                 candidates.retain(|candidate| candidate != &current && !candidate.ends_with("/HEAD"));
                 let selected = candidates.iter().position(|candidate| candidate == &default).unwrap_or(0);
                 self.start_minibuffer("Checkout: ".into(), MinibufferKind::Completion(crate::completion::Completion::with_initial_selection(candidates, selected)), MinibufferCallback::Rust(Box::new(move |editor, answer| {
-                    let branch = answer.unwrap_or(default);
+                    // Completion RET has already resolved an empty input to the
+                    // selected default.  C-g is None and must abort instead.
+                    let Some(branch) = answer else { return; };
                     let mut command = vec!["checkout".into()];
                     command.extend(arguments);
                     command.push(branch);
@@ -3658,10 +3674,13 @@ impl Editor {
                 candidates.push("HEAD".into());
                 let selected = candidates.iter().position(|candidate| candidate == &default).unwrap_or(0);
                 self.start_minibuffer("Create and checkout branch starting at: ".into(), MinibufferKind::Completion(crate::completion::Completion::with_initial_selection(candidates, selected)), MinibufferCallback::Rust(Box::new(move |editor, start| {
-                    let start = start.unwrap_or(default);
+                    // RET resolves to the selected start point; only C-g is None.
+                    let Some(start) = start else { return; };
                     let repository = session.repository.clone();
                     editor.start_minibuffer("Name for new branch: ".into(), MinibufferKind::String, MinibufferCallback::Rust(Box::new(move |editor, name| {
-                        let name = name.unwrap_or_default();
+                        // An empty RET remains an empty branch name for Git to
+                        // reject; C-g aborts the whole two-step command.
+                        let Some(name) = name else { return; };
                         let mut command = vec!["checkout".into()];
                         command.extend(arguments);
                         command.extend(["-b".into(), name, start]);
@@ -3677,7 +3696,9 @@ impl Editor {
                 let selected = candidates.iter().position(|candidate| candidate == &default).unwrap_or(0);
                 let prompt = if no_commit { "Revert changes: " } else { "Revert commit: " };
                 self.start_minibuffer(prompt.into(), MinibufferKind::Completion(crate::completion::Completion::with_initial_selection(candidates, selected)), MinibufferCallback::Rust(Box::new(move |editor, answer| {
-                    let commit = answer.unwrap_or(default);
+                    // Completion RET selects Magit's default; C-g must not
+                    // silently substitute it and start a revert.
+                    let Some(commit) = answer else { return; };
                     let mut command = vec!["revert".into()];
                     if no_commit { command.push("--no-commit".into()); }
                     command.extend(arguments);
