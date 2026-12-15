@@ -126,15 +126,43 @@ fn spin_out_queues_stage_until_the_ref_move_finishes() {
 }
 
 #[test]
-fn overlapping_stash_and_spin_do_not_share_completion_state() {
+fn failed_spin_releases_the_workflow_lock_and_preserves_the_repository() {
+    let repo = workflow_repo();
+    let remote = repo.root().parent().unwrap().join("origin.git");
+    repo.git(&["init", "--bare", remote.to_str().unwrap()]);
+    repo.git(&["remote", "add", "origin", remote.to_str().unwrap()]);
+    repo.git(&["push", "origin", "main"]);
+    let unrelated = GitRepo::new();
+    fs::write(unrelated.root().join("unrelated.txt"), "unrelated\n").unwrap();
+    unrelated.git(&["add", "unrelated.txt"]); unrelated.git(&["commit", "-m", "unrelated"]);
+    unrelated.git(&["remote", "add", "origin", remote.to_str().unwrap()]);
+    unrelated.git(&["push", "origin", "HEAD:other"]);
+    repo.git(&["fetch", "origin"]);
+    repo.git(&["branch", "--set-upstream-to=origin/other", "main"]);
+    fs::write(repo.root().join("later.txt"), "stage after failure\n").unwrap();
+
+    let mut editor = open_status(&repo);
+    editor.goto_magit_section("file", "later.txt").unwrap();
+    key(&mut editor, "b"); wait_for_popup(&mut editor); key(&mut editor, "S"); wait_for_prompt(&mut editor);
+    for key_name in ["f", "a", "i", "l", "e", "d", "RET"] { key(&mut editor, key_name); }
+    wait_for(&mut editor, |editor| editor.git_live_count() == 0 && editor.echo_message().starts_with("Git error:"));
+    assert_eq!(repo.git_output(&["branch", "--show-current"]), "main\n");
+    assert_eq!(repo.git_output(&["branch", "--list", "failed"]), "");
+    key(&mut editor, "s");
+    wait_for(&mut editor, |_| repo.git_output(&["diff", "--cached", "--name-only"]) == "later.txt\n");
+    assert_eq!(repo.git_output(&["show", ":later.txt"]), "stage after failure\n", "the failure must release the workflow lock");
+}
+
+#[test]
+fn overlapping_stashes_do_not_destroy_the_running_session() {
     let repo = workflow_repo();
     fs::write(repo.root().join("tracked.txt"), "saved\n").unwrap();
     let mut editor = open_status(&repo);
     key(&mut editor, "z"); wait_for_popup(&mut editor); key(&mut editor, "z"); wait_for_prompt(&mut editor); key(&mut editor, "RET");
-    key(&mut editor, "b"); wait_for_popup(&mut editor); key(&mut editor, "S"); wait_for_prompt(&mut editor);
-    for key_name in ["s", "e", "c", "o", "n", "d", "RET"] { key(&mut editor, key_name); }
-    assert_eq!(editor.echo_message(), "Git is busy", "second workflow must not replace stash session");
+    // No process completion is polled between these invocations: begin_workflow has
+    // synchronously acquired the first operation's lock before the second prompt runs.
+    key(&mut editor, "z"); wait_for_popup(&mut editor); key(&mut editor, "z"); wait_for_prompt(&mut editor); key(&mut editor, "RET");
+    assert_eq!(editor.echo_message(), "Git is busy", "second stash must not replace the first session");
     finish(&mut editor);
     assert_eq!(repo.git_output(&["show", "stash@{0}:tracked.txt"]), "saved\n");
-    assert_eq!(repo.git_output(&["branch", "--list", "second"]), "");
 }
