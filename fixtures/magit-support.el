@@ -241,6 +241,31 @@ Other magit buffers are only buried unless KILL-BUFFER is non-nil."
         (magit-record--call magit-record-repo "add" "staged.txt"))
     (setq magit-record-capturing-setup nil)))
 
+(defun magit-record-prepare-spin (case &optional unpushed)
+  "Build CASE on main tracking origin/main, optionally with two commits ahead."
+  (setq magit-record-captured-git-log nil
+        magit-record-setup-commands nil
+        magit-record-capturing-setup t)
+  (unwind-protect
+      (progn
+        (magit-record-configure)
+        (magit-record-make-repo case t)
+        (when unpushed
+          (magit-record-write "spin.txt" "first unpushed commit\n")
+          (magit-record-commit "first unpushed commit")
+          (magit-record-write "spin.txt" "first unpushed commit\nsecond unpushed commit\n")
+          (magit-record-commit "second unpushed commit")))
+    (setq magit-record-capturing-setup nil)))
+
+(defun magit-record-spin-snapshot-data ()
+  "Return branch identity and decorated refs alongside normal Magit snapshot data."
+  (append (magit-record-snapshot-data)
+          `((head_branch . ,(string-trim (magit-record--call magit-record-repo
+                                                             "branch" "--show-current")))
+            (decorated_log . ,(string-trim-right
+                               (magit-record--call magit-record-repo "log" "--oneline"
+                                                   "-3" "--all" "--decorate"))))))
+
 (defun magit-record-prepare-transient (case category &optional remote)
   "Prepare CASE and attach CATEGORY to each recorded transient snapshot."
   (setq magit-record-data-category category)

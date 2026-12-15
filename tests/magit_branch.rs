@@ -42,6 +42,15 @@ fn wait_for_branch_popup(editor: &mut Editor) {
     assert!(editor.transient_popup().is_some(), "branch popup did not finish loading: {}", editor.echo_message());
 }
 
+fn wait_for_minibuffer(editor: &mut Editor) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while editor.minibuffer().is_none() && Instant::now() < deadline {
+        editor.poll_processes();
+        thread::sleep(Duration::from_millis(5));
+    }
+    assert!(editor.minibuffer().is_some(), "Magit completion did not open: {}", editor.echo_message());
+}
+
 fn wait_for_stash_completion(editor: &mut Editor) {
     let deadline = Instant::now() + Duration::from_secs(5);
     let mut seen_live_stash_process = false;
@@ -96,11 +105,23 @@ fn assert_snapshot_contents(editor: &Editor, snapshot: &Value) {
     assert_snapshot(editor, &snapshot);
 }
 
-fn assert_prompt(editor: &Editor, snapshot: &Value) {
+fn assert_plain_prompt(editor: &Editor, snapshot: &Value) {
     let minibuffer = editor.minibuffer().expect("recorded minibuffer");
-    assert_eq!(minibuffer.display_prompt, snapshot["display_prompt"].as_str().expect("display prompt"));
+    assert_eq!(minibuffer.display_prompt, snapshot["prompt"].as_str().expect("plain prompt"));
+    assert!(minibuffer.candidates.is_empty());
+    assert_eq!(minibuffer.point_column, 0);
+    assert_windows(editor, snapshot);
+}
+
+fn assert_ivy_prompt(editor: &Editor, snapshot: &Value) {
+    let minibuffer = editor.minibuffer().expect("recorded Ivy minibuffer");
+    assert_eq!(minibuffer.display_prompt, snapshot["display_prompt"].as_str().expect("Ivy display prompt"));
     assert_eq!(minibuffer.input_start_column, snapshot["point"]["column"].as_u64().expect("minibuffer prompt width") as usize);
     assert_eq!(minibuffer.point_column, 0);
+    let expected = snapshot["candidate_lines"].as_array().expect("candidate lines").iter().map(|line| line.as_str().expect("candidate line")).collect::<Vec<_>>();
+    assert_eq!(minibuffer.candidates.iter().map(|candidate| candidate.text.as_str()).collect::<Vec<_>>(), expected);
+    assert_eq!(minibuffer.candidates.iter().find(|candidate| candidate.selected).map(|candidate| candidate.text.as_str()), snapshot["selected"].as_str());
+    assert_eq!(snapshot["ivy_height"].as_u64(), Some(10));
     assert_windows(editor, snapshot);
 }
 
@@ -123,9 +144,8 @@ fn recorded_checkout_replays_prompt_and_checked_out_status() {
     key(&mut editor, "b");
     wait_for_branch_popup(&mut editor);
     key(&mut editor, "b");
-
-    let minibuffer = editor.minibuffer().expect("checkout prompt");
-    assert_eq!(minibuffer.display_prompt, "Checkout (default feature): ");
+    wait_for_minibuffer(&mut editor);
+    assert_ivy_prompt(&editor, prompt);
     for notation in ["f", "e", "a", "t", "u", "r", "e", "RET"] { key(&mut editor, notation); }
     let expected_messages = case["messages"].as_array().expect("messages").iter().filter_map(Value::as_str).filter(|message| message.starts_with("Running git") || *message == "Git finished").collect::<Vec<_>>();
     assert_eq!(expected_messages, ["Running git checkout feature", "Running git checkout feature", "Git finished"]);
@@ -156,11 +176,10 @@ fn recorded_create_and_checkout_replays_prompts_and_created_status() {
     key(&mut editor, "b");
     wait_for_branch_popup(&mut editor);
     key(&mut editor, "c");
-
-    assert_eq!(editor.minibuffer().expect("starting-point prompt").display_prompt, start_prompt["display_prompt"].as_str().expect("start prompt"));
-    assert_eq!(editor.window_snapshots().iter().map(|window| (window.buffer.as_str(), window.edges, window.selected, window.point)).collect::<Vec<_>>(), vec![("magit: branch-create", [0, 1, 80, 24], false, 25)]);
+    wait_for_minibuffer(&mut editor);
+    assert_ivy_prompt(&editor, start_prompt);
     key(&mut editor, "RET");
-    assert_eq!(editor.minibuffer().expect("branch-name prompt").display_prompt, name_prompt["display_prompt"].as_str().expect("name prompt"));
+    assert_plain_prompt(&editor, name_prompt);
     for notation in ["t", "o", "p", "i", "c", "RET"] { key(&mut editor, notation); }
     let expected_messages = case["messages"].as_array().expect("messages").iter().filter_map(Value::as_str).filter(|message| message.starts_with("Running git") || *message == "Git finished").collect::<Vec<_>>();
     assert_eq!(expected_messages, ["Running git checkout -b topic main", "Running git checkout -b topic main", "Git finished"]);
@@ -188,7 +207,7 @@ fn recorded_stash_and_pop_replay_prompts_and_statuses() {
 
     key(&mut editor, "C-c"); key(&mut editor, "g"); wait_for_status(&mut editor);
     key(&mut editor, "z"); key(&mut editor, "z");
-    assert_prompt(&editor, stash_prompt);
+    assert_plain_prompt(&editor, stash_prompt);
     for notation in ["w", "i", "p", "RET"] { key(&mut editor, notation); }
     assert_eq!(editor.echo_message(), "Running git stash create");
     wait_for_stash_completion(&mut editor);
@@ -199,7 +218,8 @@ fn recorded_stash_and_pop_replay_prompts_and_statuses() {
     assert_eq!(editor.echo_message(), "Git finished");
 
     key(&mut editor, "z"); key(&mut editor, "p");
-    assert_prompt(&editor, pop_prompt);
+    wait_for_minibuffer(&mut editor);
+    assert_ivy_prompt(&editor, pop_prompt);
     key(&mut editor, "RET");
     assert_eq!(editor.echo_message(), "Running git stash pop --index stash@{0}");
     wait_for_status(&mut editor);
@@ -288,7 +308,7 @@ fn stash_pop_conflict_is_reported_in_the_echo_area() {
     wait_for_status_containing(&mut editor, "stash@{0}");
     assert_eq!(repository.git_output(&["status", "--porcelain"]), "", "empty answer uses the stash default and --include-untracked stashes every change");
     fs::write(repository.root().join("tracked.txt"), "conflicting change\n").expect("write conflict");
-    key(&mut editor, "z"); key(&mut editor, "p"); key(&mut editor, "RET");
+    key(&mut editor, "z"); key(&mut editor, "p"); wait_for_minibuffer(&mut editor); key(&mut editor, "RET");
     let deadline = Instant::now() + Duration::from_secs(5);
     while editor.git_live_count() > 0 && Instant::now() < deadline { editor.poll_processes(); thread::sleep(Duration::from_millis(5)); }
     assert_eq!(editor.git_live_count(), 0, "stash pop did not finish");
@@ -307,7 +327,7 @@ fn create_and_checkout_empty_or_invalid_name_leaves_the_current_branch_unchanged
         editor.set_process_environment(repository.environment());
 
         key(&mut editor, "C-c"); key(&mut editor, "g"); wait_for_status(&mut editor);
-        key(&mut editor, "b"); wait_for_branch_popup(&mut editor); key(&mut editor, "c"); key(&mut editor, "RET");
+        key(&mut editor, "b"); wait_for_branch_popup(&mut editor); key(&mut editor, "c"); wait_for_minibuffer(&mut editor); key(&mut editor, "RET");
         for notation in name.into_iter().chain(["RET"]) { key(&mut editor, notation); }
         let deadline = Instant::now() + Duration::from_secs(5);
         while editor.git_live_count() > 0 && Instant::now() < deadline { editor.poll_processes(); thread::sleep(Duration::from_millis(5)); }
