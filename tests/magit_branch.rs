@@ -460,6 +460,7 @@ fn stash_store_failure_leaves_create_route_changes_in_place() {
     repository.git(&["add", "tracked.txt"]);
     repository.git(&["commit", "-m", "initial"]);
     fs::write(repository.root().join("tracked.txt"), "wip change\n").expect("write wip change");
+    fs::write(repository.root().join("later.txt"), "stage after failed store\n").expect("write later file");
     let hooks = repository.root().join(".git/hooks");
     let hook = hooks.join("reference-transaction");
     fs::write(&hook, r#"#!/bin/sh
@@ -484,6 +485,11 @@ fi
     assert!(editor.echo_message().starts_with("Git error:"), "failed stash store must be reported: {}", editor.echo_message());
     assert_eq!(repository.git_output(&["stash", "list", "--format=%gs"]), "", "failed create-route store must not create a stash entry");
     assert_eq!(fs::read_to_string(repository.root().join("tracked.txt")).expect("read working tree"), "wip change\n", "failed create-route store must leave worktree changes in place");
+    editor.goto_magit_section("file", "later.txt").expect("later file section");
+    key(&mut editor, "s");
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while repository.git_output(&["diff", "--cached", "--name-only"]) != "later.txt\n" && Instant::now() < deadline { editor.poll_processes(); thread::sleep(Duration::from_millis(5)); }
+    assert_eq!(repository.git_output(&["diff", "--cached", "--name-only"]), "later.txt\n", "failed stash store must release the workflow lock");
 }
 
 #[test]
