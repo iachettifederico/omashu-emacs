@@ -190,6 +190,16 @@ index 0000000..587be6b
 }
 
 #[test]
+fn graph_continuations_align_to_the_actual_abbreviated_hash_width() {
+    // A deeper graph can retain a repository-specific 12-character abbreviation;
+    // continuation rows align after that hash, not after the fixture's seven.
+    let output = "* 0123456789ab\x0cHEAD -> refs/heads/main\x0cauthor\x0cdate\x0cmerge\n|\\  \n| * fedcba987654\x0crefs/heads/side\x0cauthor\x0cdate\x0cside\n";
+    let (mut document, _) = my_emacs::magit::LogData { output: output.into() }.document();
+    let rendered = document.render();
+    assert!(rendered.contains("             |\\  \n"), "continuation must follow the 12-character hash column: {rendered}");
+}
+
+#[test]
 fn recorded_graph_log_snapshot_replays_exactly() {
     let case = recorded_graph_log();
     let snapshot = case["snapshots"].as_array().expect("snapshots").iter()

@@ -133,13 +133,16 @@ impl LogData {
         let mut sections = Vec::new();
         let mut faces = Vec::new();
         let mut offset = 0;
+        // Graph-only continuation rows align after the abbreviated hash and its
+        // separating space; Git may choose an abbreviation wider than fixtures.
+        let mut graph_column = 0;
         for line in self.output.lines().filter(|line| !line.is_empty()) {
             let mut fields = line.split('\x0c');
             let graph_hash = fields.next().unwrap_or_default();
             let Some(hash_start) = graph_hash.find(|character: char| character.is_ascii_hexdigit()) else {
                 // `git log --graph` emits continuation rows such as `|\\` without a
                 // commit.  Magit retains these, aligning them below the hash column.
-                let text = format!("{}{}\n", " ".repeat(8), graph_hash);
+                let text = format!("{}{}\n", " ".repeat(graph_column), graph_hash);
                 offset += text.chars().count();
                 sections.push(leaf("graph", graph_hash.to_owned(), text));
                 continue;
@@ -152,6 +155,7 @@ impl LogData {
             let subject = fields.next().unwrap_or_default();
             let hash = graph_hash[hash_start..].split_whitespace().next().unwrap_or_default();
             if hash.is_empty() { continue; }
+            graph_column = hash.chars().count() + 1;
 
             let mut text = format!("{hash} {}", &graph_hash[..hash_start]);
             faces.push((offset, offset + hash.chars().count(), "magit-hash".into()));
