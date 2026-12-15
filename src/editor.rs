@@ -2990,6 +2990,16 @@ impl Editor {
 
     /// Writes an ignore rule after its target has been resolved by Git.
     fn write_magit_ignore(&mut self, repository: PathBuf, file: PathBuf, rule: String, stage: bool, operation_id: u64) {
+        // `write-region' follows an existing symlink.  Resolve it before choosing
+        // the replacement path so atomic replacement does not replace the link.
+        let file = match fs::symlink_metadata(&file) {
+            Ok(metadata) if metadata.file_type().is_symlink() => match fs::canonicalize(&file) {
+                Ok(target) => target,
+                Err(error) => { self.finish_magit_workflow(&repository, operation_id); self.command_error(format!("Write {}: {error}", file.display())); return; }
+            },
+            _ => file,
+        };
+        let existing_permissions = fs::metadata(&file).ok().map(|metadata| metadata.permissions());
         let mut contents = match fs::read_to_string(&file) {
             Ok(contents) => contents,
             Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
@@ -3002,16 +3012,22 @@ impl Editor {
         if let Err(error) = fs::create_dir_all(parent) { self.finish_magit_workflow(&repository, operation_id); self.command_error(format!("Write {}: {error}", file.display())); return; }
         static NEXT_IGNORE_TEMP: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let serial = NEXT_IGNORE_TEMP.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let temporary = parent.join(format!(".{}.my-emacs-{serial}", file.file_name().unwrap_or_default().to_string_lossy()));
+        let temporary = parent.join(format!(".{}.my-emacs-{}-{serial}", file.file_name().unwrap_or_default().to_string_lossy(), std::process::id()));
+        let mut temporary_file = match fs::OpenOptions::new().write(true).create_new(true).open(&temporary) {
+            Ok(file) => file,
+            Err(error) => { self.finish_magit_workflow(&repository, operation_id); self.command_error(format!("Write {}: {error}", file.display())); return; }
+        };
         let write_result = (|| -> io::Result<()> {
             use io::Write;
-            let mut temporary_file = fs::OpenOptions::new().write(true).create_new(true).open(&temporary)?;
+            if let Some(permissions) = existing_permissions { temporary_file.set_permissions(permissions)?; }
             temporary_file.write_all(contents.as_bytes())?;
             temporary_file.sync_all()?;
             fs::rename(&temporary, &file)?;
             fs::File::open(parent)?.sync_all()
         })();
         if let Err(error) = write_result {
+            // This file descriptor was obtained by our create_new call, so this
+            // cleanup can never remove a colliding path owned by another process.
             let _ = fs::remove_file(&temporary);
             self.finish_magit_workflow(&repository, operation_id);
             self.command_error(format!("Write {}: {error}", file.display()));
