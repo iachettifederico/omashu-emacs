@@ -60,11 +60,17 @@ impl RevisionData {
         if !lines.is_empty() {
             let summary = lines.iter().position(|line| line.contains(" changed")).map(|index| lines.remove(index));
             if let Some(summary) = summary { lines.insert(0, summary); }
-            // `magit-diff-use-window-width-as-stat-width` delegates column
-            // sizing to Git.  Git's stat graph and count area reserve 54
-            // columns, so its name area is the remaining visible width.
+            // Magit passes `--stat-width` equal to the visible window width
+            // (magit-diff.el:2623-2626).  Git's default stat graph occupies
+            // 50 columns; its separator and count prefix occupy four more.
+            // `magit-diff-wash-diffstat` (2670-2709) retains that filename
+            // field while decoding it, so mirror the resulting Git layout.
+            const GIT_DEFAULT_STAT_GRAPH_WIDTH: usize = 50;
+            const GIT_STAT_SEPARATOR_AND_COUNT_WIDTH: usize = 4;
             if self.stat_width > 0 {
-                let name_width = self.stat_width.saturating_sub(54);
+                let name_width = self.stat_width.saturating_sub(
+                    GIT_DEFAULT_STAT_GRAPH_WIDTH + GIT_STAT_SEPARATOR_AND_COUNT_WIDTH,
+                );
                 lines = lines.into_iter().map(|line| match line.split_once(" | ") {
                     Some((file, changes)) => format!("{file:<name_width$} | {changes}"),
                     None => line,

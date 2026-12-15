@@ -150,13 +150,7 @@ fn revision_diffstat_preserves_git_computed_columns_for_long_names() {
     // fields after decoding instead of assigning a name width.  This is the
     // stat layout Git supplied at this width: the long name makes its shorter
     // sibling's separator wider than the previous fixture's 26-column width.
-    let diff = " short.txt | 1 +\n a-filename-longer-than-twenty-six.txt | 1 +\n 2 files changed, 2 insertions(+)\n\n\
-diff --git short.txt short.txt\n\
-new file mode 100644\n\
---- /dev/null\n\
-+++ short.txt\n\
-@@ -0,0 +1 @@\n\
-+short\n".to_owned();
+    let diff = format!(" {:<46} | 1 +\n {:<46} | 1 +\n 2 files changed, 2 insertions(+)\n\ndiff --git short.txt short.txt\nnew file mode 100644\n--- /dev/null\n+++ short.txt\n@@ -0,0 +1 @@\n+short\n", "short.txt", "a-filename-longer-than-twenty-six.txt");
     let mut data = revision_data(diff);
     data.stat_width = 100;
     let (mut document, _) = data.document();
@@ -171,6 +165,19 @@ fn deletion_and_addition_diff_headings_use_their_non_null_side() {
     assert!(rendered.contains("deleted   deleted.txt\n"), "deletion heading must use a/: {rendered}");
     assert!(rendered.contains("new file   added.txt\n"), "addition heading must use b/: {rendered}");
     assert!(!rendered.contains("/dev/null"), "null marker is not a Magit file path: {rendered}");
+}
+
+#[test]
+fn diffstat_at_120_columns_preserves_gits_window_sized_layout() {
+    // `magit-diff-use-window-width-as-stat-width` passes 120 to Git
+    // (magit-diff.el:2623-2626).  Git supplies a 66-column filename field:
+    // 120 - 54 columns for " | ", count, and graph.  `magit-diff-wash-diffstat`
+    // (2670-2693) only adds text properties, so this padding is retained.
+    let diff = format!(" {:<66} | 1 +\n 1 file changed, 1 insertion(+)\n\n", "long-filename-for-a-wide-window.txt");
+    let mut data = revision_data(diff);
+    data.stat_width = 120;
+    let (mut document, _) = data.document();
+    assert!(document.render().contains(&format!("{:<66} | 1 +\n", "long-filename-for-a-wide-window.txt")), "renderer must retain Git's 120-column diffstat field");
 }
 
 #[test]
