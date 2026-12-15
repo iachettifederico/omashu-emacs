@@ -42,7 +42,7 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
 | T7 | S2, S6 | worker runs + parent review and fixes: push, pull, fetch | f69e90d, 3298a62, 983464c, 09917e8, 9da5ffe, a1be693, 9d39799, 0345f21, d7dcb92, cc5ff4d |
 | T8 | S3 | worker runs + parent review: log, revision, diff buffers | 6723bc7, d0a2e15, f237ba2, a3d0c95, afedf40, f4c2be4 |
 | T9 | S4 | worker runs + parent review: branches and stash | f74bd92, 0a74853, 1ba6a41, 2fb3f0a |
-| T10 | S5 | worker: rebase, revert, ignore | |
+| T10 | S5 | worker runs + parent review: rebase, revert, ignore | 92f7f18, f181324, 719e7f4, 98e6b42, 47772fd, 47ece18, a6bbabd, d3caf1a, 917d59f |
 | T12 | S9 | worker + parent diagnosis: C-< / C-> beginning/end of buffer | d20e99a, e93b24c, d14eb33 |
 | T13 | S10, S11 | worker runs + parent review: spin-off/out, Ivy branch prompts | b85386e, 0683753, 49ceb5b |
 | T14 | S12 | colors in Magit buffers (draw recorded faces in the GUI) | |
@@ -330,3 +330,9 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   only from the window above it (the bottom window), not proportionally (src/windows.rs). The missing staged hunk
   was an early render before all status reads arrived; every status test helper now runs MAGIT_STATUS_READS.
   Suite exit 0; 5x stress of revert/commit/status/rebase/echo tests clean; clippy clean.
+- L37: T10 closed. T10h (917d59f): the i popup as recorded; i t / i p prompt "File or pattern to ignore: " through Ivy
+  (candidates from the untracked files, as magit-gitignore-read-pattern builds them), append the UTF-8 line with
+  Magit's newline handling, stage .gitignore for i t (magit-gitignore.el:115), refresh. Open: i p writes
+  <repo>/.git/info/exclude directly, which is wrong in a linked worktree (Magit uses the common git dir); the replay
+  tolerates a 1-row echo difference that depends on the temp path length in "Wrote <path>". Suite exit 0;
+  5x stress of magit_ignore/magit_status clean; clippy clean.
