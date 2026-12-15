@@ -108,6 +108,19 @@ fn recorded_static_popups_replay_text_faces_and_windows() {
 /// `-a` is a two-event infix key: `-` waits, `a` toggles `--all`, which then takes the active
 /// argument face like the recorded default `--verbose`; toggling again restores it.
 #[test]
+fn branch_transient_uses_the_context_remote_name_for_config_choices() {
+    let values = std::collections::HashMap::from([
+        ("remotes".to_owned(), "upstream\n".to_owned()),
+        ("push-remote".to_owned(), "upstream".to_owned()),
+        ("push-default".to_owned(), "upstream".to_owned()),
+    ]);
+    let popup = my_emacs::transient::Active::new(my_emacs::transient::branch_menu("main", &values)).render();
+    assert!(popup.contains("branch.main.pushRemote [upstream]"), "branch remote choice comes from context: {popup}");
+    assert!(popup.contains("remote.pushDefault [upstream]"), "repository remote choice comes from context: {popup}");
+    assert!(!popup.contains("[origin]"), "fixture remote must not be fitted: {popup}");
+}
+
+#[test]
 fn commit_all_infix_toggles_argument_and_face() {
     let case = recorded().into_iter().find(|case| case["name"] == "commit transient all argument toggles").expect("case");
     let popup = &case["snapshots"][0];
