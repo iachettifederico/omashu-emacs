@@ -45,7 +45,7 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
 | T10 | S5 | worker runs + parent review: rebase, revert, ignore | 92f7f18, f181324, 719e7f4, 98e6b42, 47772fd, 47ece18, a6bbabd, d3caf1a, 917d59f |
 | T12 | S9 | worker + parent diagnosis: C-< / C-> beginning/end of buffer | d20e99a, e93b24c, d14eb33 |
 | T13 | S10, S11 | worker runs + parent review: spin-off/out, Ivy branch prompts | b85386e, 0683753, 49ceb5b |
-| T14 | S12 | colors in Magit buffers (draw recorded faces in the GUI) | |
+| T14 | S12 | worker runs + parent review: colours in Magit buffers | 880ee48, 0f5d6f0, b9c5326 |
 | T11 | S1-S12 | verify: tests, independent verify, user hands-on check | |
 
 ## Log
@@ -343,3 +343,9 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   magit-diff-added / -removed / -context, and the hunk at point the -highlight variants (as fixtures/magit-rebase.json
   records). Status face replays keep asserting every recorded face exactly; hunk-body faces are asserted by that
   rule in tests/magit_colors.rs (a recorder limitation, not a divergence from Emacs).
+- L39: T14 closed. 880ee48: fixtures/magit-faces.json (50 faces resolved in a GUI frame with the user's
+  doom-ir-black theme). 0f5d6f0: Magit/transient face runs reach the render input from the same computation the
+  replays check, drawn with foreground/background/bold/italic/underline; status hunk bodies per L38 (one shared
+  test filter, tests/support/magit_faces.rs). b9c5326: the L34 recheck found visible cells (default vs comment grey on
+  rewritten help rows); fixed, and the todo replay now compares every drawn character of the whole buffer, so the
+  L34 exemption is gone. Suite exit 0; 5x stress clean; clippy clean; GUI smoke exit 124.
