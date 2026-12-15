@@ -27,17 +27,20 @@ pub struct GitCommand {
     pub kind: GitCommandKind,
     request_id: Option<u64>,
     tag: Option<String>,
+    operation_id: Option<u64>,
 }
 
 impl GitCommand {
     pub fn new(repository: impl Into<PathBuf>, arguments: Vec<String>, kind: GitCommandKind) -> Self {
-        Self { repository: repository.into(), arguments, stdin: None, environment: None, kind, request_id: None, tag: None }
+        Self { repository: repository.into(), arguments, stdin: None, environment: None, kind, request_id: None, tag: None, operation_id: None }
     }
     pub fn with_stdin(mut self, stdin: impl Into<Vec<u8>>) -> Self { self.stdin = Some(stdin.into()); self }
     /// Correlates a completion with an editor-owned asynchronous request.
     pub fn with_request_id(mut self, request_id: u64) -> Self { self.request_id = Some(request_id); self }
     /// Associates a completion with an editor-owned logical subrequest.
     pub fn with_tag(mut self, tag: impl Into<String>) -> Self { self.tag = Some(tag.into()); self }
+    /// Associates this command with an editor-owned mutation workflow.
+    pub fn with_operation_id(mut self, operation_id: u64) -> Self { self.operation_id = Some(operation_id); self }
     /// Replaces the inherited environment.  Tests use this to isolate Git configuration.
     pub fn with_environment(mut self, environment: Vec<(OsString, OsString)>) -> Self { self.environment = Some(environment); self }
 }
@@ -51,6 +54,7 @@ pub struct GitCompletion {
     pub status: i32,
     pub request_id: Option<u64>,
     pub tag: Option<String>,
+    pub operation_id: Option<u64>,
     process_buffer_name: String,
     discovery: bool,
     kind: GitCommandKind,
@@ -73,6 +77,8 @@ pub struct GitManager {
     receiver: Receiver<GitCompletion>,
     mutations: VecDeque<GitCommand>,
     active_mutations: HashSet<PathBuf>,
+    /// A workflow reserves this repository's mutation slot across its asynchronous phases.
+    workflow_locks: HashMap<PathBuf, u64>,
     active_refreshes: HashSet<PathBuf>,
     pending_refreshes: HashMap<PathBuf, GitCommand>,
     process_logs: HashMap<PathBuf, String>,
@@ -83,26 +89,51 @@ pub struct GitManager {
 impl GitManager {
     pub fn new() -> Self {
         let (sender, receiver) = mpsc::channel();
-        Self { sender, receiver, mutations: VecDeque::new(), active_mutations: HashSet::new(), active_refreshes: HashSet::new(), pending_refreshes: HashMap::new(), process_logs: HashMap::new(), wake: None, live: Arc::new(AtomicUsize::new(0)) }
+        Self { sender, receiver, mutations: VecDeque::new(), active_mutations: HashSet::new(), workflow_locks: HashMap::new(), active_refreshes: HashSet::new(), pending_refreshes: HashMap::new(), process_logs: HashMap::new(), wake: None, live: Arc::new(AtomicUsize::new(0)) }
     }
 
     pub fn set_wake(&mut self, wake: Option<Arc<dyn Fn() + Send + Sync>>) { self.wake = wake; }
+
+    /// Starts a workflow and reserves the repository mutation slot until `finish_workflow`.
+    pub fn begin_workflow(&mut self, command: GitCommand, operation_id: u64) -> Result<(), String> {
+        let repository = command.repository.clone();
+        if self.workflow_locks.contains_key(&repository) { return Err("Git is busy".into()); }
+        self.workflow_locks.insert(repository.clone(), operation_id);
+        if let Err(error) = self.run(command.with_operation_id(operation_id)) {
+            self.workflow_locks.remove(&repository);
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    /// Releases a completed workflow and starts the next ordinary mutation, if any.
+    pub fn finish_workflow(&mut self, repository: &Path, operation_id: u64) {
+        if self.workflow_locks.get(repository) != Some(&operation_id) { return; }
+        self.workflow_locks.remove(repository);
+        self.start_next_mutation(repository);
+    }
 
     /// Queues or starts a command without waiting for any child output or exit status.
     pub fn run(&mut self, command: GitCommand) -> Result<(), String> {
         match command.kind {
             GitCommandKind::Read => self.spawn(command),
             GitCommandKind::Mutation => {
-                if self.active_mutations.contains(&command.repository) { self.mutations.push_back(command); Ok(()) }
-                else { self.active_mutations.insert(command.repository.clone()); self.spawn(command) }
+                let locked_by_another_workflow = self.workflow_locks.get(&command.repository).is_some_and(|id| command.operation_id != Some(*id));
+                if locked_by_another_workflow || self.active_mutations.contains(&command.repository) { self.mutations.push_back(command); Ok(()) }
+                else {
+                    let repository = command.repository.clone();
+                    self.active_mutations.insert(repository.clone());
+                    if let Err(error) = self.spawn(command) { self.active_mutations.remove(&repository); Err(error) } else { Ok(()) }
+                }
             }
             GitCommandKind::Refresh => {
                 if self.active_refreshes.contains(&command.repository) {
                     self.pending_refreshes.entry(command.repository.clone()).or_insert(command);
                     Ok(())
                 } else {
-                    self.active_refreshes.insert(command.repository.clone());
-                    self.spawn(command)
+                    let repository = command.repository.clone();
+                    self.active_refreshes.insert(repository.clone());
+                    if let Err(error) = self.spawn(command) { self.active_refreshes.remove(&repository); Err(error) } else { Ok(()) }
                 }
             }
         }
@@ -132,17 +163,13 @@ impl GitManager {
                 match kind {
                     GitCommandKind::Mutation => {
                         self.active_mutations.remove(&repository);
-                        if let Some(index) = self.mutations.iter().position(|command| command.repository == repository) {
-                            let command = self.mutations.remove(index).expect("queued command index exists");
-                            self.active_mutations.insert(repository);
-                            let _ = self.spawn(command);
-                        }
+                        self.start_next_mutation(&repository);
                     }
                     GitCommandKind::Refresh => {
                         self.active_refreshes.remove(&repository);
                         if let Some(command) = self.pending_refreshes.remove(&repository) {
-                            self.active_refreshes.insert(repository);
-                            let _ = self.spawn(command);
+                            self.active_refreshes.insert(repository.clone());
+                            if let Err(error) = self.spawn(command.clone()) { self.active_refreshes.remove(&repository); self.enqueue_spawn_failure(command, error); }
                         }
                     }
                     GitCommandKind::Read => {}
@@ -150,6 +177,23 @@ impl GitManager {
             }
         }
         changed
+    }
+
+    fn start_next_mutation(&mut self, repository: &Path) {
+        let lock = self.workflow_locks.get(repository).copied();
+        let Some(index) = self.mutations.iter().position(|command| command.repository == repository && (lock.is_none() || command.operation_id == lock)) else { return; };
+        let command = self.mutations.remove(index).expect("queued command index exists");
+        self.active_mutations.insert(repository.to_path_buf());
+        if let Err(error) = self.spawn(command.clone()) {
+            self.active_mutations.remove(repository);
+            self.enqueue_spawn_failure(command, error);
+        }
+    }
+
+    fn enqueue_spawn_failure(&self, command: GitCommand, error: String) {
+        self.live.fetch_add(1, Ordering::Release);
+        let name = format!("magit-process: {}", command.repository.file_name().unwrap_or_default().to_string_lossy());
+        let _ = self.sender.send(GitCompletion { repository: Some(command.repository), arguments: command.arguments, stdout: String::new(), stderr: error, status: 1, request_id: command.request_id, tag: command.tag, operation_id: command.operation_id, process_buffer_name: name, discovery: false, kind: command.kind });
     }
 
     pub fn process_buffer(&self, repository: &Path) -> Option<&str> { self.process_logs.get(repository).map(String::as_str) }
@@ -192,7 +236,7 @@ fn spawn(command: GitCommand, discovery: bool, sender: Sender<GitCompletion>, wa
         let name_root = repository.as_ref().unwrap_or(&command.repository);
         let process_buffer_name = format!("magit-process: {}", name_root.file_name().unwrap_or_default().to_string_lossy());
         // The live count drops when poll() delivers this completion, not when the process exits.
-        if sender.send(GitCompletion { repository, arguments: command.arguments, stdout, stderr, status, request_id: command.request_id, tag: command.tag, process_buffer_name, discovery, kind: command.kind }).is_err() {
+        if sender.send(GitCompletion { repository, arguments: command.arguments, stdout, stderr, status, request_id: command.request_id, tag: command.tag, operation_id: command.operation_id, process_buffer_name, discovery, kind: command.kind }).is_err() {
             live.fetch_sub(1, Ordering::Release);
         }
         if let Some(wake) = wake { wake(); }

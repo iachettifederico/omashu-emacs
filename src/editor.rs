@@ -79,6 +79,8 @@ struct State {
     magit_revision: Option<MagitRevisionSession>,
     magit_diff: Option<MagitDiffSession>,
     next_magit_request_id: u64,
+    /// Monotonic owner identity for serialized multi-step Magit workflows.
+    next_magit_operation_id: u64,
     /// A completed stash refresh returns to the beginning of the status buffer,
     /// matching Magit's refresh after creating or popping a stash.
     reset_magit_status_point: bool,
@@ -134,6 +136,7 @@ enum MagitCompletionKind {
 struct MagitIgnoreSession {
     repository: PathBuf,
     rule: String,
+    operation_id: u64,
 }
 
 /// The ordered Git phases of `magit--branch-spinoff`.  Each mutation is only
@@ -148,6 +151,7 @@ struct MagitSpinSession {
     upstream: Option<String>,
     base: Option<String>,
     phase: MagitSpinPhase,
+    operation_id: u64,
 }
 
 #[derive(Clone, Copy)]
@@ -170,6 +174,7 @@ struct MagitStashSession {
     message: String,
     object: Option<String>,
     push_with_untracked: bool,
+    operation_id: u64,
 }
 
 struct MagitWaitingEditorSession {
@@ -179,6 +184,7 @@ struct MagitWaitingEditorSession {
     channel: PathBuf,
     /// The Git completion tag that owns this session.
     tag: String,
+    operation_id: u64,
     /// COMMIT_EDITMSG once git announced it.
     file: Option<PathBuf>,
     /// The editor's exit status once C-c C-c (0) or C-c C-k (1) released it.
@@ -504,6 +510,7 @@ impl Editor {
             magit_revision: None,
             magit_diff: None,
             next_magit_request_id: 1,
+            next_magit_operation_id: 1,
             reset_magit_status_point: false,
             magit_stash: None,
             magit_stash_recovery: None,
@@ -926,6 +933,17 @@ impl Editor {
 
     /// Starts Git work without blocking the GUI; [`Self::poll_processes`] installs its result.
     pub fn run_git(&mut self, command: GitCommand) -> Result<(), String> { self.git.run(command) }
+
+    fn next_magit_operation_id(&mut self) -> u64 {
+        let mut state = self.state.borrow_mut();
+        let id = state.next_magit_operation_id;
+        state.next_magit_operation_id += 1;
+        id
+    }
+
+    fn finish_magit_workflow(&mut self, repository: &Path, operation_id: u64) {
+        self.git.finish_workflow(repository, operation_id);
+    }
 
     /// Runs pending deadline work once. Front ends call this when their timer expires.
     pub fn tick(&mut self, now: Instant) -> bool {
@@ -2421,7 +2439,8 @@ impl Editor {
     /// with-editor.  The one session type deliberately serves commits, rebase continuation,
     /// and later editor-backed sequencer actions.
     fn start_magit_waiting_editor(&mut self, repository: PathBuf, command: Vec<String>, tag: &str) {
-        if self.state.borrow().magit_editor.is_some() { return; }
+        if self.state.borrow().magit_editor.is_some() { self.state.borrow_mut().echo_message = "Git is busy".into(); return; }
+        let operation_id = self.next_magit_operation_id();
         static NEXT_SESSION: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let session = NEXT_SESSION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let channel = std::env::temp_dir().join(format!("my-emacs-editor-{}-{session}", std::process::id()));
@@ -2437,8 +2456,8 @@ impl Editor {
         environment.push(("MY_EMACS_EDITOR_CHANNEL".into(), channel.clone().into()));
         environment.push(("MY_EMACS_PID".into(), std::process::id().to_string().into()));
         let saved_windows = self.state.borrow().windows.clone();
-        self.state.borrow_mut().magit_editor = Some(MagitWaitingEditorSession { repository: repository.clone(), saved_windows, channel, tag: tag.into(), file: None, outcome: None });
-        if let Err(error) = self.run_git(GitCommand::new(repository, command, crate::git::GitCommandKind::Mutation).with_environment(environment).with_tag(tag)) {
+        self.state.borrow_mut().magit_editor = Some(MagitWaitingEditorSession { repository: repository.clone(), saved_windows, channel, tag: tag.into(), operation_id, file: None, outcome: None });
+        if let Err(error) = self.git.begin_workflow(GitCommand::new(repository.clone(), command, crate::git::GitCommandKind::Mutation).with_environment(environment).with_tag(tag), operation_id) {
             self.state.borrow_mut().magit_editor = None;
             self.command_error(error);
         }
@@ -2916,15 +2935,18 @@ impl Editor {
             // C-g is a quit, not an empty branch name.  RET on an empty prompt
             // still supplies Some("") and retains Magit's ordinary validation.
             let Some(branch) = answer else { return; };
-            let session = MagitSpinSession { repository: repository.clone(), current, branch: branch.clone(), checkout, notice: None, upstream, base: None, phase: MagitSpinPhase::CheckExisting };
+            let operation_id = editor.next_magit_operation_id();
+            let session = MagitSpinSession { repository: repository.clone(), current, branch: branch.clone(), checkout, notice: None, upstream, base: None, phase: MagitSpinPhase::CheckExisting, operation_id };
             editor.state.borrow_mut().magit_spin = Some(session);
-            editor.run_magit_spin_command(repository, vec!["show-ref".into(), "--verify".into(), "--quiet".into(), format!("refs/heads/{branch}")], "magit-spin");
+            let mut command = GitCommand::new(repository.clone(), vec!["show-ref".into(), "--verify".into(), "--quiet".into(), format!("refs/heads/{branch}")], crate::git::GitCommandKind::Mutation).with_tag("magit-spin");
+            if let Some(environment) = editor.state.borrow().process_environment.clone() { command = command.with_environment(environment); }
+            if let Err(error) = editor.git.begin_workflow(command, operation_id) { editor.state.borrow_mut().magit_spin = None; editor.state.borrow_mut().echo_message = error; }
         })));
     }
 
     /// Runs one serialized phase of Magit's branch spin workflow.
-    fn run_magit_spin_command(&mut self, repository: PathBuf, arguments: Vec<String>, tag: &'static str) {
-        let mut command = GitCommand::new(repository, arguments, crate::git::GitCommandKind::Mutation).with_tag(tag);
+    fn run_magit_spin_command(&mut self, repository: PathBuf, arguments: Vec<String>, tag: &'static str, operation_id: u64) {
+        let mut command = GitCommand::new(repository, arguments, crate::git::GitCommandKind::Mutation).with_tag(tag).with_operation_id(operation_id);
         if let Some(environment) = self.state.borrow().process_environment.clone() { command = command.with_environment(environment); }
         if let Err(error) = self.run_git(command) { self.state.borrow_mut().echo_message = error; }
     }
@@ -2948,20 +2970,25 @@ impl Editor {
         self.start_minibuffer("File or pattern to ignore: ".into(), MinibufferKind::Completion(crate::completion::Completion::with_initial_selection(candidates, 0)), MinibufferCallback::Rust(Box::new(move |editor, answer| {
             let Some(rule) = answer else { return; };
             if stage {
-                editor.write_magit_ignore(repository.clone(), repository.join(".gitignore"), rule, true);
+                let operation_id = editor.next_magit_operation_id();
+                // The write and subsequent add are one workflow, so no mutation can observe
+                // the file half-updated.
+                if let Err(error) = editor.git.begin_workflow(GitCommand::new(repository.clone(), vec!["rev-parse".into(), "--git-dir".into()], crate::git::GitCommandKind::Read).with_tag("magit-ignore-ready"), operation_id) { editor.state.borrow_mut().echo_message = error; return; }
+                editor.write_magit_ignore(repository.clone(), repository.join(".gitignore"), rule, true, operation_id);
                 return;
             }
             // `--git-path` follows Git's GIT_COMMON_DIR indirection, unlike
             // joining `.git`, which is a file in a linked worktree.
-            editor.state.borrow_mut().magit_ignore = Some(MagitIgnoreSession { repository: repository.clone(), rule });
+            let operation_id = editor.next_magit_operation_id();
+            editor.state.borrow_mut().magit_ignore = Some(MagitIgnoreSession { repository: repository.clone(), rule, operation_id });
             let mut command = GitCommand::new(&repository, vec!["rev-parse".into(), "--git-path".into(), "info/exclude".into()], crate::git::GitCommandKind::Read).with_tag("magit-ignore-path");
             if let Some(environment) = editor.state.borrow().process_environment.clone() { command = command.with_environment(environment); }
-            if let Err(error) = editor.run_git(command) { editor.state.borrow_mut().magit_ignore = None; editor.command_error(error); }
+            if let Err(error) = editor.git.begin_workflow(command, operation_id) { editor.state.borrow_mut().magit_ignore = None; editor.command_error(error); }
         })));
     }
 
     /// Writes an ignore rule after its target has been resolved by Git.
-    fn write_magit_ignore(&mut self, repository: PathBuf, file: PathBuf, rule: String, stage: bool) {
+    fn write_magit_ignore(&mut self, repository: PathBuf, file: PathBuf, rule: String, stage: bool, operation_id: u64) {
         let mut contents = match fs::read_to_string(&file) { Ok(contents) => contents, Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(), Err(error) => { self.command_error(format!("Write {}: {error}", file.display())); return; } };
         if !contents.is_empty() && !contents.ends_with('\n') { contents.push('\n'); }
         contents.push_str(&rule);
@@ -2973,8 +3000,14 @@ impl Editor {
             state.echo_message = format!("Wrote {}", file.display());
             state.reset_magit_status_point = true;
         }
-        if stage { self.run_magit_mutation(repository, vec!["add".into(), ".gitignore".into()], None); }
-        else { self.start_magit_status(); }
+        if stage {
+            let mut command = GitCommand::new(repository, vec!["add".into(), ".gitignore".into()], crate::git::GitCommandKind::Mutation).with_tag("magit-ignore-add").with_operation_id(operation_id);
+            if let Some(environment) = self.state.borrow().process_environment.clone() { command = command.with_environment(environment); }
+            if let Err(error) = self.run_git(command) { self.command_error(error); }
+        } else {
+            self.finish_magit_workflow(&repository, operation_id);
+            self.start_magit_status();
+        }
     }
 
     /// Stashes index and worktree changes.  The transient's untracked switches are
@@ -2993,14 +3026,17 @@ impl Editor {
             command.extend(arguments);
             if push_with_untracked { command.extend(["--message".into(), message.clone()]); }
             editor.state.borrow_mut().echo_message = format!("Running git {}", command.join(" "));
-            editor.state.borrow_mut().magit_stash = Some(MagitStashSession { repository: repository.clone(), message, object: None, push_with_untracked });
-            editor.run_magit_stash_command(repository, command, if push_with_untracked { "magit-stash-push" } else { "magit-stash-create" });
+            let operation_id = editor.next_magit_operation_id();
+            editor.state.borrow_mut().magit_stash = Some(MagitStashSession { repository: repository.clone(), message, object: None, push_with_untracked, operation_id });
+            let mut git = GitCommand::new(repository.clone(), command, crate::git::GitCommandKind::Mutation).with_tag(if push_with_untracked { "magit-stash-push" } else { "magit-stash-create" });
+            if let Some(environment) = editor.state.borrow().process_environment.clone() { git = git.with_environment(environment); }
+            if let Err(error) = editor.git.begin_workflow(git, operation_id) { editor.state.borrow_mut().magit_stash = None; editor.state.borrow_mut().echo_message = error; }
         })));
     }
 
     /// Queues one phase of Magit's stash-store workflow through the serialized Git layer.
-    fn run_magit_stash_command(&mut self, repository: PathBuf, arguments: Vec<String>, tag: &'static str) {
-        let mut command = GitCommand::new(repository, arguments, crate::git::GitCommandKind::Mutation).with_tag(tag);
+    fn run_magit_stash_command(&mut self, repository: PathBuf, arguments: Vec<String>, tag: &'static str, operation_id: u64) {
+        let mut command = GitCommand::new(repository, arguments, crate::git::GitCommandKind::Mutation).with_tag(tag).with_operation_id(operation_id);
         if let Some(environment) = self.state.borrow().process_environment.clone() { command = command.with_environment(environment); }
         if let Err(error) = self.run_git(command) { self.state.borrow_mut().echo_message = error; }
     }
@@ -3009,21 +3045,29 @@ impl Editor {
     /// same stash object, stored at `refs/stash` with the user message as `%gs`.
     fn receive_magit_stash_completion(&mut self, completion: &crate::git::GitCompletion) {
         let tag = completion.tag.as_deref().expect("stash completion tag");
+        let Some(operation_id) = completion.operation_id else { return; };
+        let owns_session = self.state.borrow().magit_stash.as_ref().is_some_and(|session| session.operation_id == operation_id && completion.repository.as_ref() == Some(&session.repository));
+        if !owns_session { return; }
         if completion.status != 0 {
             let mut state = self.state.borrow_mut();
             if tag == "magit-stash-store" {
                 state.magit_stash_recovery = state.magit_stash.as_ref().and_then(|session| session.object.as_ref())
                     .map(|object| format!("; stash commit {object} not stored; recover with git stash store {object}"));
             }
+            let repository = state.magit_stash.as_ref().map(|session| session.repository.clone());
             state.magit_stash = None;
+            drop(state);
+            if let Some(repository) = repository { self.finish_magit_workflow(&repository, operation_id); }
             return;
         }
         match tag {
             "magit-stash-create" => {
                 let object = completion.stdout.trim();
                 if object.is_empty() {
+                    let repository = self.state.borrow().magit_stash.as_ref().map(|session| session.repository.clone());
                     self.state.borrow_mut().magit_stash = None;
                     self.state.borrow_mut().echo_message = "No changes to save".into();
+                    if let Some(repository) = repository { self.finish_magit_workflow(&repository, operation_id); }
                     return;
                 }
                 let (repository, message) = {
@@ -3032,15 +3076,15 @@ impl Editor {
                     session.object = Some(object.into());
                     (session.repository.clone(), session.message.clone())
                 };
-                self.run_magit_stash_command(repository, vec!["stash".into(), "store".into(), "-m".into(), message, object.into()], "magit-stash-store");
+                self.run_magit_stash_command(repository, vec!["stash".into(), "store".into(), "-m".into(), message, object.into()], "magit-stash-store", operation_id);
             }
             "magit-stash-push" => {
                 let repository = match self.state.borrow().magit_stash.as_ref() { Some(session) => session.repository.clone(), None => return };
-                self.run_magit_stash_command(repository, vec!["rev-parse".into(), "stash@{0}".into()], "magit-stash-rev-parse");
+                self.run_magit_stash_command(repository, vec!["rev-parse".into(), "stash@{0}".into()], "magit-stash-rev-parse", operation_id);
             }
             "magit-stash-rev-parse" => {
                 let object = completion.stdout.trim();
-                if object.is_empty() { self.state.borrow_mut().magit_stash = None; return; }
+                if object.is_empty() { let repository = self.state.borrow().magit_stash.as_ref().map(|session| session.repository.clone()); self.state.borrow_mut().magit_stash = None; if let Some(repository) = repository { self.finish_magit_workflow(&repository, operation_id); } return; }
                 let (repository, message, pushed) = {
                     let mut state = self.state.borrow_mut();
                     let Some(session) = state.magit_stash.as_mut() else { return; };
@@ -3048,9 +3092,9 @@ impl Editor {
                     (session.repository.clone(), session.message.clone(), session.push_with_untracked)
                 };
                 if pushed {
-                    self.run_magit_stash_command(repository, vec!["stash".into(), "drop".into(), "-q".into()], "magit-stash-drop");
+                    self.run_magit_stash_command(repository, vec!["stash".into(), "drop".into(), "-q".into()], "magit-stash-drop", operation_id);
                 } else {
-                    self.run_magit_stash_command(repository, vec!["stash".into(), "store".into(), "-m".into(), message, object.into()], "magit-stash-store");
+                    self.run_magit_stash_command(repository, vec!["stash".into(), "store".into(), "-m".into(), message, object.into()], "magit-stash-store", operation_id);
                 }
             }
             "magit-stash-drop" => {
@@ -3060,21 +3104,25 @@ impl Editor {
                     let Some(object) = session.object.clone() else { return; };
                     (session.repository.clone(), session.message.clone(), object)
                 };
-                self.run_magit_stash_command(repository, vec!["stash".into(), "store".into(), "-m".into(), message, object], "magit-stash-store");
+                self.run_magit_stash_command(repository, vec!["stash".into(), "store".into(), "-m".into(), message, object], "magit-stash-store", operation_id);
             }
             "magit-stash-store" => {
                 if self.state.borrow().magit_stash.as_ref().is_some_and(|session| session.push_with_untracked) {
+                    let repository = self.state.borrow().magit_stash.as_ref().map(|session| session.repository.clone());
                     self.state.borrow_mut().magit_stash = None;
                     self.state.borrow_mut().echo_message = "Git finished".into();
+                    if let Some(repository) = repository { self.finish_magit_workflow(&repository, operation_id); }
                     self.state.borrow_mut().reset_magit_status_point = true;
                     self.start_magit_status();
                 } else {
                     let repository = self.state.borrow().magit_stash.as_ref().map(|session| session.repository.clone()).expect("stash session");
-                    self.run_magit_stash_command(repository, vec!["reset".into(), "--hard".into(), "-q".into()], "magit-stash-reset");
+                    self.run_magit_stash_command(repository, vec!["reset".into(), "--hard".into(), "-q".into()], "magit-stash-reset", operation_id);
                 }
             }
             "magit-stash-reset" => {
+                let repository = self.state.borrow().magit_stash.as_ref().map(|session| session.repository.clone());
                 self.state.borrow_mut().magit_stash = None;
+                if let Some(repository) = repository { self.finish_magit_workflow(&repository, operation_id); }
                 let mut state = self.state.borrow_mut();
                 state.echo_message = "Git finished".into();
                 state.reset_magit_status_point = true;
@@ -3319,22 +3367,26 @@ impl Editor {
         let waiting_editor = {
             let mut state = self.state.borrow_mut();
             let belongs_to_completion = state.magit_editor.as_ref()
-                .is_some_and(|session| completion.tag.as_deref() == Some(session.tag.as_str()));
+                .is_some_and(|session| completion.tag.as_deref() == Some(session.tag.as_str()) && completion.operation_id == Some(session.operation_id) && completion.repository.as_ref() == Some(&session.repository));
             belongs_to_completion.then(|| state.magit_editor.take().expect("waiting editor session"))
         };
         let cancelled_interactive = waiting_editor.as_ref().is_some_and(|session| session.tag == "magit-rebase-interactive" && session.outcome == Some(1));
-        if let Some(session) = &waiting_editor { let _ = fs::remove_dir_all(&session.channel); }
+        if let Some(session) = &waiting_editor { let _ = fs::remove_dir_all(&session.channel); self.finish_magit_workflow(&session.repository, session.operation_id); }
         if completion.tag.as_deref() == Some("magit-ignore-path") {
             let session = {
                 let mut state = self.state.borrow_mut();
-                let matches = completion.status == 0 && state.magit_ignore.as_ref().is_some_and(|session|
-                    completion.repository.as_ref() == Some(&session.repository));
+                let matches = state.magit_ignore.as_ref().is_some_and(|session|
+                    completion.operation_id == Some(session.operation_id) && completion.repository.as_ref() == Some(&session.repository));
                 matches.then(|| state.magit_ignore.take()).flatten()
             };
             if let Some(session) = session {
-                let path = PathBuf::from(completion.stdout.trim());
-                let file = if path.is_absolute() { path } else { session.repository.join(path) };
-                self.write_magit_ignore(session.repository, file, session.rule, false);
+                if completion.status == 0 {
+                    let path = PathBuf::from(completion.stdout.trim());
+                    let file = if path.is_absolute() { path } else { session.repository.join(path) };
+                    self.write_magit_ignore(session.repository, file, session.rule, false, session.operation_id);
+                } else {
+                    self.finish_magit_workflow(&session.repository, session.operation_id);
+                }
             }
             return;
         }
@@ -3363,6 +3415,11 @@ impl Editor {
             drop(state);
             self.bind_in_mode("magit-log-select-mode", "C-c C-c", "magit-interactive-rebase-finish").expect("static selector binding valid");
             self.bind_in_mode("magit-log-select-mode", "C-c C-k", "magit-interactive-rebase-cancel").expect("static selector binding valid");
+            return;
+        }
+        if completion.tag.as_deref() == Some("magit-ignore-add") {
+            if let (Some(repository), Some(operation_id)) = (completion.repository.as_ref(), completion.operation_id) { self.finish_magit_workflow(repository, operation_id); }
+            if completion.status == 0 { self.start_magit_status(); }
             return;
         }
         if completion.tag.as_deref() == Some("magit-mutation") {
@@ -3557,9 +3614,11 @@ impl Editor {
 
     /// Advances `magit--branch-spinoff` after each serialized Git phase.
     fn receive_magit_spin_completion(&mut self, completion: &crate::git::GitCompletion) {
-        let Some(session) = self.state.borrow_mut().magit_spin.take() else { return; };
+        let Some(operation_id) = completion.operation_id else { return; };
+        let Some(session) = self.state.borrow_mut().magit_spin.take().filter(|session| session.operation_id == operation_id && completion.repository.as_ref() == Some(&session.repository)) else { return; };
         match session.phase {
             MagitSpinPhase::CheckExisting if completion.status == 0 => {
+                self.finish_magit_workflow(&session.repository, operation_id);
                 self.state.borrow_mut().echo_message = format!("Cannot spin off {}.  It already exists", session.branch);
             }
             MagitSpinPhase::CheckExisting => {
@@ -3570,7 +3629,7 @@ impl Editor {
                     self.state.borrow_mut().magit_spin = Some(session);
                     // Magit's `magit-anything-modified-p` considers staged and unstaged
                     // tracked changes, but ignores untracked files.
-                    self.run_magit_spin_command(repository, vec!["status".into(), "--porcelain".into(), "--untracked-files=no".into()], "magit-spin");
+                    self.run_magit_spin_command(repository, vec!["status".into(), "--porcelain".into(), "--untracked-files=no".into()], "magit-spin", operation_id);
                 } else { self.start_magit_spin_merge_base(session); }
             }
             MagitSpinPhase::CheckModified if completion.status == 0 => {
@@ -3590,13 +3649,14 @@ impl Editor {
             MagitSpinPhase::MergeBase => {}
             MagitSpinPhase::Create if completion.status == 0 => self.start_magit_spin_move(session),
             MagitSpinPhase::MoveSource if completion.status == 0 => {
+                self.finish_magit_workflow(&session.repository, operation_id);
                 let mut state = self.state.borrow_mut();
                 state.echo_message = "Git finished".into();
                 state.magit_spin_notice = session.notice;
                 drop(state);
                 self.start_magit_status();
             }
-            _ => {}
+            _ => { self.finish_magit_workflow(&session.repository, operation_id); }
         }
     }
 
@@ -3606,8 +3666,9 @@ impl Editor {
             let upstream = session.upstream.clone().expect("upstream checked");
             let command = vec!["merge-base".into(), session.current.clone(), upstream];
             let repository = session.repository.clone();
+            let operation_id = session.operation_id;
             self.state.borrow_mut().magit_spin = Some(session);
-            self.run_magit_spin_command(repository, command, "magit-spin");
+            self.run_magit_spin_command(repository, command, "magit-spin", operation_id);
         } else { self.start_magit_spin_create(session); }
     }
 
@@ -3617,12 +3678,14 @@ impl Editor {
         command.push(session.branch.clone());
         if !session.current.is_empty() { command.push(session.current.clone()); }
         let repository = session.repository.clone();
+        let operation_id = session.operation_id;
         self.state.borrow_mut().magit_spin = Some(session);
-        self.run_magit_spin_command(repository, command, "magit-spin");
+        self.run_magit_spin_command(repository, command, "magit-spin", operation_id);
     }
 
     fn start_magit_spin_move(&mut self, mut session: MagitSpinSession) {
         let Some(base) = session.base.clone().filter(|base| base != &session.current) else {
+            self.finish_magit_workflow(&session.repository, session.operation_id);
             let mut state = self.state.borrow_mut();
             state.echo_message = "Git finished".into();
             state.magit_spin_notice = session.notice;
@@ -3635,8 +3698,9 @@ impl Editor {
             vec!["update-ref".into(), "-m".into(), format!("reset: moving to {base}"), format!("refs/heads/{}", session.current), base]
         } else { vec!["reset".into(), "--hard".into(), base] };
         let repository = session.repository.clone();
+        let operation_id = session.operation_id;
         self.state.borrow_mut().magit_spin = Some(session);
-        self.run_magit_spin_command(repository, command, "magit-spin");
+        self.run_magit_spin_command(repository, command, "magit-spin", operation_id);
     }
 
     /// Opens the requested Ivy minibuffer only once its Git candidate read has completed.
