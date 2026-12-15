@@ -203,7 +203,7 @@ impl Active {
             out.push(" from", Some("transient-heading"));
             return;
         }
-        for (prefix, suffix) in [("Push ", " to"), ("Pull into ", " from")] {
+        for (prefix, suffix) in [("Push ", " to"), ("Pull into ", " from"), ("Rebase ", " onto")] {
             // Magit prints a missing branch as a plain `nil` inside the heading face.
             if let Some(branch) = heading.strip_prefix(prefix).and_then(|text| text.strip_suffix(suffix)).filter(|branch| *branch != "nil") {
                 out.push(prefix, Some("transient-heading"));
@@ -270,13 +270,13 @@ impl Active {
                 out.push(" ", None);
                 // A remote not configured yet is a bold placeholder followed by what the suffix
                 // will do about it ("pushRemote, setting that", "@{upstream}, creating it").
-                if matches!(self.menu.key, 'P' | 'F' | 'f') && matches!(&**key, "p" | "u") && description.contains(", ") {
+                if matches!(self.menu.key, 'P' | 'F' | 'f' | 'r') && matches!(&**key, "p" | "u") && description.contains(", ") {
                     let (remote, rest) = description.split_once(',').unwrap_or((description, ""));
                     out.push(remote, Some("bold"));
                     if !rest.is_empty() { out.push(",", None); }
                     out.push(rest, None);
                 } else {
-                    let face = (matches!(self.menu.key, 'P' | 'F' | 'f') && matches!(&**key, "p" | "u")).then_some("magit-branch-remote");
+                    let face = (matches!(self.menu.key, 'P' | 'F' | 'f' | 'r') && matches!(&**key, "p" | "u")).then_some("magit-branch-remote");
                     out.push(description, face);
                 }
             }
@@ -378,6 +378,32 @@ pub fn remote_menu(key: char, branch: &str, upstream: &str, rebase: &str, push_r
 }
 
 /// Builds `magit-branch` after its asynchronous configuration reads complete.
+/// Builds `magit-rebase` after the asynchronous remote context has established
+/// its upstream and push-remote targets.
+pub fn rebase_menu(branch: &str, upstream: &str, push_remote: &str) -> Menu {
+    let push_remote: Text = if push_remote.is_empty() { "pushRemote, setting that".into() } else { format!("{push_remote}/{branch}").into() };
+    let upstream: Text = if upstream.is_empty() { "@{upstream}, setting that".into() } else { upstream.to_owned().into() };
+    Menu { key: 'r', defaults: &["--autostash"], groups: vec![
+        column("Arguments", vec![
+            switch("-k", "Keep empty commits", "--keep-empty"),
+            switch("-r", "Rebase merges", "--rebase-merges"),
+            switch("-u", "Update branches", "--update-refs"),
+            switch("-d", "Use author date as committer date", "--committer-date-is-author-date"),
+            switch("-t", "Use current time as author date", "--ignore-date"),
+            switch("-a", "Autosquash", "--autosquash"),
+            switch("-A", "Autostash", "--autostash"),
+            switch("-i", "Interactive", "--interactive"),
+            switch("-h", "Disable hooks", "--no-verify"),
+        ]),
+        column(format!("Rebase {branch} onto"), vec![suffix("p", push_remote), suffix("u", upstream), suffix("e", "elsewhere")]),
+        Group::Columns { heading: Some("Rebase".into()), columns: vec![
+            bare(vec![suffix("i", "interactively"), suffix("s", "a subset")]),
+            bare(vec![suffix("m", "to modify a commit"), suffix("w", "to reword a commit"), suffix("k", "to remove a commit")]),
+            bare(vec![suffix("f", "to autosquash")]),
+        ] },
+    ] }
+}
+
 pub fn branch_menu(branch: &str, values: &std::collections::HashMap<String, String>) -> Menu {
     let value = |name: &str| values.get(name).filter(|value| !value.is_empty()).cloned().unwrap_or_else(|| "unset".into());
     // Magit labels an explicit Git `false` as its `default:false` choice, rather than

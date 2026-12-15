@@ -216,6 +216,11 @@ impl StatusData {
             let upstream_subject = self.outputs.get("upstream-subject").map(String::as_str).unwrap_or_default().trim();
             prefix.push_str(&format!("Merge:    {upstream} {upstream_subject}\n"));
         }
+        let push_target = self.push_target(local);
+        if let Some(push_target) = push_target.as_deref() {
+            let push_subject = self.outputs.get("push-subject").map(String::as_str).unwrap_or_default().trim();
+            prefix.push_str(&format!("Push:     {push_target} {push_subject}\n"));
+        }
         prefix.push('\n');
 
         let entries = status.lines().skip(1).filter_map(parse_status).collect::<Vec<_>>();
@@ -238,29 +243,41 @@ impl StatusData {
         if !stashes.is_empty() {
             sections.push(group("stashes", "Stashes", stashes.into_iter().map(|stash| leaf("stash", stash.clone(), format!("{stash}\n"))).collect()));
         }
-        let unpushed = self.outputs.get("unpushed").map(String::as_str).unwrap_or_default().lines().filter(|line| !line.is_empty()).map(|line| format!("{} {local} {}", line.split_once(' ').map(|(hash, _)| hash).unwrap_or(line), line.split_once(' ').map(|(_, subject)| subject).unwrap_or_default())).collect::<Vec<_>>();
+        let unpushed = self.outputs.get("unpushed").map(String::as_str).unwrap_or_default().lines().filter(|line| !line.is_empty()).map(|line| {
+            let mut fields = line.split('\0');
+            let hash = fields.next().unwrap_or_default();
+            let refs = parse_refs(fields.next().unwrap_or_default());
+            let subject = fields.next().unwrap_or_default();
+            ([hash, &refs.join(" "), subject].into_iter().filter(|field| !field.is_empty()).collect::<Vec<_>>().join(" "), refs)
+        }).collect::<Vec<_>>();
         if !upstream.is_empty() && !unpushed.is_empty() {
-            sections.push(group("unpushed", &format!("Unmerged into {upstream}"), unpushed.into_iter().map(|commit| leaf("commit", commit.clone(), format!("{commit}\n"))).collect()));
+            let mut section = group("unpushed", &format!("Unmerged into {upstream}"), Vec::new());
+            section.children = unpushed.into_iter().map(|(commit, refs)| commit_leaf(commit, refs)).collect();
+            section.text = format!("Unmerged into {upstream} ({})\n", section.children.len());
+            sections.push(section);
         } else {
             let recent = self.outputs.get("recent").map(String::as_str).unwrap_or_default().lines().filter(|line| !line.is_empty()).map(|line| {
                 let mut fields = line.split('\0'); let hash = fields.next().unwrap_or_default();
                 // Magit displays local refs before remote refs even when Git's
                 // decoration order puts the remote first after an update-ref.
-                let mut refs = fields.next().unwrap_or_default().split(", ").filter(|reference| !reference.is_empty()).map(|reference| {
-                    let reference = reference.strip_prefix("HEAD -> ").unwrap_or(reference);
-                    // `git log --decorate` abbreviates remote refs to
-                    // `origin/name`, unlike the fully qualified `%D` forms.
-                    let remote = reference.starts_with("refs/remotes/") || reference.contains('/');
-                    (reference.strip_prefix("refs/heads/").unwrap_or(reference).to_owned(), remote)
-                }).collect::<Vec<_>>();
-                refs.sort_by_key(|(_, remote)| *remote);
-                let refs = refs.into_iter().map(|(reference, _)| reference).collect::<Vec<_>>();
+                let refs = parse_refs(fields.next().unwrap_or_default());
                 let subject = fields.next().unwrap_or_default();
                 ([hash, &refs.join(" "), subject].into_iter().filter(|field| !field.is_empty()).collect::<Vec<_>>().join(" "), refs)
             }).collect::<Vec<_>>();
             if !recent.is_empty() { sections.push(recent_group(recent)); }
         }
         StatusDocument { prefix, sections }
+    }
+
+    /// Magit derives the push branch from `branch.<name>.pushRemote`, falling
+    /// back to `remote.pushDefault`; without either it omits the header.
+    fn push_target(&self, branch: &str) -> Option<String> {
+        let branch_remote = self.outputs.get("push-remotes").and_then(|output| output.lines().find_map(|line| {
+            let (key, remote) = line.split_once(' ')?;
+            (key == format!("branch.{branch}.pushRemote")).then_some(remote)
+        }));
+        branch_remote.or_else(|| self.outputs.get("push-default").map(String::as_str).filter(|remote| !remote.trim().is_empty()))
+            .map(|remote| format!("{}/{}", remote.trim(), branch))
     }
 
     /// The default message Magit offers when creating a stash.  An empty
@@ -376,6 +393,16 @@ impl StatusDocument {
         if let Some(branch) = self.prefix.strip_prefix("Head:     ").and_then(|line| line.split_whitespace().next()) {
             let start = "Head:     ".chars().count();
             faces.push((start, start + branch.chars().count(), "magit-branch-local".into()));
+        }
+        let mut offset = 0;
+        for line in self.prefix.lines() {
+            if let Some(remote) = line.strip_prefix("Merge:    ").or_else(|| line.strip_prefix("Push:     ")) {
+                let remote = remote.split_whitespace().next().unwrap_or_default();
+                let label = if line.starts_with("Merge:") { "Merge:    " } else { "Push:     " };
+                let start = offset + label.chars().count();
+                faces.push((start, start + remote.chars().count(), "magit-branch-remote".into()));
+            }
+            offset += line.chars().count() + 1;
         }
         let current = self.prefix.strip_prefix("Head:     ").and_then(|line| line.split_whitespace().next()).unwrap_or_default();
         for section in &self.sections { status_faces(section, current, &mut faces); }
@@ -541,8 +568,12 @@ fn status_faces(section: &Section, current_branch: &str, faces: &mut Vec<(usize,
             let heading = section.text.trim_end();
             let name = heading.split(" (").next().unwrap_or(heading);
             let name_end = section.start + name.chars().count();
-            faces.push((section.start, name_end, "magit-section-heading".into()));
-            if let Some(count) = heading.strip_prefix(name).and_then(|suffix| suffix.strip_prefix(' ')) {
+            if section.section_type == "unpushed" {
+                let prefix = "Unmerged into ";
+                faces.push((section.start, section.start + prefix.chars().count(), "magit-section-heading".into()));
+                faces.push((section.start + prefix.chars().count(), name_end, "magit-branch-remote".into()));
+            } else { faces.push((section.start, name_end, "magit-section-heading".into())); }
+            if section.section_type != "unpushed" && let Some(count) = heading.strip_prefix(name).and_then(|suffix| suffix.strip_prefix(' ')) {
                 let count_start = name_end;
                 if section.section_type == "stashes" {
                     // The stash heading's entire ` (N)` carries one child-count face.
@@ -567,8 +598,11 @@ fn status_faces(section: &Section, current_branch: &str, faces: &mut Vec<(usize,
                 faces.push((section.start, hash_end, "magit-hash".into()));
                 let mut start = hash_end + 1;
                 for branch in &section.refs {
-                    faces.push((start, start + branch.chars().count(),
-                        if branch == current_branch { "magit-branch-current" } else { "magit-branch-local" }.into()));
+                    let face = if branch == current_branch { "magit-branch-current" }
+                        else if branch.starts_with("tag: ") { "magit-tag" }
+                        else if branch.contains('/') { "magit-branch-remote" }
+                        else { "magit-branch-local" };
+                    faces.push((start, start + branch.chars().count(), face.into()));
                     start += branch.chars().count() + 1;
                 }
             }
@@ -595,13 +629,24 @@ fn group(section_type: &str, heading: &str, children: Vec<Section>) -> Section {
 }
 
 fn leaf(section_type: &str, value: String, text: String) -> Section { Section::new(section_type, value, text) }
+fn parse_refs(output: &str) -> Vec<String> {
+    let mut refs = output.split(", ").filter(|reference| !reference.is_empty()).map(|reference| {
+        let reference = reference.strip_prefix("HEAD -> ").unwrap_or(reference);
+        reference.strip_prefix("refs/heads/").unwrap_or(reference).to_owned()
+    }).collect::<Vec<_>>();
+    refs.sort_by_key(|reference| reference.starts_with("refs/remotes/") || reference.contains('/'));
+    refs
+}
+
+fn commit_leaf(commit: String, refs: Vec<String>) -> Section {
+    let mut section = leaf("commit", commit.clone(), format!("{commit}\n"));
+    section.refs = refs;
+    section
+}
+
 fn recent_group(commits: Vec<(String, Vec<String>)>) -> Section {
     let mut section = Section::new("recent", "nil", "Recent commits\n".into());
-    section.children = commits.into_iter().map(|(commit, refs)| {
-        let mut section = leaf("commit", commit.clone(), format!("{commit}\n"));
-        section.refs = refs;
-        section
-    }).collect();
+    section.children = commits.into_iter().map(|(commit, refs)| commit_leaf(commit, refs)).collect();
     section.body = "\n".into(); section
 }
 

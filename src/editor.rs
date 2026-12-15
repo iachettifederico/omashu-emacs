@@ -119,6 +119,7 @@ struct MagitCompletionSession {
 enum MagitCompletionKind {
     Checkout { arguments: Vec<String>, default: String },
     StartingPoint { arguments: Vec<String>, default: String },
+    RebaseTarget { arguments: Vec<String> },
     StashPop,
 }
 
@@ -2071,6 +2072,8 @@ impl Editor {
                 else if (prefix, suffix.as_ref()) == ('z', "z") { self.start_magit_stash(arguments); }
                 else if (prefix, suffix.as_ref()) == ('z', "p") { self.start_magit_stash_pop(); }
                 else if matches!(prefix, 'P' | 'F' | 'f') && matches!(suffix.as_ref(), "u" | "p" | "a") { self.start_magit_remote(prefix, suffix.as_ref(), arguments); }
+                else if prefix == 'r' && matches!(suffix.as_ref(), "u" | "p") { self.start_magit_rebase(suffix.as_ref(), arguments); }
+                else if (prefix, suffix.as_ref()) == ('r', "e") { self.start_magit_rebase_elsewhere(arguments); }
             }
             crate::transient::KeyResult::Pending | crate::transient::KeyResult::Unbound => {}
         }
@@ -2088,7 +2091,7 @@ impl Editor {
     }
 
     fn start_magit_transient(&mut self, key: char) {
-        if matches!(key, 'P' | 'F' | 'f' | 'b') { self.start_magit_remote_context(key); return; }
+        if matches!(key, 'P' | 'F' | 'f' | 'b' | 'r') { self.start_magit_remote_context(key); return; }
         if let Some(menu) = crate::transient::menu(key) { self.open_magit_transient(menu); }
     }
 
@@ -2321,7 +2324,7 @@ impl Editor {
                 let session = state.magit_status.as_mut().expect("active Magit status session");
                 session.point_before_refresh = session.document.as_ref().and_then(|document| document.capture_position(point, &contents));
                 session.request_id = request_id;
-                session.pending = 8;
+                session.pending = 11;
                 session.data = crate::magit::StatusData::default();
                 session.reset_point = reset_point;
             } else {
@@ -2341,7 +2344,7 @@ impl Editor {
                 state.windows.delete_other_windows();
                 state.magit_status = Some(MagitStatusSession {
                     repository: repository.clone(), buffer_name: name, saved_windows,
-                    request_id, pending: 8, data: crate::magit::StatusData::default(), document: None, faces: Vec::new(), point_before_refresh: None, reset_point,
+                    request_id, pending: 11, data: crate::magit::StatusData::default(), document: None, faces: Vec::new(), point_before_refresh: None, reset_point,
                 });
             }
         }
@@ -2354,8 +2357,11 @@ impl Editor {
             // Magit renders the stash reflog subject (`%gs`), which preserves
             // both its own stored message and Git's `On BRANCH:` prefix.
             ("stashes", vec!["stash", "list", "--format=%gd %gs"]),
-            ("unpushed", vec!["log", "--format=%h %s", "@{upstream}..HEAD"]),
+            ("unpushed", vec!["log", "--format=%h%x00%D%x00%s", "@{upstream}..HEAD"]),
             ("recent", vec!["log", "-10", "--format=%h%x00%D%x00%s"]),
+            ("push-remotes", vec!["config", "--get-regexp", "^branch\\..*\\.pushRemote$"]),
+            ("push-default", vec!["config", "--get", "remote.pushDefault"]),
+            ("push-subject", vec!["log", "-1", "--format=%s", "@{push}"]),
         ] {
             let arguments = arguments.into_iter().map(str::to_owned).collect();
             let mut command = GitCommand::new(&repository, arguments, crate::git::GitCommandKind::Read)
@@ -2776,6 +2782,44 @@ impl Editor {
         }
     }
 
+    /// Rebase actions use the remote context that also drives P/F/f, so no Git
+    /// metadata query runs on the UI thread.
+    fn start_magit_rebase(&mut self, suffix: &str, arguments: Vec<String>) {
+        let Some((repository, branch, upstream, push_remote)) = self.state.borrow().magit_remote_context.as_ref().filter(|context| context.pending == 0).map(|context| {
+            let upstream = match (context.values.get("remote"), context.values.get("merge")) {
+                (Some(remote), Some(merge)) if !remote.is_empty() && !merge.is_empty() => format!("{remote}/{}", merge.strip_prefix("refs/heads/").unwrap_or(merge)),
+                _ => String::new(),
+            };
+            (context.repository.clone(), context.branch.clone(), upstream, context.values.get("push-remote").filter(|value| !value.is_empty()).or_else(|| context.values.get("push-default").filter(|value| !value.is_empty())).cloned())
+        }) else { self.command_error("No remote context".into()); return; };
+        let target = if suffix == "u" { upstream } else {
+            let Some(remote) = push_remote else { self.command_error(format!("No push-remote is configured for {branch}")); return; };
+            format!("{remote}/{branch}")
+        };
+        if target.is_empty() { self.command_error(format!("Cannot rebase {branch}: no upstream is configured")); return; }
+        self.start_magit_rebase_command(repository, arguments, target);
+    }
+
+    fn start_magit_rebase_elsewhere(&mut self, arguments: Vec<String>) {
+        let Some(repository) = self.state.borrow().magit_remote_context.as_ref().filter(|context| context.pending == 0).map(|context| context.repository.clone()) else { self.command_error("No remote context".into()); return; };
+        self.start_magit_completion(repository, MagitCompletionKind::RebaseTarget { arguments }, vec!["for-each-ref".into(), "--format=%(refname)".into(), "refs/heads".into(), "refs/remotes".into(), "refs/tags".into()]);
+    }
+
+    /// Starts the non-interactive sequencer through the serialized mutation queue.
+    /// Rebase must never inherit a shell's editor settings (L30).
+    fn start_magit_rebase_command(&mut self, repository: PathBuf, arguments: Vec<String>, target: String) {
+        let mut command = vec!["rebase".into()]; command.extend(arguments); command.push(target);
+        self.state.borrow_mut().echo_message = format!("Running git {}", command.join(" "));
+        let base = self.state.borrow().process_environment.clone().unwrap_or_else(|| std::env::vars_os().collect());
+        let mut environment: Vec<(std::ffi::OsString, std::ffi::OsString)> = base.into_iter()
+            .filter(|(name, _)| name != "GIT_EDITOR" && name != "GIT_SEQUENCE_EDITOR").collect();
+        environment.push(("GIT_EDITOR".into(), "true".into()));
+        environment.push(("GIT_SEQUENCE_EDITOR".into(), "true".into()));
+        if let Err(error) = self.run_git(GitCommand::new(repository, command, crate::git::GitCommandKind::Mutation).with_environment(environment).with_tag("magit-rebase")) {
+            self.state.borrow_mut().echo_message = error;
+        }
+    }
+
     fn magit_stage(&mut self) {
         let (repository, change, file, patch) = match self.magit_change_at_point() { Ok(change) => change, Err(error) => { self.command_error(error); return; } };
         if change != "unstaged" && change != "untracked" { self.command_error("Already staged".into()); return; }
@@ -2859,7 +2903,7 @@ impl Editor {
             self.receive_magit_spin_completion(completion);
             return;
         }
-        if matches!(completion.tag.as_deref(), Some("magit-remote") | Some("magit-checkout") | Some("magit-branch-and-checkout") | Some("magit-stash-pop")) {
+        if matches!(completion.tag.as_deref(), Some("magit-remote") | Some("magit-checkout") | Some("magit-branch-and-checkout") | Some("magit-stash-pop") | Some("magit-rebase")) {
             if completion.status == 0 {
                 let mut state = self.state.borrow_mut();
                 state.echo_message = "Git finished".into();
@@ -2997,10 +3041,13 @@ impl Editor {
                     (Some(remote), Some(merge)) if !remote.is_empty() && !merge.is_empty() => format!("{remote}/{}", merge.strip_prefix("refs/heads/").unwrap_or(merge)),
                     _ => String::new(),
                 };
+                let push_remote = context.values.get("push-remote").filter(|value| !value.is_empty()).or_else(|| context.values.get("push-default").filter(|value| !value.is_empty())).map(String::as_str).unwrap_or("");
                 let menu = if context.key == 'b' {
                     Some(crate::transient::branch_menu(&context.branch, &context.values))
+                } else if context.key == 'r' {
+                    Some(crate::transient::rebase_menu(&context.branch, &upstream, push_remote))
                 } else {
-                    crate::transient::remote_menu(context.key, &context.branch, &upstream, context.values.get("rebase").map(String::as_str).unwrap_or(""), context.values.get("push-remote").filter(|value| !value.is_empty()).or_else(|| context.values.get("push-default").filter(|value| !value.is_empty())).map(String::as_str).unwrap_or(""))
+                    crate::transient::remote_menu(context.key, &context.branch, &upstream, context.values.get("rebase").map(String::as_str).unwrap_or(""), push_remote)
                 };
                 if let Some(menu) = menu {
                     self.open_magit_transient(menu);
@@ -3144,6 +3191,16 @@ impl Editor {
                         if let Some(environment) = editor.state.borrow().process_environment.clone() { git = git.with_environment(environment); }
                         if let Err(error) = editor.run_git(git) { editor.state.borrow_mut().echo_message = error; }
                     })));
+                })));
+            }
+            MagitCompletionKind::RebaseTarget { arguments } => {
+                candidates = candidates.into_iter().map(|candidate| candidate.strip_prefix("refs/heads/").or_else(|| candidate.strip_prefix("refs/remotes/")).or_else(|| candidate.strip_prefix("refs/tags/")).unwrap_or(&candidate).to_owned()).collect();
+                let current = self.state.borrow().magit_status.as_ref()
+                    .map(|status| status.data.branch_and_upstream().0).unwrap_or_default();
+                candidates.retain(|candidate| candidate != &current && !candidate.ends_with("/HEAD"));
+                self.start_minibuffer("Rebase onto: ".into(), MinibufferKind::Completion(crate::completion::Completion::with_initial_selection(candidates, 0)), MinibufferCallback::Rust(Box::new(move |editor, answer| {
+                    let Some(target) = answer else { return; };
+                    editor.start_magit_rebase_command(session.repository, arguments, target);
                 })));
             }
             MagitCompletionKind::StashPop => {

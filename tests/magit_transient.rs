@@ -1,6 +1,6 @@
 mod support;
 
-use std::{fs, str::FromStr};
+use std::{fs, process::Command, str::FromStr};
 
 use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 use serde_json::Value;
@@ -12,6 +12,11 @@ fn recorded() -> Vec<Value> {
             .expect("read transient recording"),
     )
     .expect("parse transient recording")
+}
+
+fn optional_git_output(repository: &MagitReplayRepo, arguments: &[&str]) -> String {
+    let output = Command::new("git").args(arguments).current_dir(repository.root()).output().expect("run optional replay Git command");
+    String::from_utf8_lossy(&output.stdout).trim_end().to_owned()
 }
 
 fn open_status(repository: &MagitReplayRepo) -> Editor {
@@ -27,10 +32,14 @@ fn open_status(repository: &MagitReplayRepo) -> Editor {
         ("unstaged-diff", &["-c", "core.quotepath=false", "diff", "--no-ext-diff", "--unified=3"][..]),
         ("staged-diff", &["-c", "core.quotepath=false", "diff", "--cached", "--no-ext-diff", "--unified=3"][..]),
         ("stashes", &["stash", "list", "--format=%gd %s"][..]),
-        ("unpushed", &["log", "--format=%h %s", "@{upstream}..HEAD"][..]),
+        ("unpushed", &["log", "--format=%h%x00%D%x00%s", "@{upstream}..HEAD"][..]),
         ("recent", &["log", "-10", "--format=%h%x00%D%x00%s"][..]),
+        ("push-remotes", &["config", "--get-regexp", "^branch\\..*\\.pushRemote$"][..]),
+        ("push-default", &["config", "--get", "remote.pushDefault"][..]),
+        ("push-subject", &["log", "-1", "--format=%s", "@{push}"][..]),
     ] {
-        editor.deliver_magit_status_result(request_id, key, repository.git_output(arguments));
+        let output = if matches!(key, "push-remotes" | "push-default" | "push-subject") { optional_git_output(repository, arguments) } else { repository.git_output(arguments) };
+        editor.deliver_magit_status_result(request_id, key, output);
     }
     editor
 }

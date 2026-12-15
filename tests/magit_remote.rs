@@ -1,6 +1,6 @@
 mod support;
 
-use std::{fs, str::FromStr, thread, time::{Duration, Instant}};
+use std::{fs, process::Command, str::FromStr, thread, time::{Duration, Instant}};
 use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 use serde_json::Value;
 use support::git_repo::MagitReplayRepo;
@@ -16,6 +16,10 @@ fn non_progress_process_lines(text: &str) -> String {
     text.lines().filter(|line| !PROGRESS.iter().any(|prefix| line.starts_with(prefix))).collect::<Vec<_>>().join("\n")
 }
 fn push_process(text: &str) -> &str { text.rfind("  1 git … push").map(|index| &text[index..]).unwrap_or(text) }
+fn optional_git_output(repository: &MagitReplayRepo, arguments: &[&str]) -> String {
+    let output = Command::new("git").args(arguments).current_dir(repository.root()).output().expect("run optional replay Git command");
+    String::from_utf8_lossy(&output.stdout).trim_end().to_owned()
+}
 fn strip_ansi(text: &str) -> String {
     let mut output = String::new(); let mut escape = false;
     for character in text.chars() {
@@ -59,8 +63,9 @@ fn open_status(repository: &MagitReplayRepo) -> Editor {
     editor.set_process_environment(repository.environment());
     for key_name in ["C-c", "g"] { key(&mut editor, key_name); }
     let request = editor.magit_status_request_id().expect("request");
-    for (name, arguments) in [("status", &["-c", "core.quotepath=false", "status", "--porcelain=v1", "--branch"][..]), ("subject", &["log", "-1", "--format=%s"][..]), ("upstream-subject", &["log", "-1", "--format=%s", "@{upstream}"][..]), ("unstaged-diff", &["-c", "core.quotepath=false", "diff", "--no-ext-diff", "--unified=3"][..]), ("staged-diff", &["-c", "core.quotepath=false", "diff", "--cached", "--no-ext-diff", "--unified=3"][..]), ("stashes", &["stash", "list", "--format=%gd %s"][..]), ("unpushed", &["log", "--format=%h %s", "@{upstream}..HEAD"][..]), ("recent", &["log", "-10", "--format=%h%x00%D%x00%s"][..])] {
-        editor.deliver_magit_status_result(request, name, repository.git_output(arguments));
+    for (name, arguments) in [("status", &["-c", "core.quotepath=false", "status", "--porcelain=v1", "--branch"][..]), ("subject", &["log", "-1", "--format=%s"][..]), ("upstream-subject", &["log", "-1", "--format=%s", "@{upstream}"][..]), ("unstaged-diff", &["-c", "core.quotepath=false", "diff", "--no-ext-diff", "--unified=3"][..]), ("staged-diff", &["-c", "core.quotepath=false", "diff", "--cached", "--no-ext-diff", "--unified=3"][..]), ("stashes", &["stash", "list", "--format=%gd %s"][..]), ("unpushed", &["log", "--format=%h%x00%D%x00%s", "@{upstream}..HEAD"][..]), ("recent", &["log", "-10", "--format=%h%x00%D%x00%s"][..]), ("push-remotes", &["config", "--get-regexp", "^branch\\..*\\.pushRemote$"][..]), ("push-default", &["config", "--get", "remote.pushDefault"][..]), ("push-subject", &["log", "-1", "--format=%s", "@{push}"][..])] {
+        let output = if matches!(name, "push-remotes" | "push-default" | "push-subject") { optional_git_output(repository, arguments) } else { repository.git_output(arguments) };
+        editor.deliver_magit_status_result(request, name, output);
     }
     editor
 }

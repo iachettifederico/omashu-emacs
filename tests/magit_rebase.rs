@@ -1,0 +1,134 @@
+mod support;
+
+use std::{fs, str::FromStr, thread, time::{Duration, Instant}};
+
+use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use serde_json::Value;
+use support::git_repo::{GitRepo, MagitReplayRepo};
+
+fn recorded(name: &str) -> Value {
+    serde_json::from_str::<Vec<Value>>(
+        &fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/magit-rebase.json"))
+            .expect("read rebase recording"),
+    )
+    .expect("parse rebase recording")
+    .into_iter()
+    .find(|case| case["name"] == name)
+    .expect("rebase case")
+}
+
+fn key(editor: &mut Editor, notation: &str) { editor.handle_key(Key::from_str(notation).expect("recorded key")); }
+
+fn wait_for(editor: &mut Editor, condition: impl Fn(&Editor) -> bool, description: &str) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < deadline {
+        editor.poll_processes();
+        if condition(editor) { return; }
+        thread::sleep(Duration::from_millis(5));
+    }
+    panic!("{description}: {}", editor.echo_message());
+}
+
+fn wait_for_status(editor: &mut Editor) {
+    wait_for(editor, |editor| editor.git_live_count() == 0 && editor.buffer().contents().starts_with("Head:"), "status did not finish");
+}
+
+fn assert_windows(editor: &Editor, snapshot: &Value) {
+    let expected = snapshot["windows"].as_array().expect("windows");
+    let actual = editor.window_snapshots();
+    assert_eq!(actual.len(), expected.len());
+    for (actual, expected) in actual.iter().zip(expected) {
+        assert_eq!(actual.buffer, expected["buffer"].as_str().expect("window buffer"));
+        assert_eq!(actual.edges, expected["edges"].as_array().expect("edges").iter().map(|edge| edge.as_u64().expect("edge") as usize).collect::<Vec<_>>()[..]);
+        assert_eq!(actual.selected, expected["selected"].as_bool().expect("selected"));
+        assert_eq!(actual.point, expected["point"].as_u64().expect("point") as usize);
+    }
+}
+
+fn editor_for(repository: &GitRepo) -> Editor {
+    let mut buffer = Buffer::new(); buffer.set_default_directory(Some(repository.root().to_path_buf()));
+    let mut editor = Editor::new(buffer).expect("editor"); editor.set_process_environment(repository.environment());
+    key(&mut editor, "C-c"); key(&mut editor, "g"); wait_for_status(&mut editor); editor
+}
+
+fn assert_snapshot(editor: &Editor, snapshot: &Value) {
+    assert_eq!(editor.buffer().contents(), snapshot["contents"].as_str().expect("contents"));
+    assert_windows(editor, snapshot);
+    let selected = snapshot["windows"].as_array().expect("windows").iter().find(|window| window["selected"] == true).expect("selected window");
+    assert_eq!(editor.buffer().point_char_index(), selected["point"].as_u64().expect("point") as usize - 1);
+    let expected_faces = snapshot["buffer_faces"]["faces"].as_array().expect("faces").iter().map(|face| {
+        (face[0].as_u64().expect("face start") as usize, face[1].as_u64().expect("face end") as usize, face[2].as_str().expect("face").to_owned())
+    }).collect::<Vec<_>>();
+    assert_eq!(editor.magit_buffer_faces(), expected_faces);
+}
+
+#[test]
+fn status_reads_configured_push_branch_and_decorates_every_unpushed_ref() {
+    let repository = GitRepo::new();
+    fs::write(repository.root().join("tracked.txt"), "base\n").expect("write base");
+    repository.git(&["add", "tracked.txt"]); repository.git(&["commit", "-m", "initial"]);
+    repository.git(&["init", "--bare", "../origin.git"]);
+    repository.git(&["remote", "add", "origin", "../origin.git"]);
+    repository.git(&["push", "-u", "origin", "main"]);
+    fs::write(repository.root().join("one.txt"), "one\n").expect("write one");
+    repository.git(&["add", "one.txt"]); repository.git(&["commit", "-m", "one"]);
+    repository.git(&["branch", "side"]);
+    fs::write(repository.root().join("two.txt"), "two\n").expect("write two");
+    repository.git(&["add", "two.txt"]); repository.git(&["commit", "-m", "two"]);
+    repository.git(&["config", "remote.pushDefault", "origin"]);
+    let editor = editor_for(&repository);
+    assert!(editor.buffer().contents().contains("Push:     origin/main initial\n"), "configured push branch must show its own subject: {}", editor.buffer().contents());
+    assert!(editor.buffer().contents().contains("side one\n"), "an older unpushed commit retains its local decoration: {}", editor.buffer().contents());
+    assert!(editor.magit_buffer_faces().iter().any(|(_, _, face)| face == "magit-branch-local"), "side must receive the local-branch face");
+
+    repository.git(&["config", "--unset", "remote.pushDefault"]);
+    let editor = editor_for(&repository);
+    assert!(!editor.buffer().contents().contains("Push:"), "an unconfigured push branch omits its header: {}", editor.buffer().contents());
+}
+
+#[test]
+fn recorded_noninteractive_rebases_replay_popup_ivy_status_and_refs() {
+    let popup_case = serde_json::from_str::<Vec<Value>>(
+        &fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/magit-transient.json")).expect("read transient recording"),
+    ).expect("parse transient recording").into_iter().find(|case| case["name"] == "rebase transient closes with C-g").expect("rebase popup case");
+    let popup = popup_case["snapshots"].as_array().expect("snapshots").iter().find(|snapshot| snapshot["label"] == "popup").expect("popup");
+    let closed = popup_case["snapshots"].as_array().expect("snapshots").iter().find(|snapshot| snapshot["label"] == "closed").expect("closed");
+    let popup_repository = MagitReplayRepo::from_setup_commands(popup["setup_commands"].as_array().expect("setup")).expect("popup repository");
+    let mut popup_buffer = Buffer::new(); popup_buffer.set_default_directory(Some(popup_repository.root().to_path_buf()));
+    let mut popup_editor = Editor::new(popup_buffer).expect("editor"); popup_editor.set_process_environment(popup_repository.environment());
+    key(&mut popup_editor, "C-c"); key(&mut popup_editor, "g"); wait_for_status(&mut popup_editor); key(&mut popup_editor, "r");
+    wait_for(&mut popup_editor, |editor| editor.transient_popup().is_some(), "rebase popup did not open");
+    let (text, faces) = popup_editor.transient_popup().expect("popup");
+    assert_eq!(text, popup["transient"]["text"].as_str().expect("popup text"));
+    assert_eq!(faces.into_iter().map(|face| (face.start, face.end, face.face.to_owned())).collect::<Vec<_>>(), popup["transient"]["faces"].as_array().expect("faces").iter().map(|face| (face[0].as_u64().unwrap() as usize, face[1].as_u64().unwrap() as usize, face[2].as_str().unwrap().to_owned())).collect::<Vec<_>>());
+    assert_windows(&popup_editor, popup); key(&mut popup_editor, "C-g"); assert_windows(&popup_editor, closed);
+
+    for (name, suffix, prompt_label, final_label) in [
+        ("rebase onto upstream", "u", None, "rebased-onto-upstream"),
+        ("rebase onto push remote", "p", None, "rebased-onto-push-remote"),
+        ("rebase onto selected branch", "e", Some("rebase-onto-prompt"), "rebased-onto-selected-branch"),
+    ] {
+        let case = recorded(name);
+        let snapshots = case["snapshots"].as_array().expect("snapshots");
+        let final_snapshot = snapshots.iter().find(|snapshot| snapshot["label"] == final_label).expect("final snapshot");
+        let repository = MagitReplayRepo::from_setup_commands(final_snapshot["setup_commands"].as_array().expect("setup")).expect("replay repository");
+        let mut buffer = Buffer::new(); buffer.set_default_directory(Some(repository.root().to_path_buf()));
+        let mut editor = Editor::new(buffer).expect("editor"); editor.set_process_environment(repository.environment());
+        key(&mut editor, "C-c"); key(&mut editor, "g"); wait_for_status(&mut editor); key(&mut editor, "r");
+        wait_for(&mut editor, |editor| editor.transient_popup().is_some(), "rebase popup did not open"); key(&mut editor, suffix);
+        if let Some(prompt_label) = prompt_label {
+            let prompt = snapshots.iter().find(|snapshot| snapshot["label"] == prompt_label).expect("prompt snapshot");
+            wait_for(&mut editor, |editor| editor.minibuffer().is_some(), "rebase Ivy prompt did not open");
+            let minibuffer = editor.minibuffer().expect("Ivy prompt");
+            assert_eq!(minibuffer.candidates.iter().map(|candidate| candidate.text.as_str()).collect::<Vec<_>>(), prompt["candidate_lines"].as_array().expect("candidates").iter().map(|line| line.as_str().unwrap()).collect::<Vec<_>>());
+            assert_eq!(minibuffer.display_prompt, prompt["display_prompt"].as_str().expect("display prompt"));
+            assert_eq!(minibuffer.candidates.iter().find(|candidate| candidate.selected).map(|candidate| candidate.text.as_str()), prompt["selected"].as_str());
+            assert_windows(&editor, prompt); key(&mut editor, "RET");
+        }
+        assert_eq!(editor.echo_message(), "Running git rebase --autostash origin/main");
+        wait_for_status(&mut editor);
+        assert_snapshot(&editor, final_snapshot);
+        assert_eq!(editor.echo_message(), "Git finished");
+        assert_eq!(repository.git_output(&["log", "--all", "--decorate=short", "--format=%h%d %s"]), final_snapshot["decorated_log"].as_str().expect("decorated log"));
+    }
+}
