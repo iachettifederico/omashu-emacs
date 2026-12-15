@@ -244,10 +244,17 @@ impl StatusData {
         } else {
             let recent = self.outputs.get("recent").map(String::as_str).unwrap_or_default().lines().filter(|line| !line.is_empty()).map(|line| {
                 let mut fields = line.split('\0'); let hash = fields.next().unwrap_or_default();
-                let refs = fields.next().unwrap_or_default().split(", ").filter(|reference| !reference.is_empty()).map(|reference| {
+                // Magit displays local refs before remote refs even when Git's
+                // decoration order puts the remote first after an update-ref.
+                let mut refs = fields.next().unwrap_or_default().split(", ").filter(|reference| !reference.is_empty()).map(|reference| {
                     let reference = reference.strip_prefix("HEAD -> ").unwrap_or(reference);
-                    reference.strip_prefix("refs/heads/").unwrap_or(reference).to_owned()
+                    // `git log --decorate` abbreviates remote refs to
+                    // `origin/name`, unlike the fully qualified `%D` forms.
+                    let remote = reference.starts_with("refs/remotes/") || reference.contains('/');
+                    (reference.strip_prefix("refs/heads/").unwrap_or(reference).to_owned(), remote)
                 }).collect::<Vec<_>>();
+                refs.sort_by_key(|(_, remote)| *remote);
+                let refs = refs.into_iter().map(|(reference, _)| reference).collect::<Vec<_>>();
                 let subject = fields.next().unwrap_or_default();
                 ([hash, &refs.join(" "), subject].into_iter().filter(|field| !field.is_empty()).collect::<Vec<_>>().join(" "), refs)
             }).collect::<Vec<_>>();
