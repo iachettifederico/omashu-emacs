@@ -320,3 +320,7 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   it; answer: "Accept for now, revisit in T14". Known divergence, help-block comment face runs only; every other
   todo face (action lines, hashes, descriptions, # Rebase, # Commands:) stays asserted exactly. Recheck in T14
   when faces are drawn.
+- L35: T10f (a6bbabd): interactive-rebase todo keys and finish (M-n/M-p, p r e s f, k, n, C-c C-c, C-c C-k, squash
+  message) replay every label. T10g: the parent's handoff wrongly described V v as reversing the hunk at point; in
+  Magit V v is magit-revert-no-commit (prompt "Revert changes: ", git revert --no-commit), and the worker stopped
+  on the fixture conflict instead of overriding it. The recording is followed.
