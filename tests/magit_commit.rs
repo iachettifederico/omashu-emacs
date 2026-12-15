@@ -8,6 +8,8 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 use support::git_repo::{GitRepo, MagitReplayRepo};
 
 fn editor_at(repo: &GitRepo) -> Editor {
@@ -97,6 +99,27 @@ fn commit_cancel_never_creates_a_commit() {
     assert_eq!(editor.echo_message(), "Commit canceled", "git's non-zero exit is not reported as an error");
     let windows: Vec<_> = editor.window_snapshots().into_iter().map(|window| window.buffer).collect();
     assert_eq!(windows, [status_windows[0].buffer.clone()], "COMMIT_EDITMSG and the diff window are gone");
+}
+
+#[cfg(unix)]
+#[test]
+fn failing_pre_commit_hook_cleans_up_the_unopened_waiting_editor_and_releases_the_lock() {
+    let repo = staged_repo();
+    let before = repo.git_output(&["rev-parse", "HEAD"]);
+    fs::write(repo.root().join("later.txt"), "stage after failed commit\n").unwrap();
+    let hook = repo.root().join(".git/hooks/pre-commit");
+    fs::write(&hook, "#!/bin/sh\necho 'error: pre-commit refused' >&2\nexit 1\n").unwrap();
+    let mut permissions = fs::metadata(&hook).unwrap().permissions();
+    permissions.set_mode(0o755); fs::set_permissions(&hook, permissions).unwrap();
+    let mut editor = editor_at(&repo);
+    let status_windows = editor.window_snapshots();
+    key(&mut editor, "c"); key(&mut editor, "c");
+    poll_until(&mut editor, "pre-commit failure", |editor| editor.git_live_count() == 0 && editor.echo_message().starts_with("Git error: pre-commit refused [Type $ to see #<buffer magit-process:"));
+    assert_eq!(repo.git_output(&["rev-parse", "HEAD"]), before, "hook failure must not commit");
+    assert_eq!(editor.buffer().name(), status_windows[0].buffer, "pre-commit failure must not open COMMIT_EDITMSG");
+    assert_eq!(editor.window_snapshots().len(), 1, "pre-commit failure must leave no editor windows");
+    editor.goto_magit_section("file", "later.txt").unwrap(); key(&mut editor, "s");
+    poll_until(&mut editor, "stage after failed commit", |_| repo.git_output(&["diff", "--cached", "--name-only"]) == "file\nlater.txt\n");
 }
 
 #[test]
