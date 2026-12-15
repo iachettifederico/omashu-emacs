@@ -211,7 +211,26 @@ impl StatusData {
         let branch = status.lines().next().and_then(|line| line.strip_prefix("## ")).unwrap_or("HEAD");
         let (local, upstream) = branch.split_once("...").unwrap_or((branch, ""));
         let upstream = upstream.split_whitespace().next().unwrap_or_default();
-        let mut prefix = format!("Head:     {local} {subject}\n");
+        let stopped_rebase = !self.outputs.get("rebase-patch").map(String::as_str).unwrap_or_default().is_empty();
+        let mut prefix = String::new();
+        if let Some(error) = self.outputs.get("rebase-error").filter(|error| !error.is_empty()) { prefix.push_str(error); prefix.push('\n'); }
+        // During a rebase HEAD is detached.  Magit uses the detached commit
+        // header, rather than porcelain's literal `HEAD (no branch)`.
+        let mut onto = self.outputs.get("rebase-onto").map(String::as_str).unwrap_or_default().trim().split('\0');
+        let onto_full = onto.next().unwrap_or_default();
+        let onto_short = onto.next().unwrap_or_default();
+        let onto_subject = onto.next().unwrap_or_default();
+        if stopped_rebase && !onto_short.is_empty() { prefix.push_str(&format!("Head:     {onto_short} {onto_subject}\n")); }
+        else { prefix.push_str(&format!("Head:     {local} {subject}\n")); }
+        if stopped_rebase {
+            let branch = self.outputs.get("rebase-branch").map(String::as_str).unwrap_or("HEAD").trim();
+            let mut current = self.outputs.get("rebase-head").map(String::as_str).unwrap_or_default().trim().split('\0');
+            let current_hash = current.next().unwrap_or_default();
+            let current_subject = current.next().unwrap_or_default();
+            if !onto_full.is_empty() && !current_hash.is_empty() {
+                prefix.push_str(&format!("\nRebasing {branch} onto {onto_full}\njoin {current_hash} {current_subject}\nonto {onto_short} {onto_subject}\n"));
+            }
+        }
         if !upstream.is_empty() {
             let upstream_subject = self.outputs.get("upstream-subject").map(String::as_str).unwrap_or_default().trim();
             prefix.push_str(&format!("Merge:    {upstream} {upstream_subject}\n"));
@@ -234,7 +253,16 @@ impl StatusData {
             sections.push(group("untracked", "Untracked files", untracked.into_iter().map(|file| leaf("file", file.clone(), format!("{file}\n"))).collect()));
         }
         if !unstaged.is_empty() {
-            sections.push(change_group("unstaged", "Unstaged changes", unstaged, self.outputs.get("unstaged-diff").map(String::as_str)));
+            let mut diff = self.outputs.get("unstaged-diff").cloned().unwrap_or_default();
+            // `git diff --cc` prints ordinary `diff --git` blocks for paths without conflicts
+            // (already in the unstaged diff); only its combined `diff --cc` blocks are unmerged.
+            let unmerged = self.outputs.get("unmerged-diff").map(String::as_str).unwrap_or_default();
+            let mut in_combined = false;
+            for line in unmerged.split_inclusive('\n') {
+                if line.starts_with("diff --") { in_combined = line.starts_with("diff --cc "); }
+                if in_combined { diff.push_str(line); }
+            }
+            sections.push(change_group("unstaged", "Unstaged changes", unstaged, Some(&diff)));
         }
         if !staged.is_empty() {
             sections.push(change_group("staged", "Staged changes", staged, self.outputs.get("staged-diff").map(String::as_str)));
@@ -265,6 +293,19 @@ impl StatusData {
                 ([hash, &refs.join(" "), subject].into_iter().filter(|field| !field.is_empty()).collect::<Vec<_>>().join(" "), refs)
             }).collect::<Vec<_>>();
             if !recent.is_empty() { sections.push(recent_group(recent)); }
+        }
+        let unpulled = self.outputs.get("unpulled").map(String::as_str).unwrap_or_default().lines().filter(|line| !line.is_empty()).map(|line| {
+            let mut fields = line.split('\0');
+            let hash = fields.next().unwrap_or_default();
+            let refs = parse_refs(fields.next().unwrap_or_default());
+            let subject = fields.next().unwrap_or_default();
+            ([hash, &refs.join(" "), subject].into_iter().filter(|field| !field.is_empty()).collect::<Vec<_>>().join(" "), refs)
+        }).collect::<Vec<_>>();
+        if !upstream.is_empty() && !unpulled.is_empty() {
+            let mut section = group("unpulled", &format!("Unpulled from {upstream}"), Vec::new());
+            section.children = unpulled.into_iter().map(|(commit, refs)| commit_leaf(commit, refs)).collect();
+            section.text = format!("Unpulled from {upstream} ({})\n", section.children.len());
+            sections.push(section);
         }
         StatusDocument { prefix, sections }
     }
@@ -390,12 +431,29 @@ impl StatusDocument {
     /// offsets, matching buffer point and Emacs text properties.
     pub fn faces(&self) -> Vec<(usize, usize, String)> {
         let mut faces = Vec::new();
-        if let Some(branch) = self.prefix.strip_prefix("Head:     ").and_then(|line| line.split_whitespace().next()) {
-            let start = "Head:     ".chars().count();
-            faces.push((start, start + branch.chars().count(), "magit-branch-local".into()));
-        }
         let mut offset = 0;
         for line in self.prefix.lines() {
+            if let Some(branch) = line.strip_prefix("Head:     ").and_then(|line| line.split_whitespace().next()) {
+                let start = offset + "Head:     ".chars().count();
+                let face = if branch.chars().all(|character| character.is_ascii_hexdigit()) { "magit-hash" } else { "magit-branch-local" };
+                faces.push((start, start + branch.chars().count(), face.into()));
+            }
+            if let Some(error) = line.strip_prefix("GitError! ") {
+                faces.push((offset, offset + "GitError! ".chars().count(), "magit-section-heading".into()));
+                let message_end = error.find("  [Type $").unwrap_or(error.len());
+                let message_start = offset + "GitError! ".chars().count();
+                faces.push((message_start, message_start + error[..message_end].chars().count(), "error".into()));
+                if let Some(key) = line.find('$') { faces.push((offset + key, offset + key + 1, "help-key-binding".into())); }
+            }
+            if line.starts_with("Rebasing ") { faces.push((offset, offset + line.chars().count(), "magit-section-heading".into())); }
+            if let Some(hash) = line.strip_prefix("join ").and_then(|line| line.split_whitespace().next()) {
+                faces.push((offset, offset + "join".chars().count(), "magit-sequence-part".into()));
+                let start = offset + "join ".chars().count(); faces.push((start, start + hash.chars().count(), "magit-hash".into()));
+            }
+            if let Some(hash) = line.strip_prefix("onto ").and_then(|line| line.split_whitespace().next()) {
+                faces.push((offset, offset + "onto".chars().count(), "magit-sequence-head".into()));
+                let start = offset + "onto ".chars().count(); faces.push((start, start + hash.chars().count(), "magit-hash".into()));
+            }
             if let Some(remote) = line.strip_prefix("Merge:    ").or_else(|| line.strip_prefix("Push:     ")) {
                 let remote = remote.split_whitespace().next().unwrap_or_default();
                 let label = if line.starts_with("Merge:") { "Merge:    " } else { "Push:     " };
@@ -404,8 +462,9 @@ impl StatusDocument {
             }
             offset += line.chars().count() + 1;
         }
-        let current = self.prefix.strip_prefix("Head:     ").and_then(|line| line.split_whitespace().next()).unwrap_or_default();
-        for section in &self.sections { status_faces(section, current, &mut faces); }
+        let current = self.prefix.lines().find_map(|line| line.strip_prefix("Head:     ")).and_then(|line| line.split_whitespace().next()).unwrap_or_default();
+        let upstream = self.prefix.lines().find_map(|line| line.strip_prefix("Merge:    ")).and_then(|line| line.split_whitespace().next()).unwrap_or_default();
+        for section in &self.sections { status_faces(section, current, upstream, &mut faces); }
         faces
     }
 
@@ -520,6 +579,9 @@ impl StatusDocument {
         if let Some(other) = match section.section_type.as_str() {
             "staged" => Some("unstaged"),
             "unstaged" => Some("staged"),
+            // A detached stopped rebase has no upstream range, so Magit's
+            // unpushed section becomes Recent commits after the refresh.
+            "unpushed" => Some("recent"),
             _ => None,
         } {
             related.push(vec![(other.into(), "nil".into())]);
@@ -562,18 +624,21 @@ fn relative_point(contents: &str, section: &Section, line: usize, column: usize)
     (point + column).min(line_end).min(section.end.saturating_sub(1))
 }
 
-fn status_faces(section: &Section, current_branch: &str, faces: &mut Vec<(usize, usize, String)>) {
+fn status_faces(section: &Section, current_branch: &str, upstream_branch: &str, faces: &mut Vec<(usize, usize, String)>) {
     match section.section_type.as_str() {
-        "untracked" | "unstaged" | "staged" | "stashes" | "unpushed" | "recent" => {
+        "untracked" | "unstaged" | "staged" | "stashes" | "unpushed" | "unpulled" | "recent" => {
             let heading = section.text.trim_end();
             let name = heading.split(" (").next().unwrap_or(heading);
             let name_end = section.start + name.chars().count();
-            if section.section_type == "unpushed" {
-                let prefix = "Unmerged into ";
+            if let Some(prefix) = match section.section_type.as_str() {
+                "unpushed" => Some("Unmerged into "),
+                "unpulled" => Some("Unpulled from "),
+                _ => None,
+            } {
                 faces.push((section.start, section.start + prefix.chars().count(), "magit-section-heading".into()));
                 faces.push((section.start + prefix.chars().count(), name_end, "magit-branch-remote".into()));
             } else { faces.push((section.start, name_end, "magit-section-heading".into())); }
-            if section.section_type != "unpushed" && let Some(count) = heading.strip_prefix(name).and_then(|suffix| suffix.strip_prefix(' ')) {
+            if !matches!(section.section_type.as_str(), "unpushed" | "unpulled") && let Some(count) = heading.strip_prefix(name).and_then(|suffix| suffix.strip_prefix(' ')) {
                 let count_start = name_end;
                 if section.section_type == "stashes" {
                     // The stash heading's entire ` (N)` carries one child-count face.
@@ -598,8 +663,14 @@ fn status_faces(section: &Section, current_branch: &str, faces: &mut Vec<(usize,
                 faces.push((section.start, hash_end, "magit-hash".into()));
                 let mut start = hash_end + 1;
                 for branch in &section.refs {
-                    let face = if branch == current_branch { "magit-branch-current" }
+                    let face = if branch == "@" { "magit-head" }
+                        else if branch == current_branch { "magit-branch-current" }
+                        else if branch == upstream_branch {
+                            if branch.contains('/') { "(magit-branch-upstream magit-branch-remote)" }
+                            else { "(magit-branch-upstream magit-branch-local)" }
+                        }
                         else if branch.starts_with("tag: ") { "magit-tag" }
+                        else if branch.contains('/') && current_branch.chars().all(|character| character.is_ascii_hexdigit()) { "magit-branch-remote-head" }
                         else if branch.contains('/') { "magit-branch-remote" }
                         else { "magit-branch-local" };
                     faces.push((start, start + branch.chars().count(), face.into()));
@@ -609,7 +680,7 @@ fn status_faces(section: &Section, current_branch: &str, faces: &mut Vec<(usize,
         }
         _ => {}
     }
-    for child in &section.children { status_faces(child, current_branch, faces); }
+    for child in &section.children { status_faces(child, current_branch, upstream_branch, faces); }
 }
 
 fn show_all(sections: &mut [Section]) {
@@ -632,8 +703,8 @@ fn leaf(section_type: &str, value: String, text: String) -> Section { Section::n
 fn parse_refs(output: &str) -> Vec<String> {
     let mut refs = output.split(", ").filter(|reference| !reference.is_empty()).map(|reference| {
         let reference = reference.strip_prefix("HEAD -> ").unwrap_or(reference);
-        reference.strip_prefix("refs/heads/").unwrap_or(reference).to_owned()
-    }).collect::<Vec<_>>();
+        if reference == "HEAD" { "@".into() } else { reference.strip_prefix("refs/heads/").unwrap_or(reference).to_owned() }
+    }).filter(|reference| !reference.ends_with("/HEAD")).collect::<Vec<_>>();
     refs.sort_by_key(|reference| reference.starts_with("refs/remotes/") || reference.contains('/'));
     refs
 }
@@ -657,7 +728,9 @@ fn change_group(section_type: &str, heading: &str, entries: Vec<(&str, &str)>, d
         let diff = diff_for_file(diff.unwrap_or_default(), entry.1);
         file.children = diff_hunks(&diff);
         file.body = visible_diff(Some(&diff));
-        file.hidden = !file.body.is_empty();
+        // Magit exposes a combined conflict diff at status level two even
+        // though ordinary file diffs start folded.
+        file.hidden = label != "unmerged" && !file.body.is_empty();
         file
     }).collect::<Vec<_>>();
     // A porcelain entry and a diff file are ordered alike for the recorded status data.
@@ -679,6 +752,7 @@ fn visible_diff(diff: Option<&str>) -> String {
 /// Gets the new-side filename from Git's `diff --git` header.  Prefer the
 /// `+++` line because Git may quote either header form depending on its config.
 fn diff_header_path(header: &str) -> Option<String> {
+    if let Some(path) = header.strip_prefix("diff --cc ") { return Some(path.to_owned()); }
     let paths = header.strip_prefix("diff --git ")?;
     if paths.starts_with('"') {
         let (_, paths) = git_path_token(paths)?;
@@ -753,6 +827,14 @@ fn diff_blocks(diff: &str) -> Vec<String> {
 }
 
 fn diff_for_file(diff: &str, file: &str) -> String {
+    // `git diff --cc` begins a combined conflict block with `diff --cc`,
+    // which lacks the ordinary `diff --git` two-path header.
+    let combined = format!("diff --cc {file}\n");
+    if let Some(start) = diff.find(&combined) {
+        let rest = &diff[start..];
+        let end = rest[combined.len()..].find("\ndiff --").map(|offset| combined.len() + offset + 1).unwrap_or(rest.len());
+        return rest[..end].to_owned();
+    }
     diff_blocks(diff).into_iter().find(|block| diff_block_path(block).as_deref() == Some(file)).unwrap_or_default()
 }
 
@@ -887,8 +969,8 @@ fn parse_status(line: &str) -> Option<(&str, String)> {
         git_path_token(path).map(|(path, _)| (&line[..status_end], path))
     }).flatten()
 }
-fn worktree_label(status: &str) -> &'static str { match status.as_bytes().get(1) { Some(b'M') => "modified", Some(b'D') => "deleted", _ => "changed" } }
-fn index_label(status: &str) -> &'static str { match status.as_bytes().first() { Some(b'A') => "new file", Some(b'M') => "modified", Some(b'D') => "deleted", _ => "changed" } }
+fn worktree_label(status: &str) -> &'static str { if status.contains('U') { "unmerged" } else { match status.as_bytes().get(1) { Some(b'M') => "modified", Some(b'D') => "deleted", _ => "changed" } } }
+fn index_label(status: &str) -> &'static str { if status.contains('U') { "unmerged" } else { match status.as_bytes().first() { Some(b'A') => "new file", Some(b'M') => "modified", Some(b'D') => "deleted", _ => "changed" } } }
 
 fn inherit(new: &mut [Section], old: &[Section]) {
     for section in new {

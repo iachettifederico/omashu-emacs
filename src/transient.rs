@@ -404,6 +404,13 @@ pub fn rebase_menu(branch: &str, upstream: &str, push_remote: &str) -> Menu {
     ] }
 }
 
+/// Builds Magit's reduced sequencer menu while a rebase is stopped.
+pub fn rebase_in_progress_menu() -> Menu {
+    Menu { key: 'r', defaults: &[], groups: vec![column("Actions", vec![
+        suffix("r", "Continue"), suffix("s", "Skip"), suffix("e", "Edit"), suffix("a", "Abort"),
+    ])] }
+}
+
 pub fn branch_menu(branch: &str, values: &std::collections::HashMap<String, String>) -> Menu {
     let value = |name: &str| values.get(name).filter(|value| !value.is_empty()).cloned().unwrap_or_else(|| "unset".into());
     // Magit labels an explicit Git `false` as its `default:false` choice, rather than

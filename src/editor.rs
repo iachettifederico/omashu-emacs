@@ -196,6 +196,36 @@ struct MagitRevisionSession {
     faces: Vec<(usize, usize, String)>,
 }
 
+/// Every asynchronous git read a Magit status refresh issues, keyed by the result name the
+/// status renderer consumes.  The refresh waits for all of them; tests that deliver results by
+/// hand run exactly this list, so it can't fall out of sync with the gather.
+pub const MAGIT_STATUS_READS: &[(&str, &[&str])] = &[
+    ("status", &["-c", "core.quotepath=false", "status", "--porcelain=v1", "--branch"]),
+    ("subject", &["log", "-1", "--format=%s"]),
+    ("upstream-subject", &["log", "-1", "--format=%s", "@{upstream}"]),
+    ("unstaged-diff", &["-c", "core.quotepath=false", "diff", "--no-ext-diff", "--unified=3"]),
+    // A regular diff omits unmerged paths.  Magit washes the combined
+    // conflict diff separately, retaining it below the unstaged file.
+    ("unmerged-diff", &["-c", "core.quotepath=false", "diff", "--cc", "--no-ext-diff", "--unified=3"]),
+    ("staged-diff", &["-c", "core.quotepath=false", "diff", "--cached", "--no-ext-diff", "--unified=3"]),
+    // Magit renders the stash reflog subject (`%gs`), which preserves
+    // both its own stored message and Git's `On BRANCH:` prefix.
+    ("stashes", &["stash", "list", "--format=%gd %gs"]),
+    ("unpushed", &["log", "--format=%h%x00%D%x00%s", "@{upstream}..HEAD"]),
+    ("unpulled", &["log", "--format=%h%x00%D%x00%s", "HEAD..@{upstream}"]),
+    ("recent", &["log", "-10", "--format=%h%x00%D%x00%s"]),
+    ("push-remotes", &["config", "--get-regexp", "^branch\\..*\\.pushRemote$"]),
+    ("push-default", &["config", "--get", "remote.pushDefault"]),
+    ("push-subject", &["log", "-1", "--format=%s", "@{push}"]),
+    // `--show-current-patch` only succeeds during a stopped rebase; its
+    // content is intentionally not rendered, but makes the state read part
+    // of the asynchronous gather rather than a UI-thread filesystem probe.
+    ("rebase-patch", &["rebase", "--show-current-patch"]),
+    ("rebase-branch", &["name-rev", "--name-only", "--no-undefined", "ORIG_HEAD"]),
+    ("rebase-head", &["show", "-s", "--format=%h%x00%s", "REBASE_HEAD"]),
+    ("rebase-onto", &["show", "-s", "--format=%H%x00%h%x00%s", "HEAD"]),
+];
+
 struct MagitStatusSession {
     repository: PathBuf,
     buffer_name: String,
@@ -970,20 +1000,27 @@ impl Editor {
     /// Window edges for an arbitrary terminal frame in columns and lines.
     /// Split proportions are retained; new splits require 10 columns or 4 lines per child.
     pub fn window_layout(&self, columns: usize, lines: usize) -> Vec<WindowSnapshot> {
-        self.state.borrow().windows.snapshots(columns, lines)
+        let state = self.state.borrow();
+        let echo_lines = crate::render::echo_area_height(columns, lines, &state.echo_message);
+        // The ordinary one-line echo area occupies the frame's established baseline.
+        // Additional wrapped lines grow the mini-window upward; at the configured
+        // maximum its whole capped height is reserved from the ordinary window.
+        let lost_rows = if echo_lines <= 1 { 0 } else if echo_lines == lines / 4 { echo_lines } else { echo_lines - 1 };
+        state.windows.snapshots(columns, lines.saturating_sub(lost_rows).max(2))
     }
 
-    /// Tells the editor the real frame size (columns, window-area lines, in `window_layout`
-    /// units) so splitting, balancing and windmove use it. The front end calls this on every
-    /// layout; until then the 80x24 recording frame is assumed.
+    /// Tells the editor the real frame size (columns and total frame lines) so splitting,
+    /// balancing and windmove use it. The front end calls this on every layout; until then
+    /// the 80x24 recording frame is assumed.
     pub fn set_frame_size(&mut self, columns: usize, lines: usize) {
         self.state.borrow_mut().frame_size = (columns.max(1), lines.max(2));
     }
 
-    /// Window edges in the recording's 80-column by 24-line frame.  The minibuffer owns
-    /// selection while it is active, so no ordinary window is selected in that snapshot.
+    /// Window edges in the current frame. The minibuffer owns selection while it is active,
+    /// so no ordinary window is selected in that snapshot.
     pub fn window_snapshots(&self) -> Vec<WindowSnapshot> {
-        let mut snapshots = self.window_layout(80, 24);
+        let (columns, lines) = self.state.borrow().frame_size;
+        let mut snapshots = self.window_layout(columns, lines);
         if let Some((minibuffer, _)) = self.state.borrow().minibuffer.as_ref() {
             // Ivy's candidates occupy rows directly above the minibuffer, shrinking
             // the visible selected window by their count in recorded layouts.
@@ -2074,6 +2111,7 @@ impl Editor {
                 else if matches!(prefix, 'P' | 'F' | 'f') && matches!(suffix.as_ref(), "u" | "p" | "a") { self.start_magit_remote(prefix, suffix.as_ref(), arguments); }
                 else if prefix == 'r' && matches!(suffix.as_ref(), "u" | "p") { self.start_magit_rebase(suffix.as_ref(), arguments); }
                 else if (prefix, suffix.as_ref()) == ('r', "e") { self.start_magit_rebase_elsewhere(arguments); }
+                else if prefix == 'r' && matches!(suffix.as_ref(), "a" | "s" | "r") { self.start_magit_rebase_sequencer(suffix.as_ref()); }
             }
             crate::transient::KeyResult::Pending | crate::transient::KeyResult::Unbound => {}
         }
@@ -2091,6 +2129,10 @@ impl Editor {
     }
 
     fn start_magit_transient(&mut self, key: char) {
+        if key == 'r' && self.state.borrow().magit_status.as_ref().is_some_and(|session| !session.data.outputs.get("rebase-patch").map(String::as_str).unwrap_or_default().is_empty()) {
+            self.open_magit_transient(crate::transient::rebase_in_progress_menu());
+            return;
+        }
         if matches!(key, 'P' | 'F' | 'f' | 'b' | 'r') { self.start_magit_remote_context(key); return; }
         if let Some(menu) = crate::transient::menu(key) { self.open_magit_transient(menu); }
     }
@@ -2324,7 +2366,7 @@ impl Editor {
                 let session = state.magit_status.as_mut().expect("active Magit status session");
                 session.point_before_refresh = session.document.as_ref().and_then(|document| document.capture_position(point, &contents));
                 session.request_id = request_id;
-                session.pending = 11;
+                session.pending = 17;
                 session.data = crate::magit::StatusData::default();
                 session.reset_point = reset_point;
             } else {
@@ -2344,26 +2386,12 @@ impl Editor {
                 state.windows.delete_other_windows();
                 state.magit_status = Some(MagitStatusSession {
                     repository: repository.clone(), buffer_name: name, saved_windows,
-                    request_id, pending: 11, data: crate::magit::StatusData::default(), document: None, faces: Vec::new(), point_before_refresh: None, reset_point,
+                    request_id, pending: MAGIT_STATUS_READS.len(), data: crate::magit::StatusData::default(), document: None, faces: Vec::new(), point_before_refresh: None, reset_point,
                 });
             }
         }
-        for (key, arguments) in [
-            ("status", vec!["-c", "core.quotepath=false", "status", "--porcelain=v1", "--branch"]),
-            ("subject", vec!["log", "-1", "--format=%s"]),
-            ("upstream-subject", vec!["log", "-1", "--format=%s", "@{upstream}"]),
-            ("unstaged-diff", vec!["-c", "core.quotepath=false", "diff", "--no-ext-diff", "--unified=3"]),
-            ("staged-diff", vec!["-c", "core.quotepath=false", "diff", "--cached", "--no-ext-diff", "--unified=3"]),
-            // Magit renders the stash reflog subject (`%gs`), which preserves
-            // both its own stored message and Git's `On BRANCH:` prefix.
-            ("stashes", vec!["stash", "list", "--format=%gd %gs"]),
-            ("unpushed", vec!["log", "--format=%h%x00%D%x00%s", "@{upstream}..HEAD"]),
-            ("recent", vec!["log", "-10", "--format=%h%x00%D%x00%s"]),
-            ("push-remotes", vec!["config", "--get-regexp", "^branch\\..*\\.pushRemote$"]),
-            ("push-default", vec!["config", "--get", "remote.pushDefault"]),
-            ("push-subject", vec!["log", "-1", "--format=%s", "@{push}"]),
-        ] {
-            let arguments = arguments.into_iter().map(str::to_owned).collect();
+        for (key, arguments) in MAGIT_STATUS_READS {
+            let arguments = arguments.iter().map(|argument| (*argument).to_owned()).collect();
             let mut command = GitCommand::new(&repository, arguments, crate::git::GitCommandKind::Read)
                 .with_request_id(request_id).with_tag(format!("magit-status:{key}"));
             if let Some(environment) = self.state.borrow().process_environment.clone() { command = command.with_environment(environment); }
@@ -2820,6 +2848,27 @@ impl Editor {
         }
     }
 
+    /// Runs one stopped-rebase action through the mutation queue with an explicit editor.
+    fn start_magit_rebase_sequencer(&mut self, action: &str) {
+        let Some(repository) = self.state.borrow().magit_status.as_ref().map(|session| session.repository.clone()) else { self.command_error("No Magit status".into()); return; };
+        if action == "a" {
+            self.start_minibuffer("Abort this rebase?".into(), MinibufferKind::YesOrNo, MinibufferCallback::Rust(Box::new(move |editor, answer| {
+                if answer.as_deref() == Some("y") { editor.run_magit_rebase_sequencer(repository, "--abort"); }
+            })));
+        } else {
+            self.run_magit_rebase_sequencer(repository, if action == "s" { "--skip" } else { "--continue" });
+        }
+    }
+
+    fn run_magit_rebase_sequencer(&mut self, repository: PathBuf, action: &str) {
+        let command = vec!["rebase".into(), action.into()];
+        self.state.borrow_mut().echo_message = format!("Running git {}", command.join(" "));
+        let base = self.state.borrow().process_environment.clone().unwrap_or_else(|| std::env::vars_os().collect());
+        let mut environment: Vec<(std::ffi::OsString, std::ffi::OsString)> = base.into_iter().filter(|(name, _)| name != "GIT_EDITOR").collect();
+        environment.push(("GIT_EDITOR".into(), "true".into()));
+        if let Err(error) = self.run_git(GitCommand::new(repository, command, crate::git::GitCommandKind::Mutation).with_environment(environment).with_tag("magit-rebase")) { self.command_error(error); }
+    }
+
     fn magit_stage(&mut self) {
         let (repository, change, file, patch) = match self.magit_change_at_point() { Ok(change) => change, Err(error) => { self.command_error(error); return; } };
         if change != "unstaged" && change != "untracked" { self.command_error("Already staged".into()); return; }
@@ -2908,9 +2957,16 @@ impl Editor {
                 let mut state = self.state.borrow_mut();
                 state.echo_message = "Git finished".into();
                 if completion.tag.as_deref() == Some("magit-stash-pop") { state.reset_magit_status_point = true; }
-                drop(state);
-                self.start_magit_status();
             }
+            if completion.tag.as_deref() == Some("magit-rebase") {
+                let error = (completion.status != 0).then(|| completion.echo_message().replace("Git error: ", "GitError! ").replace(" [Type $ to see #<buffer magit-process: ", "  [Type $ for details]#<buffer magit-process: "));
+                self.start_magit_status();
+                if let Some(error) = error
+                    && let Some(session) = self.state.borrow_mut().magit_status.as_mut()
+                {
+                    session.data.insert("rebase-error", error.split("#<buffer").next().unwrap_or_default().to_owned());
+                }
+            } else if completion.status == 0 { self.start_magit_status(); }
             return;
         }
         if completion.tag.as_deref() == Some("magit-commit") {
