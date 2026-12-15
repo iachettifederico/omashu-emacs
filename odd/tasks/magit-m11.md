@@ -304,3 +304,12 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   but waited for 8, so a late push-config answer re-rendered the buffer and reset point to the first section
   (intermittent 62 vs recorded 99). Now all 11 are awaited and rendering/point restore happen once. Suite exit 0;
   5x stress of magit_status/remote/rebase clean; clippy clean.
+- L33: T10c (98e6b42): a conflicting rebase shows Magit's stopped status (error summary via
+  magit-process-error-message-regexps → "could not apply …", detached header, Rebasing section, unmerged files with
+  the combined diff, recorded faces incl. the composite magit-branch-upstream face) and the in-progress r popup;
+  r a / r s replay exactly. Also: the general "Unpulled from <upstream>" section; the echo area grows to fit a long
+  message (resize-mini-windows grow-only, capped at max-mini-window-height 0.25), which the 130-char conflict echo
+  needs (window bottom 23). Test helpers drifted from the status gather three times, so MAGIT_STATUS_READS is now
+  the single public list the gather and every helper run; that exposed a real bug (git diff --cc without conflicts
+  repeats the unstaged diff; only  blocks are kept). Suite exit 0; 5x stress of the Magit tests clean;
+  clippy clean. Open: r r continue (waiting commit editor), test ignored for now.
