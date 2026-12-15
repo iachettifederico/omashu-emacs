@@ -2308,6 +2308,7 @@ impl Editor {
                 else if (prefix, suffix.as_ref()) == ('r', "i") { self.start_magit_interactive_select(arguments); }
                 else if (prefix, suffix.as_ref()) == ('r', "e") { self.start_magit_rebase_elsewhere(arguments); }
                 else if prefix == 'r' && matches!(suffix.as_ref(), "a" | "s" | "r") { self.start_magit_rebase_sequencer(suffix.as_ref()); }
+                else if prefix == 'V' && matches!(suffix.as_ref(), "V" | "s" | "a") && self.state.borrow().magit_status.as_ref().is_some_and(|session| !session.data.outputs.get("revert-head").map(String::as_str).unwrap_or_default().trim().is_empty()) { self.start_magit_revert_sequencer(suffix.as_ref()); }
                 else if (prefix, suffix.as_ref()) == ('V', "V") { self.start_magit_revert_commit(arguments, false); }
                 else if (prefix, suffix.as_ref()) == ('V', "v") { self.start_magit_revert_commit(arguments, true); }
                 else if prefix == 'i' && matches!(suffix.as_ref(), "t" | "p") { self.start_magit_ignore(suffix.as_ref()); }
@@ -2330,6 +2331,10 @@ impl Editor {
     fn start_magit_transient(&mut self, key: char) {
         if key == 'r' && self.state.borrow().magit_status.as_ref().is_some_and(|session| !session.data.outputs.get("rebase-patch").map(String::as_str).unwrap_or_default().is_empty()) {
             self.open_magit_transient(crate::transient::rebase_in_progress_menu());
+            return;
+        }
+        if key == 'V' && self.state.borrow().magit_status.as_ref().is_some_and(|session| !session.data.outputs.get("revert-head").map(String::as_str).unwrap_or_default().trim().is_empty()) {
+            self.open_magit_transient(crate::transient::revert_in_progress_menu());
             return;
         }
         if matches!(key, 'P' | 'F' | 'f' | 'b' | 'r') { self.start_magit_remote_context(key); return; }
@@ -3307,6 +3312,27 @@ impl Editor {
         }
     }
 
+    /// Runs one stopped-revert action while reserving the repository mutation slot.
+    fn start_magit_revert_sequencer(&mut self, action: &str) {
+        let Some(repository) = self.state.borrow().magit_status.as_ref().map(|session| session.repository.clone()) else { self.command_error("No Magit status".into()); return; };
+        let action = match action { "V" => "--continue", "s" => "--skip", "a" => "--abort", _ => return };
+        let command = vec!["revert".into(), action.into()];
+        self.state.borrow_mut().echo_message = format!("Running git {}", command.join(" "));
+        if action == "--continue" {
+            self.start_magit_waiting_editor(repository, command, "magit-revert");
+            return;
+        }
+        let operation_id = self.next_magit_operation_id();
+        let base = self.state.borrow().process_environment.clone().unwrap_or_else(|| std::env::vars_os().collect());
+        let mut environment: Vec<(std::ffi::OsString, std::ffi::OsString)> = base.into_iter()
+            .filter(|(name, _)| name != "GIT_EDITOR" && name != "GIT_SEQUENCE_EDITOR").collect();
+        environment.push(("GIT_EDITOR".into(), "true".into()));
+        environment.push(("GIT_SEQUENCE_EDITOR".into(), "true".into()));
+        let command = GitCommand::new(repository, command, crate::git::GitCommandKind::Mutation)
+            .with_environment(environment).with_tag("magit-revert");
+        if let Err(error) = self.git.begin_workflow(command, operation_id) { self.command_error(error); }
+    }
+
     /// Uses the commit at point to obtain Magit's branch-or-commit completion candidates.
     fn start_magit_revert_commit(&mut self, arguments: Vec<String>, no_commit: bool) {
         let target = {
@@ -3507,6 +3533,11 @@ impl Editor {
             return;
         }
         if matches!(completion.tag.as_deref(), Some("magit-remote") | Some("magit-checkout") | Some("magit-branch-and-checkout") | Some("magit-stash-pop") | Some("magit-rebase") | Some("magit-rebase-interactive") | Some("magit-revert")) {
+            if completion.tag.as_deref() == Some("magit-revert")
+                && let (Some(repository), Some(operation_id)) = (completion.repository.as_deref(), completion.operation_id)
+            {
+                self.finish_magit_workflow(repository, operation_id);
+            }
             if completion.status == 0 || cancelled_interactive {
                 let mut state = self.state.borrow_mut();
                 state.echo_message = "Git finished".into();
