@@ -89,6 +89,8 @@ struct State {
     magit_spin_notice: Option<String>,
     magit_remote_context: Option<MagitRemoteContext>,
     magit_completion: Option<MagitCompletionSession>,
+    /// The log-style commit selector used before an interactive rebase.
+    magit_interactive_select: Option<MagitInteractiveSelect>,
     transient: Option<TransientSession>,
     /// One with-editor-style Git session.  Commit, rebase continuation, and future
     /// editor-backed Magit commands all hand their message file through this channel.
@@ -148,6 +150,12 @@ struct TransientSession {
     buffer_name: String,
 }
 
+struct MagitInteractiveSelect {
+    repository: PathBuf,
+    buffer_name: String,
+    faces: Vec<(usize, usize, String)>,
+}
+
 struct MagitStashSession {
     repository: PathBuf,
     message: String,
@@ -166,6 +174,83 @@ struct MagitWaitingEditorSession {
     file: Option<PathBuf>,
     /// The editor's exit status once C-c C-c (0) or C-c C-k (1) released it.
     outcome: Option<i32>,
+}
+
+/// `git-rebase-mode-show-keybindings` (git-rebase.el:854-903) replaces Git's
+/// generated Commands section with descriptions of the active mode bindings.
+/// Keep the command/key relation here, rather than trusting the Git version's
+/// changing help prose.
+/// Font-lock subset from git-rebase.el:803-852.  Offsets are character offsets,
+/// matching Emacs buffer properties and the editor's Magit face API.
+fn git_rebase_faces(text: &str) -> Vec<(usize, usize, String)> {
+    let mut faces = Vec::new(); let mut offset = 0; let mut fixup_description = false;
+    for line in text.split_inclusive('\n') {
+        let line = line.strip_suffix('\n').unwrap_or(line); let len = line.chars().count();
+        if let Some((action, rest)) = line.split_once(' ') && !line.starts_with('#') && matches!(action, "pick" | "reword" | "edit" | "squash" | "fixup" | "drop") {
+            faces.push((offset, offset + action.chars().count(), if action == "drop" { "git-rebase-killed-action" } else { "git-rebase-action" }.into()));
+            if action != "drop" { let hash = rest.split_whitespace().next().unwrap_or_default(); let hash_start = offset + action.chars().count() + 1; faces.push((hash_start, hash_start + hash.chars().count(), "git-rebase-hash".into())); if let Some(description) = rest.strip_prefix(hash).and_then(|tail| tail.strip_prefix(" # ")) { let comment = hash_start + hash.chars().count() + 1; faces.push((comment, comment + 2, "font-lock-comment-face".into())); faces.push((comment + 2, comment + 2 + description.chars().count(), "git-rebase-description".into())); } }
+        } else if line.starts_with("# Rebase ") {
+            let first = "# Rebase ".chars().count(); faces.push((offset, offset + first, "font-lock-comment-face".into()));
+            let fields = line[first..].split_whitespace().collect::<Vec<_>>(); if let Some(hash) = fields.first() { let start = offset + first; faces.push((start, start + hash.chars().count(), "git-rebase-comment-hash".into())); if let Some(second) = fields.get(2) { let second_start = start + hash.chars().count() + " onto ".chars().count(); faces.push((start + hash.chars().count(), second_start, "font-lock-comment-face".into())); faces.push((second_start, second_start + second.chars().count(), "git-rebase-comment-hash".into())); faces.push((second_start + second.chars().count(), offset + len, "font-lock-comment-face".into())); } }
+        } else if line == "# Commands:" { faces.push((offset, offset + 2, "font-lock-comment-face".into())); faces.push((offset + 2, offset + len, "git-rebase-comment-heading".into()));
+        } else if let Some(body) = line.strip_prefix("# ") {
+            // git-rebase-mode-show-keybindings' `line` regexp (854-903) requires
+            // a non-space key before `,`; its rewritten descriptions use two
+            // spaces after that displayed key.  Continuation rows begin spaces,
+            // so stay ordinary syntax comments.
+            if let Some(key_end) = body.find("  ").filter(|end| *end > 0) {
+                let key = &body[..key_end];
+                fixup_description = matches!(key, "S" | "f" | "F");
+                // git-rebase-mode-show-keybindings:895-900 applies
+                // font-lock-comment-face from line-beginning through
+                // (1+ line-end), i.e. including this row's newline.
+                let key_end = offset + 2 + key_end;
+                faces.push((offset, offset + 2, "font-lock-comment-face".into()));
+                faces.push((offset + 2, key_end, "help-key-binding".into()));
+                faces.push((key_end, offset + len + 1, "font-lock-comment-face".into()));
+            } else {
+                // The fixup branch deletes Git's source rows and inserts the
+                // descriptions at 223-232 through git-rebase--insert-descriptions
+                // (899-901), whose propertized format includes the newline.
+                let end = offset + len + usize::from(fixup_description);
+                faces.push((offset, end, "font-lock-comment-face".into()));
+            }
+        } else if line.starts_with('#') { faces.push((offset, offset + len, "font-lock-comment-face".into())); }
+        offset += len + 1;
+    }
+    // next-single-property-change reports one run for adjacent equal faces;
+    // no newline is invented here—only rewritten rows carried one above.
+    let mut merged: Vec<(usize, usize, String)> = Vec::new();
+    for (start, end, face) in faces { if let Some((_, previous_end, previous_face)) = merged.last_mut() && *previous_end == start && *previous_face == face { *previous_end = end; } else { merged.push((start, end, face)); } }
+    merged
+}
+
+fn git_rebase_mode_keybindings(todo: String) -> String {
+    let Some(start) = todo.find("# Commands:\n") else { return todo; };
+    let Some(end) = todo[start..].find("# These lines can be re-ordered;").map(|offset| start + offset) else { return todo; };
+    let commands = [
+        ("C-c C-c", "tell Git to make it happen"), ("C-c C-k", "tell Git that you changed your mind, i.e., abort"),
+        ("p", "move point to previous line"), ("n", "move point to next line"), ("M-p", "move the commit at point up"), ("M-n", "move the commit at point down"),
+        ("SPC", "show the commit at point in another buffer"), ("RET", "show the commit at point in another buffer and select its window"),
+        ("C-_", "undo last change"), ("d", "drop the commit at point"), ("k", "un-/comment current line"), ("y", "insert a line for an arbitrary commit"), ("z", "add noop action at point"),
+    ];
+    let actions = [
+        ("c", "pick <commit> = use commit"), ("r", "reword <commit> = use commit, but edit the commit message"), ("m", "edit <commit> = use commit, but stop for amending"), ("s", "squash <commit> = use commit, but meld into previous commit"),
+        ("S", "fixup -c <commit> = use commit, but meld into previous commit,\n#          dropping previous commit's message, and open the editor"),
+        ("f", "fixup <commit> = use commit, but meld into previous commit,\n#          dropping <commit>'s message"), ("F", "fixup -C <commit> = use commit, but meld into previous commit,\n#          dropping previous commit's message"),
+        ("x", "exec <command> = run command (the rest of the line) using shell"), ("b", "break = stop here (continue rebase later with 'git rebase --continue')"), ("d", "drop <commit> = remove commit"), ("l", "label <label> = label current HEAD with a name"), ("t", "reset <label> = reset HEAD to a label"),
+        ("M M", "merge [-C <commit> | -c <commit>] <label> [# <oneline>]\n#          create a merge commit using the original merge commit's\n#          message (or the oneline, if no original merge commit was\n#          specified); use -c <commit> to reword the commit message"),
+        ("u", "update-ref <ref> = track a placeholder for the <ref> to be updated\n#          to this position in the new commits. The <ref> is\n#          updated at the end of the rebase"),
+    ];
+    let mut replacement = String::from("# Commands:\n");
+    for (key, description) in commands.into_iter().chain(actions) {
+        for (index, line) in description.lines().enumerate() {
+            if index == 0 { replacement.push_str("# "); replacement.push_str(&format!("{key:<9}{line}\n")); }
+            else { replacement.push_str(line); replacement.push('\n'); }
+        }
+    }
+    replacement.push_str("#\n");
+    format!("{}{}{}", &todo[..start], replacement, &todo[end..])
 }
 
 struct MagitLogSession {
@@ -377,6 +462,7 @@ impl Editor {
             magit_spin_notice: None,
             magit_remote_context: None,
             magit_completion: None,
+            magit_interactive_select: None,
             transient: None,
             magit_editor: None,
             process_environment: None,
@@ -1265,6 +1351,8 @@ impl Editor {
             .or_else(|| state.magit_log.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name).map(|session| session.faces.clone()))
             .or_else(|| state.magit_revision.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name).map(|session| session.faces.clone()))
             .or_else(|| state.magit_diff.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name).map(|session| session.faces.clone()))
+            .or_else(|| state.magit_interactive_select.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name).map(|session| session.faces.clone()))
+            .or_else(|| (state.buffers.current().mode_name() == "Git Rebase").then(|| git_rebase_faces(&state.buffers.current().contents())))
             .unwrap_or_default()
     }
 
@@ -1584,6 +1672,18 @@ impl Editor {
             "magit-discard" => { self.magit_discard(); return; }
             "magit-commit-finish" => { self.finish_magit_commit(); return; }
             "magit-commit-cancel" => { self.cancel_magit_commit(); return; }
+            "git-rebase-finish" => { self.release_magit_editor(0); return; }
+            "git-rebase-cancel" => { self.release_magit_editor(1); return; }
+            "git-rebase-move-down" => { self.git_rebase_move(true); return; }
+            "git-rebase-move-up" => { self.git_rebase_move(false); return; }
+            "git-rebase-pick" => { self.git_rebase_set_action("pick"); return; }
+            "git-rebase-reword" => { self.git_rebase_set_action("reword"); return; }
+            "git-rebase-edit" => { self.git_rebase_set_action("edit"); return; }
+            "git-rebase-squash" => { self.git_rebase_set_action("squash"); return; }
+            "git-rebase-fixup" => { self.git_rebase_set_action("fixup"); return; }
+            "git-rebase-kill" => { self.git_rebase_kill(); return; }
+            "magit-interactive-rebase-finish" => { self.finish_magit_interactive_select(); return; }
+            "magit-interactive-rebase-cancel" => { self.cancel_magit_interactive_select(); return; }
             "magit-commit" | "magit-push" | "magit-pull" | "magit-fetch" | "magit-log" | "magit-diff" | "magit-branch" | "magit-stash" | "magit-rebase" | "magit-revert" | "magit-ignore" => {
                 let key = match name { "magit-commit" => 'c', "magit-push" => 'P', "magit-pull" => 'F', "magit-fetch" => 'f', "magit-log" => 'l', "magit-diff" => 'd', "magit-branch" => 'b', "magit-stash" => 'z', "magit-rebase" => 'r', "magit-revert" => 'V', _ => 'i' };
                 self.start_magit_transient(key);
@@ -2114,6 +2214,7 @@ impl Editor {
                 else if (prefix, suffix.as_ref()) == ('z', "p") { self.start_magit_stash_pop(); }
                 else if matches!(prefix, 'P' | 'F' | 'f') && matches!(suffix.as_ref(), "u" | "p" | "a") { self.start_magit_remote(prefix, suffix.as_ref(), arguments); }
                 else if prefix == 'r' && matches!(suffix.as_ref(), "u" | "p") { self.start_magit_rebase(suffix.as_ref(), arguments); }
+                else if (prefix, suffix.as_ref()) == ('r', "i") { self.start_magit_interactive_select(); }
                 else if (prefix, suffix.as_ref()) == ('r', "e") { self.start_magit_rebase_elsewhere(arguments); }
                 else if prefix == 'r' && matches!(suffix.as_ref(), "a" | "s" | "r") { self.start_magit_rebase_sequencer(suffix.as_ref()); }
             }
@@ -2252,13 +2353,14 @@ impl Editor {
         let session = NEXT_SESSION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let channel = std::env::temp_dir().join(format!("my-emacs-editor-{}-{session}", std::process::id()));
         if let Err(error) = fs::create_dir_all(&channel) { self.command_error(error.to_string()); return; }
-        let editor = "sh -c 'printf %s \"$1\" > \"$MY_EMACS_EDITOR_CHANNEL/ready\"; \
+        let editor = String::from("sh -c 'rm -f \"$MY_EMACS_EDITOR_CHANNEL/done\" \"$MY_EMACS_EDITOR_CHANNEL/ready\"; printf %s \"$1\" > \"$MY_EMACS_EDITOR_CHANNEL/ready\"; \
             while [ ! -e \"$MY_EMACS_EDITOR_CHANNEL/done\" ]; do sleep 0.02; kill -0 \"$MY_EMACS_PID\" 2>/dev/null || exit 1; done; \
-            exit \"$(cat \"$MY_EMACS_EDITOR_CHANNEL/done\")\"' my-emacs-editor";
+            exit \"$(cat \"$MY_EMACS_EDITOR_CHANNEL/done\")\"' my-emacs-editor");
         let base = self.state.borrow().process_environment.clone().unwrap_or_else(|| std::env::vars_os().collect());
         let mut environment: Vec<(std::ffi::OsString, std::ffi::OsString)> = base.into_iter()
-            .filter(|(name, _)| name != "GIT_EDITOR" && name != "MY_EMACS_EDITOR_CHANNEL" && name != "MY_EMACS_PID").collect();
-        environment.push(("GIT_EDITOR".into(), editor.into()));
+            .filter(|(name, _)| name != "GIT_EDITOR" && name != "GIT_SEQUENCE_EDITOR" && name != "MY_EMACS_EDITOR_CHANNEL" && name != "MY_EMACS_PID").collect();
+        environment.push(("GIT_EDITOR".into(), editor.clone().into()));
+        environment.push(("GIT_SEQUENCE_EDITOR".into(), editor.into()));
         environment.push(("MY_EMACS_EDITOR_CHANNEL".into(), channel.clone().into()));
         environment.push(("MY_EMACS_PID".into(), std::process::id().to_string().into()));
         let saved_windows = self.state.borrow().windows.clone();
@@ -2286,6 +2388,7 @@ impl Editor {
             session.repository.join(path)
         };
         let Ok(mut template) = fs::read_to_string(&ready) else { return false; };
+        if ready.file_name().is_some_and(|name| name == "git-rebase-todo") { return self.open_magit_rebase_todo(ready, template); }
         // git-commit-ensure-comment-gap: an initial empty line before a comment gets a second one,
         // so typed text is not tacked onto the comment.
         if template.starts_with("\n#") { template.insert(0, '\n'); }
@@ -2334,6 +2437,34 @@ impl Editor {
         true
     }
 
+    fn open_magit_rebase_todo(&mut self, ready: PathBuf, template: String) -> bool {
+        let template = git_rebase_mode_keybindings(template);
+        let mut state = self.state.borrow_mut();
+        let repository = state.magit_editor.as_ref().expect("waiting editor session").repository.clone();
+        let todo = state.buffers.get_or_create("git-rebase-todo");
+        todo.set_mode_name("Git Rebase"); todo.set_default_directory(Some(repository)); todo.set_read_only(false);
+        let size = todo.size(); let _ = todo.delete_range(0, size); todo.insert_str(&template); let _ = todo.set_point(0);
+        state.windows.set_selected_buffer("git-rebase-todo", 0); let _ = state.buffers.switch_to("git-rebase-todo");
+        state.magit_editor.as_mut().expect("waiting editor session").file = Some(ready);
+        drop(state);
+        for (keys, command) in [("M-n", "git-rebase-move-down"), ("M-p", "git-rebase-move-up"), ("p", "git-rebase-pick"), ("r", "git-rebase-reword"), ("e", "git-rebase-edit"), ("s", "git-rebase-squash"), ("f", "git-rebase-fixup"), ("k", "git-rebase-kill"), ("C-c C-c", "git-rebase-finish"), ("C-c C-k", "git-rebase-cancel")] { self.bind_in_mode("Git Rebase", keys, command).expect("static rebase binding valid"); }
+        true
+    }
+
+    fn git_rebase_line(&self) -> Option<(usize, usize)> { let buffer = self.buffer(); let point = buffer.point_char_index(); Some((buffer.line_beginning_at(point).ok()?, buffer.line_end_at(point).ok()?)) }
+    fn git_rebase_move(&mut self, down: bool) {
+        let Some((start, end)) = self.git_rebase_line() else { return; }; let mut state = self.state.borrow_mut(); let buffer = state.buffers.current_mut();
+        let next_end = buffer.line_end_at(end.saturating_add(1)).ok(); let previous_start = start.checked_sub(1).and_then(|at| buffer.line_beginning_at(at).ok());
+        if down { let Some(next_end) = next_end else { return; }; let line = buffer.contents().chars().skip(start).take(end + 1 - start).collect::<String>(); let next = buffer.contents().chars().skip(end + 1).take(next_end + 1 - (end + 1)).collect::<String>(); let _ = buffer.delete_range(start, next_end + 1); buffer.insert_str(&format!("{next}{line}")); let _ = buffer.set_point(start + next.chars().count()); }
+        else { let Some(previous_start) = previous_start else { return; }; let previous = buffer.contents().chars().skip(previous_start).take(start - previous_start).collect::<String>(); let line = buffer.contents().chars().skip(start).take(end + 1 - start).collect::<String>(); let _ = buffer.delete_range(previous_start, end + 1); buffer.insert_str(&format!("{line}{previous}")); let _ = buffer.set_point(previous_start); }
+        let point = buffer.point_char_index(); state.windows.save_selected_point(point);
+    }
+    fn git_rebase_set_action(&mut self, action: &str) {
+        let Some((start, end)) = self.git_rebase_line() else { return; }; let mut state = self.state.borrow_mut(); let buffer = state.buffers.current_mut(); let line = buffer.contents().chars().skip(start).take(end - start).collect::<String>(); if line.starts_with('#') { return; }
+        let Some((_, rest)) = line.split_once(' ') else { return; }; let replacement = format!("{action} {rest}"); let _ = buffer.delete_range(start, end); buffer.insert_str(&replacement); let next = buffer.line_end_at(start + replacement.chars().count() + 1).unwrap_or(buffer.size()); let _ = buffer.set_point(next.saturating_add(1).min(buffer.size())); let point = buffer.point_char_index(); state.windows.save_selected_point(point);
+    }
+    fn git_rebase_kill(&mut self) { let Some((start, _)) = self.git_rebase_line() else { return; }; let mut state = self.state.borrow_mut(); let buffer = state.buffers.current_mut(); if buffer.char_at(start) == Some('#') { let _ = buffer.delete_range(start, start + 2); } else { buffer.insert_str("# "); let _ = buffer.set_point(start + 2); } let point = buffer.point_char_index(); state.windows.save_selected_point(point); }
+
     /// Releases Git's waiting editor with `status` and restores the invoking windows.
     fn release_magit_editor(&mut self, status: i32) {
         let mut state = self.state.borrow_mut();
@@ -2341,15 +2472,18 @@ impl Editor {
             .and_then(|session| session.file.clone().map(|file| (file, session.channel.clone(), session.saved_windows.clone(), session.repository.clone())))
         else { return; };
         if status == 0 {
-            let message = state.buffers.get("COMMIT_EDITMSG").map(|buffer| buffer.contents()).unwrap_or_default();
+            let buffer_name = if file.file_name().is_some_and(|name| name == "git-rebase-todo") { "git-rebase-todo" } else { "COMMIT_EDITMSG" };
+            let message = state.buffers.get(buffer_name).map(|buffer| buffer.contents()).unwrap_or_default();
             if let Err(error) = fs::write(&file, message) { drop(state); self.command_error(error.to_string()); return; }
         }
-        state.magit_editor.as_mut().expect("waiting editor session").outcome = Some(status);
+        let todo = file.file_name().is_some_and(|name| name == "git-rebase-todo");
+        let session = state.magit_editor.as_mut().expect("waiting editor session");
+        if todo { session.file = None; } else { session.outcome = Some(status); }
         let _ = fs::write(channel.join("done"), status.to_string());
         state.windows.restore(saved_windows);
         let selected = state.windows.selected_buffer().to_owned();
         let _ = state.buffers.switch_to(&selected);
-        state.buffers.remove_noncurrent("COMMIT_EDITMSG");
+        if todo { state.buffers.remove_noncurrent("git-rebase-todo"); } else { state.buffers.remove_noncurrent("COMMIT_EDITMSG"); }
         state.buffers.remove_noncurrent(&format!("magit-diff: {}", repository.file_name().unwrap_or_default().to_string_lossy()));
     }
 
@@ -2824,6 +2958,19 @@ impl Editor {
         }
     }
 
+    /// Opens Magit's commit selector before `magit-rebase-interactive-1` starts
+    /// `git rebase -i <selected>^`.  The log is read asynchronously, like other
+    /// Magit displays, rather than probing Git on the UI thread.
+    fn start_magit_interactive_select(&mut self) {
+        let repository = self.state.borrow().magit_status.as_ref().map(|session| session.repository.clone()).unwrap_or_else(|| self.current_directory());
+        let buffer_name = format!("magit-log-select: {}", repository.file_name().unwrap_or_default().to_string_lossy());
+        self.state.borrow_mut().magit_interactive_select = Some(MagitInteractiveSelect { repository: repository.clone(), buffer_name, faces: Vec::new() });
+        if let Err(error) = self.run_git(GitCommand::new(repository, vec!["log".into(), "--format=%h%x00%D%x00%s".into()], crate::git::GitCommandKind::Read).with_tag("magit-interactive-select")) {
+            self.state.borrow_mut().magit_interactive_select = None;
+            self.command_error(error);
+        }
+    }
+
     /// Rebase actions use the remote context that also drives P/F/f, so no Git
     /// metadata query runs on the UI thread.
     fn start_magit_rebase(&mut self, suffix: &str, arguments: Vec<String>) {
@@ -2840,6 +2987,28 @@ impl Editor {
         };
         if target.is_empty() { self.command_error(format!("Cannot rebase {branch}: no upstream is configured")); return; }
         self.start_magit_rebase_command(repository, arguments, target);
+    }
+
+    fn finish_magit_interactive_select(&mut self) {
+        let Some(select) = self.state.borrow_mut().magit_interactive_select.take() else { return; };
+        let hash = self.state.borrow().buffers.get(&select.buffer_name).and_then(|buffer| {
+            let point = buffer.point_char_index();
+            let start = buffer.line_beginning_at(point).ok()?;
+            buffer.contents().chars().skip(start).collect::<String>().lines().next().map(|line| line.split_whitespace().next().unwrap_or_default().to_owned())
+        }).unwrap_or_default();
+        if hash.is_empty() { return; }
+        let command = vec!["rebase".into(), "-i".into(), "--autostash".into(), format!("{hash}^")];
+        self.state.borrow_mut().echo_message = format!("Running git {}", command.join(" "));
+        self.start_magit_waiting_editor(select.repository, command, "magit-rebase-interactive");
+    }
+
+    fn cancel_magit_interactive_select(&mut self) {
+        if let Some(select) = self.state.borrow_mut().magit_interactive_select.take() {
+            let mut state = self.state.borrow_mut();
+            state.buffers.remove_noncurrent(&select.buffer_name);
+            let status_name = state.magit_status.as_ref().map(|status| status.buffer_name.clone());
+            if let Some(status_name) = status_name { let _ = state.buffers.switch_to(&status_name); }
+        }
     }
 
     fn start_magit_rebase_elsewhere(&mut self, arguments: Vec<String>) {
@@ -2966,6 +3135,33 @@ impl Editor {
             belongs_to_completion.then(|| state.magit_editor.take().expect("waiting editor session"))
         };
         if let Some(session) = &waiting_editor { let _ = fs::remove_dir_all(&session.channel); }
+        if completion.tag.as_deref() == Some("magit-interactive-select") {
+            let Some(select) = self.state.borrow().magit_interactive_select.as_ref().map(|select| (select.buffer_name.clone(), select.repository.clone())) else { return; };
+            let mut text = String::new();
+            let mut faces: Vec<(usize, usize, String)> = Vec::new();
+            for line in completion.stdout.lines() {
+                let mut fields = line.split('\0');
+                let hash = fields.next().unwrap_or_default();
+                let refs = fields.next().unwrap_or_default();
+                let subject = fields.next().unwrap_or_default();
+                let current = refs.starts_with("HEAD -> ");
+                let refs = refs.strip_prefix("HEAD -> ").unwrap_or(refs).strip_prefix("refs/heads/").unwrap_or(refs.strip_prefix("HEAD -> ").unwrap_or(refs));
+                let start = text.chars().count();
+                text.push_str(hash); faces.push((start, start + hash.chars().count(), "magit-hash".into()));
+                text.push_str(" * ");
+                if !refs.is_empty() { let start = text.chars().count(); text.push_str(refs); faces.push((start, start + refs.chars().count(), if current { "magit-branch-current" } else { "magit-branch-local" }.into())); text.push(' '); }
+                text.push_str(subject); text.push('\n');
+            }
+            let mut state = self.state.borrow_mut();
+            if let Some(session) = state.magit_interactive_select.as_mut() { session.faces = faces; }
+            let buffer = state.buffers.get_or_create(&select.0); buffer.set_mode_name("magit-log-select-mode"); buffer.set_default_directory(Some(select.1)); buffer.set_read_only(false); let size = buffer.size(); let _ = buffer.delete_range(0, size); buffer.insert_str(&text); let _ = buffer.set_point(0);
+            state.windows.set_selected_buffer(&select.0, 0); let _ = state.buffers.switch_to(&select.0);
+            state.echo_message = "Type C-c C-c on a commit to rebase it and all commits above it, or C-c C-k to abort".into();
+            drop(state);
+            self.bind_in_mode("magit-log-select-mode", "C-c C-c", "magit-interactive-rebase-finish").expect("static selector binding valid");
+            self.bind_in_mode("magit-log-select-mode", "C-c C-k", "magit-interactive-rebase-cancel").expect("static selector binding valid");
+            return;
+        }
         if completion.tag.as_deref() == Some("magit-mutation") {
             if completion.status == 0 { self.start_magit_status(); }
             return;
