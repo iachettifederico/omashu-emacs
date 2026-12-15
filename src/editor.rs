@@ -956,7 +956,10 @@ impl Editor {
             // whose editor was cancelled exits non-zero by design.
             let quiet = completion.tag.as_deref().is_some_and(|tag| tag.starts_with("magit-status:") || tag.starts_with("magit-remote-context:"))
                 || (completion.tag.as_deref() == Some("magit-commit")
-                    && self.state.borrow().magit_editor.as_ref().is_some_and(|session| session.outcome == Some(1)));
+                    && self.state.borrow().magit_editor.as_ref().is_some_and(|session| session.outcome == Some(1)))
+                // Cancelling the interactive sequence editor intentionally makes
+                // Git exit 1; the completion handler refreshes status as success.
+                || (completion.tag.as_deref() == Some("magit-rebase-interactive") && completion.status == 1);
             self.receive_magit_completion(&completion);
             let mut message = completion.echo_message();
             if let Some(recovery) = self.state.borrow_mut().magit_stash_recovery.take() { message.push_str(&recovery); }
@@ -1676,6 +1679,7 @@ impl Editor {
             "git-rebase-cancel" => { self.release_magit_editor(1); return; }
             "git-rebase-move-down" => { self.git_rebase_move(true); return; }
             "git-rebase-move-up" => { self.git_rebase_move(false); return; }
+            "git-rebase-next-line" => { self.git_rebase_next_line(); return; }
             "git-rebase-pick" => { self.git_rebase_set_action("pick"); return; }
             "git-rebase-reword" => { self.git_rebase_set_action("reword"); return; }
             "git-rebase-edit" => { self.git_rebase_set_action("edit"); return; }
@@ -2395,7 +2399,7 @@ impl Editor {
         let mut state = self.state.borrow_mut();
         let session = state.magit_editor.as_ref().expect("waiting editor session");
         let repository = session.repository.clone();
-        let rebase_continue = session.tag == "magit-rebase";
+        let rebase_continue = matches!(session.tag.as_str(), "magit-rebase" | "magit-rebase-interactive");
         if rebase_continue {
             state.echo_message = "Type C-c C-c to finish, C-c C-k to cancel, and M-p and M-n to recover older messages".into();
         }
@@ -2447,7 +2451,7 @@ impl Editor {
         state.windows.set_selected_buffer("git-rebase-todo", 0); let _ = state.buffers.switch_to("git-rebase-todo");
         state.magit_editor.as_mut().expect("waiting editor session").file = Some(ready);
         drop(state);
-        for (keys, command) in [("M-n", "git-rebase-move-down"), ("M-p", "git-rebase-move-up"), ("p", "git-rebase-pick"), ("r", "git-rebase-reword"), ("e", "git-rebase-edit"), ("s", "git-rebase-squash"), ("f", "git-rebase-fixup"), ("k", "git-rebase-kill"), ("C-c C-c", "git-rebase-finish"), ("C-c C-k", "git-rebase-cancel")] { self.bind_in_mode("Git Rebase", keys, command).expect("static rebase binding valid"); }
+        for (keys, command) in [("M-n", "git-rebase-move-down"), ("M-p", "git-rebase-move-up"), ("n", "git-rebase-next-line"), ("p", "git-rebase-pick"), ("r", "git-rebase-reword"), ("e", "git-rebase-edit"), ("s", "git-rebase-squash"), ("f", "git-rebase-fixup"), ("k", "git-rebase-kill"), ("C-c C-c", "git-rebase-finish"), ("C-c C-k", "git-rebase-cancel")] { self.bind_in_mode("Git Rebase", keys, command).expect("static rebase binding valid"); }
         true
     }
 
@@ -2459,11 +2463,33 @@ impl Editor {
         else { let Some(previous_start) = previous_start else { return; }; let previous = buffer.contents().chars().skip(previous_start).take(start - previous_start).collect::<String>(); let line = buffer.contents().chars().skip(start).take(end + 1 - start).collect::<String>(); let _ = buffer.delete_range(previous_start, end + 1); buffer.insert_str(&format!("{line}{previous}")); let _ = buffer.set_point(previous_start); }
         let point = buffer.point_char_index(); state.windows.save_selected_point(point);
     }
+    fn git_rebase_next_line(&mut self) {
+        let Some((_, end)) = self.git_rebase_line() else { return; };
+        let mut state = self.state.borrow_mut();
+        let point = {
+            let buffer = state.buffers.current_mut();
+            let _ = buffer.set_point((end + 1).min(buffer.size()));
+            buffer.point_char_index()
+        };
+        state.windows.save_selected_point(point);
+    }
+
     fn git_rebase_set_action(&mut self, action: &str) {
         let Some((start, end)) = self.git_rebase_line() else { return; }; let mut state = self.state.borrow_mut(); let buffer = state.buffers.current_mut(); let line = buffer.contents().chars().skip(start).take(end - start).collect::<String>(); if line.starts_with('#') { return; }
-        let Some((_, rest)) = line.split_once(' ') else { return; }; let replacement = format!("{action} {rest}"); let _ = buffer.delete_range(start, end); buffer.insert_str(&replacement); let next = buffer.line_end_at(start + replacement.chars().count() + 1).unwrap_or(buffer.size()); let _ = buffer.set_point(next.saturating_add(1).min(buffer.size())); let point = buffer.point_char_index(); state.windows.save_selected_point(point);
+        let Some((_, rest)) = line.split_once(' ') else { return; }; let replacement = format!("{action} {rest}"); let _ = buffer.delete_range(start, end); buffer.insert_str(&replacement); let _ = buffer.set_point((start + replacement.chars().count() + 1).min(buffer.size())); let point = buffer.point_char_index(); state.windows.save_selected_point(point);
     }
-    fn git_rebase_kill(&mut self) { let Some((start, _)) = self.git_rebase_line() else { return; }; let mut state = self.state.borrow_mut(); let buffer = state.buffers.current_mut(); if buffer.char_at(start) == Some('#') { let _ = buffer.delete_range(start, start + 2); } else { buffer.insert_str("# "); let _ = buffer.set_point(start + 2); } let point = buffer.point_char_index(); state.windows.save_selected_point(point); }
+    fn git_rebase_kill(&mut self) {
+        let Some((start, end)) = self.git_rebase_line() else { return; };
+        let mut state = self.state.borrow_mut();
+        let buffer = state.buffers.current_mut();
+        let line = buffer.contents().chars().skip(start).take(end - start).collect::<String>();
+        let action = line.strip_prefix("# ").unwrap_or(&line).split_once(' ').map(|(action, _)| action);
+        if !matches!(action, Some("pick" | "reword" | "edit" | "squash" | "fixup" | "drop")) { return; }
+        if line.starts_with("# ") { let _ = buffer.delete_range(start, start + 2); }
+        else { buffer.insert_str("# "); let _ = buffer.set_point(start + 2); }
+        let point = buffer.point_char_index();
+        state.windows.save_selected_point(point);
+    }
 
     /// Releases Git's waiting editor with `status` and restores the invoking windows.
     fn release_magit_editor(&mut self, status: i32) {
@@ -2478,7 +2504,13 @@ impl Editor {
         }
         let todo = file.file_name().is_some_and(|name| name == "git-rebase-todo");
         let session = state.magit_editor.as_mut().expect("waiting editor session");
-        if todo { session.file = None; } else { session.outcome = Some(status); }
+        if todo {
+            session.file = None;
+            if status != 0 { session.outcome = Some(status); }
+        } else { session.outcome = Some(status); }
+        // Consume this editor announcement before waking the waiting script;
+        // an interactive rebase can immediately announce COMMIT_EDITMSG next.
+        let _ = fs::write(channel.join("ready"), "");
         let _ = fs::write(channel.join("done"), status.to_string());
         state.windows.restore(saved_windows);
         let selected = state.windows.selected_buffer().to_owned();
@@ -3134,6 +3166,7 @@ impl Editor {
                 .is_some_and(|session| completion.tag.as_deref() == Some(session.tag.as_str()));
             belongs_to_completion.then(|| state.magit_editor.take().expect("waiting editor session"))
         };
+        let cancelled_interactive = waiting_editor.as_ref().is_some_and(|session| session.tag == "magit-rebase-interactive" && session.outcome == Some(1));
         if let Some(session) = &waiting_editor { let _ = fs::remove_dir_all(&session.channel); }
         if completion.tag.as_deref() == Some("magit-interactive-select") {
             let Some(select) = self.state.borrow().magit_interactive_select.as_ref().map(|select| (select.buffer_name.clone(), select.repository.clone())) else { return; };
@@ -3174,14 +3207,21 @@ impl Editor {
             self.receive_magit_spin_completion(completion);
             return;
         }
-        if matches!(completion.tag.as_deref(), Some("magit-remote") | Some("magit-checkout") | Some("magit-branch-and-checkout") | Some("magit-stash-pop") | Some("magit-rebase")) {
-            if completion.status == 0 {
+        if matches!(completion.tag.as_deref(), Some("magit-remote") | Some("magit-checkout") | Some("magit-branch-and-checkout") | Some("magit-stash-pop") | Some("magit-rebase") | Some("magit-rebase-interactive")) {
+            if completion.status == 0 || cancelled_interactive {
                 let mut state = self.state.borrow_mut();
                 state.echo_message = "Git finished".into();
                 if completion.tag.as_deref() == Some("magit-stash-pop") { state.reset_magit_status_point = true; }
             }
-            if completion.tag.as_deref() == Some("magit-rebase") {
-                let error = (completion.status != 0).then(|| completion.echo_message().replace("Git error: ", "GitError! ").replace(" [Type $ to see #<buffer magit-process: ", "  [Type $ for details]#<buffer magit-process: "));
+            if matches!(completion.tag.as_deref(), Some("magit-rebase") | Some("magit-rebase-interactive")) {
+                let error = (completion.status != 0 && !cancelled_interactive).then(|| completion.echo_message().replace("Git error: ", "GitError! ").replace(" [Type $ to see #<buffer magit-process: ", "  [Type $ for details]#<buffer magit-process: "));
+                {
+                    let mut state = self.state.borrow_mut();
+                    if let Some(name) = state.magit_status.as_ref().map(|session| session.buffer_name.clone()) {
+                        state.windows.set_selected_buffer(&name, 0);
+                        let _ = state.buffers.switch_to(&name);
+                    }
+                }
                 self.start_magit_status();
                 if let Some(error) = error
                     && let Some(session) = self.state.borrow_mut().magit_status.as_mut()
