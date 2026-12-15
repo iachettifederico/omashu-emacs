@@ -308,6 +308,7 @@ fn spin_off_keeps_commits_reachable_when_moving_the_old_ref_fails() {
     fs::write(repository.root().join("tracked.txt"), "two\n").expect("write second commit");
     repository.git(&["add", "tracked.txt"]); repository.git(&["commit", "-m", "second"]);
     let expected_tip = repository.git_output(&["rev-parse", "HEAD"]);
+    fs::write(repository.root().join("later.txt"), "stage after failed move\n").expect("write later file");
     let hook = repository.root().join(".git/hooks/reference-transaction");
     fs::write(&hook, r#"#!/bin/sh
 if [ "$1" = prepared ]; then
@@ -329,6 +330,11 @@ fi
     assert_eq!(editor.git_live_count(), 0, "failed source move did not finish");
     assert!(editor.echo_message().starts_with("Git error:"), "failed update-ref must be reported: {}", editor.echo_message());
     assert_eq!(repository.git_output(&["rev-parse", "spun"]), expected_tip, "the new branch keeps commits before the old ref moves");
+    editor.goto_magit_section("file", "later.txt").expect("later file section");
+    key(&mut editor, "s");
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while repository.git_output(&["diff", "--cached", "--name-only"]) != "later.txt\n" && Instant::now() < deadline { editor.poll_processes(); thread::sleep(Duration::from_millis(5)); }
+    assert_eq!(repository.git_output(&["diff", "--cached", "--name-only"]), "later.txt\n", "failed source move must release the workflow lock");
 }
 
 #[test]
