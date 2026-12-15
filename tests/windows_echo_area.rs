@@ -10,6 +10,12 @@ fn bottom(editor: &Editor) -> usize {
     editor.window_snapshots().into_iter().next().expect("sole window").edges[3]
 }
 
+fn press(editor: &mut Editor, keys: &str) {
+    for key in keys.split_whitespace() {
+        editor.handle_key(Key::from_str(key).expect("key"));
+    }
+}
+
 #[test]
 fn echo_area_resizes_window_layout_and_clears_on_the_next_command() {
     let mut editor = Editor::new(Buffer::new()).expect("editor");
@@ -26,4 +32,18 @@ fn echo_area_resizes_window_layout_and_clears_on_the_next_command() {
 
     editor.handle_key(Key::from_str("a").expect("key"));
     assert_eq!(bottom(&editor), 24, "the next command clears the echo area and restores the ordinary window");
+}
+
+#[test]
+fn echo_growth_shrinks_only_the_window_above_the_minibuffer() {
+    let mut editor = Editor::new(Buffer::new()).expect("editor");
+    editor.set_frame_size(80, 24);
+    press(&mut editor, "C-x 2");
+    assert_eq!(editor.window_snapshots().iter().map(|window| window.edges).collect::<Vec<_>>(),
+        vec![[0, 1, 80, 13], [0, 13, 80, 24]], "the split is made while the echo area is one line");
+
+    failing_eval(&mut editor, &"x".repeat(84));
+    assert_eq!(editor.window_snapshots().iter().map(|window| window.edges).collect::<Vec<_>>(),
+        vec![[0, 1, 80, 13], [0, 13, 80, 23]],
+        "a grown echo area takes its row only from the bottom-most window");
 }

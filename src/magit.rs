@@ -222,6 +222,15 @@ impl StatusData {
         let onto_subject = onto.next().unwrap_or_default();
         if stopped_rebase && !onto_short.is_empty() { prefix.push_str(&format!("Head:     {onto_short} {onto_subject}\n")); }
         else { prefix.push_str(&format!("Head:     {local} {subject}\n")); }
+        let mut revert_head = self.outputs.get("revert-head").map(String::as_str).unwrap_or_default().trim().split('\0');
+        let revert_hash = revert_head.next().unwrap_or_default();
+        let revert_subject = revert_head.next().unwrap_or_default();
+        let mut revert_onto = self.outputs.get("revert-onto").map(String::as_str).unwrap_or_default().trim().split('\0');
+        let revert_onto_hash = revert_onto.next().unwrap_or_default();
+        let revert_onto_subject = revert_onto.next().unwrap_or_default();
+        if !revert_hash.is_empty() {
+            prefix.push_str(&format!("\nReverting\nwork {revert_hash} {revert_subject}\nonto {revert_onto_hash} {revert_onto_subject}\n"));
+        }
         if stopped_rebase {
             let branch = self.outputs.get("rebase-branch").map(String::as_str).unwrap_or("HEAD").trim();
             let mut current = self.outputs.get("rebase-head").map(String::as_str).unwrap_or_default().trim().split('\0');
@@ -268,7 +277,11 @@ impl StatusData {
             sections.push(change_group("unstaged", "Unstaged changes", unstaged, Some(&diff)));
         }
         if !staged.is_empty() {
-            sections.push(change_group("staged", "Staged changes", staged, self.outputs.get("staged-diff").map(String::as_str)));
+            let mut section = change_group("staged", "Staged changes", staged, self.outputs.get("staged-diff").map(String::as_str));
+            // Sequencer status is inserted before changes; its refreshed staged
+            // file details stay expanded with the active sequence, as in Magit.
+            if stopped_rebase || !revert_hash.is_empty() { for file in &mut section.children { file.hidden = false; } }
+            sections.push(section);
         }
         let stashes = self.outputs.get("stashes").map(String::as_str).unwrap_or_default().lines().filter(|line| !line.is_empty()).map(str::to_owned).collect::<Vec<_>>();
         if !stashes.is_empty() {
@@ -448,7 +461,7 @@ impl StatusDocument {
                 faces.push((message_start, message_start + error[..message_end].chars().count(), "error".into()));
                 if let Some(key) = line.find('$') { faces.push((offset + key, offset + key + 1, "help-key-binding".into())); }
             }
-            if line.starts_with("Rebasing ") { faces.push((offset, offset + line.chars().count(), "magit-section-heading".into())); }
+            if line.starts_with("Rebasing ") || line == "Reverting" { faces.push((offset, offset + line.chars().count(), "magit-section-heading".into())); }
             if let Some(hash) = line.strip_prefix("join ").and_then(|line| line.split_whitespace().next()) {
                 faces.push((offset, offset + "join".chars().count(), "magit-sequence-part".into()));
                 let start = offset + "join ".chars().count(); faces.push((start, start + hash.chars().count(), "magit-hash".into()));

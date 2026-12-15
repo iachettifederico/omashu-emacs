@@ -124,6 +124,7 @@ enum MagitCompletionKind {
     Checkout { arguments: Vec<String>, default: String },
     StartingPoint { arguments: Vec<String>, default: String },
     RebaseTarget { arguments: Vec<String> },
+    RevertCommit { arguments: Vec<String>, default: String, no_commit: bool },
     StashPop,
 }
 
@@ -260,6 +261,8 @@ struct MagitLogSession {
     saved_windows: Windows,
     request_id: u64,
     document: Option<crate::magit::StatusDocument>,
+    /// Commit identity retained across an asynchronous refresh, if the log initiated it.
+    point_before_refresh: Option<String>,
     faces: Vec<(usize, usize, String)>,
 }
 
@@ -313,6 +316,9 @@ pub const MAGIT_STATUS_READS: &[(&str, &[&str])] = &[
     ("rebase-branch", &["name-rev", "--name-only", "--no-undefined", "ORIG_HEAD"]),
     ("rebase-head", &["show", "-s", "--format=%h%x00%s", "REBASE_HEAD"]),
     ("rebase-onto", &["show", "-s", "--format=%H%x00%h%x00%s", "HEAD"]),
+    // `REVERT_HEAD` is Magit's sequencer-in-progress marker for a no-commit revert.
+    ("revert-head", &["show", "-s", "--format=%h%x00%s", "REVERT_HEAD"]),
+    ("revert-onto", &["show", "-s", "--format=%h%x00%s", "HEAD"]),
 ];
 
 struct MagitStatusSession {
@@ -1099,7 +1105,7 @@ impl Editor {
         // Additional wrapped lines grow the mini-window upward; at the configured
         // maximum its whole capped height is reserved from the ordinary window.
         let lost_rows = if echo_lines <= 1 { 0 } else if echo_lines == lines / 4 { echo_lines } else { echo_lines - 1 };
-        state.windows.snapshots(columns, lines.saturating_sub(lost_rows).max(2))
+        state.windows.snapshots_with_bottom_shrink(columns, lines, lost_rows)
     }
 
     /// Tells the editor the real frame size (columns and total frame lines) so splitting,
@@ -2221,6 +2227,8 @@ impl Editor {
                 else if (prefix, suffix.as_ref()) == ('r', "i") { self.start_magit_interactive_select(); }
                 else if (prefix, suffix.as_ref()) == ('r', "e") { self.start_magit_rebase_elsewhere(arguments); }
                 else if prefix == 'r' && matches!(suffix.as_ref(), "a" | "s" | "r") { self.start_magit_rebase_sequencer(suffix.as_ref()); }
+                else if (prefix, suffix.as_ref()) == ('V', "V") { self.start_magit_revert_commit(arguments, false); }
+                else if (prefix, suffix.as_ref()) == ('V', "v") { self.start_magit_revert_commit(arguments, true); }
             }
             crate::transient::KeyResult::Pending | crate::transient::KeyResult::Unbound => {}
         }
@@ -2400,16 +2408,17 @@ impl Editor {
         let session = state.magit_editor.as_ref().expect("waiting editor session");
         let repository = session.repository.clone();
         let rebase_continue = matches!(session.tag.as_str(), "magit-rebase" | "magit-rebase-interactive");
-        if rebase_continue {
-            state.echo_message = "Type C-c C-c to finish, C-c C-k to cancel, and M-p and M-n to recover older messages".into();
-        }
         let (width, height) = state.frame_size;
+        // `with-editor' splits while the mini-window still has its baseline
+        // height.  git-commit-mode's wrapping usage message then grows it,
+        // taking rows from the bottom window rather than rescaling this split.
         let _ = state.windows.split_selected(Axis::Horizontal, width, height);
+        state.echo_message = "Type C-c C-c to finish, C-c C-k to cancel, and M-p and M-n to recover older messages".into();
         if rebase_continue {
-            // The instruction echo wraps once.  Magit gives the message pane the
-            // recorded 12 visible rows and the staged-diff pane the remaining 10.
+            // The instruction echo wraps once.  The split was made before that
+            // growth, so the message pane keeps its recorded 12 visible rows.
             let boundary = state.windows.snapshots(width, height).iter().map(|window| window.edges[1]).max().unwrap_or(1);
-            let _ = state.windows.resize_boundary(Axis::Horizontal, boundary, 14, width, height);
+            let _ = state.windows.resize_boundary(Axis::Horizontal, boundary, 13, width, height);
         }
         let commit = state.buffers.get_or_create("COMMIT_EDITMSG");
         commit.set_mode_name("git-commit-mode");
@@ -2546,7 +2555,7 @@ impl Editor {
                 let session = state.magit_status.as_mut().expect("active Magit status session");
                 session.point_before_refresh = session.document.as_ref().and_then(|document| document.capture_position(point, &contents));
                 session.request_id = request_id;
-                session.pending = 17;
+                session.pending = MAGIT_STATUS_READS.len();
                 session.data = crate::magit::StatusData::default();
                 session.reset_point = reset_point;
             } else {
@@ -2584,7 +2593,7 @@ impl Editor {
     /// Starts `magit-log-current` after the log transient closes.  The process is a read,
     /// so it runs concurrently with the UI and installs its document only on completion.
     fn start_magit_log(&mut self, arguments: Vec<String>) {
-        for (keys, command) in [("n", "magit-section-forward"), ("p", "magit-section-backward"), ("RET", "magit-visit-thing"), ("q", "magit-quit-session")] {
+        for (keys, command) in [("n", "magit-section-forward"), ("p", "magit-section-backward"), ("RET", "magit-visit-thing"), ("q", "magit-quit-session"), ("V", "magit-revert")] {
             self.bind_in_mode("magit-log-mode", keys, command).expect("static Magit log binding is valid");
         }
         let repository = self.state.borrow().magit_status.as_ref().map(|session| session.repository.clone()).unwrap_or_else(|| self.current_directory());
@@ -2594,20 +2603,33 @@ impl Editor {
             let request_id = state.next_magit_request_id;
             state.next_magit_request_id += 1;
             let point = state.buffers.current().point_char_index();
-            state.windows.save_selected_point(point);
-            let saved_windows = state.windows.clone();
-            let buffer = state.buffers.get_or_create(&name);
-            buffer.set_mode_name("magit-log-mode");
-            buffer.set_default_directory(Some(repository.clone()));
-            buffer.set_read_only(false);
-            let size = buffer.size();
-            let _ = buffer.delete_range(0, size);
-            buffer.insert_str("Loading log...\n");
-            buffer.set_read_only(true);
-            state.buffers.switch_to(&name);
-            state.windows.set_selected_buffer(&name, 0);
-            state.windows.delete_other_windows();
-            state.magit_log = Some(MagitLogSession { repository: repository.clone(), buffer_name: name, saved_windows, request_id, document: None, faces: Vec::new() });
+            let refreshing = state.magit_log.as_ref().is_some_and(|session| session.repository == repository && session.buffer_name == name);
+            if refreshing {
+                let selected_commit = state.magit_log.as_ref().and_then(|session| session.point_before_refresh.clone().or_else(|| session.document.as_ref()
+                    .and_then(|document| document.section_at(point))
+                    .filter(|section| section.section_type == "commit")
+                    .map(|section| section.value.clone())));
+                let session = state.magit_log.as_mut().expect("active Magit log session");
+                session.request_id = request_id;
+                session.document = None;
+                session.point_before_refresh = selected_commit;
+                session.faces.clear();
+            } else {
+                state.windows.save_selected_point(point);
+                let saved_windows = state.windows.clone();
+                let buffer = state.buffers.get_or_create(&name);
+                buffer.set_mode_name("magit-log-mode");
+                buffer.set_default_directory(Some(repository.clone()));
+                buffer.set_read_only(false);
+                let size = buffer.size();
+                let _ = buffer.delete_range(0, size);
+                buffer.insert_str("Loading log...\n");
+                buffer.set_read_only(true);
+                state.buffers.switch_to(&name);
+                state.windows.set_selected_buffer(&name, 0);
+                state.windows.delete_other_windows();
+                state.magit_log = Some(MagitLogSession { repository: repository.clone(), buffer_name: name, saved_windows, request_id, document: None, point_before_refresh: None, faces: Vec::new() });
+            }
             request_id
         };
         let mut command = vec!["log".into(), "--format=%h%x0c%D%x0c%aN%x0c%at%x0c%s".into()];
@@ -3087,6 +3109,21 @@ impl Editor {
         }
     }
 
+    /// Uses the commit at point to obtain Magit's branch-or-commit completion candidates.
+    fn start_magit_revert_commit(&mut self, arguments: Vec<String>, no_commit: bool) {
+        let target = {
+            let state = self.state.borrow();
+            let point = state.buffers.current().point_char_index();
+            state.magit_log.as_ref().filter(|session| state.buffers.current().name() == session.buffer_name)
+                .and_then(|session| session.document.as_ref().and_then(|document| document.section_at(point))
+                    .filter(|section| section.section_type == "commit")
+                    .map(|section| (session.repository.clone(), section.value.clone())))
+                .or_else(|| state.magit_status.as_ref().map(|session| (session.repository.clone(), session.data.branch_and_upstream().0)))
+        };
+        let Some((repository, commit)) = target else { self.command_error("No commit at point".into()); return; };
+        self.start_magit_completion(repository, MagitCompletionKind::RevertCommit { arguments, default: commit.clone(), no_commit }, vec!["for-each-ref".into(), "--format=%(refname:short)".into(), "--contains".into(), commit, "refs/heads".into()]);
+    }
+
     fn magit_stage(&mut self) {
         let (repository, change, file, patch) = match self.magit_change_at_point() { Ok(change) => change, Err(error) => { self.command_error(error); return; } };
         if change != "unstaged" && change != "untracked" { self.command_error("Already staged".into()); return; }
@@ -3207,7 +3244,7 @@ impl Editor {
             self.receive_magit_spin_completion(completion);
             return;
         }
-        if matches!(completion.tag.as_deref(), Some("magit-remote") | Some("magit-checkout") | Some("magit-branch-and-checkout") | Some("magit-stash-pop") | Some("magit-rebase") | Some("magit-rebase-interactive")) {
+        if matches!(completion.tag.as_deref(), Some("magit-remote") | Some("magit-checkout") | Some("magit-branch-and-checkout") | Some("magit-stash-pop") | Some("magit-rebase") | Some("magit-rebase-interactive") | Some("magit-revert")) {
             if completion.status == 0 || cancelled_interactive {
                 let mut state = self.state.borrow_mut();
                 state.echo_message = "Git finished".into();
@@ -3228,7 +3265,10 @@ impl Editor {
                 {
                     session.data.insert("rebase-error", error.split("#<buffer").next().unwrap_or_default().to_owned());
                 }
-            } else if completion.status == 0 { self.start_magit_status(); }
+            } else if completion.status == 0 {
+                if completion.tag.as_deref() == Some("magit-revert") && self.state.borrow().magit_log.is_some() { self.start_magit_log(vec!["-n256".into(), "--graph".into(), "--decorate".into()]); }
+                else { self.start_magit_status(); }
+            }
             return;
         }
         if completion.tag.as_deref() == Some("magit-commit") {
@@ -3288,12 +3328,15 @@ impl Editor {
                     (document, contents, faces)
                 });
                 contents.map(|(document, contents, faces)| {
+                    let point = session.point_before_refresh.take().and_then(|commit| {
+                        document.sections.iter().find(|section| section.section_type == "commit" && section.value == commit).map(|section| section.start)
+                    }).unwrap_or(0);
                     session.document = Some(document);
                     session.faces = faces;
-                    (session.buffer_name.clone(), contents)
+                    (session.buffer_name.clone(), contents, point)
                 })
             };
-            if let Some((name, contents)) = rendered {
+            if let Some((name, contents, point)) = rendered {
                 let mut state = self.state.borrow_mut();
                 let buffer = state.buffers.get_mut(&name).expect("log buffer exists");
                 buffer.set_read_only(false);
@@ -3301,8 +3344,8 @@ impl Editor {
                 let _ = buffer.delete_range(0, size);
                 buffer.insert_str(&contents);
                 buffer.set_read_only(true);
-                let _ = buffer.set_point(0);
-                state.windows.save_selected_point(0);
+                let _ = buffer.set_point(point);
+                state.windows.save_selected_point(point);
             }
             return;
         }
@@ -3508,6 +3551,26 @@ impl Editor {
                         if let Some(environment) = editor.state.borrow().process_environment.clone() { git = git.with_environment(environment); }
                         if let Err(error) = editor.run_git(git) { editor.state.borrow_mut().echo_message = error; }
                     })));
+                })));
+            }
+            MagitCompletionKind::RevertCommit { arguments, default, no_commit } => {
+                candidates.push("HEAD".into());
+                let selected = candidates.iter().position(|candidate| candidate == &default).unwrap_or(0);
+                let prompt = if no_commit { "Revert changes: " } else { "Revert commit: " };
+                self.start_minibuffer(prompt.into(), MinibufferKind::Completion(crate::completion::Completion::with_initial_selection(candidates, selected)), MinibufferCallback::Rust(Box::new(move |editor, answer| {
+                    let commit = answer.unwrap_or(default);
+                    let mut command = vec!["revert".into()];
+                    if no_commit { command.push("--no-commit".into()); }
+                    command.extend(arguments);
+                    command.push(commit);
+                    editor.state.borrow_mut().echo_message = format!("Running git {}", command.join(" "));
+                    // The refreshed log keeps point on the commit that is about to be reverted,
+                    // which becomes the second entry after the new revert commit.
+                    if let Some(log) = editor.state.borrow_mut().magit_log.as_mut() {
+                        log.point_before_refresh = log.document.as_ref().and_then(|document| document.sections.iter()
+                            .find(|section| section.section_type == "commit").map(|section| section.value.clone()));
+                    }
+                    editor.start_magit_waiting_editor(session.repository, command, "magit-revert");
                 })));
             }
             MagitCompletionKind::RebaseTarget { arguments } => {
