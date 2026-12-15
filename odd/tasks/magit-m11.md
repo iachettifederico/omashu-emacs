@@ -293,3 +293,5 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   i t / i p (Ivy "File or pattern to ignore: "). Two causes found on the way: the agent/devenv shell exports
   GIT_EDITOR=true and GIT_SEQUENCE_EDITOR=true (the recorder now unsets them; the editor must set its own editors
   explicitly, never inherit), and V V first prompts for the commit.
+- L31 (user, 2026-12-15): "you can use the ~/code/fean/distribute repo to test if you need". Used read-only in place
+  (status, log, diff, popups, prompts); anything that mutates runs on a throwaway clone in /tmp, never pushed.
