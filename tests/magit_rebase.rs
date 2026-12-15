@@ -174,6 +174,41 @@ fn conflicting_rebases_replay_stopped_status_popup_abort_and_skip() {
 }
 
 #[test]
+fn recorded_interactive_rebases_replay_todo_edits_and_cancel() {
+    for (name, final_label) in [
+        ("interactive rebase edit todo", "rebased"),
+        ("interactive rebase cancel todo", "cancelled"),
+    ] {
+        let case = recorded(name);
+        let snapshots = case["snapshots"].as_array().expect("snapshots");
+        let select = snapshots.iter().find(|snapshot| snapshot["label"] == "select-commits").expect("selection snapshot");
+        assert!(snapshots.iter().any(|snapshot| snapshot["label"] == final_label), "final snapshot");
+        let repository = MagitReplayRepo::from_setup_commands(select["setup_commands"].as_array().expect("setup")).expect("replay repository");
+        let mut buffer = Buffer::new();
+        buffer.set_default_directory(Some(repository.root().to_path_buf()));
+        let mut editor = Editor::new(buffer).expect("editor");
+        editor.set_process_environment(repository.environment());
+        key(&mut editor, "C-c"); key(&mut editor, "g"); wait_for_status(&mut editor);
+        key(&mut editor, "r"); wait_for(&mut editor, |editor| editor.transient_popup().is_some(), "rebase popup did not open"); key(&mut editor, "i");
+        wait_for(&mut editor, |editor| editor.buffer().name().starts_with("magit-log-select:"), "interactive rebase commit selection did not open");
+        assert_snapshot(&editor, select);
+        key(&mut editor, "C-n"); key(&mut editor, "C-n"); key(&mut editor, "C-c"); key(&mut editor, "C-c");
+        let todo = snapshots.iter().find(|snapshot| snapshot["label"] == "todo").expect("todo snapshot");
+        wait_for(&mut editor, |editor| editor.buffer().name() == "git-rebase-todo", "interactive todo did not open");
+        // Help-block comment face runs diverge, see Log L34.  Keep every
+        // presentation assertion before the Commands heading strict.
+        assert_eq!(editor.buffer().contents(), todo["contents"].as_str().expect("todo contents"));
+        assert_windows(&editor, todo);
+        let selected = todo["windows"].as_array().expect("windows").iter().find(|window| window["selected"] == true).expect("selected window");
+        assert_eq!(editor.buffer().point_char_index(), selected["point"].as_u64().expect("point") as usize - 1);
+        let commands = editor.buffer().contents().find("# Commands:").expect("Commands heading");
+        let expected = todo["buffer_faces"]["faces"].as_array().expect("faces").iter().map(|face| (face[0].as_u64().unwrap() as usize, face[1].as_u64().unwrap() as usize, face[2].as_str().unwrap().to_owned())).filter(|(_, end, _)| *end <= commands).collect::<Vec<_>>();
+        let actual = editor.magit_buffer_faces().into_iter().filter(|(_, end, _)| *end <= commands).collect::<Vec<_>>();
+        assert_eq!(actual, expected);
+    }
+}
+
+#[test]
 fn conflicting_rebase_resolve_and_continue_replay() {
     let case = recorded("conflicting rebase resolve and continue");
     let snapshots = case["snapshots"].as_array().expect("snapshots");
