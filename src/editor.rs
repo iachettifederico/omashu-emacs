@@ -2489,19 +2489,15 @@ impl Editor {
         let mut state = self.state.borrow_mut();
         let session = state.magit_editor.as_ref().expect("waiting editor session");
         let repository = session.repository.clone();
-        let rebase_continue = matches!(session.tag.as_str(), "magit-rebase" | "magit-rebase-interactive");
         let (width, height) = state.frame_size;
         // `with-editor' splits while the mini-window still has its baseline
         // height.  git-commit-mode's wrapping usage message then grows it,
         // taking rows from the bottom window rather than rescaling this split.
         let _ = state.windows.split_selected(Axis::Horizontal, width, height);
         state.echo_message = "Type C-c C-c to finish, C-c C-k to cancel, and M-p and M-n to recover older messages".into();
-        if rebase_continue {
-            // The instruction echo wraps once.  The split was made before that
-            // growth, so the message pane keeps its recorded 12 visible rows.
-            let boundary = state.windows.snapshots(width, height).iter().map(|window| window.edges[1]).max().unwrap_or(1);
-            let _ = state.windows.resize_boundary(Axis::Horizontal, boundary, 13, width, height);
-        }
+        // Rebase continuations use the same selected-window halving rule as
+        // commit and revert editors.  Echo-area growth is applied later when
+        // layouts are rendered, shrinking only the bottom window.
         let commit = state.buffers.get_or_create("COMMIT_EDITMSG");
         commit.set_mode_name("git-commit-mode");
         commit.set_default_directory(Some(repository.clone()));

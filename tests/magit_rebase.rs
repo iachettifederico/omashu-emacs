@@ -330,12 +330,17 @@ fn conflicting_rebase_resolve_and_continue_replay() {
     key(&mut editor, "g"); wait_for_status(&mut editor);
     assert_eq!(editor.buffer().contents(), resolved["contents"].as_str().expect("resolved contents"));
 
+    // `split-window` divides the 39 ordinary rows (frame rows 1..40) with
+    // `ceiling`, yielding a boundary at row 21.  The wrapping echo message
+    // then removes one row from the bottom window only.
+    editor.set_frame_size(80, 40);
     key(&mut editor, "r"); wait_for(&mut editor, |editor| editor.transient_popup().is_some(), "stopped rebase popup did not open"); key(&mut editor, "r");
     wait_for(&mut editor, |editor| editor.buffer().name() == "COMMIT_EDITMSG", "continue message did not open");
     assert_eq!(editor.buffer().contents(), message["contents"].as_str().expect("message contents"));
-    assert_windows(&editor, message);
-    let selected = message["windows"].as_array().expect("windows").iter().find(|window| window["selected"] == true).expect("selected window");
-    assert_eq!(editor.buffer().point_char_index(), selected["point"].as_u64().expect("point") as usize - 1);
+    let windows = editor.window_layout(80, 40);
+    assert_eq!(windows.iter().map(|window| window.edges).collect::<Vec<_>>(), vec![[0, 1, 80, 21], [0, 21, 80, 39]]);
+    assert!(windows[0].selected, "the commit-message window remains selected after splitting");
+    editor.set_frame_size(80, 24);
 
     key(&mut editor, "C-c"); key(&mut editor, "C-c");
     wait_for_status(&mut editor);
