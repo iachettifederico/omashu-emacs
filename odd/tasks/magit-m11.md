@@ -336,3 +336,10 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   <repo>/.git/info/exclude directly, which is wrong in a linked worktree (Magit uses the common git dir); the replay
   tolerates a 1-row echo difference that depends on the temp path length in "Wrote <path>". Suite exit 0;
   5x stress of magit_ignore/magit_status clean; clippy clean.
+- L38 (user, 2026-12-15): asked whether status hunk +/- lines are coloured when point is not on the hunk; answer:
+  "Coloured always". The recordings (and a batch probe: no face, font-lock-face or overlay on an unhighlighted
+  status hunk body) show them plain: Magit paints hunk bodies after redisplay, which neither the -nw recorder snapshot
+  nor batch captures. The user's real display is the oracle here: every visible status hunk body uses
+  magit-diff-added / -removed / -context, and the hunk at point the -highlight variants (as fixtures/magit-rebase.json
+  records). Status face replays keep asserting every recorded face exactly; hunk-body faces are asserted by that
+  rule in tests/magit_colors.rs (a recorder limitation, not a divergence from Emacs).
