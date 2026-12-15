@@ -91,7 +91,7 @@ impl RevisionData {
         let block_count = blocks.len();
         for (block_index, block) in blocks.into_iter().enumerate() {
             let Some(path) = diff_block_path(&block) else { continue; };
-            let kind = if block.lines().any(|line| line.starts_with("new file mode")) { "new file" } else { "modified" };
+            let kind = if block.lines().any(|line| line.starts_with("new file mode")) { "new file" } else if block.lines().any(|line| line.starts_with("deleted file mode")) { "deleted" } else { "modified" };
             let heading = format!("{kind}   {path}\n");
             faces.push((offset, offset + heading.trim_end().chars().count(), "magit-diff-file-heading".into()));
             offset += heading.chars().count();
@@ -822,12 +822,12 @@ fn diff_header_path(header: &str) -> Option<String> {
         .and_then(|path| path.strip_prefix("b/").map(str::to_owned))
 }
 
-fn diff_file_path(line: &str) -> Option<String> {
-    let path = line.strip_prefix("+++ ")?;
+fn diff_file_path(line: &str, prefix: &str) -> Option<String> {
+    let path = line.strip_prefix(prefix)?;
     let path = if path.starts_with('"') { git_path_token(path)?.0 } else { path.trim_end_matches('\t').to_owned() };
     // Revision buffers request `--no-prefix`, whereas status diffs retain
-    // Git's `b/` paths.  Decode both through this one shared path helper.
-    Some(path.strip_prefix("b/").unwrap_or(&path).to_owned())
+    // Git's a/b paths.  The side selected below is the side that exists.
+    Some(path.strip_prefix("a/").or_else(|| path.strip_prefix("b/")).unwrap_or(&path).to_owned())
 }
 
 /// Decodes one Git pathname token.  Quoted tokens use Git's C-style escapes;
@@ -901,7 +901,10 @@ fn diff_for_file(diff: &str, file: &str) -> String {
 /// `diff --git` header remains the fallback for binary or otherwise header-only
 /// blocks, where its two paths are parsed below.
 fn diff_block_path(block: &str) -> Option<String> {
-    block.lines().find_map(diff_file_path).or_else(|| block.lines().next().and_then(diff_header_path))
+    let old = block.lines().find_map(|line| diff_file_path(line, "--- "));
+    let new = block.lines().find_map(|line| diff_file_path(line, "+++ "));
+    new.filter(|path| path != "/dev/null").or_else(|| old.filter(|path| path != "/dev/null"))
+        .or_else(|| block.lines().next().and_then(diff_header_path))
 }
 
 fn diff_hunks(diff: &str) -> Vec<Section> {
