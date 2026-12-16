@@ -56,7 +56,7 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
 |---|---|---|---|
 | T1 | S1 | inline: doc, mirror, features.org IN-PROGRESS, verify H-s | (this commit) |
 | T2 | S2 | worker: record file commands, implement H-D map | e7a2737 |
-| T3 | S3 | worker: record and implement parent-directory creation | |
+| T3 | S3 | worker: record and implement parent-directory creation | 68de5f3 |
 | T4 | S4 | worker: record and implement versioned backups | |
 | T5 | S5 | worker: auto-revert polling + <f5> | |
 | T6 | S6 | worker: save place | |
