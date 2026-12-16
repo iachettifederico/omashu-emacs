@@ -1,7 +1,7 @@
 //! Buffer list and current buffer (milestone 2, T3).
 
 use std::{
-    io,
+    fs, io,
     path::{Path, PathBuf},
 };
 
@@ -122,6 +122,13 @@ impl BufferList {
         }) {
             self.select(index);
             return Ok(self.current_mut());
+        }
+
+        if let Some(parent) = path.parent() {
+            if let Some(not_directory) = parent.ancestors().find(|ancestor| ancestor.exists() && !ancestor.is_dir()) {
+                return Err(io::Error::other(format!("File exists: {}", not_directory.display())));
+            }
+            fs::create_dir_all(parent)?;
         }
 
         let mut buffer = Buffer::open(path)?;

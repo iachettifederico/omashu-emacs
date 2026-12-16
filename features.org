@@ -358,7 +358,8 @@ easier to understand. The current packages work well; ivy/swiper felt simpler.
    - Keys (prefix =H-D=): =d= delete file + buffer (confirm); =r= rename file +
      buffer (VC-aware); =p= copy full path; =n= copy file name; =m= chmod.
 
-** IN-PROGRESS Create parent directories
+** DONE Create parent directories
+   - Done in milestone 12 (odd/tasks/files-buffers-m12.md).
    - Source: =fiachetti/make-parent-directory= — § Directories
    - Does: visiting a path whose directory doesn't exist creates it.
 
