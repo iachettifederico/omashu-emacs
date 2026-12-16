@@ -58,7 +58,7 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
 | T2 | S2 | worker: record file commands, implement H-D map | e7a2737 |
 | T3 | S3 | worker: record and implement parent-directory creation | 68de5f3 |
 | T4 | S4 | worker: record and implement versioned backups | 4b862b7 |
-| T5 | S5 | worker: auto-revert polling + <f5> | |
+| T5 | S5 | worker: auto-revert polling + <f5> | ea4bcc5 |
 | T6 | S6 | worker: save place | |
 | T7 | S7 | worker: Ruby scratch buffer | |
 | T8 | S8 | worker: indentation defaults | |
@@ -93,3 +93,6 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
   in another window) returns to where the cursor was, as Emacs does (S11, T11).
 - S11 (from L7): switching back to a buffer restores its cursor position like Emacs (per-window point, buffer
   point when the buffer was not shown), recorded from Emacs.
+- L8 (T5): revert point/mark rule taken from Emacs 31 fileio.c (fetched with user approval into .cache/emacs-src):
+  common prefix/suffix kept; the mark collapses to the start of the replaced middle; point scales with
+  restore_window_points (start + inserted/oldsize * offset, truncated). 26 recorded cases replay.
