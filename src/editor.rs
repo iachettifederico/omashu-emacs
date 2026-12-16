@@ -53,7 +53,7 @@ struct State {
     /// Opt-in application data directory; library editors leave this unset and never write $HOME.
     data_directory: Option<PathBuf>,
     /// Most-recent-first saved file places, loaded only after `set_data_directory`.
-    saved_places: Vec<(PathBuf, usize)>,
+    saved_places: Vec<crate::save_place::Place>,
     kill_ring: KillRing,
     clipboard: Option<Box<dyn Clipboard>>,
     last_clipboard_text: Option<String>,
@@ -417,14 +417,24 @@ fn multiple_cursor_run_once(name: &str) -> bool {
 }
 
 fn record_current_place(state: &mut State) {
-    let Some(path) = state.buffers.current().file_path().map(Path::to_path_buf) else { return; };
-    let point = state.buffers.current().point_char_index();
-    crate::save_place::record(&mut state.saved_places, &path, point);
+    let name = state.buffers.current().name().to_owned();
+    if let Some(listing) = state.dired_listings.get(&name) {
+        let filename = listing.entry_on_line(state.buffers.current().point().0).map(|entry| listing.directory.join(&entry.name));
+        crate::save_place::record_dired(&mut state.saved_places, &listing.directory, filename);
+    } else if let Some(path) = state.buffers.current().file_path().map(Path::to_path_buf) {
+        crate::save_place::record(&mut state.saved_places, &path, state.buffers.current().point_char_index());
+    }
     write_places(state);
 }
 
 fn record_all_places(state: &mut State) {
     for (path, point) in state.buffers.file_places() { crate::save_place::record(&mut state.saved_places, &path, point); }
+    for (name, listing) in &state.dired_listings {
+        if let Some(buffer) = state.buffers.get(name) {
+            let filename = listing.entry_on_line(buffer.point().0).map(|entry| listing.directory.join(&entry.name));
+            crate::save_place::record_dired(&mut state.saved_places, &listing.directory, filename);
+        }
+    }
     write_places(state);
 }
 
@@ -1425,7 +1435,9 @@ impl Editor {
     pub fn kill_current_buffer(&mut self) -> bool {
         let mut state = self.state.borrow_mut();
         record_current_place(&mut state);
+        let killed_name = state.buffers.current().name().to_owned();
         if !state.buffers.kill_current() { return false; }
+        state.dired_listings.remove(&killed_name);
         let name = state.buffers.current().name().to_owned();
         let point = state.buffers.current().point_char_index();
         state.windows.set_selected_buffer(name, point);
@@ -4506,10 +4518,17 @@ impl Editor {
             *slot = buffer;
             name
         };
+        let restored = crate::save_place::restore_dired(&state.saved_places, &listing.directory);
         state.dired_listings.insert(selected_name.clone(), listing);
         state.buffers.switch_to(&selected_name);
         let point = state.buffers.current().point_char_index();
-        state.windows.set_selected_buffer(selected_name, point);
+        state.windows.set_selected_buffer(selected_name.clone(), point);
+        drop(state);
+        if let Some(filename) = restored
+            && let Some(name) = filename.file_name().and_then(|name| name.to_str())
+        {
+            self.move_dired_to_entry(name);
+        }
     }
 
     fn start_project_find_file(&mut self) {

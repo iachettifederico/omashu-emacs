@@ -147,7 +147,8 @@ Core capabilities the features below implicitly depend on. Build these first.
    - Source: § Configurations / Word and line wrap
    - Does: no line truncation; wrap at word boundaries.
 
-** IN-PROGRESS Save place
+** DONE Save place
+   - Done in milestone 12 (odd/tasks/files-buffers-m12.md): file positions and Dired selections in ~/.my-emacs/places.
    - Source: § Configurations / Files
    - Does: reopening a file restores the last cursor position.
 

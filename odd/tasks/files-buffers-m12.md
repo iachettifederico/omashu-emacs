@@ -115,3 +115,5 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
 - L10 (user, 2026-12-16): save place quirk reported (Emacs stores (dired-filename . FILE) for Dired buffers, not a
   numeric point). User chose "Yes, include Dired (Recommended)": reopening a directory in Dired puts the cursor back
   on the file that was selected, as Emacs does. Added to S6, done after the file-place replay (T6).
+- L11 (T6): Emacs quirk reproduced, not changed: fiachetti/dired-top lands on `..`, which saveplace records as
+  <dir>/..; reopening cannot find that entry and stays at Dired's initial point. Reported to the user.

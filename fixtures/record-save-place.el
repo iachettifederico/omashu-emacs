@@ -4,6 +4,10 @@
 (require 'json)
 (require 'dired)
 (require 'saveplace)
+;; dired-support configures dired-narrow's key, but this isolated recorder does
+;; not exercise narrowing and HOME deliberately contains no ELPA packages.
+(unless (locate-library "dired-narrow") (provide 'dired-narrow))
+(load (expand-file-name "dired-support.el" (file-name-directory (or load-file-name buffer-file-name))))
 
 (defconst save-place-record--home
   (or (getenv "HOME") (error "record-save-place.el requires an isolated HOME")))
@@ -35,6 +39,51 @@
 
 (defun save-place-record--entry (path)
   (cdr (assoc (expand-file-name path) save-place-alist)))
+
+(defun save-place-record--dired-file-at-point ()
+  (dired-get-filename nil t))
+
+(defun save-place-record--dired-entry (directory)
+  ;; saveplace keys Dired directories with a trailing slash.
+  (save-place-record--entry (file-name-as-directory directory)))
+
+(defun save-place-record--normalize-dired (value)
+  (when value
+    (replace-regexp-in-string (regexp-quote dired-record-root) "<RUN>/fixture" value t t)))
+
+(defun save-place-record--normalized-dired-entry (directory)
+  (when-let* ((entry (save-place-record--dired-entry directory)))
+    `((dired-filename . ,(save-place-record--normalize-dired (cdr (assq 'dired-filename entry)))))))
+
+(defun save-place-record--dired-open (directory &optional omit)
+  ;; Omit must be enabled from dired-mode-hook: save-place restores point through
+  ;; dired-initial-position-hook, which runs while the listing is constructed.
+  (let ((dired-mode-hook (if omit (cons #'dired-omit-mode dired-mode-hook) dired-mode-hook)))
+    (dired-noselect directory)))
+
+(defun save-place-record--dired-visit-kill (directory position)
+  (let ((buffer (save-place-record--dired-open directory)))
+    (with-current-buffer buffer
+      (cond
+       ((eq position 'header) (goto-char (point-min)))
+       ((eq position 'dotdot) (fiachetti/dired-top))
+       (position (dired-goto-file (expand-file-name position directory))))
+      (kill-buffer buffer))))
+
+(defun save-place-record--dired-point (directory &optional omit)
+  (let ((buffer (save-place-record--dired-open directory omit)))
+    (prog1 (with-current-buffer buffer (save-place-record--dired-file-at-point))
+      (kill-buffer buffer))))
+
+(defun save-place-record--fresh-dired-point (directory)
+  (let ((output (generate-new-buffer " *save-place dired restart output*")))
+    (unwind-protect
+        (progn
+          (unless (zerop (call-process "emacs" nil output nil "--batch" "-Q"
+                                       "--eval" (format "(progn (require 'saveplace) (require 'dired) (setq user-emacs-directory %S save-place-file %S) (save-place-mode 1) (let ((buffer (dired-noselect %S))) (with-current-buffer buffer (princ (or (dired-get-filename nil t) \"<header>\")))))" user-emacs-directory save-place-file directory)))
+            (error "fresh Emacs Dired restart recorder failed: %s" (with-current-buffer output (buffer-string))))
+          (with-current-buffer output (buffer-string)))
+      (kill-buffer output))))
 
 (let ((results nil))
   (save-place-record--reset)
@@ -108,16 +157,63 @@
             (moved . 7)
             (entries . ,(length save-place-alist))) results))
 
-  (save-place-record--reset)
-  (let* ((directory (expand-file-name "dired/" save-place-record--root))
-         (first (expand-file-name "alpha" directory))
-         (second (expand-file-name "beta" directory)))
-    (make-directory directory t) (with-temp-file first (insert "a")) (with-temp-file second (insert "b"))
-    (let ((buffer (dired-noselect directory)))
-      (with-current-buffer buffer (dired-goto-file second))
-      (kill-buffer buffer))
-    (push `((name . "dired stores selected filename separately")
-            (stored . ((dired-filename . "<ROOT>/dired/beta")))) results))
+  ;; Dired records the selected filename, not a character position.  Use the
+  ;; user's Dired setup so its ordering, omit behavior, and top/bottom remaps
+  ;; are the same ones the editor ports.
+  (dired-record-setup)
+  (let ((directory dired-record-root))
+    (save-place-record--reset)
+    (save-place-record--dired-visit-kill directory "beta.txt")
+    (push `((name . "dired selected file restores on reopen")
+            (stored . ,(save-place-record--normalized-dired-entry directory))
+            (restored . ,(save-place-record--normalize-dired (save-place-record--dired-point directory)))) results)
+
+    (save-place-record--reset)
+    (save-place-record--dired-visit-kill directory "beta.txt")
+    (save-place-kill-emacs-hook)
+    (push `((name . "dired selected file restores after restart")
+            (stored . ,(save-place-record--normalized-dired-entry directory))
+            (restored . ,(save-place-record--normalize-dired (save-place-record--fresh-dired-point directory)))) results)
+
+    (save-place-record--reset)
+    (save-place-record--dired-visit-kill directory "beta.txt")
+    (delete-file (expand-file-name "beta.txt" directory))
+    (push `((name . "dired deleted selected file keeps initial point")
+            (stored . ,(save-place-record--normalized-dired-entry directory))
+            (restored . ,(save-place-record--normalize-dired (save-place-record--dired-point directory)))) results)
+    (with-temp-file (expand-file-name "beta.txt" directory) (insert "beta-beta\n"))
+
+    (save-place-record--reset)
+    (save-place-record--dired-visit-kill directory ".dotfile")
+    (push `((name . "dired omitted selected file keeps initial point")
+            (stored . ,(save-place-record--normalized-dired-entry directory))
+            (restored . ,(save-place-record--normalize-dired (save-place-record--dired-point directory t)))) results)
+
+    (save-place-record--reset)
+    (save-place-record--dired-visit-kill directory 'header)
+    (push `((name . "dired header is not stored")
+            (stored . ,(save-place-record--normalized-dired-entry directory))
+            (restored . ,(save-place-record--normalize-dired (save-place-record--dired-point directory)))) results)
+
+    (save-place-record--reset)
+    (save-place-record--dired-visit-kill directory 'dotdot)
+    (push `((name . "dired dotdot restores")
+            (stored . ,(save-place-record--normalized-dired-entry directory))
+            (restored . ,(save-place-record--normalize-dired (save-place-record--dired-point directory)))) results)
+
+    (save-place-record--reset)
+    (let ((buffer (save-place-record--dired-open directory)))
+      (with-current-buffer buffer (fiachetti/dired-top) (kill-buffer buffer)))
+    (push `((name . "dired top stores dotdot")
+            (stored . ,(save-place-record--normalized-dired-entry directory))
+            (restored . ,(save-place-record--normalize-dired (save-place-record--dired-point directory)))) results)
+
+    (save-place-record--reset)
+    (let ((buffer (save-place-record--dired-open directory)))
+      (with-current-buffer buffer (fiachetti/dired-bottom) (kill-buffer buffer)))
+    (push `((name . "dired bottom stores last entry")
+            (stored . ,(save-place-record--normalized-dired-entry directory))
+            (restored . ,(save-place-record--normalize-dired (save-place-record--dired-point directory)))) results))
 
   (with-temp-file (expand-file-name "save-place.json" (file-name-directory (or load-file-name buffer-file-name)))
     (insert (json-encode (vconcat (nreverse results))) "\n")))
