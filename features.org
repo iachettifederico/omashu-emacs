@@ -363,7 +363,9 @@ easier to understand. The current packages work well; ivy/swiper felt simpler.
    - Source: =fiachetti/make-parent-directory= — § Directories
    - Does: visiting a path whose directory doesn't exist creates it.
 
-** IN-PROGRESS Backups
+** DONE Backups
+   - Done in milestone 12 (odd/tasks/files-buffers-m12.md): ~/.my-emacs/backup-files; saves stay atomic and
+     keep symlinks (user L5).
    - Source: § Backup files
    - Does: versioned backups in =~/.emacs.d/backup-files=, by copying;
      keep 6 newest and 2 oldest.

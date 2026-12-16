@@ -21,6 +21,9 @@ pub struct Buffer {
     rejected_edit: bool,
     text: Rope,
     path: Option<PathBuf>,
+    /// Backups are made at most once for one visit, as in Emacs.
+    backup_made: bool,
+    backup_directory: Option<PathBuf>,
     point: usize,
     /// Emacs-style marker: it follows edits before it and stays before text inserted at it.
     mark: Option<usize>,
@@ -58,6 +61,8 @@ impl Buffer {
             rejected_edit: false,
             text: Rope::new(),
             path: None,
+            backup_made: true,
+            backup_directory: None,
             point: 0,
             mark: None,
             active_region: false,
@@ -96,6 +101,8 @@ impl Buffer {
                 syntax: language_for_path(&path).map(|language| Syntax::new(language, &text)),
                 text,
                 path: Some(path),
+                backup_made: false,
+                backup_directory: None,
                 point: 0,
                 mark: None,
                 active_region: false,
@@ -121,6 +128,8 @@ impl Buffer {
                 syntax: language_for_path(&path).map(|language| Syntax::new(language, &text)),
                 text,
                 path: Some(path),
+                backup_made: true,
+                backup_directory: None,
                 point: 0,
                 mark: None,
                 active_region: false,
@@ -170,9 +179,13 @@ impl Buffer {
     pub(crate) fn set_visited_file_name(&mut self, path: PathBuf) {
         self.name = file_name(&path);
         self.default_directory = absolute_parent(&path);
+        self.backup_made = !path.exists();
         self.path = Some(path);
         self.modified = false;
     }
+
+    /// Configures the directory where Emacs-style backups are stored.
+    pub(crate) fn set_backup_directory(&mut self, directory: Option<PathBuf>) { self.backup_directory = directory; }
 
     /// Inserts text at point and advances point by its character length.
     pub fn insert_str(&mut self, value: &str) {
@@ -585,36 +598,29 @@ impl Buffer {
             io::Error::new(io::ErrorKind::InvalidInput, "buffer has no associated file")
         })?;
         let absolute_path = absolute_path(path)?;
-        let directory = absolute_path.parent().ok_or_else(|| {
-            io::Error::new(io::ErrorKind::InvalidInput, "file path has no parent directory")
-        })?;
-        let permissions = fs::metadata(&absolute_path).ok().map(|metadata| metadata.permissions());
-        let temporary_path = temporary_path(directory);
-        let mut temporary = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&temporary_path)?;
-
+        let backup_warning = if self.backup_made || self.backup_directory.is_none() { None } else {
+            let backup_directory = self.backup_directory.as_deref().expect("checked above");
+            match crate::backup::create_or_fallback(&absolute_path, backup_directory) {
+                Ok(true) => { self.backup_made = true; None }
+                Ok(false) | Err(_) => Some(crate::backup::fallback_path(backup_directory)),
+            }
+        };
+        // User L5: atomically replace the resolved target, preserving a visited symlink.
+        let target = if absolute_path.exists() { fs::canonicalize(&absolute_path)? } else { absolute_path.clone() };
+        let target_directory = target.parent().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "file path has no parent directory"))?;
+        let permissions = fs::metadata(&target).ok().map(|metadata| metadata.permissions());
+        let temporary_path = temporary_path(target_directory);
+        let mut temporary = OpenOptions::new().write(true).create_new(true).open(&temporary_path)?;
         let result = (|| -> io::Result<()> {
-            for chunk in self.text.chunks() {
-                temporary.write_all(chunk.as_bytes())?;
-            }
+            for chunk in self.text.chunks() { temporary.write_all(chunk.as_bytes())?; }
             temporary.sync_all()?;
-            if let Some(permissions) = permissions {
-                temporary.set_permissions(permissions)?;
-            }
-            fs::rename(&temporary_path, &absolute_path)?;
-            fs::File::open(directory)?.sync_all()?;
-            Ok(())
+            if let Some(permissions) = permissions { temporary.set_permissions(permissions)?; }
+            fs::rename(&temporary_path, &target)?;
+            fs::File::open(target_directory)?.sync_all()
         })();
-
-        if let Err(error) = result {
-            let _ = fs::remove_file(&temporary_path);
-            return Err(error);
-        }
-
+        if let Err(error) = result { let _ = fs::remove_file(&temporary_path); return Err(error); }
         self.modified = false;
-        Ok(format!("Wrote {}", absolute_path.display()))
+        Ok(backup_warning.map_or_else(|| format!("Wrote {}", absolute_path.display()), |path| format!("Cannot write backup file; backing up in {}", path.display())))
     }
 
     fn apply_change(&mut self, change: &Change, inverse: bool) {

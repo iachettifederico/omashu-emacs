@@ -1,0 +1,329 @@
+[
+  {
+    "name": "first-and-second-save",
+    "messages": [],
+    "result": {
+      "after_first": [
+        {
+          "name": "!<ROOT>!documents!note.txt.~1~",
+          "contents": "before"
+        }
+      ],
+      "after_second": [
+        {
+          "name": "!<ROOT>!documents!note.txt.~1~",
+          "contents": "before"
+        }
+      ]
+    }
+  },
+  {
+    "name": "reopen-and-retention",
+    "messages": [],
+    "result": {
+      "snapshots": [
+        {
+          "visit": 1,
+          "files": [
+            {
+              "name": "!<ROOT>!documents!note.txt.~1~",
+              "contents": "initial"
+            }
+          ]
+        },
+        {
+          "visit": 2,
+          "files": [
+            {
+              "name": "!<ROOT>!documents!note.txt.~1~",
+              "contents": "initial"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~2~",
+              "contents": "save-1\n"
+            }
+          ]
+        },
+        {
+          "visit": 3,
+          "files": [
+            {
+              "name": "!<ROOT>!documents!note.txt.~1~",
+              "contents": "initial"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~2~",
+              "contents": "save-1\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~3~",
+              "contents": "save-2\n"
+            }
+          ]
+        },
+        {
+          "visit": 4,
+          "files": [
+            {
+              "name": "!<ROOT>!documents!note.txt.~1~",
+              "contents": "initial"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~2~",
+              "contents": "save-1\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~3~",
+              "contents": "save-2\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~4~",
+              "contents": "save-3\n"
+            }
+          ]
+        },
+        {
+          "visit": 5,
+          "files": [
+            {
+              "name": "!<ROOT>!documents!note.txt.~1~",
+              "contents": "initial"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~2~",
+              "contents": "save-1\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~3~",
+              "contents": "save-2\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~4~",
+              "contents": "save-3\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~5~",
+              "contents": "save-4\n"
+            }
+          ]
+        },
+        {
+          "visit": 6,
+          "files": [
+            {
+              "name": "!<ROOT>!documents!note.txt.~1~",
+              "contents": "initial"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~2~",
+              "contents": "save-1\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~3~",
+              "contents": "save-2\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~4~",
+              "contents": "save-3\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~5~",
+              "contents": "save-4\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~6~",
+              "contents": "save-5\n"
+            }
+          ]
+        },
+        {
+          "visit": 7,
+          "files": [
+            {
+              "name": "!<ROOT>!documents!note.txt.~1~",
+              "contents": "initial"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~2~",
+              "contents": "save-1\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~3~",
+              "contents": "save-2\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~4~",
+              "contents": "save-3\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~5~",
+              "contents": "save-4\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~6~",
+              "contents": "save-5\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~7~",
+              "contents": "save-6\n"
+            }
+          ]
+        },
+        {
+          "visit": 8,
+          "files": [
+            {
+              "name": "!<ROOT>!documents!note.txt.~1~",
+              "contents": "initial"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~2~",
+              "contents": "save-1\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~3~",
+              "contents": "save-2\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~4~",
+              "contents": "save-3\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~5~",
+              "contents": "save-4\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~6~",
+              "contents": "save-5\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~7~",
+              "contents": "save-6\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~8~",
+              "contents": "save-7\n"
+            }
+          ]
+        },
+        {
+          "visit": 9,
+          "files": [
+            {
+              "name": "!<ROOT>!documents!note.txt.~1~",
+              "contents": "initial"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~2~",
+              "contents": "save-1\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~4~",
+              "contents": "save-3\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~5~",
+              "contents": "save-4\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~6~",
+              "contents": "save-5\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~7~",
+              "contents": "save-6\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~8~",
+              "contents": "save-7\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~9~",
+              "contents": "save-8\n"
+            }
+          ]
+        },
+        {
+          "visit": 10,
+          "files": [
+            {
+              "name": "!<ROOT>!documents!note.txt.~10~",
+              "contents": "save-9\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~1~",
+              "contents": "initial"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~2~",
+              "contents": "save-1\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~5~",
+              "contents": "save-4\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~6~",
+              "contents": "save-5\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~7~",
+              "contents": "save-6\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~8~",
+              "contents": "save-7\n"
+            },
+            {
+              "name": "!<ROOT>!documents!note.txt.~9~",
+              "contents": "save-8\n"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "new-file",
+    "messages": [],
+    "result": {
+      "files": []
+    }
+  },
+  {
+    "name": "copy-preserves-file-identity",
+    "messages": [],
+    "result": {
+      "inode_same": true,
+      "diverge": "User L5: atomic save; hard links see a new inode",
+      "mode_same": true,
+      "symlink_same": "<ROOT>/target.txt",
+      "files": [
+        {
+          "name": "!<ROOT>!target.txt.~1~",
+          "contents": "before"
+        }
+      ]
+    }
+  },
+  {
+    "name": "unwritable-backup-directory",
+    "messages": [
+      "Cannot write backup file; backing up in <DATA>/%backup%~"
+    ],
+    "result": {
+      "file_contents": "after\n",
+      "files": []
+    }
+  },
+  {
+    "name": "both-backup-locations-unwritable",
+    "messages": [
+      "Cannot write backup file; backing up in <DATA>/%backup%~"
+    ],
+    "result": {
+      "file_contents": "after\n",
+      "files": []
+    }
+  }
+]

@@ -473,6 +473,7 @@ impl Editor {
         keymap.bind("H-e".parse().expect("static expand binding is valid"), "expand-region");
         keymap.bind("H-E".parse().expect("static contract binding is valid"), "contract-region");
         keymap.bind("C-x h".parse().expect("static select-all binding is valid"), "mark-whole-buffer");
+        // Backups stay off until the program sets the data directory (main.rs), so tests never write to $HOME.
         let buffers = BufferList::new(buffer);
         let windows = Windows::new(buffers.current().name(), buffers.current().point_char_index());
         let state = Rc::new(RefCell::new(State {
@@ -1152,6 +1153,10 @@ impl Editor {
 
     /// Sets the selected buffer's directory for commands and deterministic fixture setup.
     pub fn set_current_default_directory(&mut self, directory: PathBuf) { self.state.borrow_mut().buffers.current_mut().set_default_directory(Some(directory)); }
+
+    /// Sets the editor data directory; S4 backups live below it in `backup-files`.
+    /// Embedding tests use this to keep all persisted data outside the real home directory.
+    pub fn set_data_directory(&mut self, directory: PathBuf) { self.state.borrow_mut().buffers.set_backup_directory(Some(directory.join("backup-files"))); }
 
     /// Erases the selected buffer without changing its window association.
     pub fn erase_current_buffer(&mut self) -> Result<(), String> {

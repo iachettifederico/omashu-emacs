@@ -13,6 +13,7 @@ const MESSAGES: &str = "*Messages*";
 /// Named buffers ordered by most recent selection, with the current buffer first.
 pub struct BufferList {
     buffers: Vec<Buffer>,
+    backup_directory: Option<PathBuf>,
 }
 
 impl BufferList {
@@ -34,7 +35,7 @@ impl BufferList {
         let mut messages = named_empty(MESSAGES);
         messages.set_default_directory(directory);
         buffers.push(messages);
-        Self { buffers }
+        Self { buffers, backup_directory: None }
     }
 
     /// Returns the current buffer.
@@ -132,10 +133,17 @@ impl BufferList {
         }
 
         let mut buffer = Buffer::open(path)?;
+        buffer.set_backup_directory(self.backup_directory.clone());
         let name = self.unique_name(buffer.name());
         buffer.set_name(name);
         self.buffers.insert(0, buffer);
         Ok(self.current_mut())
+    }
+
+    /// Configures the backup directory for every current and future file buffer.
+    pub(crate) fn set_backup_directory(&mut self, directory: Option<PathBuf>) {
+        self.backup_directory = directory.clone();
+        for buffer in &mut self.buffers { buffer.set_backup_directory(directory.clone()); }
     }
 
     /// Starts an undo group in every buffer (a command may edit more than one).

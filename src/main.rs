@@ -23,6 +23,8 @@ fn run() -> Result<(), String> {
         let buffer = Buffer::open(&path).map_err(|error| format!("could not open {}: {error}", path.display()))?;
         Editor::with_system_clipboard(buffer)?
     };
+    // The editor's own data (backups, files-buffers-m12 L2) lives in ~/.my-emacs.
+    if let Some(directory) = my_emacs::backup::default_data_directory() { editor.set_data_directory(directory); }
     match init {
         Some(path) => editor.load_init(path),
         None => {
