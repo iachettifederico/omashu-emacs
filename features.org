@@ -136,7 +136,9 @@ Core capabilities the features below implicitly depend on. Build these first.
    - Source: § Indentation
    - Does: spaces instead of tabs; 2-column indent for every language
 
-** IN-PROGRESS Auto-revert buffers
+** DONE Auto-revert buffers
+   - Done in milestone 12 (odd/tasks/files-buffers-m12.md): 5 s polling of file buffers, <f5> revert-buffer;
+     point/mark follow fileio.c insert-file-contents REPLACE + restore_window_points.
    - Source: § Configurations / Buffer
    - Does: global auto-revert when files change on disk.
    - Keys: =<f5>= revert current buffer.

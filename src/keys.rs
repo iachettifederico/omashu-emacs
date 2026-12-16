@@ -368,6 +368,7 @@ pub fn default_global_keymap() -> Keymap {
         ("M-_", "undo-tree-redo"),
         ("H--", "kill-whole-line"),
         ("H-s", "save-buffer"),
+        ("<f5>", "revert-buffer"),
         ("C-x C-c", "save-buffers-kill-terminal"),
         ("M-x", "execute-extended-command"),
         ("C-x C-f", "find-file"),

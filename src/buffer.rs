@@ -5,6 +5,7 @@ use std::{
     io::{self, Write},
     path::{Path, PathBuf},
     sync::atomic::{AtomicUsize, Ordering},
+    time::SystemTime,
 };
 
 use ropey::Rope;
@@ -12,6 +13,14 @@ use ropey::Rope;
 use crate::{syntax::{language_for_path, mode_name_for_path, Syntax}, undo::{Change, UndoHistory}};
 
 static TEMPFILE_COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct FileStamp { modified: SystemTime, size: u64 }
+
+fn file_stamp(path: &Path) -> Option<FileStamp> {
+    let metadata = fs::metadata(path).ok()?;
+    Some(FileStamp { modified: metadata.modified().ok()?, size: metadata.len() })
+}
 
 /// Editable text, its optional backing file, and point as a character offset.
 pub struct Buffer {
@@ -21,6 +30,8 @@ pub struct Buffer {
     rejected_edit: bool,
     text: Rope,
     path: Option<PathBuf>,
+    /// Last file metadata observed by global auto-revert.  It is metadata-only until a change.
+    file_stamp: Option<FileStamp>,
     /// Backups are made at most once for one visit, as in Emacs.
     backup_made: bool,
     backup_directory: Option<PathBuf>,
@@ -61,6 +72,7 @@ impl Buffer {
             rejected_edit: false,
             text: Rope::new(),
             path: None,
+            file_stamp: None,
             backup_made: true,
             backup_directory: None,
             point: 0,
@@ -100,6 +112,7 @@ impl Buffer {
                 rejected_edit: false,
                 syntax: language_for_path(&path).map(|language| Syntax::new(language, &text)),
                 text,
+                file_stamp: file_stamp(&path),
                 path: Some(path),
                 backup_made: false,
                 backup_directory: None,
@@ -127,6 +140,7 @@ impl Buffer {
                 rejected_edit: false,
                 syntax: language_for_path(&path).map(|language| Syntax::new(language, &text)),
                 text,
+                file_stamp: None,
                 path: Some(path),
                 backup_made: true,
                 backup_directory: None,
@@ -180,6 +194,7 @@ impl Buffer {
         self.name = file_name(&path);
         self.default_directory = absolute_parent(&path);
         self.backup_made = !path.exists();
+        self.file_stamp = file_stamp(&path);
         self.path = Some(path);
         self.modified = false;
     }
@@ -592,6 +607,44 @@ impl Buffer {
         self.modified
     }
 
+    /// Reverts an unmodified visiting buffer only after its metadata changed.
+    /// The caller controls polling frequency, so this never blocks key handling.
+    pub(crate) fn auto_revert_if_changed(&mut self) -> io::Result<bool> {
+        let Some(path) = self.path.as_deref() else { return Ok(false); };
+        let stamp = file_stamp(path);
+        if stamp == self.file_stamp { return Ok(false); }
+        self.file_stamp = stamp;
+        if self.modified || self.file_stamp.is_none() { return Ok(false); }
+        let contents = fs::read_to_string(path)?;
+        let old = self.text.to_string();
+        let point = crate::revert_diff::replacement_point(&old, &contents, self.point);
+        let mark = self.mark.map(|mark| crate::revert_diff::replacement_mark(&old, &contents, mark));
+        self.text = Rope::from_str(&contents);
+        self.point = point.min(self.text.len_chars());
+        self.mark = mark.map(|mark| mark.min(self.text.len_chars()));
+        self.syntax = language_for_path(path).map(|language| Syntax::new(language, &self.text));
+        self.undo = UndoHistory::new();
+        self.modified = false;
+        Ok(true)
+    }
+
+    /// Reverts this visiting buffer from disk, preserving point and mark where possible.
+    pub(crate) fn revert_from_disk(&mut self) -> io::Result<()> {
+        let Some(path) = self.path.as_deref() else { return Ok(()); };
+        let contents = fs::read_to_string(path)?;
+        let old = self.text.to_string();
+        let point = crate::revert_diff::replacement_point(&old, &contents, self.point);
+        let mark = self.mark.map(|mark| crate::revert_diff::replacement_mark(&old, &contents, mark));
+        self.text = Rope::from_str(&contents);
+        self.point = point.min(self.text.len_chars());
+        self.mark = mark.map(|mark| mark.min(self.text.len_chars()));
+        self.syntax = language_for_path(path).map(|language| Syntax::new(language, &self.text));
+        self.undo = UndoHistory::new();
+        self.modified = false;
+        self.file_stamp = file_stamp(path);
+        Ok(())
+    }
+
     /// Atomically writes the buffer to its backing path.
     pub fn save(&mut self) -> io::Result<String> {
         let path = self.path.as_ref().ok_or_else(|| {
@@ -620,6 +673,7 @@ impl Buffer {
         })();
         if let Err(error) = result { let _ = fs::remove_file(&temporary_path); return Err(error); }
         self.modified = false;
+        self.file_stamp = file_stamp(&absolute_path);
         Ok(backup_warning.map_or_else(|| format!("Wrote {}", absolute_path.display()), |path| format!("Cannot write backup file; backing up in {}", path.display())))
     }
 
