@@ -20,6 +20,7 @@ pub mod mouse; // M10 T2: front-end-independent mouse gestures: modal input
 pub mod multiple_cursors; // M9 S3: fake cursor state and marker updates
 pub mod render; // T5
 pub mod save_place; // M12 S6: persisted file cursor positions
+pub(crate) mod scratch; // M12 S7: Ruby scratch evaluation ranges
 pub(crate) mod revert_diff; // M12 S5: bounded Myers position mapping on file reverts
 pub mod project; // M6 T4: Git project discovery
 pub mod process; // M6 T5: asynchronous external processes

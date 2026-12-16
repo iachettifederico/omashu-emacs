@@ -385,7 +385,9 @@ easier to understand. The current packages work well; ivy/swiper felt simpler.
      winner-mode undo/redo of layouts.
    - Note: always split side by side (=split-height-threshold= nil, =split-width-threshold= 0).
 
-** IN-PROGRESS Scratch buffer
+** DONE Scratch buffer
+   - Done in milestone 12 (odd/tasks/files-buffers-m12.md): C-x C-w Ruby *scratch*; C-x C-e, C-j, C-M-x, C-c C-b
+     evaluate in the live VM. Limits: a runaway loop cannot be interrupted yet; highlighting starts at the first edit.
 
 scratch buffer should be ruby so we can add on-the-fly configurations/tests
 

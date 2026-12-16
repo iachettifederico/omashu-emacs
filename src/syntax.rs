@@ -199,6 +199,18 @@ impl Syntax {
         candidates
     }
 
+    /// Finds the named direct child of the program containing point.  Ruby's parser
+    /// models each definition/expression as one such child, which is the eval-defun unit.
+    pub(crate) fn top_level_range(&self, text: &Rope, point: usize) -> Option<(usize, usize)> {
+        let byte = text.char_to_byte(point);
+        let root = self.primary.tree.root_node();
+        let mut cursor = root.walk();
+        let children = root.named_children(&mut cursor).collect::<Vec<_>>();
+        let node = children.iter().find(|node| node.start_byte() <= byte && byte <= node.end_byte())
+            .or_else(|| children.iter().rev().find(|node| node.end_byte() <= byte))?;
+        Some((text.byte_to_char(node.start_byte()), text.byte_to_char(node.end_byte())))
+    }
+
     pub(crate) fn highlights(&self, text: &Rope, start_line: usize, end_line: usize) -> Vec<(usize, usize, usize, String)> {
         if start_line >= end_line || start_line >= text.len_lines() { return Vec::new(); }
         let end_line = end_line.min(text.len_lines());

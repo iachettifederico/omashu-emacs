@@ -23,6 +23,7 @@ use crate::{
     minibuffer::{InputResult, Minibuffer, MinibufferKind, MinibufferView},
     multiple_cursors::Cursor,
     ruby::Ruby,
+    scratch::{self, Evaluation},
     render::{visible_top_line, FaceRun, FakeCursorRenderInput, WindowRenderInput, WindowRenderLayout},
     git::{GitCommand, GitManager},
     process::ProcessManager,
@@ -493,9 +494,13 @@ pub struct Editor {
 }
 
 impl Editor {
-    /// Creates an editor around `buffer` with the standard global key bindings and a
-    /// private in-memory clipboard. Library users and tests never touch the user's
-    /// system clipboard (navigation-m6 L4); the application uses `with_system_clipboard`.
+    /// Creates an editor-owned Ruby scratch buffer for a no-file startup.
+    pub fn new_scratch() -> Result<Self, String> { Self::new(Buffer::scratch()) }
+
+    /// Creates an editor around a caller-supplied buffer without changing it, with the
+    /// standard global key bindings and a private in-memory clipboard. Library users and
+    /// tests never touch the user's system clipboard (navigation-m6 L4); the application
+    /// uses `with_system_clipboard`.
     pub fn new(buffer: Buffer) -> Result<Self, String> {
         Self::with_clipboard(buffer, Box::new(crate::clipboard::InMemoryClipboard::new()))
     }
@@ -573,7 +578,16 @@ impl Editor {
         let host_state = Rc::clone(&state);
         let mut ruby = Ruby::new(Box::new(move |name, args| host_action(&host_state, name, args)))?;
         ruby.load_editing_runtime()?;
-        Ok(Self { state, ruby, processes: ProcessManager::new(), git: GitManager::new(), mouse: Tracker::default() })
+        let mut editor = Self { state, ruby, processes: ProcessManager::new(), git: GitManager::new(), mouse: Tracker::default() };
+        for (keys, command) in [
+            ("C-x C-e", "scratch-eval-line-or-region"),
+            ("C-j", "scratch-eval-print-line-or-region"),
+            ("C-M-x", "scratch-eval-top-level"),
+            ("C-c C-b", "scratch-eval-buffer"),
+        ] {
+            editor.bind_in_mode("ruby-mode", keys, command).expect("static scratch binding is valid");
+        }
+        Ok(editor)
     }
 
     /// Feeds a front-end-independent key event to the editor.
@@ -1419,6 +1433,42 @@ impl Editor {
         true
     }
 
+    /// Selects the editor-owned Ruby scratch buffer, recreating its welcome text if killed.
+    fn switch_to_scratch(&mut self) {
+        let mut state = self.state.borrow_mut();
+        let point = state.buffers.current().point_char_index();
+        state.windows.save_selected_point(point);
+        state.buffers.switch_to_scratch();
+        let name = state.buffers.current().name().to_owned();
+        let point = state.buffers.current().point_char_index();
+        state.windows.set_selected_buffer(name, point);
+    }
+
+    /// Evaluates selected Ruby in the editor's live mruby VM and reports its inspected result.
+    fn evaluate_scratch(&mut self, evaluation: Evaluation, print: bool) {
+        let source = {
+            let state = self.state.borrow();
+            scratch::source(state.buffers.current(), evaluation)
+        };
+        let Ok((end, source)) = source else {
+            self.command_error(source.expect_err("source is an error"));
+            return;
+        };
+        match self.ruby.eval(&source, "*scratch*") {
+            Ok(value) => {
+                if print {
+                    let mut state = self.state.borrow_mut();
+                    let buffer = state.buffers.current_mut();
+                    let _ = buffer.set_point(end);
+                    if end > 0 && buffer.char_at(end - 1) != Some('\n') { buffer.insert_str("\n"); }
+                    buffer.insert_str(&format!("# => {value}"));
+                }
+                self.state.borrow_mut().echo_message = value;
+            }
+            Err(error) => self.command_error(error),
+        }
+    }
+
     /// Opens `path`, or selects its existing buffer when it is already open.
     pub fn find_file(&mut self, path: impl AsRef<Path>) -> io::Result<()> {
         let mut state = self.state.borrow_mut();
@@ -1911,12 +1961,17 @@ impl Editor {
             "dired-do-rename" => { self.dired_rename(); return; }
             "dired-do-copy" => { self.dired_copy(); return; }
             "revert-buffer" => { self.revert_current_buffer(); return; }
+            "scratch-eval-line-or-region" => { self.evaluate_scratch(Evaluation::LineOrRegion, false); return; }
+            "scratch-eval-print-line-or-region" => { self.evaluate_scratch(Evaluation::LineOrRegion, true); return; }
+            "scratch-eval-top-level" => { self.evaluate_scratch(Evaluation::TopLevel, false); return; }
+            "scratch-eval-buffer" => { self.evaluate_scratch(Evaluation::Buffer, false); return; }
             "project-find-file" => { self.start_project_find_file(); return; }
             "fiachetti/consult-ripgrep-project" => { self.start_consult_ripgrep_project(); return; }
             "fiachetti/consult-ripgrep-dir" => { self.start_consult_ripgrep_dir(); return; }
             "consult-line" => { self.start_consult_line(); return; }
             "find-file-other-window" => { self.start_find_file_other_window(self.current_directory()); return; }
             "switch-to-buffer" => { self.start_switch_buffer(); return; }
+            "switch-to-scratch" => { self.switch_to_scratch(); return; }
             "switch-to-buffer-other-window" => { self.start_switch_buffer_other_window(); return; }
             "split-window-below" => { if let Err(error) = self.split_window(Axis::Horizontal) { self.command_error(error); } return; }
             "split-window-right" => { if let Err(error) = self.split_window(Axis::Vertical) { self.command_error(error); } return; }

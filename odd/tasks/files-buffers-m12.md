@@ -121,3 +121,7 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
   the other window, revisit after kill via save place, C-x 4 b) already match Emacs with no code change. The
   parent-added winner case was dropped: its recording was a recorder artifact (winner saves configurations from
   the command loop); winner is covered by milestone 6.
+- L13 (T7): parent review found a data-loss bug (C-x C-w replaced a *scratch* reached via C-x b and typed in);
+  the editor-owned *scratch* is now Ruby from creation and never replaced (test pins it). Ruby parsing of the
+  scratch welcome text is deferred to the first edit to keep editor startup fast. mruby has no interrupt hook:
+  a runaway loop in *scratch* blocks the editor (known limit).
