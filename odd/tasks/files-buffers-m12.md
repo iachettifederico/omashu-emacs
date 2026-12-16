@@ -157,3 +157,10 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
   tab-width is buffer-local, so the user's init `(setq tab-width 2)` only affects the buffer current during
   init; their real Emacs most likely still draws file tabs 8 wide. Followed the stated intent ("2 char wide for
   TAB") for now; the user decides on return (keep 2, or match Emacs's effective 8).
+- L19 (T9, pending user check): Emacs quirk recorded: side-by-side windows narrower than
+  truncate-partial-width-windows (default 50) TRUNCATE long lines (with horizontal scrolling) even with
+  truncate-lines nil; the narrow-right recording shows every position past column 19 clamped at [19,0]. The
+  editor follows the user's stated intent ("Don't allow lines to overflow the screen") and wraps in every
+  window; the narrow-right case is a recorded divergence. Wrapping rule confirmed on all wrapping cases: a
+  continued row holds W-1 text cells (W = recorded tty window-body-width = GUI width + 1), with break whitespace
+  allowed in the last cell.
