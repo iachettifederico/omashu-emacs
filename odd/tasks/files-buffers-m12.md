@@ -112,3 +112,6 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
   injection through the real window-event translation path, wait-until-idle, state queries (buffer, point, windows,
   echo area) and screenshots read back from the wgpu frame; a small Rust client for tests; window tests run on
   Hyprland workspace 2 and form a separate, opt-in test group.
+- L10 (user, 2026-12-16): save place quirk reported (Emacs stores (dired-filename . FILE) for Dired buffers, not a
+  numeric point). User chose "Yes, include Dired (Recommended)": reopening a directory in Dired puts the cursor back
+  on the file that was selected, as Emacs does. Added to S6, done after the file-place replay (T6).
