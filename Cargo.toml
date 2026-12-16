@@ -43,3 +43,6 @@ debug = "line-tables-only"
 # rebuilds stay fast; the dependencies compile once.
 [profile.dev.package."*"]
 opt-level = 2
+# ~95 integration-test binaries each link every dependency; their line tables pushed target/ past 20 GB
+# and filled /home again (files-buffers-m12). Our own crate keeps line tables for backtraces.
+debug = false
