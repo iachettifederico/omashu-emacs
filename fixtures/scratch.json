@@ -1,0 +1,46 @@
+{
+  "initial_scratch_message": ";; This buffer is for text that is not saved, and for Lisp evaluation.\n;; To create a file, visit it with `\\[find-file]' and enter text in its buffer.\n\n",
+  "emacs_version": "31.1",
+  "cases": [
+    {
+      "name": "eval print last sexp",
+      "before": "(+ 1 2)▮",
+      "after": "(+ 1 2)\n3\n▮",
+      "kill": null,
+      "messages": [],
+      "error": null
+    },
+    {
+      "name": "eval last sexp echoes",
+      "before": "(+ 1 2)▮",
+      "after": "(+ 1 2)▮",
+      "kill": null,
+      "messages": [],
+      "error": null
+    },
+    {
+      "name": "eval defun",
+      "before": "(defun scratch-recorded-function () 42)\n▮",
+      "after": "(defun scratch-recorded-function () 42)\n▮",
+      "kill": null,
+      "messages": [],
+      "error": null
+    },
+    {
+      "name": "eval error",
+      "before": "(error \"scratch recorded failure\")▮",
+      "after": "(error \"scratch recorded failure\")▮",
+      "kill": null,
+      "messages": [],
+      "error": "scratch recorded failure"
+    },
+    {
+      "name": "eval last sexp with active region",
+      "before": "(+ 1 2)◆\n(+ 3 4)▮",
+      "after": "(+ 1 2)◆\n(+ 3 4)▮",
+      "kill": null,
+      "messages": [],
+      "error": null
+    }
+  ]
+}

@@ -13,6 +13,8 @@ const MESSAGES: &str = "*Messages*";
 /// Named buffers ordered by most recent selection, with the current buffer first.
 pub struct BufferList {
     buffers: Vec<Buffer>,
+    /// True only for the standard scratch slot this list created itself.
+    scratch_owned: bool,
     backup_directory: Option<PathBuf>,
 }
 
@@ -20,22 +22,26 @@ impl BufferList {
     /// Creates a buffer list containing `buffer`, `*scratch*`, and `*Messages*`.
     pub fn new(mut buffer: Buffer) -> Self {
         let mut buffers = Vec::new();
-        if buffer.file_path().is_none() && buffer.name() == SCRATCH {
+        let scratch_owned = if buffer.file_path().is_none() && buffer.name() == SCRATCH {
+            // `Editor::new` always receives an embedding-owned buffer; preserve it
+            // exactly, even when it happens to carry the conventional scratch name.
             buffers.push(buffer);
+            false
         } else {
             let name = buffer.name().to_string();
             buffer.set_name(name);
             let directory = buffer.default_directory().map(Path::to_path_buf);
             buffers.push(buffer);
-            let mut scratch = named_empty(SCRATCH);
+            let mut scratch = Buffer::scratch();
             scratch.set_default_directory(directory);
             buffers.push(scratch);
-        }
+            true
+        };
         let directory = buffers[0].default_directory().map(Path::to_path_buf);
         let mut messages = named_empty(MESSAGES);
         messages.set_default_directory(directory);
         buffers.push(messages);
-        Self { buffers, backup_directory: None }
+        Self { buffers, scratch_owned, backup_directory: None }
     }
 
     /// Returns the current buffer.
@@ -62,6 +68,7 @@ impl BufferList {
     /// The standard list always contains scratch and Messages, so this keeps a current buffer.
     pub(crate) fn kill_current(&mut self) -> bool {
         if self.buffers.len() <= 1 { return false; }
+        if self.buffers[0].name() == SCRATCH { self.scratch_owned = false; }
         self.buffers.remove(0);
         true
     }
@@ -102,6 +109,21 @@ impl BufferList {
         buffer.set_default_directory(self.current().default_directory().map(Path::to_path_buf));
         self.buffers.push(buffer);
         self.buffers.last_mut().expect("buffer was just added")
+    }
+
+    /// Selects the standard Ruby scratch buffer, recreating it after it was killed.
+    pub(crate) fn switch_to_scratch(&mut self) {
+        if let Some(index) = self.buffers.iter().position(|buffer| buffer.name() == SCRATCH) {
+            self.select(index);
+        } else {
+            let directory = self.current().default_directory().map(Path::to_path_buf);
+            let mut scratch = Buffer::scratch();
+            scratch.set_default_directory(directory);
+            self.buffers.push(scratch);
+            self.scratch_owned = true;
+            let index = self.buffers.len() - 1;
+            self.select(index);
+        }
     }
 
     /// Creates a new empty buffer with a display name unique among all buffers.

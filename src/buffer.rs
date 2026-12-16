@@ -10,7 +10,10 @@ use std::{
 
 use ropey::Rope;
 
-use crate::{syntax::{language_for_path, mode_name_for_path, Syntax}, undo::{Change, UndoHistory}};
+use crate::{syntax::{language_for_path, mode_name_for_path, Language, Syntax}, undo::{Change, UndoHistory}};
+
+/// The Ruby translation of Emacs 31's `initial-scratch-message`.
+pub const INITIAL_SCRATCH_MESSAGE: &str = "# This buffer is for text that is not saved, and for Ruby evaluation.\n# To create a file, visit it with `\\[find-file]' and enter text in its buffer.\n\n";
 
 static TEMPFILE_COUNTER: AtomicUsize = AtomicUsize::new(0);
 
@@ -46,6 +49,8 @@ pub struct Buffer {
     default_directory: Option<PathBuf>,
     /// Parser, edited alongside this rope and reparsed at command boundaries.
     syntax: Option<Syntax>,
+    /// Only the editor-owned scratch delays parser construction until it is edited.
+    lazy_ruby_syntax: bool,
     /// True while an editor command runs; edits are then collected into `pending_undo`.
     undo_recording: bool,
     /// Changes made by the running command, in order (one undo group when it finishes).
@@ -83,12 +88,28 @@ impl Buffer {
             undo: UndoHistory::new(),
             default_directory: None,
             syntax: None,
+            lazy_ruby_syntax: false,
             undo_recording: false,
             pending_undo: Vec::new(),
             pending_undo_point: 0,
             cursor_edits: Vec::new(),
             markers: Vec::new(),
             free_markers: Vec::new(),
+        }
+    }
+
+    /// Creates the editor-owned Ruby scratch buffer without marking its welcome text modified.
+    pub(crate) fn scratch() -> Self {
+        let text = Rope::from_str(INITIAL_SCRATCH_MESSAGE);
+        Self {
+            name: "*scratch*".into(), mode_name: "ruby-mode".into(), read_only: false, rejected_edit: false,
+            text: text.clone(), path: None, file_stamp: None, backup_made: true, backup_directory: None,
+            point: 0, mark: None, active_region: false, modified: false, goal_column: None,
+            // Scratch is present for every file-backed editor too.  Defer its Ruby
+            // parser until the first edit so opening files does not parse this banner.
+            undo: UndoHistory::new(), default_directory: None, syntax: None, lazy_ruby_syntax: true,
+            undo_recording: false, pending_undo: Vec::new(), pending_undo_point: 0, cursor_edits: Vec::new(),
+            markers: Vec::new(), free_markers: Vec::new(),
         }
     }
 
@@ -111,6 +132,7 @@ impl Buffer {
                 read_only: false,
                 rejected_edit: false,
                 syntax: language_for_path(&path).map(|language| Syntax::new(language, &text)),
+                lazy_ruby_syntax: false,
                 text,
                 file_stamp: file_stamp(&path),
                 path: Some(path),
@@ -139,6 +161,7 @@ impl Buffer {
                 read_only: false,
                 rejected_edit: false,
                 syntax: language_for_path(&path).map(|language| Syntax::new(language, &text)),
+                lazy_ruby_syntax: false,
                 text,
                 file_stamp: None,
                 path: Some(path),
@@ -210,6 +233,7 @@ impl Buffer {
             return;
         }
         let length = value.chars().count();
+        self.ensure_ruby_syntax();
         self.note_undo(Change::Insert { at: self.point, text: value.to_owned() });
         self.cursor_edits.push((self.point, 0, length));
         self.adjust_mark_for_insert(self.point, length);
@@ -401,6 +425,11 @@ impl Buffer {
     /// buffer has a grammar.  Syntax owns every byte-to-character conversion.
     pub(crate) fn syntax_expansion_candidates(&self, start: usize, end: usize) -> Option<Vec<(usize, usize)>> {
         self.syntax.as_ref().map(|syntax| syntax.expansion_candidates(&self.text, start, end))
+    }
+
+    /// The Ruby program child surrounding point, including its top-level delimiters.
+    pub(crate) fn top_level_syntax_range(&self) -> Option<(usize, usize)> {
+        self.syntax.as_ref()?.top_level_range(&self.text, self.point)
     }
 
     /// The indentation-free, trailing-whitespace-free line span containing a
@@ -785,6 +814,15 @@ impl Buffer {
 
     fn reparse_syntax(&mut self) {
         if let Some(syntax) = &mut self.syntax { syntax.reparse(&self.text); }
+    }
+
+    /// Scratch's parser is intentionally lazy: every file editor owns scratch, and
+    /// eagerly parsing its static banner delayed unrelated file polling at startup.
+    fn ensure_ruby_syntax(&mut self) {
+        if self.lazy_ruby_syntax && self.syntax.is_none() {
+            self.syntax = Some(Syntax::new(Language::Ruby, &self.text));
+            self.lazy_ruby_syntax = false;
+        }
     }
 
     fn reset_goal_column(&mut self) {
