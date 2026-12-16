@@ -60,7 +60,7 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
 | T4 | S4 | worker: record and implement versioned backups | 4b862b7 |
 | T5 | S5 | worker: auto-revert polling + <f5> | ea4bcc5 |
 | T6 | S6 | worker: save place | ecb4221, f020828 |
-| T7 | S7 | worker: Ruby scratch buffer | |
+| T7 | S7 | worker: Ruby scratch buffer | ef4433e |
 | T8 | S8 | worker: indentation defaults | |
 | T9 | S9 | worker: word wrap | |
 | T11 | S11 | worker: buffer position when switching back (C-x b, other window) | (this commit) |
