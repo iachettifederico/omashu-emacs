@@ -222,7 +222,6 @@ impl Buffer {
         self.backup_made = !path.exists();
         self.file_stamp = file_stamp(&path);
         self.path = Some(path);
-        self.modified = false;
     }
 
     /// Configures the directory where Emacs-style backups are stored.
