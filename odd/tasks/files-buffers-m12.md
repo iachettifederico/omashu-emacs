@@ -57,7 +57,7 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
 | T1 | S1 | inline: doc, mirror, features.org IN-PROGRESS, verify H-s | (this commit) |
 | T2 | S2 | worker: record file commands, implement H-D map | e7a2737 |
 | T3 | S3 | worker: record and implement parent-directory creation | 68de5f3 |
-| T4 | S4 | worker: record and implement versioned backups | |
+| T4 | S4 | worker: record and implement versioned backups | 4b862b7 |
 | T5 | S5 | worker: auto-revert polling + <f5> | |
 | T6 | S6 | worker: save place | |
 | T7 | S7 | worker: Ruby scratch buffer | |
@@ -79,3 +79,11 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
 - L4 (user, 2026-12-16): Emacs quirk: chmod "644" signals "Parse error in modes near ‘644’" (only symbolic modes
   convert). User chose: "Accept numbers too (Recommended)": diverge; octal modes like "644"/"755" set the mode
   directly; symbolic modes keep the recorded behavior. The 644 case is marked :diverge with this reason.
+- L5 (user, 2026-12-16): save strategy. Emacs with backup-by-copying overwrites the file in place; the editor saved
+  atomically (temp file + rename). User chose "Safe swap, keep links (Recommended)": keep the crash-safe atomic
+  save, follow symlinks (replace the target, keep the link) and keep permissions; hard links and single-file bind
+  mounts see a new inode (deliberate divergence). Also: the T4 recorder let Emacs fall back to
+  ~/.emacs.d/%backup%~ (removed by the parent); recorders must isolate HOME / user-emacs-directory. The
+  unwritable-backup fallback maps to the editor data directory (L2): ~/.my-emacs/%backup%~.
+- L6 (parent review, T4): Editor::new enabled backups to ~/.my-emacs, so the test suite wrote 12 backups of /tmp
+  files into the real home; backups now turn on only in main.rs (test pins it); the debris was removed.
