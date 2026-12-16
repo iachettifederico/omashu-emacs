@@ -63,7 +63,8 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
 | T7 | S7 | worker: Ruby scratch buffer | |
 | T8 | S8 | worker: indentation defaults | |
 | T9 | S9 | worker: word wrap | |
-| T10 | S1-S9 | verify: suite, independent verify (risk: data writes S2-S4), user hands-on check | |
+| T11 | S11 | worker: buffer position when switching back (C-x b, other window) | |
+| T10 | S1-S9, S11 | verify: suite, independent verify (risk: data writes S2-S4), user hands-on check | |
 
 ## Log
 
@@ -87,3 +88,8 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
   unwritable-backup fallback maps to the editor data directory (L2): ~/.my-emacs/%backup%~.
 - L6 (parent review, T4): Editor::new enabled backups to ~/.my-emacs, so the test suite wrote 12 backups of /tmp
   files into the real home; backups now turn on only in main.rs (test pins it); the debris was removed.
+- L7 (user, 2026-12-16): "something we should add is remembering the place in a buffer". Clarified (choice):
+  "Both": save place across visits/restarts (S6, T6) AND, within a session, switching back to a buffer (C-x b, or
+  in another window) returns to where the cursor was, as Emacs does (S11, T11).
+- S11 (from L7): switching back to a buffer restores its cursor position like Emacs (per-window point, buffer
+  point when the buffer was not shown), recorded from Emacs.
