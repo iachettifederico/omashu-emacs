@@ -63,7 +63,7 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
 | T7 | S7 | worker: Ruby scratch buffer | |
 | T8 | S8 | worker: indentation defaults | |
 | T9 | S9 | worker: word wrap | |
-| T11 | S11 | worker: buffer position when switching back (C-x b, other window) | |
+| T11 | S11 | worker: buffer position when switching back (C-x b, other window) | (this commit) |
 | T12 | S12 | worker: editor server + my-emacs-client (after T6, T11) | |
 | T13 | S13 | worker: test harness over the server (before T9) | |
 | T10 | S1-S9, S11-S13 | verify: suite, independent verify (risk: data writes S2-S4), user hands-on check | |
@@ -117,3 +117,7 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
   on the file that was selected, as Emacs does. Added to S6, done after the file-place replay (T6).
 - L11 (T6): Emacs quirk reproduced, not changed: fiachetti/dired-top lands on `..`, which saveplace records as
   <dir>/..; reopening cannot find that entry and stays at Dired's initial point. Reported to the user.
+- L12 (T11): five recorded cases (C-x b back, per-window point in split windows, switching to a buffer shown in
+  the other window, revisit after kill via save place, C-x 4 b) already match Emacs with no code change. The
+  parent-added winner case was dropped: its recording was a recorder artifact (winner saves configurations from
+  the command loop); winner is covered by milestone 6.
