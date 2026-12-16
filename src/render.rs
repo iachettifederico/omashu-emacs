@@ -188,8 +188,13 @@ impl Frontend for DesktopFrontend {
 enum ProcessWake { Output }
 
 pub fn run_window(editor: Editor, title: String) -> Result<(), String> {
+    run_window_with_server(editor, title, None)
+}
+
+/// Starts the desktop front end with the application-owned server, when enabled by main.rs.
+pub fn run_window_with_server(editor: Editor, title: String, server: Option<crate::server::Server>) -> Result<(), String> {
     let event_loop = EventLoop::<ProcessWake>::with_user_event().build().map_err(|error| format!("could not create event loop: {error}"))?;
-    let mut app = EditorApplication::new(editor, title, event_loop.create_proxy());
+    let mut app = EditorApplication::new(editor, title, event_loop.create_proxy(), server);
     event_loop
         .run_app(&mut app)
         .map_err(|error| format!("window event loop failed: {error}"))?;
@@ -753,18 +758,22 @@ struct EditorApplication {
     cursor_position: (f64, f64),
     mouse_down: Option<MouseButton>,
     started: std::time::Instant,
+    server: Option<crate::server::Server>,
 }
 
 impl EditorApplication {
-    fn new(mut editor: Editor, title: String, process_proxy: EventLoopProxy<ProcessWake>) -> Self {
+    fn new(mut editor: Editor, title: String, process_proxy: EventLoopProxy<ProcessWake>, server: Option<crate::server::Server>) -> Self {
         let wake_proxy = process_proxy.clone();
         editor.set_process_wake(Arc::new(move || { let _ = wake_proxy.send_event(ProcessWake::Output); }));
-        Self { editor, modifiers: ModifiersState::default(), title, state: None, failure: None, cursor_position: (0.0, 0.0), mouse_down: None, started: std::time::Instant::now() }
+        Self { editor, modifiers: ModifiersState::default(), title, state: None, failure: None, cursor_position: (0.0, 0.0), mouse_down: None, started: std::time::Instant::now(), server }
     }
+
+    fn drain_server(&mut self) -> bool { self.server.as_mut().is_some_and(|server| server.drain(&mut self.editor)) }
 
     fn handle_keyboard_input(&mut self, event_loop: &ActiveEventLoop, input: KeyEvent) {
         if let Some(key) = winit_key(&input, self.modifiers) {
             self.editor.handle_key(key);
+            self.drain_server();
             if self.editor.should_quit() {
                 event_loop.exit();
                 return;
@@ -835,13 +844,18 @@ impl ApplicationHandler<ProcessWake> for EditorApplication {
 
     fn user_event(&mut self, _event_loop: &ActiveEventLoop, _event: ProcessWake) {
         self.editor.poll_processes();
+        self.drain_server();
         if let Some(state) = &self.state { state.window.request_redraw(); }
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        if let Some(deadline) = self.editor.next_deadline() {
-            event_loop.set_control_flow(ControlFlow::WaitUntil(deadline));
-        } else { event_loop.set_control_flow(ControlFlow::Wait); }
+        self.drain_server();
+        let deadline = self.editor.next_deadline();
+        let server_poll = self.server.is_some().then(|| std::time::Instant::now() + std::time::Duration::from_millis(10));
+        match deadline.into_iter().chain(server_poll).min() {
+            Some(deadline) => event_loop.set_control_flow(ControlFlow::WaitUntil(deadline)),
+            None => event_loop.set_control_flow(ControlFlow::Wait),
+        }
     }
 
     fn new_events(&mut self, _event_loop: &ActiveEventLoop, cause: StartCause) {
@@ -875,6 +889,7 @@ impl ApplicationHandler<ProcessWake> for EditorApplication {
             }
             WindowEvent::RedrawRequested => {
                 self.editor.poll_processes();
+                self.drain_server();
                 let echo = self.editor.echo_message();
                 let minibuffer = self.editor.minibuffer();
                 if let Some(state) = &mut self.state

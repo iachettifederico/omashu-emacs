@@ -1,0 +1,333 @@
+[
+  {
+    "name": "open-no-wait",
+    "client": {
+      "stdout": "",
+      "stderr": "",
+      "exit": 0
+    },
+    "emacs": {
+      "name": "open-no-wait",
+      "state": {
+        "current_buffer": "no-wait.txt",
+        "buffer": "no-wait.txt",
+        "live": true,
+        "killed": null,
+        "modified": null,
+        "buried": false,
+        "point": 1,
+        "line": 1,
+        "column": 0,
+        "message": "",
+        "messages": [
+          ""
+        ]
+      },
+      "extra": null
+    },
+    "notes": "frame-less batch artifact: real Emacs displays the file (server-switch-buffer); server-visit-files visits the request and server-execute dispatches it."
+  },
+  {
+    "name": "open-position",
+    "client": {
+      "stdout": "",
+      "stderr": "",
+      "exit": 0
+    },
+    "emacs": {
+      "name": "open-position",
+      "state": {
+        "current_buffer": "no-wait.txt",
+        "buffer": "no-wait.txt",
+        "live": true,
+        "killed": null,
+        "modified": null,
+        "buried": false,
+        "point": 10,
+        "line": 3,
+        "column": 1,
+        "message": "",
+        "messages": [
+          ""
+        ]
+      },
+      "extra": null
+    },
+    "notes": "frame-less batch artifact: real Emacs displays the file (server-switch-buffer); server-visit-files applies +LINE:COLUMN and server-execute dispatches it."
+  },
+  {
+    "name": "server-edit-unmodified",
+    "client": {
+      "stdout": "Waiting for Emacs...\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "emacs": {
+      "name": "finish-unmodified",
+      "state": {
+        "current_buffer": "*scratch*",
+        "buffer": null,
+        "live": null,
+        "killed": true,
+        "modified": null,
+        "buried": null,
+        "point": null,
+        "line": null,
+        "column": null,
+        "message": "",
+        "messages": [
+          "",
+          "When done with a buffer, type C-x #"
+        ]
+      },
+      "extra": {
+        "next_buffer": null,
+        "prompts": [],
+        "file_contents": "one\ntwo\nthree\n"
+      }
+    },
+    "notes": "server-edit calls server-done; server-buffer-done kills a server-created unmodified buffer."
+  },
+  {
+    "name": "server-edit-modified-yes",
+    "client": {
+      "stdout": "Waiting for Emacs...\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "emacs": {
+      "name": "finish-modified-yes",
+      "state": {
+        "current_buffer": "*scratch*",
+        "buffer": null,
+        "live": null,
+        "killed": true,
+        "modified": null,
+        "buried": null,
+        "point": null,
+        "line": null,
+        "column": null,
+        "message": "",
+        "messages": [
+          "",
+          "When done with a buffer, type C-x #"
+        ]
+      },
+      "extra": {
+        "next_buffer": null,
+        "prompts": [
+          "Save file <ROOT>/modified-yes.txt? "
+        ],
+        "file_contents": "one\ntwo\nthree\nchanged\n"
+      }
+    },
+    "notes": "server-edit calls server-done; server-buffer-done asks before killing a modified server-created buffer."
+  },
+  {
+    "name": "server-edit-modified-no",
+    "client": {
+      "stdout": "Waiting for Emacs...\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "emacs": {
+      "name": "finish-modified-no",
+      "state": {
+        "current_buffer": "*scratch*",
+        "buffer": null,
+        "live": null,
+        "killed": true,
+        "modified": null,
+        "buried": null,
+        "point": null,
+        "line": null,
+        "column": null,
+        "message": "",
+        "messages": [
+          "",
+          "When done with a buffer, type C-x #"
+        ]
+      },
+      "extra": {
+        "next_buffer": null,
+        "prompts": [
+          "Save file <ROOT>/modified-no.txt? "
+        ],
+        "file_contents": "one\ntwo\nthree\n"
+      }
+    },
+    "notes": "server-edit calls server-done; server-buffer-done leaves the file unsaved, then kills this server-created buffer."
+  },
+  {
+    "name": "two-waiting-first",
+    "client": {
+      "stdout": "Waiting for Emacs...\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "emacs": {
+      "name": "finish-first-of-two",
+      "state": {
+        "current_buffer": "*scratch*",
+        "buffer": null,
+        "live": null,
+        "killed": true,
+        "modified": null,
+        "buried": null,
+        "point": null,
+        "line": null,
+        "column": null,
+        "message": "",
+        "messages": [
+          "",
+          "When done with a buffer, type C-x #",
+          "",
+          "When done with a buffer, type C-x #"
+        ]
+      },
+      "extra": {
+        "next_buffer": "two-second.txt",
+        "prompts": [],
+        "file_contents": "first\n"
+      }
+    },
+    "notes": "server-edit/server-done select the next waiting buffer after completing the first client."
+  },
+  {
+    "name": "two-waiting-second",
+    "client": {
+      "stdout": "Waiting for Emacs...\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "emacs": {
+      "name": "finish-two-second",
+      "state": {
+        "current_buffer": "*scratch*",
+        "buffer": null,
+        "live": null,
+        "killed": true,
+        "modified": null,
+        "buried": null,
+        "point": null,
+        "line": null,
+        "column": null,
+        "message": "",
+        "messages": []
+      },
+      "extra": {
+        "next_buffer": null,
+        "prompts": [],
+        "file_contents": "second\n"
+      }
+    },
+    "notes": "server-edit/server-done complete the remaining waiting client."
+  },
+  {
+    "name": "previsited-buffer",
+    "client": {
+      "stdout": "Waiting for Emacs...\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "emacs": {
+      "name": "finish-previsited",
+      "state": {
+        "current_buffer": "*scratch*",
+        "buffer": "wait-current.txt",
+        "live": true,
+        "killed": null,
+        "modified": null,
+        "buried": true,
+        "point": 1,
+        "line": 1,
+        "column": 0,
+        "message": "",
+        "messages": [
+          "",
+          "When done with a buffer, type C-x #",
+          "No server buffers remain to edit"
+        ]
+      },
+      "extra": {
+        "next_buffer": null,
+        "prompts": [],
+        "file_contents": "previsited\n"
+      }
+    },
+    "notes": "server-buffer-done distinguishes a buffer server-visit-files did not create."
+  },
+  {
+    "name": "new-buffer",
+    "client": {
+      "stdout": "Waiting for Emacs...\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "emacs": {
+      "name": "finish-new-buffer",
+      "state": {
+        "current_buffer": "*scratch*",
+        "buffer": null,
+        "live": null,
+        "killed": true,
+        "modified": null,
+        "buried": null,
+        "point": null,
+        "line": null,
+        "column": null,
+        "message": "",
+        "messages": [
+          "",
+          "When done with a buffer, type C-x #"
+        ]
+      },
+      "extra": {
+        "next_buffer": null,
+        "prompts": [],
+        "file_contents": "one\ntwo\nthree\n"
+      }
+    },
+    "notes": "server-buffer-done applies server-kill-new-buffers to a server-created buffer."
+  },
+  {
+    "name": "eval-number",
+    "client": {
+      "stdout": "3\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "emacs": null,
+    "notes": "server-execute evaluates -e forms and prints their values."
+  },
+  {
+    "name": "eval-string",
+    "client": {
+      "stdout": "\"s\"\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "emacs": null,
+    "notes": "server-execute evaluates -e forms and prints their values."
+  },
+  {
+    "name": "eval-error",
+    "client": {
+      "stdout": "\n",
+      "stderr": "*ERROR*: boom",
+      "exit": 1
+    },
+    "emacs": null,
+    "notes": "server-execute reports evaluation errors to the client."
+  },
+  {
+    "name": "no-server",
+    "client": {
+      "stdout": "",
+      "stderr": "/nix/store/z1lriay0j8fl7icy1gaxm7msx132ka7y-emacs-pgtk-31.1/bin/emacsclient: can't find socket; have you started the server?\n/nix/store/z1lriay0j8fl7icy1gaxm7msx132ka7y-emacs-pgtk-31.1/bin/emacsclient: To start the server in Emacs, type \"M-x server-start\".\n/nix/store/z1lriay0j8fl7icy1gaxm7msx132ka7y-emacs-pgtk-31.1/bin/emacsclient: error executing alternate editor \"vim\"\n",
+      "exit": 1
+    },
+    "emacs": null,
+    "notes": "emacsclient fails before server-execute when no socket is listening."
+  }
+]

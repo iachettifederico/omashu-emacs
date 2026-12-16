@@ -21,7 +21,8 @@ pub mod multiple_cursors; // M9 S3: fake cursor state and marker updates
 pub mod render; // T5
 pub mod save_place; // M12 S6: persisted file cursor positions
 pub(crate) mod scratch; // M12 S7: Ruby scratch evaluation ranges
-pub(crate) mod revert_diff; // M12 S5: bounded Myers position mapping on file reverts
+pub mod server; // M12 S12: private editor server and client protocol
+pub(crate) mod revert_diff; // M12 S5: fileio.c REPLACE point/mark mapping on file reverts
 pub mod project; // M6 T4: Git project discovery
 pub mod process; // M6 T5: asynchronous external processes
 pub mod ripgrep; // M6 T5: Consult-compatible ripgrep command construction
