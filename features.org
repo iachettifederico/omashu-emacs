@@ -396,7 +396,8 @@ scratch buffer should be ruby so we can add on-the-fly configurations/tests
      (commands, keybindings, settings) takes effect immediately; nothing is saved
      unless copied into the config.
 
-** MAYBE Emacs server
+** IN-PROGRESS Emacs server
+   - Milestone 12 (odd/tasks/files-buffers-m12.md, S12): editor server + my-emacs-client.
 
    - Source: § Initial configuration / Start the Emacs server
    - Does: =emacsclient= opens files in the running instance.

@@ -64,7 +64,9 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
 | T8 | S8 | worker: indentation defaults | |
 | T9 | S9 | worker: word wrap | |
 | T11 | S11 | worker: buffer position when switching back (C-x b, other window) | |
-| T10 | S1-S9, S11 | verify: suite, independent verify (risk: data writes S2-S4), user hands-on check | |
+| T12 | S12 | worker: editor server + my-emacs-client (after T6, T11) | |
+| T13 | S13 | worker: test harness over the server (before T9) | |
+| T10 | S1-S9, S11-S13 | verify: suite, independent verify (risk: data writes S2-S4), user hands-on check | |
 
 ## Log
 
@@ -96,3 +98,17 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
 - L8 (T5): revert point/mark rule taken from Emacs 31 fileio.c (fetched with user approval into .cache/emacs-src):
   common prefix/suffix kept; the mark collapses to the start of the replaced middle; point scales with
   restore_window_points (start + inserted/oldsize * offset, truncated). 26 recorded cases replay.
+- L9 (user, 2026-12-16): "we should add a small harness similar to playwright but for this version of emacs, what do
+  you think? so you can test in an actual window. Does it make sense, is it worth it?" -> "hmm, that looks similar to
+  an emacs client, right?" -> "let's implement that". Plan agreed: one server (Unix socket in a 0700 dir under
+  $XDG_RUNTIME_DIR), client commands (emacsclient equivalent: open file, wait, -e Ruby) and test commands (keys,
+  idle wait, state, wgpu screenshot) enabled only by a test flag. Runs after T6/T11, before T9 (word wrap).
+- S12 (from L9): editor server and client, like Emacs's server + emacsclient (features.org "Emacs server", was
+  MAYBE): the running editor listens on a private Unix socket; `my-emacs-client FILE` opens FILE there and waits
+  until the user finishes the buffer (Emacs: C-x # server-edit), `-n` no wait, `+LINE[:COL]`, `-e RUBY` evaluates
+  in the live VM and prints the result. Behavior recorded from real emacsclient where it applies. Security: socket
+  dir 0700, owner-only; refuse other users.
+- S13 (from L9): test harness, "similar to playwright": with a test flag only, the server also accepts key
+  injection through the real window-event translation path, wait-until-idle, state queries (buffer, point, windows,
+  echo area) and screenshots read back from the wgpu frame; a small Rust client for tests; window tests run on
+  Hyprland workspace 2 and form a separate, opt-in test group.
