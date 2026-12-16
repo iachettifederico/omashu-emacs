@@ -1,0 +1,106 @@
+[
+  {
+    "name": "creates missing parent on visit",
+    "buffer_name": "c.rb",
+    "visited_path": "<ROOT>/a/b/c.rb",
+    "echo_after_visit": "",
+    "echo_after_save": "",
+    "messages": [
+      ""
+    ],
+    "error": null,
+    "after_visit": {
+      "directories": [
+        "a",
+        "a/b"
+      ],
+      "files": []
+    },
+    "after_save": {
+      "directories": [
+        "a",
+        "a/b"
+      ],
+      "files": [
+        "a/b/c.rb"
+      ]
+    }
+  },
+  {
+    "name": "new file keeps existing parent",
+    "buffer_name": "new.rb",
+    "visited_path": "<ROOT>/existing/new.rb",
+    "echo_after_visit": "",
+    "echo_after_save": "",
+    "messages": [
+      ""
+    ],
+    "error": null,
+    "after_visit": {
+      "directories": [
+        "existing"
+      ],
+      "files": []
+    },
+    "after_save": {
+      "directories": [
+        "existing"
+      ],
+      "files": [
+        "existing/new.rb"
+      ]
+    }
+  },
+  {
+    "name": "creates every nested parent on visit",
+    "buffer_name": "four.rb",
+    "visited_path": "<ROOT>/one/two/three/four.rb",
+    "echo_after_visit": "",
+    "echo_after_save": "",
+    "messages": [
+      ""
+    ],
+    "error": null,
+    "after_visit": {
+      "directories": [
+        "one",
+        "one/two",
+        "one/two/three"
+      ],
+      "files": []
+    },
+    "after_save": {
+      "directories": [
+        "one",
+        "one/two",
+        "one/two/three"
+      ],
+      "files": [
+        "one/two/three/four.rb"
+      ]
+    }
+  },
+  {
+    "name": "regular file parent reports an error",
+    "buffer_name": " *parent-directory-4*",
+    "visited_path": null,
+    "echo_after_visit": "",
+    "echo_after_save": "",
+    "messages": [
+      ""
+    ],
+    "error": "File exists: <ROOT>/not-a-directory",
+    "after_visit": {
+      "directories": [],
+      "files": [
+        "not-a-directory"
+      ]
+    },
+    "after_save": {
+      "directories": [],
+      "files": [
+        "not-a-directory"
+      ]
+    }
+  }
+]
