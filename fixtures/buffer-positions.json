@@ -1,0 +1,352 @@
+[
+  {
+    "name": "switch-to-buffer restores the unshown buffer point",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "back-at-a",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "one\ntwo\nthree\nfour\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "two",
+          "three",
+          "four",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "two",
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "position-A",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 9
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "two windows retain separate points after one switches buffers",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "top-back-at-a",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "one\ntwo\nthree\nfour\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "two",
+          "three",
+          "four",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "two",
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "position-A",
+            "edges": [
+              0,
+              1,
+              40,
+              24
+            ],
+            "selected": true,
+            "point": 9
+          },
+          {
+            "buffer": "position-A",
+            "edges": [
+              40,
+              1,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "bottom-still-has-its-own-point",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "one\ntwo\nthree\nfour\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "two",
+          "three",
+          "four",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "two",
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "position-A",
+            "edges": [
+              0,
+              1,
+              40,
+              24
+            ],
+            "selected": false,
+            "point": 9
+          },
+          {
+            "buffer": "position-A",
+            "edges": [
+              40,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 5
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "switch-to-buffer shown in another window uses that window point",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "selected-b-shown-in-other-window",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "alpha\nbeta\ngamma\ndelta\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "beta",
+          "gamma",
+          "delta",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "beta",
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "position-B",
+            "edges": [
+              0,
+              1,
+              40,
+              24
+            ],
+            "selected": true,
+            "point": 12
+          },
+          {
+            "buffer": "position-B",
+            "edges": [
+              40,
+              1,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 12
+          }
+        ]
+      },
+      {
+        "label": "other-window-b-keeps-its-point",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "alpha\nbeta\ngamma\ndelta\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "beta",
+          "gamma",
+          "delta",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "beta",
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "position-B",
+            "edges": [
+              0,
+              1,
+              40,
+              24
+            ],
+            "selected": false,
+            "point": 12
+          },
+          {
+            "buffer": "position-B",
+            "edges": [
+              40,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 12
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "kill and revisit a file restores save-place",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "revisited-file",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "alpha\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "",
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "alpha.txt",
+            "edges": [
+              0,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 7
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "switch-to-buffer-other-window preserves both window points",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set"
+    ],
+    "snapshots": [
+      {
+        "label": "b-in-other-window",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "alpha\nbeta\ngamma\ndelta\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "beta",
+          "gamma",
+          "delta",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "beta",
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "position-A",
+            "edges": [
+              0,
+              1,
+              40,
+              24
+            ],
+            "selected": false,
+            "point": 8
+          },
+          {
+            "buffer": "position-B",
+            "edges": [
+              40,
+              1,
+              80,
+              24
+            ],
+            "selected": true,
+            "point": 12
+          }
+        ]
+      },
+      {
+        "label": "a-still-has-its-point",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "one\ntwo\nthree\nfour\n",
+        "minibuffer_text": "",
+        "candidate_lines": [
+          "two",
+          "three",
+          "four",
+          ""
+        ],
+        "selected_index": 0,
+        "selected": "two",
+        "ivy_height": 10,
+        "windows": [
+          {
+            "buffer": "position-A",
+            "edges": [
+              0,
+              1,
+              40,
+              24
+            ],
+            "selected": true,
+            "point": 8
+          },
+          {
+            "buffer": "position-B",
+            "edges": [
+              40,
+              1,
+              80,
+              24
+            ],
+            "selected": false,
+            "point": 12
+          }
+        ]
+      }
+    ]
+  }
+]
