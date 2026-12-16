@@ -399,7 +399,8 @@ scratch buffer should be ruby so we can add on-the-fly configurations/tests
      (commands, keybindings, settings) takes effect immediately; nothing is saved
      unless copied into the config.
 
-** IN-PROGRESS Emacs server
+** DONE Emacs server
+   - Done in milestone 12 (S12): `my-emacs-client [-n] [+LINE[:COL]] FILE`, `-e RUBY`; C-x # finishes a buffer.
    - Milestone 12 (odd/tasks/files-buffers-m12.md, S12): editor server + my-emacs-client.
 
    - Source: § Initial configuration / Start the Emacs server

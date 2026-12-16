@@ -64,7 +64,7 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
 | T8 | S8 | worker: indentation defaults | |
 | T9 | S9 | worker: word wrap | |
 | T11 | S11 | worker: buffer position when switching back (C-x b, other window) | (this commit) |
-| T12 | S12 | worker: editor server + my-emacs-client (after T6, T11) | |
+| T12 | S12 | worker: editor server + my-emacs-client (after T6, T11) | 35cb24a, a43f0b5 |
 | T13 | S13 | worker: test harness over the server (before T9) | |
 | T10 | S1-S9, S11-S13 | verify: suite, independent verify (risk: data writes S2-S4), user hands-on check | |
 
@@ -125,3 +125,14 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
   the editor-owned *scratch* is now Ruby from creation and never replaced (test pins it). Ruby parsing of the
   scratch welcome text is deferred to the first edit to keep editor startup fast. mruby has no interrupt hook:
   a runaway loop in *scratch* blocks the editor (known limit).
+- L14 (T8): recorded 18 indentation cases (Ruby, JS, CSS, JSON, html-mode, text; -Q has no web-mode, so no ERB case)
+  and literal-tab columns (ab\tc -> 2, 4, 5). Finding: TAB is unbound in the editor today (KeyBase::Tab is
+  Undefined), so no indentation command exists; literal tabs render as raw characters. Implementation needs
+  src/keys.rs (TAB, indent-region) and src/render.rs (tab stops of width 2 with a source<->display column map);
+  it runs after T13 releases those files.
+- L15 (T12/T13): server + my-emacs-client merged (a43f0b5). Window harness: `my-emacs --test-server SOCKET FILE`
+  enables keys/wait_idle/state/screenshot; run the window tests with
+  `devenv shell -- cargo test --test window_harness -- --ignored` (Hyprland workspace 2). Its first screenshot found
+  a real bug: solid fills (cursor, region, hl-line, mode-line, background) were sRGB-encoded twice (cursor drawn
+  #CAE7FF instead of #96CBFE); fixed by linearizing theme colours on sRGB surfaces. Dependencies build without
+  debug info (target/ 20 GB -> 4.5 GB).

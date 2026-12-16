@@ -3,26 +3,28 @@
 //! The layout helpers are deliberately independent of winit and wgpu.  A later
 //! terminal front end can reuse them while providing its own `Frontend`.
 
-use std::sync::Arc;
+use std::{path::PathBuf, sync::{mpsc, Arc}};
 
 use glyphon::{
     Attrs, Buffer as TextBuffer, Cache, Color, Family, FontSystem, Metrics, Resolution, Shaping,
     Style, SwashCache, TextArea, TextAtlas, TextBounds, TextRenderer, Viewport, Weight,
 };
 use wgpu::{
-    BufferDescriptor, BufferUsages, ColorTargetState, ColorWrites, CompositeAlphaMode, DeviceDescriptor, Instance, InstanceDescriptor, LoadOp, MultisampleState,
-    Operations, PresentMode, RenderPassColorAttachment, RenderPassDescriptor,
-    RequestAdapterOptions, SurfaceColorSpace, SurfaceConfiguration, TextureFormat, TextureUsages,
-    TextureViewDescriptor,
+    BufferDescriptor, BufferUsages, ColorTargetState, ColorWrites, CompositeAlphaMode, DeviceDescriptor, Extent3d, Instance, InstanceDescriptor, LoadOp, MapMode, MultisampleState,
+    Operations, Origin3d, PollType, PresentMode, RenderPassColorAttachment, RenderPassDescriptor,
+    RequestAdapterOptions, SurfaceColorSpace, SurfaceConfiguration, TexelCopyBufferInfo, TexelCopyBufferLayout, TexelCopyTextureInfo, TextureAspect, TextureFormat, TextureUsages,
+    TextureViewDescriptor, COPY_BYTES_PER_ROW_ALIGNMENT,
 };
 use winit::{
     application::ApplicationHandler,
     dpi::LogicalSize,
     event::{ElementState, KeyEvent, MouseScrollDelta, StartCause, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy},
-    keyboard::{Key as WinitKey, ModifiersState, NamedKey},
+    keyboard::{Key as WinitKey, ModifiersState, NamedKey, SmolStr},
     window::{Window, WindowId},
 };
+
+use serde_json::json;
 
 use crate::{
     buffer::Buffer,
@@ -34,8 +36,35 @@ use crate::{
 };
 
 fn glyph_color(color: Rgb) -> Color { Color::rgb(color.0, color.1, color.2) }
-fn gpu_color(color: Rgb) -> [f32; 4] { [color.0 as f32 / 255.0, color.1 as f32 / 255.0, color.2 as f32 / 255.0, 1.0] }
-fn clear_color(color: Rgb) -> wgpu::Color { wgpu::Color { r: color.0 as f64 / 255.0, g: color.1 as f64 / 255.0, b: color.2 as f64 / 255.0, a: 1.0 } }
+
+/// Converts an sRGB byte channel to its linear-light value for an sRGB surface.
+fn srgb_to_linear(channel: u8) -> f64 {
+    let srgb = channel as f64 / 255.0;
+    if srgb <= 0.04045 { srgb / 12.92 } else { ((srgb + 0.055) / 1.055).powf(2.4) }
+}
+
+fn gpu_color(color: Rgb, surface_is_srgb: bool) -> [f32; 4] {
+    let channel = |channel| if surface_is_srgb { srgb_to_linear(channel) as f32 } else { channel as f32 / 255.0 };
+    [channel(color.0), channel(color.1), channel(color.2), 1.0]
+}
+
+fn clear_color(color: Rgb, surface_is_srgb: bool) -> wgpu::Color {
+    let channel = |channel| if surface_is_srgb { srgb_to_linear(channel) } else { channel as f64 / 255.0 };
+    wgpu::Color { r: channel(color.0), g: channel(color.1), b: channel(color.2), a: 1.0 }
+}
+
+#[cfg(test)]
+mod color_tests {
+    use super::srgb_to_linear;
+
+    #[test]
+    fn srgb_byte_converts_to_linear_and_round_trips() {
+        let linear = srgb_to_linear(0x96);
+        assert!((linear - 0.304_987_314_1).abs() < 1e-10);
+        let srgb = if linear <= 0.003_130_8 { linear * 12.92 } else { 1.055 * linear.powf(1.0 / 2.4) - 0.055 };
+        assert_eq!((srgb * 255.0).round() as u8, 0x96);
+    }
+}
 
 fn face_attrs(face: &Face) -> Attrs<'static> {
     let mut attrs = text_attrs().color(glyph_color(face.foreground));
@@ -759,20 +788,47 @@ struct EditorApplication {
     mouse_down: Option<MouseButton>,
     started: std::time::Instant,
     server: Option<crate::server::Server>,
+    idle_waiters: Vec<mpsc::Sender<crate::server::Reply>>,
+    input_frame: u64,
+    presented_frames: u64,
 }
 
 impl EditorApplication {
     fn new(mut editor: Editor, title: String, process_proxy: EventLoopProxy<ProcessWake>, server: Option<crate::server::Server>) -> Self {
         let wake_proxy = process_proxy.clone();
         editor.set_process_wake(Arc::new(move || { let _ = wake_proxy.send_event(ProcessWake::Output); }));
-        Self { editor, modifiers: ModifiersState::default(), title, state: None, failure: None, cursor_position: (0.0, 0.0), mouse_down: None, started: std::time::Instant::now(), server }
+        Self { editor, modifiers: ModifiersState::default(), title, state: None, failure: None, cursor_position: (0.0, 0.0), mouse_down: None, started: std::time::Instant::now(), server, idle_waiters: Vec::new(), input_frame: 0, presented_frames: 0 }
     }
 
-    fn drain_server(&mut self) -> bool { self.server.as_mut().is_some_and(|server| server.drain(&mut self.editor)) }
+    fn drain_server(&mut self) -> bool {
+        let changed = self.server.as_mut().is_some_and(|server| server.drain(&mut self.editor));
+        let requests = self.server.as_mut().map_or_else(Vec::new, crate::server::Server::take_test_requests);
+        for request in requests {
+            match request {
+                crate::server::TestRequest::Keys { keys, reply } => {
+                    let result: Result<(), String> = keys.iter().try_for_each(|notation| test_key(notation).map(|key| self.editor.handle_key(key)));
+                    let _ = reply.send(result.map(|_| crate::server::Reply::ok("")).unwrap_or_else(crate::server::Reply::error));
+                    self.input_frame = self.presented_frames + 1;
+                    if let Some(state) = &self.state { state.window.request_redraw(); }
+                }
+                crate::server::TestRequest::WaitIdle { reply } => { self.idle_waiters.push(reply); if let Some(state) = &self.state { state.window.request_redraw(); } }
+                crate::server::TestRequest::State { reply } => { let response = self.state.as_ref().map(|state| crate::server::Reply::ok(state.state_json())).unwrap_or_else(|| crate::server::Reply::error("window is not ready")); let _ = reply.send(response); }
+                crate::server::TestRequest::Screenshot { path, reply } => match &mut self.state { Some(state) => { state.request_screenshot(path, reply); state.window.request_redraw(); }, None => { let _ = reply.send(crate::server::Reply::error("window is not ready")); } },
+            }
+        }
+        changed
+    }
+
+    fn reply_if_idle(&mut self) {
+        if self.presented_frames >= self.input_frame && self.editor.next_deadline().is_none_or(|deadline| deadline > std::time::Instant::now()) {
+            for reply in self.idle_waiters.drain(..) { let _ = reply.send(crate::server::Reply::ok("")); }
+        }
+    }
 
     fn handle_keyboard_input(&mut self, event_loop: &ActiveEventLoop, input: KeyEvent) {
         if let Some(key) = winit_key(&input, self.modifiers) {
             self.editor.handle_key(key);
+            self.input_frame = self.presented_frames + 1;
             self.drain_server();
             if self.editor.should_quit() {
                 event_loop.exit();
@@ -897,6 +953,9 @@ impl ApplicationHandler<ProcessWake> for EditorApplication {
                 {
                     self.failure = Some(error);
                     event_loop.exit();
+                } else {
+                    self.presented_frames += 1;
+                    self.reply_if_idle();
                 }
             }
             _ => {}
@@ -946,6 +1005,28 @@ pub fn convert_key(logical_key: &WinitKey, text: Option<&str>, modifiers: Modifi
     Some(Key::new(modifiers, base))
 }
 
+/// Converts test transport notation into the same `convert_key` path used by
+/// `WindowEvent::KeyboardInput`; the test server never dispatches parsed keys directly.
+fn test_key(notation: &str) -> Result<Key, String> {
+    let parsed: Key = notation.parse()?;
+    let modifiers = (if parsed.modifiers.ctrl { ModifiersState::CONTROL } else { ModifiersState::empty() })
+        | (if parsed.modifiers.meta { ModifiersState::ALT } else { ModifiersState::empty() })
+        | (if parsed.modifiers.shift { ModifiersState::SHIFT } else { ModifiersState::empty() })
+        | (if parsed.modifiers.super_key { ModifiersState::SUPER } else { ModifiersState::empty() });
+    let (logical, text) = match parsed.base {
+        KeyBase::Char(character) => (WinitKey::Character(SmolStr::new(character.to_string())), Some(character.to_string())),
+        KeyBase::Backspace => (WinitKey::Named(NamedKey::Backspace), None), KeyBase::Delete => (WinitKey::Named(NamedKey::Delete), None),
+        KeyBase::Tab => (WinitKey::Named(NamedKey::Tab), None), KeyBase::Escape => (WinitKey::Named(NamedKey::Escape), None),
+        KeyBase::Left => (WinitKey::Named(NamedKey::ArrowLeft), None), KeyBase::Right => (WinitKey::Named(NamedKey::ArrowRight), None),
+        KeyBase::Up => (WinitKey::Named(NamedKey::ArrowUp), None), KeyBase::Down => (WinitKey::Named(NamedKey::ArrowDown), None),
+        KeyBase::Home => (WinitKey::Named(NamedKey::Home), None), KeyBase::End => (WinitKey::Named(NamedKey::End), None),
+        KeyBase::PageUp => (WinitKey::Named(NamedKey::PageUp), None), KeyBase::PageDown => (WinitKey::Named(NamedKey::PageDown), None),
+        KeyBase::F(number) => (WinitKey::Named(match number { 1 => NamedKey::F1, 2 => NamedKey::F2, 3 => NamedKey::F3, 4 => NamedKey::F4, 5 => NamedKey::F5, 6 => NamedKey::F6, 7 => NamedKey::F7, 8 => NamedKey::F8, 9 => NamedKey::F9, 10 => NamedKey::F10, 11 => NamedKey::F11, 12 => NamedKey::F12, _ => return Err(format!("unsupported function key {notation:?}")) }), None),
+        KeyBase::Return | KeyBase::GuiReturn | KeyBase::Mouse(_) => return Err(format!("unsupported test key notation {notation:?}")),
+    };
+    convert_key(&logical, text.as_deref(), modifiers).ok_or_else(|| format!("unsupported test key notation {notation:?}"))
+}
+
 fn named_key(key: NamedKey) -> Option<KeyBase> {
     Some(match key {
         NamedKey::Space => KeyBase::Char(' '),
@@ -990,6 +1071,8 @@ struct WindowState {
     nerd_icon_font_size: Option<f32>,
     region_renderer: RectRenderer,
     theme: Theme,
+    last_state: String,
+    screenshot: Option<(PathBuf, mpsc::Sender<crate::server::Reply>)>,
     // Drop this after the surface; wgpu requires that ordering on some platforms.
     window: Arc<Window>,
 }
@@ -1011,8 +1094,10 @@ impl WindowState {
         let format = capabilities.formats.iter().copied().find(TextureFormat::is_srgb)
             .or_else(|| capabilities.formats.first().copied())
             .ok_or_else(|| "GPU surface has no supported texture format".to_owned())?;
+        // COPY_SRC lets the test harness read back the presented frame (S13); only when the surface allows it.
+        let usage = TextureUsages::RENDER_ATTACHMENT | (capabilities.usages & TextureUsages::COPY_SRC);
         let config = SurfaceConfiguration {
-            usage: TextureUsages::RENDER_ATTACHMENT,
+            usage,
             format,
             width: size.width.max(1), height: size.height.max(1),
             present_mode: capabilities.present_modes.into_iter().find(|mode| *mode == PresentMode::Fifo).unwrap_or(PresentMode::Fifo),
@@ -1030,7 +1115,7 @@ impl WindowState {
         let text_renderer = TextRenderer::new(&mut atlas, &device, MultisampleState::default(), None);
         let nerd_icon_font_size = metrics.nerd_icon_font_size(&mut font_system, '\u{f15c}');
         let region_renderer = RectRenderer::new(&device, format);
-        Ok(Self { instance, device, queue, surface, config, font_system, swash_cache: SwashCache::new(), viewport, atlas, text_renderer, text, metrics, nerd_icon_font_size, region_renderer, theme: Theme::load(), window })
+        Ok(Self { instance, device, queue, surface, config, font_system, swash_cache: SwashCache::new(), viewport, atlas, text_renderer, text, metrics, nerd_icon_font_size, region_renderer, theme: Theme::load(), last_state: String::new(), screenshot: None, window })
     }
 
     fn resize(&mut self, width: u32, height: u32) {
@@ -1040,6 +1125,10 @@ impl WindowState {
         self.surface.configure(&self.device, &self.config);
         self.window.request_redraw();
     }
+
+    fn request_screenshot(&mut self, path: PathBuf, reply: mpsc::Sender<crate::server::Reply>) { self.screenshot = Some((path, reply)); }
+
+    fn state_json(&self) -> &str { &self.last_state }
 
     fn redraw(&mut self, editor: &mut Editor, echo: &str, minibuffer: Option<&MinibufferView>) -> Result<(), String> {
         let mut stats = frame_stats::begin();
@@ -1068,6 +1157,21 @@ impl WindowState {
             (bottom, frame_layout)
         });
 
+        let cursor = frame_layout.windows.iter().find(|window| window.selected).and_then(|window| window.cursor).map(|(row, column, _)| {
+            let (left, top, _, _) = cell_rect_with_metrics(row..row + 1, column..column + 1, self.metrics);
+            ((left * scale) as u32 + 1, (top * scale) as u32 + 1)
+        }).unwrap_or((0, 0));
+        let snapshots = editor.window_snapshots();
+        let buffer = editor.buffer();
+        self.last_state = json!({
+            "buffer": buffer.name(), "contents": buffer.contents(), "point": buffer.point_char_index(), "mark": buffer.mark_char_index(),
+            "windows": snapshots.into_iter().map(|window| json!({"buffer": window.buffer, "point": window.point.saturating_sub(1), "geometry": window.edges})).collect::<Vec<_>>(),
+            "echo_message": echo, "minibuffer_prompt": minibuffer.map(|view| view.display_prompt.clone()),
+            "window_width": self.config.width, "window_height": self.config.height,
+            "cell_width": self.metrics.cell_width * scale, "cell_height": self.metrics.line_height * scale,
+            "cursor": {"x": cursor.0, "y": cursor.1}
+        }).to_string();
+        drop(buffer);
         let fake_cursors = editor.render_fake_cursors(&frame_layout.windows);
         let mut screen = vec![vec![' '; columns]; frame_rows];
         let mut screen_faces = vec![vec!["default".to_owned(); columns]; frame_rows];
@@ -1171,6 +1275,7 @@ impl WindowState {
 
         let x = |value: f32| value / logical_width * 2.0 - 1.0;
         let y = |value: f32| 1.0 - value / logical_height * 2.0;
+        let surface_is_srgb = self.config.format.is_srgb();
         let mut vertices = Vec::new();
         let mut rectangle = |left: f32, top: f32, right: f32, bottom: f32, color: [f32; 4]| {
             vertices.extend([RectVertex { position: [x(left), y(top)], color }, RectVertex { position: [x(right), y(top)], color }, RectVertex { position: [x(right), y(bottom)], color }, RectVertex { position: [x(left), y(top)], color }, RectVertex { position: [x(right), y(bottom)], color }, RectVertex { position: [x(left), y(bottom)], color }]);
@@ -1179,7 +1284,7 @@ impl WindowState {
             for (column, face) in backgrounds.iter().enumerate() {
                 if let Some(face) = face {
                     let (left, top, right, bottom) = cell_rect_with_metrics(row..row + 1, column..column + 1, self.metrics);
-                    rectangle(left, top, right, bottom, gpu_color(self.theme.face(face).background.expect("recorded face background")));
+                    rectangle(left, top, right, bottom, gpu_color(self.theme.face(face).background.expect("recorded face background"), surface_is_srgb));
                 }
             }
         }
@@ -1188,23 +1293,23 @@ impl WindowState {
             match background.face {
                 "cursor-hollow" => {
                     let stroke = 2.0 * self.metrics.factor;
-                    let color = gpu_color(self.theme.face("cursor").background.unwrap_or(self.theme.face("cursor").foreground));
+                    let color = gpu_color(self.theme.face("cursor").background.unwrap_or(self.theme.face("cursor").foreground), surface_is_srgb);
                     rectangle(left, top, right, top + stroke, color);
                     rectangle(left, bottom - stroke, right, bottom, color);
                     rectangle(left, top, left + stroke, bottom, color);
                     rectangle(right - stroke, top, right, bottom, color);
                 }
-                "ivy-current-match" => rectangle(left, top, right, bottom, gpu_color(self.theme.candidate_selection().0)),
-                face => rectangle(left, top, right, bottom, gpu_color(self.theme.face(face).background.unwrap_or(self.theme.face(face).foreground))),
+                "ivy-current-match" => rectangle(left, top, right, bottom, gpu_color(self.theme.candidate_selection().0, surface_is_srgb)),
+                face => rectangle(left, top, right, bottom, gpu_color(self.theme.face(face).background.unwrap_or(self.theme.face(face).foreground), surface_is_srgb)),
             }
         }
-        if let Some((row, column)) = bottom.cursor { let (left, top, right, bottom) = cell_rect_with_metrics(row..row + 1, column..column + 1, self.metrics); rectangle(left, top, right, bottom, gpu_color(self.theme.face("cursor").background.unwrap_or(self.theme.face("cursor").foreground))); }
+        if let Some((row, column)) = bottom.cursor { let (left, top, right, bottom) = cell_rect_with_metrics(row..row + 1, column..column + 1, self.metrics); rectangle(left, top, right, bottom, gpu_color(self.theme.face("cursor").background.unwrap_or(self.theme.face("cursor").foreground), surface_is_srgb)); }
         for (row, underlines) in screen_underlines.iter().enumerate() {
             for (column, face) in underlines.iter().enumerate() {
                 if let Some(face) = face {
                     let (left, _top, right, bottom) = cell_rect_with_metrics(row..row + 1, column..column + 1, self.metrics);
                     let stroke = self.metrics.factor.max(1.0);
-                    rectangle(left, bottom - stroke, right, bottom, gpu_color(self.theme.face(face).foreground));
+                    rectangle(left, bottom - stroke, right, bottom, gpu_color(self.theme.face(face).foreground, surface_is_srgb));
                 }
             }
         }
@@ -1225,12 +1330,42 @@ impl WindowState {
         let view = frame.texture.create_view(&TextureViewDescriptor::default());
         let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("my-emacs render") });
         {
-            let mut pass = encoder.begin_render_pass(&RenderPassDescriptor { label: Some("my-emacs text"), color_attachments: &[Some(RenderPassColorAttachment { view: &view, depth_slice: None, resolve_target: None, ops: Operations { load: LoadOp::Clear(clear_color(self.theme.face("default").background.expect("default has background"))), store: wgpu::StoreOp::Store } })], depth_stencil_attachment: None, timestamp_writes: None, occlusion_query_set: None, multiview_mask: None });
+            let mut pass = encoder.begin_render_pass(&RenderPassDescriptor { label: Some("my-emacs text"), color_attachments: &[Some(RenderPassColorAttachment { view: &view, depth_slice: None, resolve_target: None, ops: Operations { load: LoadOp::Clear(clear_color(self.theme.face("default").background.expect("default has background"), surface_is_srgb)), store: wgpu::StoreOp::Store } })], depth_stencil_attachment: None, timestamp_writes: None, occlusion_query_set: None, multiview_mask: None });
             self.region_renderer.render(&mut pass);
             self.text_renderer.render(&self.atlas, &self.viewport, &mut pass).map_err(|error| format!("could not render text: {error}"))?;
         }
+        let screenshot = self.screenshot.take();
+        let readback = screenshot.as_ref().map(|_| {
+            let bytes_per_pixel = 4;
+            let unpadded = self.config.width * bytes_per_pixel;
+            let padded = unpadded.div_ceil(COPY_BYTES_PER_ROW_ALIGNMENT) * COPY_BYTES_PER_ROW_ALIGNMENT;
+            let buffer = self.device.create_buffer(&BufferDescriptor { label: Some("test screenshot readback"), size: (padded * self.config.height) as u64, usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ, mapped_at_creation: false });
+            encoder.copy_texture_to_buffer(TexelCopyTextureInfo { texture: &frame.texture, mip_level: 0, origin: Origin3d::ZERO, aspect: TextureAspect::All }, TexelCopyBufferInfo { buffer: &buffer, layout: TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(padded), rows_per_image: Some(self.config.height) } }, Extent3d { width: self.config.width, height: self.config.height, depth_or_array_layers: 1 });
+            (buffer, unpadded, padded)
+        });
         let submit_started = frame_stats::mark(&stats);
         self.queue.submit(Some(encoder.finish()));
+        if let (Some((path, reply)), Some((buffer, unpadded, padded))) = (screenshot, readback) {
+            let slice = buffer.slice(..); let (done, received) = mpsc::channel();
+            slice.map_async(MapMode::Read, move |result| { let _ = done.send(result); });
+            let result = match self.device.poll(PollType::Wait { submission_index: None, timeout: None }) {
+                Ok(_) => received.recv().map_err(|error| format!("screenshot map failed before callback: {error}")).and_then(|result| result.map_err(|error| format!("screenshot map failed: {error}"))),
+                Err(error) => Err(format!("screenshot GPU poll failed: {error}")),
+            };
+            let result = result.and_then(|_| {
+                let mapped = slice.get_mapped_range().map_err(|error| format!("screenshot map failed: {error}"))?; let mut pixels = Vec::with_capacity((unpadded * self.config.height) as usize);
+                for row in mapped.chunks(padded as usize).take(self.config.height as usize) { pixels.extend_from_slice(&row[..unpadded as usize]); }
+                drop(mapped); buffer.unmap();
+                if matches!(self.config.format, TextureFormat::Bgra8Unorm | TextureFormat::Bgra8UnormSrgb) { for pixel in pixels.as_chunks_mut::<4>().0 { pixel.swap(0, 2); } }
+                let file = std::fs::File::create(&path).map_err(|error| format!("could not create screenshot {}: {error}", path.display()))?;
+                let mut encoder = png::Encoder::new(file, self.config.width, self.config.height); encoder.set_color(png::ColorType::Rgba); encoder.set_depth(png::BitDepth::Eight);
+                let mut writer = encoder.write_header().map_err(|error| format!("could not write screenshot header: {error}"))?;
+                writer.write_image_data(&pixels).map_err(|error| format!("could not write screenshot {}: {error}", path.display()))?;
+                writer.finish().map_err(|error| format!("could not finish screenshot {}: {error}", path.display()))?;
+                Ok(())
+            });
+            let _ = reply.send(match result { Ok(()) => crate::server::Reply::ok(""), Err(error) => crate::server::Reply::error(error) });
+        }
         self.queue.present(frame);
         frame_stats::record(&mut stats, frame_stats::Phase::SubmitPresent, submit_started, 0);
         self.atlas.trim();
