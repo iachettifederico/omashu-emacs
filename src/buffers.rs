@@ -158,6 +158,14 @@ impl BufferList {
             .next()
     }
 
+    /// Mutable file buffers for bounded global auto-revert metadata sweeps.
+    pub(crate) fn file_buffers_mut(&mut self) -> impl Iterator<Item = &mut Buffer> {
+        self.buffers.iter_mut().filter(|buffer| buffer.file_path().is_some())
+    }
+
+    /// Whether at least one visited file needs global auto-revert polling.
+    pub(crate) fn has_file_buffer(&self) -> bool { self.buffers.iter().any(|buffer| buffer.file_path().is_some()) }
+
     /// Whether any file-backed buffer has unsaved edits.
     pub fn has_modified_file_buffer(&self) -> bool {
         self.buffers.iter().any(|buffer| buffer.file_path().is_some() && buffer.is_modified())

@@ -73,6 +73,8 @@ struct State {
     /// Default for newly opened Dired buffers. Each listing retains its own toggle state.
     dired_omit: bool,
     dired_listings: HashMap<String, crate::dired::Listing>,
+    /// Last global-auto-revert metadata sweep; checks are bounded to once per interval.
+    last_auto_revert_check: Instant,
     /// User-confirmed divergence (mouse-m10 L4): C-wheel scale is frame-wide.
     text_scale_amount: i32,
     magit_status: Option<MagitStatusSession>,
@@ -509,6 +511,7 @@ impl Editor {
             yank_preview: None,
             dired_omit: true,
             dired_listings: HashMap::new(),
+            last_auto_revert_check: Instant::now(),
             text_scale_amount: 0,
             magit_status: None,
             magit_log: None,
@@ -965,8 +968,45 @@ impl Editor {
             state.dired_listings.iter_mut().filter_map(|(name, listing)| listing.auto_revert_due(now).then(|| name.clone())).collect::<Vec<_>>()
         };
         for name in &due { self.refresh_dired_listing(name, false); }
+        let reverted = self.auto_revert_file_buffers(now);
         let editor_opened = self.open_ready_magit_editor();
-        started || publish_primary || !due.is_empty() || editor_opened
+        started || publish_primary || !due.is_empty() || reverted || editor_opened
+    }
+
+    /// Sweeps file buffers after Emacs's five-second `auto-revert-interval`.
+    /// Metadata is probed once per buffer; contents are read only after a changed stamp.
+    fn auto_revert_file_buffers(&mut self, now: Instant) -> bool {
+        let mut state = self.state.borrow_mut();
+        if now.duration_since(state.last_auto_revert_check) < Duration::from_secs(5) { return false; }
+        state.last_auto_revert_check = now;
+        let mut reverted = None;
+        let mut error = None;
+        for buffer in state.buffers.file_buffers_mut() {
+            match buffer.auto_revert_if_changed() {
+                Ok(true) => reverted = Some(buffer.name().to_owned()),
+                Ok(false) => {}
+                Err(current) => error = Some(current.to_string()),
+            }
+        }
+        if let Some(error) = error { state.last_command_error = Some(error); }
+        if let Some(name) = reverted { state.echo_message = format!("Reverting buffer ‘{name}’"); true } else { false }
+    }
+
+    /// Revert-buffer's Dired behavior remains its existing explicit listing refresh.
+    fn revert_current_buffer(&mut self) {
+        let (name, path, modified, is_dired) = {
+            let state = self.state.borrow();
+            let buffer = state.buffers.current();
+            (buffer.name().to_owned(), buffer.file_path().map(Path::to_path_buf), buffer.is_modified(), state.dired_listings.contains_key(buffer.name()))
+        };
+        if is_dired { self.refresh_dired_listing(&name, true); return; }
+        let Some(path) = path else { return; };
+        let prompt = if modified { format!("Discard edits and reread from {}? ", path.display()) } else { format!("Revert buffer from file {}? ", path.display()) };
+        self.start_minibuffer(prompt, MinibufferKind::YesOrNo, MinibufferCallback::Rust(Box::new(move |editor, answer| {
+            if answer.as_deref() != Some("y") { return; }
+            let result = editor.state.borrow_mut().buffers.current_mut().revert_from_disk();
+            if let Err(error) = result { editor.command_error(error.to_string()); }
+        })));
     }
 
     /// Drains completed process output without blocking.
@@ -1059,6 +1099,7 @@ impl Editor {
             .into_iter()
             .chain(state.primary_selection_due)
             .chain(state.dired_listings.values().map(crate::dired::Listing::next_auto_revert_deadline))
+            .chain(state.buffers.has_file_buffer().then(|| state.last_auto_revert_check + Duration::from_secs(5)))
             // Waiting for Git to hand over COMMIT_EDITMSG.
             .chain(state.magit_editor.as_ref().filter(|session| session.file.is_none())
                 .map(|_| Instant::now() + std::time::Duration::from_millis(20)))
@@ -1342,6 +1383,17 @@ impl Editor {
         let point = state.buffers.current().point_char_index();
         state.windows.set_selected_buffer(name, point);
         Ok(())
+    }
+
+    /// Kills the selected buffer and selects the next most-recent buffer.
+    /// Embedders use this to close the final file buffer and stop its idle polling.
+    pub fn kill_current_buffer(&mut self) -> bool {
+        let mut state = self.state.borrow_mut();
+        if !state.buffers.kill_current() { return false; }
+        let name = state.buffers.current().name().to_owned();
+        let point = state.buffers.current().point_char_index();
+        state.windows.set_selected_buffer(name, point);
+        true
     }
 
     /// Binds `keys` globally, replacing an Emacs default wheel binding when requested.
@@ -1808,7 +1860,7 @@ impl Editor {
             "dired-create-directory" => { self.dired_create_directory(); return; }
             "dired-do-rename" => { self.dired_rename(); return; }
             "dired-do-copy" => { self.dired_copy(); return; }
-            "revert-buffer" => { let name = self.state.borrow().buffers.current().name().to_owned(); self.refresh_dired_listing(&name, true); return; }
+            "revert-buffer" => { self.revert_current_buffer(); return; }
             "project-find-file" => { self.start_project_find_file(); return; }
             "fiachetti/consult-ripgrep-project" => { self.start_consult_ripgrep_project(); return; }
             "fiachetti/consult-ripgrep-dir" => { self.start_consult_ripgrep_dir(); return; }
