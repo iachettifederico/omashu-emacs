@@ -33,3 +33,4 @@ pub mod transient; // M11 T6: transient popup menus
 pub mod trash; // M11 T5c: freedesktop.org trash for Magit untracked discard
 pub mod undo; // M3 T6: per-buffer branching undo
 pub mod windows; // M4 T3: frame-level window tree
+pub mod wrap; // M12 S9: visual word-wrap layout
