@@ -428,7 +428,12 @@ scratch buffer should be ruby so we can add on-the-fly configurations/tests
    - Likely approach: shell out to pandoc for most formats instead of writing exporters.
 * Version control and testing
 
-** TODO Magit
+** DONE Magit
+   - Done in milestone 11 (odd/tasks/magit-m11.md): full-frame status (level-2 sections, q
+     restores windows), stage/unstage/discard, commit buffer, push/pull/fetch, log/revision/diff,
+     branches (incl. spin-off/out, Ivy prompts), stash, rebase (incl. interactive), revert,
+     ignore, transient popups, async git with magit-process, Magit faces in the GUI.
+     Not yet: value-option infixes (e.g. -A author) and the unset-pushRemote prompt.
    - Package: =magit=, =fiachetti/magit-status-show-level-2=, =fiachetti/magit-quit-session=
      — § Magit
    - Does: full-screen status with sections unfolded to level 2; quitting

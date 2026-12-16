@@ -5,8 +5,8 @@ State of the project when work moved to another computer (2026-12-13), and what 
 
 ## Where things stand
 
-- `main` is up to date with `origin/main` and holds milestones 1–10 plus follow-ups.
-- Suite: 276 tests pass, 3 ignored on purpose (Wayland clipboard round trip, flat-file parse
+- `main` is up to date with `origin/main` and holds milestones 1–11 plus follow-ups.
+- Suite: 365 tests pass, 3 ignored on purpose (Wayland clipboard round trip, flat-file parse
   benchmark, PRIMARY end-to-end). Clippy has no new warnings.
 - Feature status lives in `features.org`; each milestone's plan, decisions and verbatim user requests
   live in `odd/tasks/<milestone>.md` (`## Log` entries L1, L2, …).
@@ -18,6 +18,7 @@ State of the project when work moved to another computer (2026-12-13), and what 
 | M8 | Markdown and `.html.erb` highlighting (org deferred by the user) | `odd/tasks/syntax-langs-m8.md` |
 | M9 | electric pairs, expand region (granular, syntax-tree based), multiple cursors | `odd/tasks/editing-essentials-m9.md` |
 | M10 | mouse: click/drag, wheel, C-wheel scale, middle/right click, dired/candidate clicks, resize; PRIMARY selection follow-ups | `odd/tasks/mouse-m10.md` |
+| M11 | Magit: status, staging, commit, push/pull/fetch, log/diff, branches, stash, rebase, revert, ignore, transients, faces; C-< / C-> | `odd/tasks/magit-m11.md` |
 
 ## Setting up a new machine
 
@@ -66,5 +67,5 @@ State of the project when work moved to another computer (2026-12-13), and what 
 - Recorder limits: Emacs's xterm SGR decoder overflows on C-M mouse modifiers (H-click is covered by
   direct tests); terminal Emacs has no PRIMARY provider (middle click covered by direct tests).
 - Remaining `features.org` work: org highlighting (deferred; recommended route: port org-mode
-  font-lock from recordings), files and buffers group, Magit, Ruby LSP, which-key, consult, embark,
+  font-lock from recordings), files and buffers group, Ruby LSP, which-key, consult, embark,
   marginalia, corfu, snippets, font commands.
