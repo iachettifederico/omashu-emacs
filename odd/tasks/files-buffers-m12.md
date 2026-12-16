@@ -59,7 +59,7 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
 | T3 | S3 | worker: record and implement parent-directory creation | 68de5f3 |
 | T4 | S4 | worker: record and implement versioned backups | 4b862b7 |
 | T5 | S5 | worker: auto-revert polling + <f5> | ea4bcc5 |
-| T6 | S6 | worker: save place | |
+| T6 | S6 | worker: save place | ecb4221, f020828 |
 | T7 | S7 | worker: Ruby scratch buffer | |
 | T8 | S8 | worker: indentation defaults | |
 | T9 | S9 | worker: word wrap | |
