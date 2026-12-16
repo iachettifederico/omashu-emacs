@@ -1022,7 +1022,8 @@ fn test_key(notation: &str) -> Result<Key, String> {
         KeyBase::Home => (WinitKey::Named(NamedKey::Home), None), KeyBase::End => (WinitKey::Named(NamedKey::End), None),
         KeyBase::PageUp => (WinitKey::Named(NamedKey::PageUp), None), KeyBase::PageDown => (WinitKey::Named(NamedKey::PageDown), None),
         KeyBase::F(number) => (WinitKey::Named(match number { 1 => NamedKey::F1, 2 => NamedKey::F2, 3 => NamedKey::F3, 4 => NamedKey::F4, 5 => NamedKey::F5, 6 => NamedKey::F6, 7 => NamedKey::F7, 8 => NamedKey::F8, 9 => NamedKey::F9, 10 => NamedKey::F10, 11 => NamedKey::F11, 12 => NamedKey::F12, _ => return Err(format!("unsupported function key {notation:?}")) }), None),
-        KeyBase::Return | KeyBase::GuiReturn | KeyBase::Mouse(_) => return Err(format!("unsupported test key notation {notation:?}")),
+        KeyBase::Return | KeyBase::GuiReturn => (WinitKey::Named(NamedKey::Enter), None),
+        KeyBase::Mouse(_) => return Err(format!("unsupported test key notation {notation:?}")),
     };
     convert_key(&logical, text.as_deref(), modifiers).ok_or_else(|| format!("unsupported test key notation {notation:?}"))
 }
@@ -1371,6 +1372,18 @@ impl WindowState {
         self.atlas.trim();
         frame_stats::finish(stats);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::test_key;
+    use crate::keys::{Key, KeyBase};
+
+    #[test]
+    fn test_transport_maps_ret_through_winit_translation() {
+        assert_eq!(test_key("RET").unwrap(), Key::named(KeyBase::GuiReturn));
+        assert_eq!(test_key("<return>").unwrap(), Key::named(KeyBase::GuiReturn));
     }
 }
 

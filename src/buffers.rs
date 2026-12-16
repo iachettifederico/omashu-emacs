@@ -79,6 +79,26 @@ impl BufferList {
             .map(|index| { self.buffers.remove(index); true }).unwrap_or(false)
     }
 
+    /// Removes the buffer still visiting `path`, without selecting another buffer first.
+    /// Returns whether the removed buffer was selected.
+    pub(crate) fn remove_file_buffer(&mut self, path: &Path) -> Option<bool> {
+        let index = self.buffers.iter().position(|buffer| buffer.file_path() == Some(path))?;
+        if self.buffers.len() <= 1 { return None; }
+        if self.buffers[index].name() == SCRATCH { self.scratch_owned = false; }
+        self.buffers.remove(index);
+        Some(index == 0)
+    }
+
+    /// Reports whether a buffer still visits exactly `path`.
+    pub(crate) fn visits_exact_file(&self, path: &Path) -> bool {
+        self.buffers.iter().any(|buffer| buffer.file_path() == Some(path))
+    }
+
+    /// Gets the buffer which still visits exactly `path`.
+    pub(crate) fn file_buffer_mut(&mut self, path: &Path) -> Option<&mut Buffer> {
+        self.buffers.iter_mut().find(|buffer| buffer.file_path() == Some(path))
+    }
+
     /// Returns buffer names in most-recently-selected order.
     pub fn names(&self) -> Vec<String> {
         self.buffers.iter().map(|buffer| buffer.name().to_string()).collect()

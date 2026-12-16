@@ -131,7 +131,7 @@ module Editor
   COMMANDS["fiachetti/delete-file-and-buffer"] = proc do
     path = File.path
     if !path.empty? && File.exists? && y_or_n_p("Really delete '#{path}'?")
-      File.delete_current
+      File.delete_current(path)
       message "Deleted #{path}"
     end
   end
@@ -139,11 +139,13 @@ module Editor
   COMMANDS["fiachetti/rename-current-file"] = proc do
     old_name = File.path
     new_name = read_file_name("Rename to: ")
-    destination = File.destination_path(new_name)
-    if File.destination_exists?(new_name) && !y_or_n_p("File #{destination} already exists; rename to it anyway? ")
-      File.refuse_rename(destination)
+    destination = File.destination_path(new_name, old_name)
+    overwrite = false
+    if File.destination_exists?(new_name, old_name)
+      overwrite = y_or_n_p("File #{destination} already exists; rename to it anyway? ")
+      File.refuse_rename(destination) unless overwrite
     end
-    renamed = File.rename_current(new_name, true)
+    renamed = File.rename_current(new_name, overwrite, old_name)
     message "Renamed to #{renamed}"
   end
 
@@ -166,7 +168,7 @@ module Editor
     next if path.empty?
     # The native primitive returns Emacs's symbolic-mode parser error unchanged.
     mode = read_string("chmod (was #{File.mode}): ")
-    File.chmod(mode)
+    File.chmod(mode, path)
     message "Changed mode to #{mode} for #{path}"
   end
 

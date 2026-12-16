@@ -1237,8 +1237,15 @@ impl Editor {
                 // Emacs asks before completing a modified server buffer.
                 let prompt = format!("Save file {}? ", path.display());
                 self.start_minibuffer(prompt, MinibufferKind::YesOrNo, MinibufferCallback::Rust(Box::new(move |editor, answer| {
-                    if answer.as_deref() == Some("y") { let _ = editor.run_command_by_name("save-buffer"); }
-                    editor.complete_server_edit(path);
+                    match answer.as_deref() {
+                        Some("y") => match editor.run_command_by_name("save-buffer") {
+                            Ok(()) => editor.complete_server_edit(path),
+                            Err(error) => editor.state.borrow_mut().echo_message = error,
+                        },
+                        Some("n") => editor.complete_server_edit(path),
+                        None => {} // C-g leaves the server client waiting.
+                        _ => unreachable!("YesOrNo only returns y, n, or cancellation"),
+                    }
                 })));
             }
             Some((path, false)) => self.complete_server_edit(path),
@@ -1622,8 +1629,9 @@ impl Editor {
     /// Opens `path`, or selects its existing buffer when it is already open.
     pub fn find_file(&mut self, path: impl AsRef<Path>) -> io::Result<()> {
         let mut state = self.state.borrow_mut();
+        let was_visited = state.buffers.visits_file(path.as_ref());
         state.buffers.find_file(path)?;
-        restore_current_place(&mut state);
+        if !was_visited { restore_current_place(&mut state); }
         let name = state.buffers.current().name().to_owned();
         let point = state.buffers.current().point_char_index();
         state.windows.set_selected_buffer(name, point);
@@ -5214,32 +5222,44 @@ fn file_mode(path: &Path) -> Result<u32, String> {
 
 fn apply_symbolic_mode(spec: &str, mode: u32) -> Result<u32, String> {
     if (spec.len() == 3 || spec.len() == 4) && let Ok(octal) = u32::from_str_radix(spec, 8) { return Ok(octal); }
-    if spec.is_empty() || spec.chars().all(|character| character.is_ascii_digit()) {
-        return Err(format!("Parse error in modes near ‘{spec}’"));
-    }
+    if spec.is_empty() || spec.chars().all(|character| character.is_ascii_digit()) { return Err(format!("Parse error in modes near ‘{spec}’")); }
     let mut result = mode;
     for clause in spec.split(',') {
         let operation = clause.find(['+', '-', '=']).ok_or_else(|| format!("Parse error in modes near ‘{clause}’"))?;
-        let (who, rest) = clause.split_at(operation);
-        let operator = rest.chars().next().unwrap();
-        let permissions = &rest[1..];
-        if permissions.is_empty() || !permissions.chars().all(|character| matches!(character, 'r' | 'w' | 'x')) {
-            return Err(format!("Parse error in modes near ‘{clause}’"));
-        }
+        let (who, rest) = clause.split_at(operation); let operator = rest.chars().next().unwrap(); let permissions = &rest[1..];
+        if !permissions.chars().all(|character| matches!(character, 'r' | 'w' | 'x' | 'X' | 's' | 't')) { return Err(format!("Parse error in modes near ‘{clause}’")); }
         let classes: Vec<char> = if who.is_empty() { vec!['u', 'g', 'o'] } else { who.chars().collect() };
         if !classes.iter().all(|class| matches!(class, 'u' | 'g' | 'o' | 'a')) { return Err(format!("Parse error in modes near ‘{clause}’")); }
+        let class_mask = |class| match class { 'u' => 0o700, 'g' => 0o070, 'o' => 0o007, 'a' => 0o777, _ => 0 };
+        let mask = classes.iter().fold(0, |mask, class| mask | class_mask(*class));
         let mut bits = 0;
-        for class in &classes {
-            for permission in permissions.chars() {
-                let shift = match class { 'u' => 6, 'g' => 3, 'o' => 0, 'a' => continue, _ => unreachable!() };
-                bits |= match permission { 'r' => 4 << shift, 'w' => 2 << shift, 'x' => 1 << shift, _ => 0 };
-            }
-            if *class == 'a' { for shift in [6, 3, 0] { for permission in permissions.chars() { bits |= match permission { 'r' => 4 << shift, 'w' => 2 << shift, 'x' => 1 << shift, _ => 0 }; } } }
-        }
-        let mask = classes.iter().fold(0, |mask, class| mask | match class { 'u' => 0o700, 'g' => 0o070, 'o' => 0o007, 'a' => 0o777, _ => 0 });
+        for class in &classes { for shift in match class { 'u' => vec![6], 'g' => vec![3], 'o' => vec![0], 'a' => vec![6, 3, 0], _ => vec![] } {
+            for permission in permissions.chars() { bits |= match permission {
+                'r' => 4 << shift, 'w' => 2 << shift, 'x' => 1 << shift,
+                'X' if mode & 0o111 != 0 => 1 << shift,
+                's' if shift == 6 => 0o4000, 's' if shift == 3 => 0o2000,
+                't' => 0o1000, _ => 0,
+            }; }
+        }}
         result = match operator { '+' => result | bits, '-' => result & !bits, '=' => (result & !mask) | bits, _ => unreachable!() };
     }
     Ok(result)
+}
+
+/// Atomically moves a file only when `new` did not exist at the instant of the move.
+/// Linux's renameat2 provides the needed kernel check; hard-link plus unlink retains
+/// no-replace semantics on filesystems which do not implement it.
+fn no_replace_rename(old: &Path, new: &Path) -> io::Result<()> {
+    use std::{ffi::CString, os::unix::ffi::OsStrExt};
+    let old = CString::new(old.as_os_str().as_bytes()).map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "NUL in file path"))?;
+    let new = CString::new(new.as_os_str().as_bytes()).map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "NUL in file path"))?;
+    // SAFETY: both C strings are NUL-terminated and live through this syscall.
+    if unsafe { libc::renameat2(libc::AT_FDCWD, old.as_ptr(), libc::AT_FDCWD, new.as_ptr(), libc::RENAME_NOREPLACE) } == 0 { return Ok(()); }
+    let error = io::Error::last_os_error();
+    if !matches!(error.raw_os_error(), Some(libc::ENOSYS | libc::EINVAL)) { return Err(error); }
+    fs::hard_link(old.to_str().unwrap(), new.to_str().unwrap())?;
+    if let Err(error) = fs::remove_file(old.to_str().unwrap()) { let _ = fs::remove_file(new.to_str().unwrap()); return Err(error); }
+    Ok(())
 }
 
 fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Result<Option<String>, String> {
@@ -5306,46 +5326,35 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
             for shift in [6, 3, 0] { for (bit, character) in [(4, 'r'), (2, 'w'), (1, 'x')] { symbolic.push(if mode & (bit << shift) != 0 { character } else { '-' }); } }
             Ok(Some(symbolic))
         },
-        ("file_delete_current", []) => {
-            let path = state.borrow().buffers.current().file_path().ok_or("buffer has no associated file")?.to_path_buf();
+        ("file_delete_current", [path]) => {
+            let path = PathBuf::from(path);
+            if !state.borrow().buffers.visits_exact_file(&path) { return Err(format!("File buffer is no longer visiting {}", path.display())); }
             if !path.exists() { return Ok(Some("false".into())); }
             fs::remove_file(&path).map_err(|error| error.to_string())?;
-            let mut state = state.borrow_mut();
-            state.buffers.kill_current();
-            let name = state.buffers.current().name().to_owned();
-            state.windows.set_selected_buffer(name, 0);
+            let mut state = state.borrow_mut(); let was_current = state.buffers.remove_file_buffer(&path).expect("validated above");
+            if was_current { let name = state.buffers.current().name().to_owned(); let point = state.buffers.current().point_char_index(); state.windows.set_selected_buffer(name, point); }
             Ok(Some("true".into()))
         }
-        ("file_destination_path", [destination]) => {
-            let old = state.borrow().buffers.current().file_path().ok_or("buffer has no associated file")?.to_path_buf();
-            let path = PathBuf::from(destination); let path = if path.is_absolute() { path } else { old.parent().unwrap_or(Path::new("/")).join(path) };
-            Ok(Some(path.display().to_string()))
+        ("file_destination_path", [old, destination]) | ("file_destination_exists", [old, destination]) => {
+            let old = PathBuf::from(old); let path = PathBuf::from(destination); let path = if path.is_absolute() { path } else { old.parent().unwrap_or(Path::new("/")).join(path) };
+            if name == "file_destination_path" { Ok(Some(path.display().to_string())) } else { Ok(Some(path.exists().to_string())) }
         }
-        ("file_destination_exists", [destination]) => {
-            let old = state.borrow().buffers.current().file_path().ok_or("buffer has no associated file")?.to_path_buf();
-            let path = PathBuf::from(destination); let path = if path.is_absolute() { path } else { old.parent().unwrap_or(Path::new("/")).join(path) };
-            Ok(Some(path.exists().to_string()))
-        }
-        ("file_rename_current", [destination, overwrite]) => {
-            let old = state.borrow().buffers.current().file_path().ok_or("buffer has no associated file")?.to_path_buf();
+        ("file_rename_current", [old, destination, overwrite]) => {
+            let old = PathBuf::from(old); if !state.borrow().buffers.visits_exact_file(&old) { return Err(format!("File buffer is no longer visiting {}", old.display())); }
             let path = PathBuf::from(destination); let new = if path.is_absolute() { path } else { old.parent().unwrap_or(Path::new("/")).join(path) };
-            if new.exists() && overwrite != "true" { return Err(format!("File already exists: {}", new.display())); }
             if new.parent().is_none_or(|parent| !parent.is_dir()) { return Err(format!("No such directory: {}", new.parent().unwrap_or(Path::new("")).display())); }
             let tracked = Command::new("git").arg("-C").arg(old.parent().unwrap_or(Path::new("/"))).args(["ls-files", "--error-unmatch", "--"]).arg(old.file_name().unwrap_or_default()).output().map(|output| output.status.success()).unwrap_or(false);
             if tracked {
-                let status = Command::new("git").arg("-C").arg(old.parent().unwrap_or(Path::new("/"))).arg("mv").arg("-f").arg(&old).arg(&new).status().map_err(|error| error.to_string())?;
-                if !status.success() { return Err(format!("git mv {} {} failed", old.display(), new.display())); }
-            } else { fs::rename(&old, &new).map_err(|error| error.to_string())?; }
-            let mut state = state.borrow_mut();
-            state.buffers.current_mut().set_visited_file_name(new.clone());
-            let name = state.buffers.current().name().to_owned();
-            let point = state.buffers.current().point_char_index();
-            state.windows.set_selected_buffer(name, point);
+                let mut command = Command::new("git"); command.arg("-C").arg(old.parent().unwrap_or(Path::new("/"))).arg("mv"); if overwrite == "true" { command.arg("-f"); }
+                let status = command.arg(&old).arg(&new).status().map_err(|error| error.to_string())?; if !status.success() { return Err(format!("git mv {} {} failed", old.display(), new.display())); }
+            } else if overwrite == "true" { fs::rename(&old, &new).map_err(|error| error.to_string())?; }
+            else { no_replace_rename(&old, &new).map_err(|error| error.to_string())?; }
+            let mut state = state.borrow_mut(); let buffer = state.buffers.file_buffer_mut(&old).expect("validated before rename"); buffer.set_visited_file_name(new.clone());
             Ok(Some(new.display().to_string()))
         }
-        ("file_chmod_current", [spec]) => {
+        ("file_chmod_current", [path, spec]) => {
             use std::os::unix::fs::PermissionsExt;
-            let path = state.borrow().buffers.current().file_path().ok_or("buffer has no associated file")?.to_path_buf();
+            let path = PathBuf::from(path); if !state.borrow().buffers.visits_exact_file(&path) { return Err(format!("File buffer is no longer visiting {}", path.display())); }
             let mode = apply_symbolic_mode(spec, file_mode(&path)?)?;
             fs::set_permissions(&path, fs::Permissions::from_mode(mode)).map_err(|error| error.to_string())?;
             Ok(Some(format!("{:04o}", mode)))

@@ -103,12 +103,12 @@ module Editor
     def self.default_directory; Editor.__host("buffer_default_directory"); end
     def self.exists?; Editor.__host("file_exists") == "true"; end
     def self.mode; Editor.__host("file_mode"); end
-    def self.delete_current; Editor.__host("file_delete_current"); end
-    def self.destination_path(path); Editor.__host("file_destination_path", path); end
-    def self.destination_exists?(path); Editor.__host("file_destination_exists", path) == "true"; end
+    def self.delete_current(path = nil); path ? Editor.__host("file_delete_current", path) : Editor.__host("file_delete_current"); end
+    def self.destination_path(path, old = nil); old ? Editor.__host("file_destination_path", old, path) : Editor.__host("file_destination_path", path); end
+    def self.destination_exists?(path, old = nil); (old ? Editor.__host("file_destination_exists", old, path) : Editor.__host("file_destination_exists", path)) == "true"; end
     def self.refuse_rename(path); raise UserError, "File already exists: #{path}"; end
-    def self.rename_current(path, overwrite = false); Editor.__host("file_rename_current", path, overwrite ? "true" : "false"); end
-    def self.chmod(spec); Editor.__host("file_chmod_current", spec); end
+    def self.rename_current(path, overwrite = false, old = nil); old ? Editor.__host("file_rename_current", old, path, overwrite ? "true" : "false") : Editor.__host("file_rename_current", path, overwrite ? "true" : "false"); end
+    def self.chmod(spec, path = nil); path ? Editor.__host("file_chmod_current", path, spec) : Editor.__host("file_chmod_current", spec); end
   end
 
   def self.kill_new(text); __host("kill_new", text.to_s); end
