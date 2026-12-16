@@ -10,7 +10,7 @@ use std::{
 
 use ropey::Rope;
 
-use crate::{syntax::{language_for_path, mode_name_for_path, Language, Syntax}, undo::{Change, UndoHistory}};
+use crate::{syntax::{language_for_mode_name, language_for_path, mode_name_for_path, Language, Syntax}, undo::{Change, UndoHistory}};
 
 /// The Ruby translation of Emacs 31's `initial-scratch-message`.
 pub const INITIAL_SCRATCH_MESSAGE: &str = "# This buffer is for text that is not saved, and for Ruby evaluation.\n# To create a file, visit it with `\\[find-file]' and enter text in its buffer.\n\n";
@@ -199,8 +199,11 @@ impl Buffer {
     /// Returns this buffer's major-mode name.
     pub fn mode_name(&self) -> &str { &self.mode_name }
 
-    /// Sets this buffer's major-mode name.
-    pub fn set_mode_name(&mut self, mode_name: impl Into<String>) { self.mode_name = mode_name.into(); }
+    /// Sets this buffer's major-mode name. Its parser is created on the first syntax-aware command.
+    pub fn set_mode_name(&mut self, mode_name: impl Into<String>) {
+        self.mode_name = mode_name.into();
+        self.syntax = None;
+    }
 
     /// Returns whether this buffer rejects text modifications.
     pub fn is_read_only(&self) -> bool { self.read_only }
@@ -258,6 +261,31 @@ impl Buffer {
             self.point = whitespace_start;
         }
         self.insert_str("\n");
+        self.reparse_syntax();
+        let line = self.current_line();
+        let indentation = self.indentation_for_line(line)
+            .unwrap_or_else(|| line.checked_sub(1).map(|previous| self.leading_indentation(previous)).unwrap_or(0));
+        self.set_line_indentation(line, indentation);
+    }
+
+    /// Indents the current line as `indent-for-tab-command`, using spaces only.
+    pub fn indent_for_tab(&mut self) {
+        if !self.writable() { return; }
+        let line = self.current_line();
+        // In Fundamental mode, Emacs's `indent-for-tab-command` advances the
+        // existing indentation by tab-width; syntax modes use their block depth.
+        let indentation = self.indentation_for_line(line).unwrap_or_else(|| self.leading_indentation(line) + 2);
+        self.set_line_indentation(line, indentation);
+    }
+
+    /// Indents the active region, or the whole buffer when invoked noninteractively.
+    pub fn indent_region(&mut self) {
+        if !self.writable() { return; }
+        let (start, end) = self.region().map(|(start, end)| (start.0, end.0)).unwrap_or((0, self.text.len_lines().saturating_sub(1)));
+        for line in start..=end {
+            let indentation = self.indentation_for_line(line).unwrap_or(0);
+            self.set_line_indentation(line, indentation);
+        }
     }
 
     /// Removes the character before point, if one exists.
@@ -816,6 +844,34 @@ impl Buffer {
         if let Some(syntax) = &mut self.syntax { syntax.reparse(&self.text); }
     }
 
+    fn indentation_for_line(&mut self, line: usize) -> Option<usize> {
+        if self.syntax.is_none() {
+            self.syntax = language_for_mode_name(&self.mode_name).map(|language| Syntax::new(language, &self.text));
+        }
+        self.syntax.as_ref().map(|syntax| syntax.indentation_for_line(&self.text, line))
+    }
+
+    fn leading_indentation(&self, line: usize) -> usize {
+        let start = self.text.line_to_char(line);
+        let end = self.line_end_char(line);
+        (start..end).take_while(|index| matches!(self.text.char(*index), ' ' | '\t')).count()
+    }
+
+    fn set_line_indentation(&mut self, line: usize, indentation: usize) {
+        let start = self.text.line_to_char(line);
+        let old = self.leading_indentation(line);
+        if old == indentation { return; }
+        let point = self.point;
+        let after_old = start + old;
+        if old > 0 { self.remove_chars(start..after_old); }
+        self.point = start;
+        self.insert_str(&" ".repeat(indentation));
+        self.point = if point < start { point }
+            else if point == start { start + indentation }
+            else if point < after_old { start + point.saturating_sub(start).min(indentation) }
+            else { point - old + indentation };
+    }
+
     /// Scratch's parser is intentionally lazy: every file editor owns scratch, and
     /// eagerly parsing its static banner delayed unrelated file polling at startup.
     fn ensure_ruby_syntax(&mut self) {
@@ -833,9 +889,13 @@ impl Buffer {
         self.text.char_to_line(self.point)
     }
 
-    /// Returns point's zero-based character column on its line.
+    /// Returns point's zero-based display column on its line, with two-column tabs.
     pub fn current_column(&self) -> usize {
-        self.point - self.text.line_to_char(self.current_line())
+        let start = self.text.line_to_char(self.current_line());
+        (start..self.point).fold(0, |column, index| match self.text.char(index) {
+            '\t' => (column / 2 + 1) * 2,
+            _ => column + 1,
+        })
     }
 
     fn line_end_char(&self, line: usize) -> usize {
@@ -854,7 +914,15 @@ impl Buffer {
     }
 
     fn line_to_column(&self, line: usize, column: usize) -> usize {
-        self.text.line_to_char(line) + column.min(self.line_end_char(line) - self.text.line_to_char(line))
+        let start = self.text.line_to_char(line);
+        let end = self.line_end_char(line);
+        let mut display_column = 0;
+        for index in start..end {
+            let next = match self.text.char(index) { '\t' => (display_column / 2 + 1) * 2, _ => display_column + 1 };
+            if next > column { return index; }
+            display_column = next;
+        }
+        end
     }
 }
 
