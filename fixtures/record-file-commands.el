@@ -1,0 +1,93 @@
+;;; record-file-commands.el --- Record M12 S2 against real Emacs -*- lexical-binding: t; -*-
+;; Usage: env -u GIT_EDITOR devenv shell -- emacs --batch -Q -l fixtures/record-file-commands.el
+
+(require 'cl-lib)
+(require 'json)
+(require 'seq)
+(require 'vc)
+
+(defconst file-commands-record--root (make-temp-file "my-emacs-file-commands-" t))
+(defconst file-commands-record--fixtures (file-name-directory (or load-file-name buffer-file-name)))
+(defvar file-commands-record--current-root nil)
+(load (expand-file-name "file-commands-support.el" file-commands-record--fixtures) nil nil t)
+
+;; Record completing prompts with repository-local Ivy, never user Vertico.
+(setq package-user-dir (expand-file-name ".cache/ivy-elpa" default-directory))
+(package-initialize)
+(require 'ivy)
+(ivy-mode 1)
+
+(defun file-commands-record--normalize (value root)
+  (if (stringp value)
+      (replace-regexp-in-string (regexp-quote (file-truename root)) "<ROOT>"
+                                (replace-regexp-in-string (regexp-quote root) "<ROOT>" value t t) t t)
+    value))
+
+(defun file-commands-record--git (&rest args)
+  (let ((default-directory file-commands-record--current-root)
+        (process-environment (cons "GIT_EDITOR=" process-environment)))
+    (unless (zerop (apply #'call-process "git" nil nil nil args))
+      (error "git %S failed" args))))
+
+(defun file-commands-record--git-output (&rest args)
+  (with-temp-buffer
+    (let ((default-directory file-commands-record--current-root))
+      (apply #'call-process "git" nil (current-buffer) nil args)
+      (buffer-string))))
+
+(defun file-commands-record--files (root)
+  (sort (seq-remove (lambda (path) (string-match-p "/\\.git/" path))
+                    (directory-files-recursively root "." nil nil t)) #'string<))
+
+(defun file-commands-record--result (case root prompts messages buffer-name killed kill error-text)
+  (let ((files (file-commands-record--files root))
+        (normalize (lambda (value) (file-commands-record--normalize value root))))
+    `((name . ,(plist-get case :name))
+      (prompts . ,(vconcat (mapcar normalize (nreverse prompts))))
+      (messages . ,(vconcat (mapcar normalize (nreverse messages))))
+      (buffer_name . ,buffer-name)
+      (buffer_killed . ,killed)
+      (kill . ,(funcall normalize kill))
+      (files . ,(vconcat (mapcar (lambda (item) (file-relative-name item root)) files)))
+      (modes . ,(vconcat (mapcar (lambda (item) `((path . ,(file-relative-name item root)) (mode . ,(format "%04o" (logand #o7777 (file-modes item)))))) files)))
+      (git_status . ,(file-commands-record--git-output "status" "--short"))
+      (error . ,(funcall normalize error-text)))))
+
+(defun file-commands-record--run (case index)
+  (let* ((root (expand-file-name (format "%02d" index) file-commands-record--root))
+         (file-commands-record--current-root root)
+         (default-directory root)
+         (file (plist-get case :file))
+         (path (and file (expand-file-name file root)))
+         (prompts nil) (messages nil) (error-text nil) (buffer-name nil) (killed nil))
+    (make-directory root t)
+    (dolist (directory (plist-get case :directories)) (make-directory (expand-file-name directory root) t))
+    (when (plist-get case :default-directory) (make-directory (expand-file-name (plist-get case :default-directory) root) t))
+    (when path (with-temp-file path (insert "contents\n")) (set-file-modes path (or (plist-get case :mode) #o644)))
+    (when (plist-get case :existing) (with-temp-file (expand-file-name (plist-get case :existing) root) (insert "destination\n")))
+    (file-commands-record--git "init" "-q")
+    (file-commands-record--git "config" "user.name" "Recorder")
+    (file-commands-record--git "config" "user.email" "recorder@example.invalid")
+    (when (plist-get case :git) (file-commands-record--git "add" file) (file-commands-record--git "commit" "-qm" "fixture"))
+    (let ((kill-ring nil) (case-buffer (get-buffer-create (format " *file-command-%d*" index)))
+          (yes-answer (plist-get case :answer)) (string-answer (plist-get case :answer))
+          (rename-answer (and (plist-get case :rename-to) (expand-file-name (plist-get case :rename-to) root))))
+      (unwind-protect
+          (with-current-buffer case-buffer
+            (when path (set-visited-file-name path t t))
+            (when (plist-get case :default-directory) (setq-local default-directory (file-name-as-directory (expand-file-name (plist-get case :default-directory) root))))
+            (cl-letf (((symbol-function 'message) (lambda (format-string &rest args) (let ((text (apply #'format-message format-string args))) (push text messages) text)))
+                      ((symbol-function 'y-or-n-p) (lambda (prompt) (push (concat prompt " (y or n) ") prompts) (equal yes-answer "y")))
+                      ((symbol-function 'read-file-name) (lambda (prompt &rest _) (push prompt prompts) rename-answer))
+                      ((symbol-function 'read-string) (lambda (prompt &rest _) (push prompt prompts) string-answer)))
+              (condition-case err (call-interactively (plist-get case :command)) (error (setq error-text (error-message-string err)))))
+            (setq killed (not (buffer-live-p case-buffer)))
+            (when (buffer-live-p case-buffer) (setq buffer-name (buffer-name case-buffer)))
+            (file-commands-record--result case root prompts messages buffer-name killed (car kill-ring) error-text))
+        (when (buffer-live-p case-buffer) (kill-buffer case-buffer))))))
+
+(let* ((cases (with-temp-buffer (insert-file-contents (expand-file-name "file-commands.cases.el" file-commands-record--fixtures)) (read (current-buffer))))
+       (results (cl-loop for case in cases for index from 1 collect (file-commands-record--run case index)))
+       (json-encoding-pretty-print t))
+  (with-temp-file (expand-file-name "file-commands.json" file-commands-record--fixtures)
+    (insert (json-encode (vconcat results)) "\n")))

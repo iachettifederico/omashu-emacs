@@ -64,6 +64,11 @@ module Editor
   class Quit < StandardError
   end
 
+  # Command-facing errors are shown without Ruby's implementation-class prefix,
+  # matching Emacs command-loop errors while leaving ordinary Ruby exceptions intact.
+  class UserError < StandardError
+  end
+
   def self.read_string(prompt)
     answer = __request("string", prompt)
     raise Quit if answer.nil?
@@ -72,6 +77,13 @@ module Editor
 
   def self.completing_read(prompt, candidates)
     answer = __request("completion", prompt, *candidates)
+    raise Quit if answer.nil?
+    answer
+  end
+
+  def self.read_file_name(prompt)
+    __host("read_file_name", prompt)
+    answer = Fiber.yield
     raise Quit if answer.nil?
     answer
   end
@@ -86,6 +98,21 @@ module Editor
     __host("read", kind, prompt, *candidates)
     Fiber.yield
   end
+  module File
+    def self.path; Editor.__host("buffer_file_path"); end
+    def self.default_directory; Editor.__host("buffer_default_directory"); end
+    def self.exists?; Editor.__host("file_exists") == "true"; end
+    def self.mode; Editor.__host("file_mode"); end
+    def self.delete_current; Editor.__host("file_delete_current"); end
+    def self.destination_path(path); Editor.__host("file_destination_path", path); end
+    def self.destination_exists?(path); Editor.__host("file_destination_exists", path) == "true"; end
+    def self.refuse_rename(path); raise UserError, "File already exists: #{path}"; end
+    def self.rename_current(path, overwrite = false); Editor.__host("file_rename_current", path, overwrite ? "true" : "false"); end
+    def self.chmod(spec); Editor.__host("file_chmod_current", spec); end
+  end
+
+  def self.kill_new(text); __host("kill_new", text.to_s); end
+
   def self.__run(name)
     command = COMMANDS[name]
     raise NameError, "Unknown command: #{name}" unless command

@@ -1,0 +1,284 @@
+[
+  {
+    "name": "delete confirmed",
+    "prompts": [
+      "Really delete '<ROOT>/delete.txt'? (y or n) "
+    ],
+    "messages": [
+      "Deleted <ROOT>/delete.txt"
+    ],
+    "buffer_name": null,
+    "buffer_killed": true,
+    "kill": null,
+    "files": [],
+    "modes": [],
+    "git_status": "",
+    "error": null
+  },
+  {
+    "name": "delete declined",
+    "prompts": [
+      "Really delete '<ROOT>/keep.txt'? (y or n) "
+    ],
+    "messages": [],
+    "buffer_name": "keep.txt",
+    "buffer_killed": null,
+    "kill": null,
+    "files": [
+      "keep.txt"
+    ],
+    "modes": [
+      {
+        "path": "keep.txt",
+        "mode": "0644"
+      }
+    ],
+    "git_status": "?? keep.txt\n",
+    "error": null
+  },
+  {
+    "name": "delete non-file buffer",
+    "prompts": [],
+    "messages": [],
+    "buffer_name": " *file-command-3*",
+    "buffer_killed": null,
+    "kill": null,
+    "files": [],
+    "modes": [],
+    "git_status": "",
+    "error": null
+  },
+  {
+    "name": "rename untracked file",
+    "prompts": [
+      "Rename to: "
+    ],
+    "messages": [
+      "Renamed to <ROOT>/untracked-renamed.txt"
+    ],
+    "buffer_name": "untracked-renamed.txt",
+    "buffer_killed": null,
+    "kill": null,
+    "files": [
+      "untracked-renamed.txt"
+    ],
+    "modes": [
+      {
+        "path": "untracked-renamed.txt",
+        "mode": "0644"
+      }
+    ],
+    "git_status": "?? untracked-renamed.txt\n",
+    "error": null
+  },
+  {
+    "name": "rename git tracked file",
+    "prompts": [
+      "Rename to: "
+    ],
+    "messages": [
+      "Renamed to <ROOT>/tracked-renamed.txt"
+    ],
+    "buffer_name": "tracked-renamed.txt",
+    "buffer_killed": null,
+    "kill": null,
+    "files": [
+      "tracked-renamed.txt"
+    ],
+    "modes": [
+      {
+        "path": "tracked-renamed.txt",
+        "mode": "0644"
+      }
+    ],
+    "git_status": "R  tracked.txt -> tracked-renamed.txt\n",
+    "error": null
+  },
+  {
+    "name": "rename into another directory",
+    "prompts": [
+      "Rename to: "
+    ],
+    "messages": [
+      "Renamed to <ROOT>/other/moved.txt"
+    ],
+    "buffer_name": "moved.txt",
+    "buffer_killed": null,
+    "kill": null,
+    "files": [
+      "other/moved.txt"
+    ],
+    "modes": [
+      {
+        "path": "other/moved.txt",
+        "mode": "0644"
+      }
+    ],
+    "git_status": "?? other/\n",
+    "error": null
+  },
+  {
+    "name": "rename refuses existing destination",
+    "prompts": [
+      "Rename to: ",
+      "File <ROOT>/existing.txt already exists; rename to it anyway?  (y or n) "
+    ],
+    "messages": [],
+    "buffer_name": "source.txt",
+    "buffer_killed": null,
+    "kill": null,
+    "files": [
+      "existing.txt",
+      "source.txt"
+    ],
+    "modes": [
+      {
+        "path": "existing.txt",
+        "mode": "0644"
+      },
+      {
+        "path": "source.txt",
+        "mode": "0644"
+      }
+    ],
+    "git_status": "?? existing.txt\n?? source.txt\n",
+    "error": "File already exists: <ROOT>/existing.txt"
+  },
+  {
+    "name": "copy full path from file buffer",
+    "prompts": [],
+    "messages": [
+      "Copied: <ROOT>/path.txt"
+    ],
+    "buffer_name": "path.txt",
+    "buffer_killed": null,
+    "kill": "<ROOT>/path.txt",
+    "files": [
+      "path.txt"
+    ],
+    "modes": [
+      {
+        "path": "path.txt",
+        "mode": "0644"
+      }
+    ],
+    "git_status": "?? path.txt\n",
+    "error": null
+  },
+  {
+    "name": "copy full path from non-file buffer",
+    "prompts": [],
+    "messages": [
+      "Copied: <ROOT>/working/"
+    ],
+    "buffer_name": " *file-command-9*",
+    "buffer_killed": null,
+    "kill": "<ROOT>/working/",
+    "files": [],
+    "modes": [],
+    "git_status": "",
+    "error": null
+  },
+  {
+    "name": "copy file name from file buffer",
+    "prompts": [],
+    "messages": [
+      "Copied: name.txt"
+    ],
+    "buffer_name": "name.txt",
+    "buffer_killed": null,
+    "kill": "name.txt",
+    "files": [
+      "name.txt"
+    ],
+    "modes": [
+      {
+        "path": "name.txt",
+        "mode": "0644"
+      }
+    ],
+    "git_status": "?? name.txt\n",
+    "error": null
+  },
+  {
+    "name": "copy file name from non-file buffer",
+    "prompts": [],
+    "messages": [
+      "Copied: "
+    ],
+    "buffer_name": " *file-command-11*",
+    "buffer_killed": null,
+    "kill": "",
+    "files": [],
+    "modes": [],
+    "git_status": "",
+    "error": null
+  },
+  {
+    "name": "chmod relative user execute",
+    "prompts": [
+      "chmod (was -rw-r--r--): "
+    ],
+    "messages": [
+      "Changed mode to u+x for <ROOT>/mode-u-x.txt"
+    ],
+    "buffer_name": "mode-u-x.txt",
+    "buffer_killed": null,
+    "kill": null,
+    "files": [
+      "mode-u-x.txt"
+    ],
+    "modes": [
+      {
+        "path": "mode-u-x.txt",
+        "mode": "0744"
+      }
+    ],
+    "git_status": "?? mode-u-x.txt\n",
+    "error": null
+  },
+  {
+    "name": "chmod absolute numeric",
+    "prompts": [
+      "chmod (was -rw-------): "
+    ],
+    "messages": [],
+    "buffer_name": "mode-644.txt",
+    "buffer_killed": null,
+    "kill": null,
+    "files": [
+      "mode-644.txt"
+    ],
+    "modes": [
+      {
+        "path": "mode-644.txt",
+        "mode": "0600"
+      }
+    ],
+    "git_status": "?? mode-644.txt\n",
+    "error": "Parse error in modes near ‘644’"
+  },
+  {
+    "name": "chmod relative group other remove write",
+    "prompts": [
+      "chmod (was -rw-rw-rw-): "
+    ],
+    "messages": [
+      "Changed mode to go-w for <ROOT>/mode-go-w.txt"
+    ],
+    "buffer_name": "mode-go-w.txt",
+    "buffer_killed": null,
+    "kill": null,
+    "files": [
+      "mode-go-w.txt"
+    ],
+    "modes": [
+      {
+        "path": "mode-go-w.txt",
+        "mode": "0644"
+      }
+    ],
+    "git_status": "?? mode-go-w.txt\n",
+    "error": null
+  }
+]

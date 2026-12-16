@@ -76,3 +76,6 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
   message "Wrote <path>"). No backups, auto-revert, save place or parent-dir creation yet; dired polls mtimes
   (src/dired.rs:257). Ruby: Editor.eval (src/editor.rs:1072), Editor.command/bind, y_or_n_p, read_string.
   Clipboard: src/clipboard.rs; no Ruby kill-ring API. *scratch* is an empty fundamental buffer (src/buffers.rs:19).
+- L4 (user, 2026-12-16): Emacs quirk: chmod "644" signals "Parse error in modes near ‘644’" (only symbolic modes
+  convert). User chose: "Accept numbers too (Recommended)": diverge; octal modes like "644"/"755" set the mode
+  directly; symbolic modes keep the recorded behavior. The 644 case is marked :diverge with this reason.

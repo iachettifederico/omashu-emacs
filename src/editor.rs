@@ -6,6 +6,7 @@ use std::{
     fs,
     io,
     path::{Path, PathBuf},
+    process::Command,
     rc::Rc,
     str::FromStr,
     sync::Arc,
@@ -1149,6 +1150,9 @@ impl Editor {
         state.windows.set_selected_buffer(name, point);
     }
 
+    /// Sets the selected buffer's directory for commands and deterministic fixture setup.
+    pub fn set_current_default_directory(&mut self, directory: PathBuf) { self.state.borrow_mut().buffers.current_mut().set_default_directory(Some(directory)); }
+
     /// Erases the selected buffer without changing its window association.
     pub fn erase_current_buffer(&mut self) -> Result<(), String> {
         let mut state = self.state.borrow_mut(); let size = state.buffers.current().size();
@@ -1631,7 +1635,7 @@ impl Editor {
                         if let Err(error) = editor.ruby.resume(answer.as_deref())
                             && !error.starts_with("Editor::Quit")
                         {
-                            editor.state.borrow_mut().echo_message = error;
+                            editor.command_error(error);
                         }
                     }),
                     MinibufferCallback::Command => {
@@ -1866,11 +1870,7 @@ impl Editor {
                 state.last_command_error = Some(error);
             }
             None => {
-                if let Err(error) = self.ruby.run_command(name) {
-                    let mut state = self.state.borrow_mut();
-                    state.echo_message = error.clone();
-                    state.last_command_error = Some(error);
-                }
+                if let Err(error) = self.ruby.run_command(name) { self.command_error(error); }
             }
         }
     }
@@ -4709,7 +4709,11 @@ impl Editor {
         self.record_window_layout();
         Ok(())
     }
-    fn command_error(&mut self, error: String) { let mut state = self.state.borrow_mut(); state.echo_message = error.clone(); state.last_command_error = Some(error); }
+    fn command_error(&mut self, error: String) {
+        // Editor::UserError is a user-facing failure (Emacs `error`): echo its message without the class.
+        let error = error.strip_prefix("Editor::UserError: ").map(str::to_owned).unwrap_or(error);
+        let mut state = self.state.borrow_mut(); state.echo_message = error.clone(); state.last_command_error = Some(error);
+    }
 }
 
 /// Resolves a Dired operation destination relative to its listing directory unless
@@ -4881,6 +4885,41 @@ pub fn abbreviate_home(path: &str, home: Option<&str>) -> String {
     }
 }
 
+fn file_mode(path: &Path) -> Result<u32, String> {
+    use std::os::unix::fs::PermissionsExt;
+    fs::metadata(path).map(|metadata| metadata.permissions().mode() & 0o777).map_err(|error| error.to_string())
+}
+
+fn apply_symbolic_mode(spec: &str, mode: u32) -> Result<u32, String> {
+    if (spec.len() == 3 || spec.len() == 4) && let Ok(octal) = u32::from_str_radix(spec, 8) { return Ok(octal); }
+    if spec.is_empty() || spec.chars().all(|character| character.is_ascii_digit()) {
+        return Err(format!("Parse error in modes near ‘{spec}’"));
+    }
+    let mut result = mode;
+    for clause in spec.split(',') {
+        let operation = clause.find(['+', '-', '=']).ok_or_else(|| format!("Parse error in modes near ‘{clause}’"))?;
+        let (who, rest) = clause.split_at(operation);
+        let operator = rest.chars().next().unwrap();
+        let permissions = &rest[1..];
+        if permissions.is_empty() || !permissions.chars().all(|character| matches!(character, 'r' | 'w' | 'x')) {
+            return Err(format!("Parse error in modes near ‘{clause}’"));
+        }
+        let classes: Vec<char> = if who.is_empty() { vec!['u', 'g', 'o'] } else { who.chars().collect() };
+        if !classes.iter().all(|class| matches!(class, 'u' | 'g' | 'o' | 'a')) { return Err(format!("Parse error in modes near ‘{clause}’")); }
+        let mut bits = 0;
+        for class in &classes {
+            for permission in permissions.chars() {
+                let shift = match class { 'u' => 6, 'g' => 3, 'o' => 0, 'a' => continue, _ => unreachable!() };
+                bits |= match permission { 'r' => 4 << shift, 'w' => 2 << shift, 'x' => 1 << shift, _ => 0 };
+            }
+            if *class == 'a' { for shift in [6, 3, 0] { for permission in permissions.chars() { bits |= match permission { 'r' => 4 << shift, 'w' => 2 << shift, 'x' => 1 << shift, _ => 0 }; } } }
+        }
+        let mask = classes.iter().fold(0, |mask, class| mask | match class { 'u' => 0o700, 'g' => 0o070, 'o' => 0o007, 'a' => 0o777, _ => 0 });
+        result = match operator { '+' => result | bits, '-' => result & !bits, '=' => (result & !mask) | bits, _ => unreachable!() };
+    }
+    Ok(result)
+}
+
 fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Result<Option<String>, String> {
     match (name, args) {
         ("buffer_point", []) => Ok(Some(state.borrow().buffers.current().point_char_index().to_string())),
@@ -4935,6 +4974,66 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
             state.borrow_mut().buffers.current_mut().delete_range(start, end)?;
             Ok(None)
         }
+        ("buffer_file_path", []) => Ok(Some(state.borrow().buffers.current().file_path().map(|path| path.display().to_string()).unwrap_or_default())),
+        ("buffer_default_directory", []) => Ok(Some(state.borrow().buffers.current().default_directory().map(|path| path.display().to_string()).unwrap_or_default())),
+        ("file_exists", []) => Ok(Some(state.borrow().buffers.current().file_path().is_some_and(Path::exists).to_string())),
+        ("file_mode", []) => {
+            let path = state.borrow().buffers.current().file_path().ok_or("buffer has no associated file")?.to_path_buf();
+            let mode = file_mode(&path)?;
+            let mut symbolic = String::from("-");
+            for shift in [6, 3, 0] { for (bit, character) in [(4, 'r'), (2, 'w'), (1, 'x')] { symbolic.push(if mode & (bit << shift) != 0 { character } else { '-' }); } }
+            Ok(Some(symbolic))
+        },
+        ("file_delete_current", []) => {
+            let path = state.borrow().buffers.current().file_path().ok_or("buffer has no associated file")?.to_path_buf();
+            if !path.exists() { return Ok(Some("false".into())); }
+            fs::remove_file(&path).map_err(|error| error.to_string())?;
+            let mut state = state.borrow_mut();
+            state.buffers.kill_current();
+            let name = state.buffers.current().name().to_owned();
+            state.windows.set_selected_buffer(name, 0);
+            Ok(Some("true".into()))
+        }
+        ("file_destination_path", [destination]) => {
+            let old = state.borrow().buffers.current().file_path().ok_or("buffer has no associated file")?.to_path_buf();
+            let path = PathBuf::from(destination); let path = if path.is_absolute() { path } else { old.parent().unwrap_or(Path::new("/")).join(path) };
+            Ok(Some(path.display().to_string()))
+        }
+        ("file_destination_exists", [destination]) => {
+            let old = state.borrow().buffers.current().file_path().ok_or("buffer has no associated file")?.to_path_buf();
+            let path = PathBuf::from(destination); let path = if path.is_absolute() { path } else { old.parent().unwrap_or(Path::new("/")).join(path) };
+            Ok(Some(path.exists().to_string()))
+        }
+        ("file_rename_current", [destination, overwrite]) => {
+            let old = state.borrow().buffers.current().file_path().ok_or("buffer has no associated file")?.to_path_buf();
+            let path = PathBuf::from(destination); let new = if path.is_absolute() { path } else { old.parent().unwrap_or(Path::new("/")).join(path) };
+            if new.exists() && overwrite != "true" { return Err(format!("File already exists: {}", new.display())); }
+            if new.parent().is_none_or(|parent| !parent.is_dir()) { return Err(format!("No such directory: {}", new.parent().unwrap_or(Path::new("")).display())); }
+            let tracked = Command::new("git").arg("-C").arg(old.parent().unwrap_or(Path::new("/"))).args(["ls-files", "--error-unmatch", "--"]).arg(old.file_name().unwrap_or_default()).output().map(|output| output.status.success()).unwrap_or(false);
+            if tracked {
+                let status = Command::new("git").arg("-C").arg(old.parent().unwrap_or(Path::new("/"))).arg("mv").arg("-f").arg(&old).arg(&new).status().map_err(|error| error.to_string())?;
+                if !status.success() { return Err(format!("git mv {} {} failed", old.display(), new.display())); }
+            } else { fs::rename(&old, &new).map_err(|error| error.to_string())?; }
+            let mut state = state.borrow_mut();
+            state.buffers.current_mut().set_visited_file_name(new.clone());
+            let name = state.buffers.current().name().to_owned();
+            let point = state.buffers.current().point_char_index();
+            state.windows.set_selected_buffer(name, point);
+            Ok(Some(new.display().to_string()))
+        }
+        ("file_chmod_current", [spec]) => {
+            use std::os::unix::fs::PermissionsExt;
+            let path = state.borrow().buffers.current().file_path().ok_or("buffer has no associated file")?.to_path_buf();
+            let mode = apply_symbolic_mode(spec, file_mode(&path)?)?;
+            fs::set_permissions(&path, fs::Permissions::from_mode(mode)).map_err(|error| error.to_string())?;
+            Ok(Some(format!("{:04o}", mode)))
+        }
+        ("kill_new", [text]) => {
+            let mut state = state.borrow_mut();
+            state.kill_ring.kill_new(text.clone());
+            sync_kill_to_clipboard(&mut state);
+            Ok(None)
+        }
         ("insert", [text]) => {
             let mut state = state.borrow_mut();
             state.buffers.current_mut().insert_str(text);
@@ -4965,6 +5064,18 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
         ("command", [command]) => {
             let mut state = state.borrow_mut();
             if !state.ruby_commands.contains(command) { state.ruby_commands.push(command.clone()); }
+            Ok(None)
+        }
+        ("read_file_name", [prompt]) => {
+            let old = state.borrow().buffers.current().file_path().ok_or("buffer has no associated file")?.to_path_buf();
+            let directory = old.parent().unwrap_or(Path::new("/")).to_path_buf();
+            let mut candidates = Vec::new();
+            if let Ok(entries) = fs::read_dir(&directory) { for entry in entries.flatten() { let name = entry.file_name().to_string_lossy().into_owned(); candidates.push(if entry.path().is_dir() { format!("{name}/") } else { name }); } }
+            candidates.sort();
+            let mut state = state.borrow_mut();
+            let mut minibuffer = Minibuffer::new(prompt, MinibufferKind::Completion(crate::completion::Completion::new(candidates)));
+            minibuffer.set_input(old.file_name().unwrap_or_default().to_string_lossy().into_owned());
+            state.minibuffer = Some((minibuffer, MinibufferCallback::Ruby));
             Ok(None)
         }
         ("read", [kind, prompt, candidates @ ..]) => {
