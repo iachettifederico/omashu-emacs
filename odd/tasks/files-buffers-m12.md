@@ -66,6 +66,7 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
 | T11 | S11 | worker: buffer position when switching back (C-x b, other window) | (this commit) |
 | T12 | S12 | worker: editor server + my-emacs-client (after T6, T11) | 35cb24a, a43f0b5 |
 | T13 | S13 | worker: test harness over the server (before T9) | bb75859 |
+| T14 | S2-S4, S6, S12 | workers: fix L17 findings (disjoint files first, editor.rs/buffer.rs after T9) | |
 | T10 | S1-S9, S11-S13 | verify: suite, independent verify (risk: data writes S2-S4), user hands-on check | |
 
 ## Log
@@ -139,3 +140,20 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
 - L16 (T8): TAB (indent-for-tab-command, spaces only), RET indentation and indent-region (C-M-\, M-x) from
   tree-sitter block depth x 2 for Ruby/JS/CSS/JSON/HTML; literal tabs count as 2 columns in logical columns.
   18 recorded cases replay. Drawing literal tabs 2 columns wide moves to T9 (render).
+- L17 (T10, independent verify vs d8d3509, reproduced in scratch copies): HIGH: (1) H-D d/r/m act on whatever buffer
+  is current when the prompt answers (a server open in between made "y" delete the other file); (2) rename clears
+  the modified flag (quit then loses edits); (3) C-x # kills a server buffer after a FAILED save (and completes on
+  cancel); (4) backup pruning collides for a!b vs a/b; (5) rename can overwrite a destination created after the
+  check (TOCTOU; Ruby passes overwrite=true); (6) fallback %backup%~ follows a symlink and truncates its target.
+  MEDIUM: socket dir accepts symlinks/creates before 0700 (Emacs rejects symlinks); stale-socket cleanup removes
+  regular files; unbounded request size/connections; save place resets the point of an already-live buffer;
+  places file cannot store names with tab/newline; startup (main.rs Buffer::open) skips parent-dir creation;
+  chmod rejects u= / u+s; client ignores trailing args with -e and sends cwd-relative paths; harness cannot send
+  RET. Accepted as parity, not fixed: auto-revert runs on the main thread like Emacs's timer, stat only, reading
+  only changed files. Weak tests named: S2 never asserts buffer_killed; S4 hand-writes backup lists; S7 shape test
+  only reads JSON; S6 Dired results partly hard-coded; S12 new-buffer setup pre-creates the file.
+- L18 (T9, pending user check): the word-wrap recorder set tab-width with setq-local BEFORE switch-to-buffer, so
+  Emacs drew 8-column tabs; fixed (locals after switching) and re-recorded: tabs are 2 columns. Quirk to report:
+  tab-width is buffer-local, so the user's init `(setq tab-width 2)` only affects the buffer current during
+  init; their real Emacs most likely still draws file tabs 8 wide. Followed the stated intent ("2 char wide for
+  TAB") for now; the user decides on return (keep 2, or match Emacs's effective 8).
