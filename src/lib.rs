@@ -1,6 +1,7 @@
 //! my-emacs core library. Modules are filled in by milestone-1 tasks
 //! (see odd/tasks/editor-core-m1.md).
 
+pub mod backup; // M12 S4: Emacs-style versioned backups
 pub mod buffer; // M1 T3
 pub mod clipboard; // M6 T3: system clipboard integration
 pub mod dired; // M7 T3: directory listing
