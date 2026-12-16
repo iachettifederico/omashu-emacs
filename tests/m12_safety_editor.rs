@@ -26,6 +26,20 @@ fn file_prompts_keep_the_originating_buffer_when_server_opens_another_file() {
 }
 
 #[test]
+fn rename_refuses_a_destination_created_while_the_rename_prompt_is_open() {
+    let root = tempfile::tempdir().unwrap(); let source = root.path().join("source"); let destination = root.path().join("destination");
+    fs::write(&source, "source bytes\n").unwrap();
+    let mut editor = Editor::new(Buffer::open(&source).unwrap()).unwrap();
+    press(&mut editor, "H-D r");
+    fs::write(&destination, "destination must survive\n").unwrap();
+    answer(&mut editor, "destination");
+    press(&mut editor, "y");
+    assert_eq!(fs::read(&destination).unwrap(), b"destination must survive\n");
+    assert!(source.exists(), "a failed no-replace rename keeps the source");
+    assert!(editor.last_command_error().is_some(), "the race must be reported to the user");
+}
+
+#[test]
 fn rename_keeps_unsaved_edits_modified_and_revisit_does_not_reset_point() {
     let root = tempfile::tempdir().unwrap(); let source = root.path().join("source"); let renamed = root.path().join("renamed");
     fs::write(&source, "one\ntwo\nthree\n").unwrap();

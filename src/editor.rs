@@ -5251,16 +5251,54 @@ fn apply_symbolic_mode(spec: &str, mode: u32) -> Result<u32, String> {
 /// no-replace semantics on filesystems which do not implement it.
 fn no_replace_rename(old: &Path, new: &Path) -> io::Result<()> {
     use std::{ffi::CString, os::unix::ffi::OsStrExt};
-    let old = CString::new(old.as_os_str().as_bytes()).map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "NUL in file path"))?;
-    let new = CString::new(new.as_os_str().as_bytes()).map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "NUL in file path"))?;
+    let old_name = CString::new(old.as_os_str().as_bytes()).map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "NUL in file path"))?;
+    let new_name = CString::new(new.as_os_str().as_bytes()).map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "NUL in file path"))?;
     // SAFETY: both C strings are NUL-terminated and live through this syscall.
-    if unsafe { libc::renameat2(libc::AT_FDCWD, old.as_ptr(), libc::AT_FDCWD, new.as_ptr(), libc::RENAME_NOREPLACE) } == 0 { return Ok(()); }
+    if unsafe { libc::renameat2(libc::AT_FDCWD, old_name.as_ptr(), libc::AT_FDCWD, new_name.as_ptr(), libc::RENAME_NOREPLACE) } == 0 { return Ok(()); }
     let error = io::Error::last_os_error();
-    if !matches!(error.raw_os_error(), Some(libc::ENOSYS | libc::EINVAL)) { return Err(error); }
-    fs::hard_link(old.to_str().unwrap(), new.to_str().unwrap())?;
-    if let Err(error) = fs::remove_file(old.to_str().unwrap()) { let _ = fs::remove_file(new.to_str().unwrap()); return Err(error); }
-    Ok(())
+    match error.raw_os_error() {
+        Some(libc::EXDEV) => copy_then_link_no_replace(old, new),
+        Some(libc::ENOSYS | libc::EINVAL) => no_replace_rename_from_link(old, new, fs::hard_link(old, new)),
+        _ => Err(error),
+    }
 }
+
+/// Completes the portable hard-link path.  Keeping its result as an argument lets the
+/// EXDEV case be tested without mounting another filesystem.
+fn no_replace_rename_from_link(old: &Path, new: &Path, link: io::Result<()>) -> io::Result<()> {
+    match link {
+        Ok(()) => {
+            if let Err(error) = fs::remove_file(old) { let _ = fs::remove_file(new); return Err(error); }
+            Ok(())
+        }
+        Err(error) if error.raw_os_error() == Some(libc::EXDEV) => copy_then_link_no_replace(old, new),
+        Err(error) => Err(error),
+    }
+}
+
+/// Copies within the destination filesystem, then publishes it with a hard link so the
+/// final name is still an atomic no-replace operation.
+fn copy_then_link_no_replace(old: &Path, new: &Path) -> io::Result<()> {
+    use std::{fs::OpenOptions, sync::atomic::{AtomicUsize, Ordering}};
+    static TEMPORARY: AtomicUsize = AtomicUsize::new(0);
+    let directory = new.parent().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "destination has no parent directory"))?;
+    let temporary = directory.join(format!(".my-emacs-rename-{}-{}.tmp", std::process::id(), TEMPORARY.fetch_add(1, Ordering::Relaxed)));
+    let result = (|| -> io::Result<()> {
+        let mut input = fs::File::open(old)?;
+        let permissions = input.metadata()?.permissions();
+        let mut output = OpenOptions::new().write(true).create_new(true).open(&temporary)?;
+        io::copy(&mut input, &mut output)?;
+        output.set_permissions(permissions)?;
+        output.sync_all()?;
+        fs::hard_link(&temporary, new)?;
+        fs::remove_file(&temporary)?;
+        if let Err(error) = fs::remove_file(old) { let _ = fs::remove_file(new); return Err(error); }
+        fs::File::open(directory)?.sync_all()
+    })();
+    if result.is_err() { let _ = fs::remove_file(&temporary); }
+    result
+}
+
 
 fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Result<Option<String>, String> {
     match (name, args) {
@@ -5339,16 +5377,15 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
             let old = PathBuf::from(old); let path = PathBuf::from(destination); let path = if path.is_absolute() { path } else { old.parent().unwrap_or(Path::new("/")).join(path) };
             if name == "file_destination_path" { Ok(Some(path.display().to_string())) } else { Ok(Some(path.exists().to_string())) }
         }
-        ("file_rename_current", [old, destination, overwrite]) => {
+        ("file_rename_current", [old, destination, _overwrite]) => {
             let old = PathBuf::from(old); if !state.borrow().buffers.visits_exact_file(&old) { return Err(format!("File buffer is no longer visiting {}", old.display())); }
             let path = PathBuf::from(destination); let new = if path.is_absolute() { path } else { old.parent().unwrap_or(Path::new("/")).join(path) };
             if new.parent().is_none_or(|parent| !parent.is_dir()) { return Err(format!("No such directory: {}", new.parent().unwrap_or(Path::new("")).display())); }
             let tracked = Command::new("git").arg("-C").arg(old.parent().unwrap_or(Path::new("/"))).args(["ls-files", "--error-unmatch", "--"]).arg(old.file_name().unwrap_or_default()).output().map(|output| output.status.success()).unwrap_or(false);
             if tracked {
-                let mut command = Command::new("git"); command.arg("-C").arg(old.parent().unwrap_or(Path::new("/"))).arg("mv"); if overwrite == "true" { command.arg("-f"); }
+                let mut command = Command::new("git"); command.arg("-C").arg(old.parent().unwrap_or(Path::new("/"))).arg("mv");
                 let status = command.arg(&old).arg(&new).status().map_err(|error| error.to_string())?; if !status.success() { return Err(format!("git mv {} {} failed", old.display(), new.display())); }
-            } else if overwrite == "true" { fs::rename(&old, &new).map_err(|error| error.to_string())?; }
-            else { no_replace_rename(&old, &new).map_err(|error| error.to_string())?; }
+            } else { no_replace_rename(&old, &new).map_err(|error| error.to_string())?; }
             let mut state = state.borrow_mut(); let buffer = state.buffers.file_buffer_mut(&old).expect("validated before rename"); buffer.set_visited_file_name(new.clone());
             Ok(Some(new.display().to_string()))
         }
@@ -5430,4 +5467,24 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
 
 fn parse_host_number(value: &str, name: &str) -> Result<usize, String> {
     value.parse().map_err(|_| format!("invalid {name} {value:?}"))
+}
+
+#[cfg(test)]
+mod no_replace_rename_tests {
+    use super::no_replace_rename_from_link;
+    use std::{fs, io};
+
+    #[test]
+    fn cross_device_link_failure_copies_without_replacing_destination() {
+        let directory = tempfile::tempdir().unwrap(); let old = directory.path().join("old"); let new = directory.path().join("new");
+        fs::write(&old, b"source bytes").unwrap();
+        let exdev = io::Error::from_raw_os_error(libc::EXDEV);
+        no_replace_rename_from_link(&old, &new, Err(exdev)).unwrap();
+        assert_eq!(fs::read(&new).unwrap(), b"source bytes"); assert!(!old.exists());
+
+        fs::write(&old, b"second source").unwrap(); fs::write(&new, b"destination survives").unwrap();
+        let exdev = io::Error::from_raw_os_error(libc::EXDEV);
+        assert!(no_replace_rename_from_link(&old, &new, Err(exdev)).is_err());
+        assert_eq!(fs::read(&new).unwrap(), b"destination survives"); assert_eq!(fs::read(&old).unwrap(), b"second source");
+    }
 }

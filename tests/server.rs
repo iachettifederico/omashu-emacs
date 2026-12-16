@@ -94,9 +94,12 @@ fn replay_server_fixture_through_real_server_and_client() {
             "new-buffer" => "new-buffer.txt",
             _ => unreachable!("static server fixture case"),
         };
-        let path = file(fixture_file);
+        let path = temp.path().join(fixture_file);
+        if case_name != "new-buffer" { fs::write(&path, "one\ntwo\nthree\n").unwrap(); }
+        assert!(!path.exists() || case_name != "new-buffer", "the new-buffer recording must start without a file");
         let mut child = client(&runtime, &[path.to_str().unwrap()]).spawn().unwrap();
         for _ in 0..10 { server.drain(&mut editor); thread::sleep(Duration::from_millis(5)); }
+        if case_name == "new-buffer" { assert!(!path.exists(), "opening a new server buffer must not pre-create its file"); }
         if answer.is_some() { editor.run_command_by_name("end-of-buffer").unwrap(); editor.insert_current_text("changed\n"); }
         editor.run_command_by_name("server-edit").unwrap();
         let case = expected(&cases, case_name);
@@ -109,7 +112,12 @@ fn replay_server_fixture_through_real_server_and_client() {
         }
         drain_until(&mut server, &mut editor, &mut child);
         assert_client(case, output(&mut child));
-        assert_finished(case, &editor, &path);
+        if case_name == "new-buffer" {
+            assert!(case["emacs"]["state"]["killed"].as_bool().unwrap(), "fixture records that server-created buffers are killed");
+            assert!(!editor.buffer_names().iter().any(|name| name == fixture_file));
+            assert!(!path.exists(), "C-x # must not create an untouched new buffer's file");
+            assert_echo(case, &editor);
+        } else { assert_finished(case, &editor, &path); }
     }
 
     let first = file("two-first.txt"); let second = file("two-second.txt");

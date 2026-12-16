@@ -81,7 +81,10 @@ fn replays_every_file_command_recording_through_hyper_d() {
             case["modes"].as_array().unwrap().iter().map(|mode| (mode["path"].as_str().unwrap(), mode["mode"].as_str().unwrap())).collect()
         };
         for (path, mode) in expected_modes { assert_eq!(format!("{:04o}", fs::metadata(root.path().join(path)).unwrap().permissions().mode() & 0o777), mode, "{} mode {path}", case["name"]); }
-        if let Some(expected_name) = case["buffer_name"].as_str() { assert_eq!(editor.buffer().name(), expected_name, "{} buffer name", case["name"]); if let Some(relative) = expected_files.iter().find(|path| Path::new(path).file_name().and_then(|name| name.to_str()) == Some(expected_name)) { let visited = root.path().join(relative); assert_eq!(editor.buffer().file_path(), Some(visited.as_path()), "{} visited file", case["name"]); } }
+        let expected_killed = case["buffer_killed"].as_bool().unwrap_or(false);
+        let expected_name = case["buffer_name"].as_str();
+        assert_eq!(editor.buffer_names().iter().any(|name| Some(name.as_str()) == expected_name), !expected_killed, "{} buffer_killed", case["name"]);
+        if let Some(expected_name) = expected_name { assert_eq!(editor.buffer().name(), expected_name, "{} buffer name", case["name"]); if let Some(relative) = expected_files.iter().find(|path| Path::new(path).file_name().and_then(|name| name.to_str()) == Some(expected_name)) { let visited = root.path().join(relative); assert_eq!(editor.buffer().file_path(), Some(visited.as_path()), "{} visited file", case["name"]); } }
         assert_eq!(git(root.path(), &["status", "--short"]), case["git_status"].as_str().unwrap(), "{} git status", case["name"]);
     }
 }
