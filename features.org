@@ -132,20 +132,20 @@ Core capabilities the features below implicitly depend on. Build these first.
      no cursor blink, no bell, show matching parens, global line numbers,
      highlight current line.
 
-** TODO Indentation defaults
+** IN-PROGRESS Indentation defaults
    - Source: § Indentation
    - Does: spaces instead of tabs; 2-column indent for every language
 
-** TODO Auto-revert buffers
+** IN-PROGRESS Auto-revert buffers
    - Source: § Configurations / Buffer
    - Does: global auto-revert when files change on disk.
    - Keys: =<f5>= revert current buffer.
 
-** TODO Word wrap
+** IN-PROGRESS Word wrap
    - Source: § Configurations / Word and line wrap
    - Does: no line truncation; wrap at word boundaries.
 
-** TODO Save place
+** IN-PROGRESS Save place
    - Source: § Configurations / Files
    - Does: reopening a file restores the last cursor position.
 
@@ -246,7 +246,8 @@ Core capabilities the features below implicitly depend on. Build these first.
    - Source: § Global keybindings / Define keybindings on the fly
    - Keys: =H-k= runs =global-set-key= interactively.
 
-** TODO Save buffer
+** DONE Save buffer
+   - H-s and C-x C-s run save-buffer (milestone 1; tests/keys_core.rs).
    - Source: § Global keybindings / Save current buffer
    - Keys: =H-s=.
 
@@ -349,18 +350,18 @@ easier to understand. The current packages work well; ivy/swiper felt simpler.
    - Keys: =C-<= / =C->= and =M-<= / =M->= move to the beginning / end of the buffer.
    - Does: Dired remaps those commands to the first / last real entry.
 
-** TODO File commands
+** IN-PROGRESS File commands
    - Source: =fiachetti/delete-file-and-buffer=, =fiachetti/rename-current-file=,
      =fiachetti/copy-file-path=, =fiachetti/copy-file-name=, =fiachetti/change-file-mode=
      — § File commands
    - Keys (prefix =H-D=): =d= delete file + buffer (confirm); =r= rename file +
      buffer (VC-aware); =p= copy full path; =n= copy file name; =m= chmod.
 
-** TODO Create parent directories
+** IN-PROGRESS Create parent directories
    - Source: =fiachetti/make-parent-directory= — § Directories
    - Does: visiting a path whose directory doesn't exist creates it.
 
-** TODO Backups
+** IN-PROGRESS Backups
    - Source: § Backup files
    - Does: versioned backups in =~/.emacs.d/backup-files=, by copying;
      keep 6 newest and 2 oldest.
@@ -377,7 +378,7 @@ easier to understand. The current packages work well; ivy/swiper felt simpler.
      winner-mode undo/redo of layouts.
    - Note: always split side by side (=split-height-threshold= nil, =split-width-threshold= 0).
 
-** TODO Scratch buffer
+** IN-PROGRESS Scratch buffer
 
 scratch buffer should be ruby so we can add on-the-fly configurations/tests
 

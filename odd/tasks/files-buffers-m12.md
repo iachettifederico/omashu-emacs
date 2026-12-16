@@ -1,0 +1,78 @@
+# Milestone 12: files and buffers
+
+Port the user's files-and-buffers configuration (plus indentation defaults and word wrap) from
+`~/.emacs.d/Readme.org`, with real Emacs as the oracle (port-from-emacs). Branch `feat/files-buffers-m12`.
+Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
+
+## Specs
+
+- S1: Save buffer. features.org: "Keys: =H-s=." Readme.org: `(global-set-key (kbd "H-s") 'save-buffer)`.
+  Already bound (src/keys.rs H-s → save-buffer); verify and mark DONE.
+- S2: File commands. features.org: "Keys (prefix =H-D=): =d= delete file + buffer (confirm); =r= rename file +
+  buffer (VC-aware); =p= copy full path; =n= copy file name; =m= chmod." Readme.org § File commands, verbatim:
+  - `fiachetti/delete-file-and-buffer`: when the buffer visits an existing file and
+    `(yes-or-no-p (format "Really delete '%s'?" filename))`, `(delete-file filename)`, `(kill-current-buffer)`,
+    `(message "Deleted %s" filename)`.
+  - `fiachetti/rename-current-file`: `(read-file-name "Rename to: " old-name)`; `(if (vc-backend old-name)
+    (vc-rename-file old-name new-name) (rename-file old-name new-name 1) (set-visited-file-name new-name t t))`;
+    `(message "Renamed to %s" new-name)`.
+  - `fiachetti/copy-file-path`: `(or (buffer-file-name) default-directory)`, `kill-new`, `(message "Copied: %s" path)`.
+  - `fiachetti/copy-file-name`: `(file-name-nondirectory (or (buffer-file-name) ""))`, `kill-new`,
+    `(message "Copied: %s" name)`.
+  - `fiachetti/change-file-mode`: `(read-string (format "chmod (was %s): " current-mode))` with the symbolic
+    current mode; "Relative specs like \"u+x\" are applied on top of the current modes."; `(message "Changed
+    mode to %s for %s" new-mode file)`.
+  kill-new reaches the system clipboard as in the user's Emacs. Prompts that complete (read-file-name) use the
+  editor's Ivy minibuffer (AGENTS.md completion rule).
+- S3: Create parent directories. features.org: "visiting a path whose directory doesn't exist creates it."
+  Readme.org: "When visiting a file whose parent directory does not exist, automatically create the directory
+  first. This allows opening paths like =foo/bar/baz.rb= without manually creating intermediate directories."
+  (`fiachetti/make-parent-directory` on `find-file-not-found-functions`, `(make-directory parent t)`).
+- S4: Backups. features.org: "versioned backups in =~/.emacs.d/backup-files=, by copying; keep 6 newest and 2
+  oldest." Readme.org: `backup-directory-alist` `(("." . "~/.emacs.d/backup-files"))`, `backup-by-copying t`,
+  `delete-old-versions t`, `kept-new-versions 6`, `kept-old-versions 2`, `version-control t`.
+  Directory per L2: `~/.my-emacs/backup-files` (Emacs's backup file naming and numbering, recorded).
+- S5: Auto-revert. features.org: "global auto-revert when files change on disk." and "Keys: =<f5>= revert
+  current buffer." Readme.org: `(global-auto-revert-mode 1)`, `(global-set-key (kbd "<f5>") 'revert-buffer)`.
+  Git never blocks the UI analogue: file checks must not block the UI.
+- S6: Save place. features.org: "reopening a file restores the last cursor position." Readme.org:
+  `(save-place-mode 1)`. Data file per L2 under `~/.my-emacs`.
+- S7: Scratch buffer. features.org (user note): "scratch buffer should be ruby so we can add on-the-fly
+  configurations/tests"; "Keys: =C-x C-w= jump to =*scratch*=."; "New behavior: =*scratch*= is a Ruby buffer
+  connected to the editor's live mruby VM, like Emacs's lisp-interaction-mode for elisp. You can evaluate the
+  line, region or buffer and see the result inline. Anything defined there (commands, keybindings, settings)
+  takes effect immediately; nothing is saved unless copied into the config." Keys follow lisp-interaction-mode
+  (C-j, C-x C-e, C-M-x), recorded from Emacs for the shape of the inline result.
+- S8: Indentation defaults. features.org: "spaces instead of tabs; 2-column indent for every language."
+  Readme.org: `indent-tabs-mode nil`, `tab-width 2`, `c-basic-offset 2`, web-mode/css/js/typescript offsets 2.
+- S9: Word wrap. features.org: "no line truncation; wrap at word boundaries." Readme.org: "Don't allow lines
+  to overflow the screen", `(setq-default truncate-lines nil)`, `(setq-default word-wrap t)`. Cursor motion
+  over wrapped lines recorded from Emacs.
+- S10 (deferred, L2): Edit as sudo stays TODO.
+
+## Tasks
+
+| ID | Specs | Route | Commit |
+|---|---|---|---|
+| T1 | S1 | inline: doc, mirror, features.org IN-PROGRESS, verify H-s | (this commit) |
+| T2 | S2 | worker: record file commands, implement H-D map | |
+| T3 | S3 | worker: record and implement parent-directory creation | |
+| T4 | S4 | worker: record and implement versioned backups | |
+| T5 | S5 | worker: auto-revert polling + <f5> | |
+| T6 | S6 | worker: save place | |
+| T7 | S7 | worker: Ruby scratch buffer | |
+| T8 | S8 | worker: indentation defaults | |
+| T9 | S9 | worker: word wrap | |
+| T10 | S1-S9 | verify: suite, independent verify (risk: data writes S2-S4), user hands-on check | |
+
+## Log
+
+- L1 (user, 2026-12-16): "cmp, then move on to the next feature". Choice offered; user selected "Files and
+  buffers (recommended)": save buffer, file commands, create parent dirs, backups, auto-revert, save place,
+  scratch buffer.
+- L2 (user, 2026-12-16): data directory: "~/.my-emacs"; Ruby scratch buffer: "Yes, include it"; edit as sudo:
+  "Defer it"; also include: "Indentation defaults", "Word wrap".
+- L3 (explore): H-s and C-x C-s already run save-buffer (src/keys.rs:347,370; Buffer::save src/buffer.rs:575,
+  message "Wrote <path>"). No backups, auto-revert, save place or parent-dir creation yet; dired polls mtimes
+  (src/dired.rs:257). Ruby: Editor.eval (src/editor.rs:1072), Editor.command/bind, y_or_n_p, read_string.
+  Clipboard: src/clipboard.rs; no Ruby kill-ring API. *scratch* is an empty fundamental buffer (src/buffers.rs:19).
