@@ -114,12 +114,18 @@ impl BufferList {
         self.buffers.last_mut().expect("buffer was just added")
     }
 
+    /// Whether an open buffer visits `path`, after resolving relative and symlink spellings.
+    pub fn visits_file(&self, path: impl AsRef<Path>) -> bool {
+        let path = canonical_file_path(path.as_ref());
+        self.buffers.iter().any(|buffer| buffer.file_path().is_some_and(|existing| canonical_file_path(existing) == path))
+    }
+
     /// Selects an already-open file buffer, or opens and selects a new one.
     pub fn find_file(&mut self, path: impl AsRef<Path>) -> io::Result<&mut Buffer> {
         let path = path.as_ref();
-        let absolute = absolute_path(path)?;
+        let canonical = canonical_file_path(path);
         if let Some(index) = self.buffers.iter().position(|buffer| {
-            buffer.file_path().is_some_and(|existing| absolute_path(existing).ok().as_ref() == Some(&absolute))
+            buffer.file_path().is_some_and(|existing| canonical_file_path(existing) == canonical)
         }) {
             self.select(index);
             return Ok(self.current_mut());
@@ -214,9 +220,9 @@ fn named_empty(name: &str) -> Buffer {
 }
 
 fn absolute_path(path: &Path) -> io::Result<PathBuf> {
-    if path.is_absolute() {
-        Ok(path.to_path_buf())
-    } else {
-        Ok(std::env::current_dir()?.join(path))
-    }
+    if path.is_absolute() { Ok(path.to_path_buf()) } else { Ok(std::env::current_dir()?.join(path)) }
+}
+
+fn canonical_file_path(path: &Path) -> PathBuf {
+    fs::canonicalize(path).or_else(|_| absolute_path(path)).unwrap_or_else(|_| path.to_path_buf())
 }

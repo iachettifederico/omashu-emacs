@@ -2,7 +2,7 @@
 
 use std::{
     cell::{Ref, RefCell, RefMut},
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs,
     io,
     path::{Path, PathBuf},
@@ -28,6 +28,13 @@ use crate::{
     process::ProcessManager,
     windows::{Axis, WindowSnapshot, Windows},
 };
+
+fn canonical_server_path(path: impl AsRef<Path>) -> PathBuf {
+    let path = path.as_ref();
+    fs::canonicalize(path).or_else(|_| {
+        if path.is_absolute() { Ok(path.to_path_buf()) } else { std::env::current_dir().map(|directory| directory.join(path)) }
+    }).unwrap_or_else(|_| path.to_path_buf())
+}
 
 struct State {
     buffers: BufferList,
@@ -105,6 +112,13 @@ struct State {
     /// Base environment for Git processes that need one (Emacs's `process-environment`);
     /// None inherits the editor's own environment.
     process_environment: Option<Vec<(std::ffi::OsString, std::ffi::OsString)>>,
+    /// Files opened by waiting server clients; only these are eligible for C-x #.
+    server_buffers: HashSet<PathBuf>,
+    /// Waiting-client buffers that did not exist before the server opened them.
+    /// C-x # kills these, while it only buries buffers the user already visited.
+    server_created_buffers: HashSet<PathBuf>,
+    /// File selected by C-x # for the editor server to release waiting clients.
+    server_edit: Option<PathBuf>,
 }
 
 #[derive(Clone)]
@@ -531,6 +545,9 @@ impl Editor {
             transient: None,
             magit_editor: None,
             process_environment: None,
+            server_buffers: HashSet::new(),
+            server_created_buffers: HashSet::new(),
+            server_edit: None,
         }));
         let host_state = Rc::clone(&state);
         let mut ruby = Ruby::new(Box::new(move |name, args| host_action(&host_state, name, args)))?;
@@ -1113,9 +1130,77 @@ impl Editor {
 
     /// Evaluates Ruby source, showing any error in the echo area.
     pub fn eval(&mut self, code: &str, filename: &str) {
-        if let Err(error) = self.ruby.eval(code, filename) {
+        if let Err(error) = self.eval_result(code, filename) {
             self.state.borrow_mut().echo_message = error;
         }
+    }
+
+    /// Evaluates Ruby for an embedding host and returns mruby's inspected result.
+    pub fn eval_result(&mut self, code: &str, filename: &str) -> Result<String, String> {
+        self.ruby.eval(code, filename)
+    }
+
+    /// Opens a file for the server, optionally placing point at one-based line and column.
+    pub fn server_open(&mut self, path: &Path, line: Option<usize>, column: Option<usize>, wait: bool) -> Result<PathBuf, String> {
+        let path = canonical_server_path(path);
+        let was_visited = self.state.borrow().buffers.visits_file(&path);
+        self.find_file(&path).map_err(|error| format!("could not open {}: {error}", path.display()))?;
+        if let Some(line) = line {
+            let mut state = self.state.borrow_mut();
+            let buffer = state.buffers.current_mut();
+            let line = line.saturating_sub(1).min(buffer.line_count().saturating_sub(1));
+            // emacsclient columns are one-based; Buffer offsets are zero-based.
+            let point = buffer.line_start(line).unwrap_or(0).saturating_add(column.unwrap_or(1).saturating_sub(1));
+            let point = point.min(buffer.line_end_at(point).unwrap_or(buffer.size()));
+            buffer.set_point(point).map_err(|error| error.to_string())?;
+            state.windows.save_selected_point(point);
+        }
+        let mut state = self.state.borrow_mut();
+        if wait {
+            state.server_buffers.insert(path.clone());
+            if !was_visited { state.server_created_buffers.insert(path.clone()); }
+            state.echo_message = "When done with a buffer, type C-x #".into();
+        }
+        Ok(path)
+    }
+
+    /// Takes a completed server buffer notification, if C-x # was invoked.
+    pub fn take_server_edit(&mut self) -> Option<PathBuf> { self.state.borrow_mut().server_edit.take() }
+
+    fn server_edit(&mut self) {
+        let completion = {
+            let state = self.state.borrow();
+            state.buffers.current().file_path().map(canonical_server_path)
+                .filter(|path| state.server_buffers.contains(path))
+                .map(|path| (path, state.buffers.current().is_modified()))
+        };
+        match completion {
+            Some((path, true)) => {
+                // Emacs asks before completing a modified server buffer.
+                let prompt = format!("Save file {}? ", path.display());
+                self.start_minibuffer(prompt, MinibufferKind::YesOrNo, MinibufferCallback::Rust(Box::new(move |editor, answer| {
+                    if answer.as_deref() == Some("y") { let _ = editor.run_command_by_name("save-buffer"); }
+                    editor.complete_server_edit(path);
+                })));
+            }
+            Some((path, false)) => self.complete_server_edit(path),
+            None => self.state.borrow_mut().echo_message = "No server editing buffers exist".into(),
+        }
+    }
+
+    fn complete_server_edit(&mut self, path: PathBuf) {
+        let mut state = self.state.borrow_mut();
+        state.server_buffers.remove(&path);
+        let created = state.server_created_buffers.remove(&path);
+        if created { state.buffers.kill_current(); }
+        else { let _ = state.buffers.switch_to("*scratch*"); }
+        let name = state.buffers.current().name().to_owned();
+        let point = state.buffers.current().point_char_index();
+        state.windows.set_selected_buffer(name, point);
+        // server-buffer-done switches or buries after saving; unlike save-buffer,
+        // completing C-x # leaves no write notification in the echo area.
+        state.echo_message.clear();
+        state.server_edit = Some(path);
     }
 
     /// Loads an explicitly requested init file, reporting read and Ruby errors in the echo area.
@@ -1583,6 +1668,7 @@ impl Editor {
     /// Executes a named command at an undo boundary. Undo and redo themselves
     /// move through history and must not become new history nodes.
     fn dispatch_command(&mut self, name: &str) {
+        if name == "server-edit" { self.server_edit(); return; }
         if !matches!(name, "expand-region" | "contract-region") { self.state.borrow_mut().expand_region_history.clear(); }
         let mirror = self.current_multiple_cursor_count() > 0 && !multiple_cursor_run_once(name);
         if matches!(name, "undo-tree-undo" | "undo-tree-redo") {

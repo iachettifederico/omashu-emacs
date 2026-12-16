@@ -1,6 +1,6 @@
-use std::{env, path::PathBuf, process::ExitCode};
+use std::{env, path::PathBuf, process::ExitCode, sync::Arc};
 
-use my_emacs::{buffer::Buffer, editor::Editor, render::run_window};
+use my_emacs::{buffer::Buffer, editor::Editor, render::run_window_with_server, server::Server};
 
 fn main() -> ExitCode {
     match run() {
@@ -37,7 +37,9 @@ fn run() -> Result<(), String> {
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_else(|| path.to_string_lossy().into_owned());
-    run_window(editor, format!("my-emacs — {file_name}"))
+    // Library editors and tests never create runtime sockets; only the application owns one.
+    let server = Server::start_default(Arc::new(|| {}))?;
+    run_window_with_server(editor, format!("my-emacs — {file_name}"), Some(server))
 }
 
 fn parse_args(args: impl Iterator<Item = String>) -> Result<(PathBuf, Option<PathBuf>), String> {

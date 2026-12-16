@@ -961,6 +961,7 @@ dependencies = [
  "pollster",
  "regex",
  "ropey",
+ "serde",
  "serde_json",
  "streaming-iterator",
  "tempfile",
