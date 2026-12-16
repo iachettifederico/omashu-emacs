@@ -1,6 +1,9 @@
-use std::{env, io::{BufRead, BufReader, Write}, os::unix::net::UnixStream, path::PathBuf, process::ExitCode};
+use std::{env, io::{BufRead, BufReader, Read, Write}, os::unix::net::UnixStream, path::PathBuf, process::ExitCode, time::Duration};
 
 use serde::{Deserialize, Serialize};
+
+const MAX_REPLY_BYTES: u64 = 1024 * 1024;
+const SERVER_REPLY_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Serialize)]
 #[serde(tag = "command", rename_all = "lowercase")]
@@ -26,10 +29,10 @@ fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         match argument.as_str() {
             "-n" => wait = false,
             "-e" => {
-                if eval.is_some() || !files.is_empty() { return Err("-e cannot be combined with file arguments".into()); }
+                if eval.is_some() { return Err("-e may only be given once".into()); }
                 eval = Some(args.next().ok_or("-e requires an expression")?);
             }
-            "--" => files.extend(args.by_ref().map(PathBuf::from)), 
+            "--" => files.extend(args.by_ref().map(PathBuf::from)),
             value if value.starts_with('+') => {
                 if position.is_some() { return Err("only one +LINE[:COL] position may be given".into()); }
                 position = Some(parse_position(value)?);
@@ -38,9 +41,14 @@ fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             value => files.push(PathBuf::from(value)),
         }
     }
-    if let Some(code) = eval { return print_result(send(&Request::Eval { code })?); }
+    if let Some(code) = eval {
+        if !files.is_empty() || position.is_some() { return Err("-e cannot be combined with file arguments or positions".into()); }
+        return print_result(send(&Request::Eval { code })?);
+    }
     if files.is_empty() { return Err("missing file path\nusage: my-emacs-client [-n] [+LINE[:COL]] FILE... | my-emacs-client -e EXPR".into()); }
+    let cwd = env::current_dir().map_err(|error| format!("could not determine current directory: {error}"))?;
     for file in files {
+        let file = if file.is_relative() { cwd.join(file) } else { file };
         if wait { println!("Waiting for Emacs..."); }
         print_result(send(&Request::Open { file, line: position.map(|value| value.0), column: position.map(|value| value.1), wait })?)?;
     }
@@ -62,10 +70,12 @@ fn send(request: &Request) -> Result<Reply, String> {
         "my-emacs-client: To start the server in Emacs, type \"M-x server-start\".\n",
         "my-emacs-client: error executing alternate editor \"vim\"\n",
     ).to_owned())?;
+    stream.set_read_timeout(Some(SERVER_REPLY_TIMEOUT)).map_err(|error| format!("could not configure server reply timeout: {error}"))?;
     serde_json::to_writer(&mut stream, request).map_err(|error| format!("could not encode request: {error}"))?;
     stream.write_all(b"\n").map_err(|error| format!("could not send request: {error}"))?;
     let mut line = String::new();
-    BufReader::new(stream).read_line(&mut line).map_err(|error| format!("could not read server reply: {error}"))?;
+    let bytes = BufReader::new(stream).take(MAX_REPLY_BYTES + 1).read_line(&mut line).map_err(|error| format!("could not read server reply: {error}"))?;
+    if bytes > MAX_REPLY_BYTES as usize { return Err(format!("server reply is too large (maximum {MAX_REPLY_BYTES} bytes)")); }
     serde_json::from_str(&line).map_err(|error| format!("invalid server reply: {error}"))
 }
 

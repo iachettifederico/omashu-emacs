@@ -3,14 +3,18 @@
 
 use std::{
     collections::{HashMap, VecDeque}, fs,
-    io::{self, BufRead, BufReader, Write},
-    os::unix::{fs::{MetadataExt, PermissionsExt}, net::{UnixListener, UnixStream}},
+    io::{self, BufRead, BufReader, Read, Write},
+    os::unix::{fs::{DirBuilderExt, FileTypeExt, MetadataExt}, net::{UnixListener, UnixStream}},
     path::{Path, PathBuf},
-    sync::{atomic::{AtomicBool, Ordering}, mpsc::{self, Receiver, Sender}, Arc}, thread,
+    sync::{atomic::{AtomicBool, AtomicUsize, Ordering}, mpsc::{self, Receiver, Sender}, Arc}, thread,
     time::Duration,
 };
 use serde::{Deserialize, Serialize};
 use crate::editor::Editor;
+
+const MAX_REQUEST_BYTES: usize = 1024 * 1024;
+const MAX_CONNECTIONS: usize = 32;
+const CLIENT_READ_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "command", rename_all = "lowercase")]
@@ -57,9 +61,18 @@ impl Server {
     fn start_at(path: PathBuf, test_enabled: bool, wake: Arc<dyn Fn() + Send + Sync>) -> Result<Self, String> {
         let listener = bind_socket(&path)?; listener.set_nonblocking(true).map_err(|error| format!("could not configure {}: {error}", path.display()))?;
         let (sender, receiver) = mpsc::channel(); let alive = Arc::new(AtomicBool::new(true)); let thread_alive = Arc::clone(&alive);
-        let handle = thread::spawn(move || while thread_alive.load(Ordering::Relaxed) {
-            match listener.accept() { Ok((stream, _)) => { let sender = sender.clone(); let wake = Arc::clone(&wake); thread::spawn(move || read_request(stream, sender, wake)); },
-                Err(error) if error.kind() == io::ErrorKind::WouldBlock => thread::sleep(Duration::from_millis(10)), Err(_) => break }
+        let handle = thread::spawn(move || {
+            let connections = Arc::new(AtomicUsize::new(0));
+            while thread_alive.load(Ordering::Relaxed) {
+                match listener.accept() {
+                    Ok((stream, _)) => {
+                        if !try_acquire_connection(&connections) { let _ = write_reply(stream, &Reply::error("server is busy; too many concurrent connections")); continue; }
+                        let sender = sender.clone(); let wake = Arc::clone(&wake); let connections = Arc::clone(&connections);
+                        thread::spawn(move || { read_request(stream, sender, wake); connections.fetch_sub(1, Ordering::Release); });
+                    },
+                    Err(error) if error.kind() == io::ErrorKind::WouldBlock => thread::sleep(Duration::from_millis(10)), Err(_) => break,
+                }
+            }
         });
         Ok(Self { receiver, waiting: HashMap::new(), waiting_order: VecDeque::new(), test_requests: VecDeque::new(), test_enabled, path, alive, listener: Some(handle) })
     }
@@ -90,14 +103,65 @@ impl Server {
     }
 }
 impl Drop for Server { fn drop(&mut self) { self.alive.store(false, Ordering::Relaxed); let _ = UnixStream::connect(&self.path); if let Some(handle) = self.listener.take() { let _ = handle.join(); } let _ = fs::remove_file(&self.path); } }
+
+fn try_acquire_connection(connections: &AtomicUsize) -> bool {
+    let mut current = connections.load(Ordering::Acquire);
+    loop {
+        if current >= MAX_CONNECTIONS { return false; }
+        match connections.compare_exchange_weak(current, current + 1, Ordering::AcqRel, Ordering::Acquire) { Ok(_) => return true, Err(actual) => current = actual }
+    }
+}
 fn read_request(stream: UnixStream, sender: Sender<Pending>, wake: Arc<dyn Fn() + Send + Sync>) {
-    let mut reader = BufReader::new(stream); let mut line = String::new(); let response = match reader.read_line(&mut line) { Ok(0) => return, Ok(_) => serde_json::from_str::<Request>(&line).map_err(|error| format!("invalid server request: {error}")), Err(error) => Err(format!("could not read server request: {error}")) };
+    let _ = stream.set_read_timeout(Some(CLIENT_READ_TIMEOUT));
+    let mut reader = BufReader::new(stream); let response = read_bounded_line(&mut reader, MAX_REQUEST_BYTES, "server request").and_then(|line| serde_json::from_str::<Request>(&line).map_err(|error| format!("invalid server request: {error}")));
     let stream = reader.into_inner(); match response { Ok(request) => { let (reply, response) = mpsc::channel(); if sender.send(Pending { request, reply }).is_ok() { wake(); if let Ok(reply) = response.recv() { let _ = write_reply(stream, &reply); } } }, Err(error) => { let _ = write_reply(stream, &Reply::error(error)); } }
 }
+fn read_bounded_line(reader: &mut BufReader<UnixStream>, maximum: usize, description: &str) -> Result<String, String> {
+    let mut bytes = Vec::new(); reader.by_ref().take((maximum + 1) as u64).read_until(b'\n', &mut bytes).map_err(|error| format!("could not read {description}: {error}"))?;
+    if bytes.is_empty() { return Err(format!("invalid {description}: empty request")); }
+    if bytes.len() > maximum { return Err(format!("{description} is too large (maximum {maximum} bytes)")); }
+    String::from_utf8(bytes).map_err(|error| format!("invalid {description}: {error}"))
+}
 fn write_reply(mut stream: UnixStream, reply: &Reply) -> io::Result<()> { serde_json::to_writer(&mut stream, reply).map_err(io::Error::other)?; stream.write_all(b"\n") }
-fn bind_socket(path: &Path) -> Result<UnixListener, String> { match UnixListener::bind(path) { Ok(listener) => Ok(listener), Err(_) if path.exists() => match UnixStream::connect(path) { Ok(_) => Err(format!("a my-emacs server is already running at {}", path.display())), Err(error) if error.kind() == io::ErrorKind::ConnectionRefused => { fs::remove_file(path).map_err(|remove| format!("could not remove stale socket {}: {remove}", path.display()))?; UnixListener::bind(path).map_err(|bind| format!("could not listen on {}: {bind}", path.display())) }, Err(error) => Err(format!("could not connect to existing socket {}: {error}", path.display())) }, Err(error) => Err(format!("could not listen on {}: {error}", path.display())) } }
-pub fn ensure_safe_directory(directory: &Path) -> Result<(), String> { if !directory.exists() { fs::create_dir_all(directory).map_err(|error| format!("could not create runtime directory {}: {error}", directory.display()))?; fs::set_permissions(directory, fs::Permissions::from_mode(0o700)).map_err(|error| format!("could not protect runtime directory {}: {error}", directory.display()))?; } let metadata = fs::metadata(directory).map_err(|error| format!("could not inspect runtime directory {}: {error}", directory.display()))?; if !metadata.is_dir() { return Err(format!("runtime path {} is not a directory", directory.display())); } let uid = fs::metadata("/proc/self").map_err(|error| format!("could not determine current user: {error}"))?.uid(); if metadata.uid() != uid { return Err(format!("runtime directory {} is owned by another user", directory.display())); }
-    if metadata.mode() & 0o077 != 0 { return Err(format!("runtime directory {} is accessible by group or others", directory.display())); } Ok(()) }
+fn bind_socket(path: &Path) -> Result<UnixListener, String> {
+    match UnixListener::bind(path) {
+        Ok(listener) => Ok(listener),
+        Err(_) => {
+            let metadata = fs::symlink_metadata(path).map_err(|error| format!("could not inspect existing socket {}: {error}", path.display()))?;
+            if !metadata.file_type().is_socket() { return Err(format!("refusing to replace non-socket path {}", path.display())); }
+            let uid = current_uid()?;
+            if metadata.uid() != uid { return Err(format!("refusing to replace socket {} owned by another user", path.display())); }
+            match UnixStream::connect(path) {
+                Ok(_) => Err(format!("a my-emacs server is already running at {}", path.display())),
+                Err(error) if error.kind() == io::ErrorKind::ConnectionRefused => { fs::remove_file(path).map_err(|remove| format!("could not remove stale socket {}: {remove}", path.display()))?; UnixListener::bind(path).map_err(|bind| format!("could not listen on {}: {bind}", path.display())) },
+                Err(error) => Err(format!("could not connect to existing socket {}: {error}", path.display())),
+            }
+        },
+    }
+}
+pub fn ensure_safe_directory(directory: &Path) -> Result<(), String> {
+    match fs::symlink_metadata(directory) {
+        Ok(_) => {},
+        Err(error) if error.kind() == io::ErrorKind::NotFound => create_private_directory(directory)?,
+        Err(error) => return Err(format!("could not inspect runtime directory {}: {error}", directory.display())),
+    }
+    let metadata = fs::symlink_metadata(directory).map_err(|error| format!("could not inspect runtime directory {}: {error}", directory.display()))?;
+    if metadata.file_type().is_symlink() { return Err(format!("runtime path {} is a symlink", directory.display())); }
+    if !metadata.is_dir() { return Err(format!("runtime path {} is not a directory", directory.display())); }
+    if metadata.uid() != current_uid()? { return Err(format!("runtime directory {} is owned by another user", directory.display())); }
+    if metadata.mode() & 0o077 != 0 { return Err(format!("runtime directory {} is accessible by group or others", directory.display())); }
+    Ok(())
+}
+fn create_private_directory(directory: &Path) -> Result<(), String> {
+    if let Some(parent) = directory.parent()
+        && matches!(fs::symlink_metadata(parent), Err(error) if error.kind() == io::ErrorKind::NotFound) { create_private_directory(parent)?; }
+    match fs::DirBuilder::new().mode(0o700).create(directory) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(()),
+        Err(error) => Err(format!("could not create runtime directory {}: {error}", directory.display())),
+    }
+}
+fn current_uid() -> Result<u32, String> { fs::metadata("/proc/self").map(|metadata| metadata.uid()).map_err(|error| format!("could not determine current user: {error}")) }
 pub fn runtime_directory() -> PathBuf { std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).map(|path| path.join("my-emacs")).unwrap_or_else(|| PathBuf::from(format!("/tmp/my-emacs-{}", fs::metadata("/proc/self").map(|meta| meta.uid()).unwrap_or(0)))) }
 
 #[cfg(test)]

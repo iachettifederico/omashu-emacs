@@ -14,15 +14,7 @@ fn main() -> ExitCode {
 
 fn run() -> Result<(), String> {
     let (path, init, test_socket) = parse_args(env::args().skip(1))?;
-    // A directory argument opens dired, like `emacs <directory>` (dired-m7 L8).
-    let mut editor = if path.is_dir() {
-        let mut editor = Editor::with_system_clipboard(Buffer::new())?;
-        editor.dired(&path);
-        editor
-    } else {
-        let buffer = Buffer::open(&path).map_err(|error| format!("could not open {}: {error}", path.display()))?;
-        Editor::with_system_clipboard(buffer)?
-    };
+    let mut editor = open_startup_editor(&path)?;
     // The editor's own data (backups, files-buffers-m12 L2) lives in ~/.my-emacs.
     if let Some(directory) = my_emacs::backup::default_data_directory() { editor.set_data_directory(directory); }
     match init {
@@ -49,6 +41,15 @@ fn run() -> Result<(), String> {
     result
 }
 
+/// Opens startup files through `Editor::find_file`, matching interactive find-file's
+/// parent-directory creation behavior.
+fn open_startup_editor(path: &std::path::Path) -> Result<Editor, String> {
+    let mut editor = Editor::with_system_clipboard(Buffer::new())?;
+    // A directory argument opens dired, like `emacs <directory>` (dired-m7 L8).
+    if path.is_dir() { editor.dired(path); } else { editor.find_file(path).map_err(|error| format!("could not open {}: {error}", path.display()))?; }
+    Ok(editor)
+}
+
 fn parse_args(args: impl Iterator<Item = String>) -> Result<(PathBuf, Option<PathBuf>, Option<PathBuf>), String> {
     let mut path = None;
     let mut init = None;
@@ -72,4 +73,17 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<(PathBuf, Option<Pat
         }
     }
     path.map(|path| (path, init, test_socket)).ok_or_else(|| "missing file path\nusage: my-emacs [--init <path>] [--test-server <socket-path>] <file>".to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn startup_file_creates_missing_parent_directories() {
+        let temp = tempfile::tempdir().unwrap(); let file = temp.path().join("a/b/new.rb");
+        let editor = open_startup_editor(&file).unwrap();
+        assert_eq!(editor.buffer().file_path(), Some(file.as_path()));
+        assert!(file.parent().unwrap().is_dir());
+    }
 }
