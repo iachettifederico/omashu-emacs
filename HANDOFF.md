@@ -53,6 +53,10 @@ State of the project when work moved to another computer (2026-12-13), and what 
 - Commit gate: suite exit 0 AND no new clippy warnings AND no personal paths in fixtures
   (`grep -rn '/home/\|<user>' fixtures/`) — combined with `&&`, never just printed.
 - Never run rustfmt on existing files (the project is not rustfmt-formatted).
+- Disk (user rule, 2026-12-16): Rust builds fill `/home`. After every commit, check `df -h /home` and
+  `du -sh target`; always remove `target/debug/incremental`, and run `cargo clean` when `target/` is over
+  10 GB or `/home` has under 15 GB free. Extra worktrees share the main build dir
+  (`CARGO_TARGET_DIR=<repo>/target`), never their own `target/`.
 - Ask before merging and pushing ("cmp" from the user means commit, merge, push).
 - Review worker diffs for: logic fitted to recorded shapes, `&str` slicing by char index, byte/char
   mixing, per-keystroke O(buffer) work, formatting churn, recorders left in `/tmp`, weakened tests.
