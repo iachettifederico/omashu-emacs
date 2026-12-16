@@ -50,6 +50,10 @@ struct State {
     /// ivy-count-format set from Ruby (`Editor.counter_format = ...`); None = ivy default.
     counter_format: Option<String>,
     should_quit: bool,
+    /// Opt-in application data directory; library editors leave this unset and never write $HOME.
+    data_directory: Option<PathBuf>,
+    /// Most-recent-first saved file places, loaded only after `set_data_directory`.
+    saved_places: Vec<(PathBuf, usize)>,
     kill_ring: KillRing,
     clipboard: Option<Box<dyn Clipboard>>,
     last_clipboard_text: Option<String>,
@@ -412,6 +416,28 @@ fn multiple_cursor_run_once(name: &str) -> bool {
         | "windmove-up" | "windmove-down" | "execute-extended-command")
 }
 
+fn record_current_place(state: &mut State) {
+    let Some(path) = state.buffers.current().file_path().map(Path::to_path_buf) else { return; };
+    let point = state.buffers.current().point_char_index();
+    crate::save_place::record(&mut state.saved_places, &path, point);
+    write_places(state);
+}
+
+fn record_all_places(state: &mut State) {
+    for (path, point) in state.buffers.file_places() { crate::save_place::record(&mut state.saved_places, &path, point); }
+    write_places(state);
+}
+
+fn restore_current_place(state: &mut State) {
+    let Some(path) = state.buffers.current().file_path().map(Path::to_path_buf) else { return; };
+    let size = state.buffers.current().size();
+    if let Some(point) = crate::save_place::restore(&state.saved_places, &path, size) { let _ = state.buffers.current_mut().set_point(point); }
+}
+
+fn write_places(state: &mut State) {
+    if let Some(directory) = &state.data_directory { crate::save_place::write(&directory.join("places"), &mut state.saved_places); }
+}
+
 fn remove_cursor_markers(buffer: &mut Buffer, cursors: Vec<Cursor>) {
     for cursor in cursors {
         buffer.remove_marker(cursor.point_marker);
@@ -494,6 +520,8 @@ impl Editor {
             winner_index: 0,
             counter_format: None,
             should_quit: false,
+            data_directory: None,
+            saved_places: Vec::new(),
             kill_ring: KillRing::new(),
             clipboard: Some(clipboard),
             last_clipboard_text: None,
@@ -1195,9 +1223,15 @@ impl Editor {
     /// Sets the selected buffer's directory for commands and deterministic fixture setup.
     pub fn set_current_default_directory(&mut self, directory: PathBuf) { self.state.borrow_mut().buffers.current_mut().set_default_directory(Some(directory)); }
 
-    /// Sets the editor data directory; S4 backups live below it in `backup-files`.
+    /// Sets the editor data directory; backups live below it and S6 places live in `places`.
     /// Embedding tests use this to keep all persisted data outside the real home directory.
-    pub fn set_data_directory(&mut self, directory: PathBuf) { self.state.borrow_mut().buffers.set_backup_directory(Some(directory.join("backup-files"))); }
+    pub fn set_data_directory(&mut self, directory: PathBuf) {
+        let mut state = self.state.borrow_mut();
+        state.buffers.set_backup_directory(Some(directory.join("backup-files")));
+        state.saved_places = crate::save_place::load(&directory.join("places"));
+        state.data_directory = Some(directory);
+        restore_current_place(&mut state);
+    }
 
     /// Erases the selected buffer without changing its window association.
     pub fn erase_current_buffer(&mut self) -> Result<(), String> {
@@ -1379,6 +1413,7 @@ impl Editor {
     pub fn find_file(&mut self, path: impl AsRef<Path>) -> io::Result<()> {
         let mut state = self.state.borrow_mut();
         state.buffers.find_file(path)?;
+        restore_current_place(&mut state);
         let name = state.buffers.current().name().to_owned();
         let point = state.buffers.current().point_char_index();
         state.windows.set_selected_buffer(name, point);
@@ -1389,6 +1424,7 @@ impl Editor {
     /// Embedders use this to close the final file buffer and stop its idle polling.
     pub fn kill_current_buffer(&mut self) -> bool {
         let mut state = self.state.borrow_mut();
+        record_current_place(&mut state);
         if !state.buffers.kill_current() { return false; }
         let name = state.buffers.current().name().to_owned();
         let point = state.buffers.current().point_char_index();
@@ -1561,14 +1597,16 @@ impl Editor {
     /// whether to save them all (y saves and quits, n quits, C-g cancels).
     fn save_buffers_kill_terminal(&mut self) {
         if !self.state.borrow().buffers.has_modified_file_buffer() {
-            self.state.borrow_mut().should_quit = true;
+            let mut state = self.state.borrow_mut();
+            record_all_places(&mut state);
+            state.should_quit = true;
             return;
         }
         self.read(QUIT_SAVE_QUESTION, MinibufferKind::YesOrNo, |editor, answer| {
             let mut state = editor.state.borrow_mut();
             match answer.as_deref() {
                 Some("y") => match state.buffers.save_modified_file_buffers() {
-                    Ok(()) => state.should_quit = true,
+                    Ok(()) => { record_all_places(&mut state); state.should_quit = true }
                     Err(error) => state.echo_message = error,
                 },
                 Some(_) => state.should_quit = true,

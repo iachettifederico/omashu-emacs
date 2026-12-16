@@ -166,6 +166,11 @@ impl BufferList {
     /// Whether at least one visited file needs global auto-revert polling.
     pub(crate) fn has_file_buffer(&self) -> bool { self.buffers.iter().any(|buffer| buffer.file_path().is_some()) }
 
+    /// Snapshot of every file buffer's path and point for save-place persistence at quit.
+    pub(crate) fn file_places(&self) -> Vec<(PathBuf, usize)> {
+        self.buffers.iter().filter_map(|buffer| buffer.file_path().map(|path| (path.to_path_buf(), buffer.point_char_index()))).collect()
+    }
+
     /// Whether any file-backed buffer has unsaved edits.
     pub fn has_modified_file_buffer(&self) -> bool {
         self.buffers.iter().any(|buffer| buffer.file_path().is_some() && buffer.is_modified())
