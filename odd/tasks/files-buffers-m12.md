@@ -136,3 +136,6 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
   a real bug: solid fills (cursor, region, hl-line, mode-line, background) were sRGB-encoded twice (cursor drawn
   #CAE7FF instead of #96CBFE); fixed by linearizing theme colours on sRGB surfaces. Dependencies build without
   debug info (target/ 20 GB -> 4.5 GB).
+- L16 (T8): TAB (indent-for-tab-command, spaces only), RET indentation and indent-region (C-M-\, M-x) from
+  tree-sitter block depth x 2 for Ruby/JS/CSS/JSON/HTML; literal tabs count as 2 columns in logical columns.
+  18 recorded cases replay. Drawing literal tabs 2 columns wide moves to T9 (render).

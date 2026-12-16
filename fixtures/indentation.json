@@ -1,0 +1,136 @@
+{
+  "cases": [
+    {
+      "name": "ruby tab",
+      "mode": "ruby-mode",
+      "action": "tab",
+      "before": "if true\n▮puts :value\nend",
+      "after": "if true\n  ▮puts :value\nend"
+    },
+    {
+      "name": "ruby return",
+      "mode": "ruby-mode",
+      "action": "return",
+      "before": "if true\n  puts :value▮\nend",
+      "after": "if true\n  puts :value\n  ▮\nend"
+    },
+    {
+      "name": "ruby indent region",
+      "mode": "ruby-mode",
+      "action": "indent-region",
+      "before": "if true\nputs :value\nend",
+      "after": "if true\n  puts :value\nend▮"
+    },
+    {
+      "name": "javascript tab",
+      "mode": "js-mode",
+      "action": "tab",
+      "before": "if (true) {\n▮value();\n}",
+      "after": "if (true) {\n  ▮value();\n}"
+    },
+    {
+      "name": "javascript return",
+      "mode": "js-mode",
+      "action": "return",
+      "before": "if (true) {\n  value();▮\n}",
+      "after": "if (true) {\n  value();\n  ▮\n}"
+    },
+    {
+      "name": "javascript indent region",
+      "mode": "js-mode",
+      "action": "indent-region",
+      "before": "if (true) {\nvalue();\n}",
+      "after": "if (true) {\n  value();\n}▮"
+    },
+    {
+      "name": "css tab",
+      "mode": "css-mode",
+      "action": "tab",
+      "before": "a {\n▮color: red;\n}",
+      "after": "a {\n  ▮color: red;\n}"
+    },
+    {
+      "name": "css return",
+      "mode": "css-mode",
+      "action": "return",
+      "before": "a {\n  color: red;▮\n}",
+      "after": "a {\n  color: red;\n  ▮\n}"
+    },
+    {
+      "name": "css indent region",
+      "mode": "css-mode",
+      "action": "indent-region",
+      "before": "a {\ncolor: red;\n}",
+      "after": "a {\n  color: red;\n}▮"
+    },
+    {
+      "name": "json tab",
+      "mode": "js-json-mode",
+      "action": "tab",
+      "before": "{\n▮\"a\": 1\n}",
+      "after": "{\n  ▮\"a\": 1\n}"
+    },
+    {
+      "name": "json return",
+      "mode": "js-json-mode",
+      "action": "return",
+      "before": "{\n  \"a\": 1▮\n}",
+      "after": "{\n  \"a\": 1\n  ▮\n}"
+    },
+    {
+      "name": "json indent region",
+      "mode": "js-json-mode",
+      "action": "indent-region",
+      "before": "{\n\"a\": 1\n}",
+      "after": "{\n  \"a\": 1\n}▮"
+    },
+    {
+      "name": "html tab",
+      "mode": "html-mode",
+      "action": "tab",
+      "before": "<div>\n▮<span>x</span>\n</div>",
+      "after": "<div>\n  ▮<span>x</span>\n</div>"
+    },
+    {
+      "name": "html return",
+      "mode": "html-mode",
+      "action": "return",
+      "before": "<div>\n  <span>x</span>▮\n</div>",
+      "after": "<div>\n  <span>x</span>\n  ▮\n</div>"
+    },
+    {
+      "name": "html indent region",
+      "mode": "html-mode",
+      "action": "indent-region",
+      "before": "<div>\n<span>x</span>\n</div>",
+      "after": "<div>\n  <span>x</span>\n</div>▮"
+    },
+    {
+      "name": "text tab",
+      "mode": "fundamental-mode",
+      "action": "tab",
+      "before": "  ▮text",
+      "after": "    ▮text"
+    },
+    {
+      "name": "text return",
+      "mode": "fundamental-mode",
+      "action": "return",
+      "before": "  text▮",
+      "after": "  text\n  ▮"
+    },
+    {
+      "name": "text indent region",
+      "mode": "fundamental-mode",
+      "action": "indent-region",
+      "before": "  text",
+      "after": "text▮"
+    }
+  ],
+  "literal_tab": {
+    "text": "ab\tc",
+    "after_prefix": 2,
+    "after_tab": 4,
+    "after_suffix": 5
+  }
+}

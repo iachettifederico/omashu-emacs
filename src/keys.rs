@@ -336,6 +336,8 @@ pub fn default_global_keymap() -> Keymap {
         ("M-<", "beginning-of-buffer"),
         ("M->", "end-of-buffer"),
         ("RET", "newline"),
+        ("TAB", "indent-for-tab-command"),
+        ("C-M-\\", "indent-region"),
         ("DEL", "delete-backward-char"),
         ("<delete>", "delete-forward-char"),
         ("C-d", "delete-char"),
@@ -411,7 +413,7 @@ pub fn command_names() -> Vec<String> {
     [
         "backward-char", "consult-line", "consult-yank-pop", "delete-backward-char", "delete-char", "delete-forward-char",
         "dired", "dired-find-alternate-file", "dired-find-file", "dired-narrow", "dired-next-line", "dired-omit-mode", "dired-previous-line", "dired-toggle-details", "dired-up-directory", "execute-extended-command", "fiachetti/consult-ripgrep-dir", "fiachetti/consult-ripgrep-project", "fiachetti/dired-bottom", "fiachetti/dired-top", "find-file", "forward-char", "keyboard-quit", "magit-status", "project-find-file", "revert-buffer",
-        "beginning-of-buffer", "end-of-buffer", "move-beginning-of-line", "move-end-of-line", "newline", "next-line", "forward-word", "backward-word",
+        "beginning-of-buffer", "end-of-buffer", "move-beginning-of-line", "move-end-of-line", "newline", "indent-for-tab-command", "indent-region", "next-line", "forward-word", "backward-word",
         "previous-line", "save-buffer", "server-edit", "save-buffers-kill-terminal", "switch-to-buffer", "switch-to-scratch",
         "split-window-below", "split-window-right", "delete-window", "delete-other-windows", "other-window",
         "windmove-left", "windmove-right", "windmove-up", "windmove-down", "balance-windows", "winner-undo", "winner-redo",
@@ -437,6 +439,8 @@ pub fn run_builtin(name: &str, buffer: &mut Buffer) -> Option<Result<Option<Stri
         "move-beginning-of-line" => { buffer.beginning_of_line(); Ok(None) }
         "move-end-of-line" => { buffer.end_of_line(); Ok(None) }
         "newline" => { buffer.newline(); Ok(None) }
+        "indent-for-tab-command" => { buffer.indent_for_tab(); Ok(None) }
+        "indent-region" => { buffer.indent_region(); Ok(None) }
         "delete-backward-char" => { buffer.delete_backward(); Ok(None) }
         "delete-forward-char" => { buffer.delete_forward(); Ok(None) }
         // C-d: delete-char ignores an active region (only delete-forward-char and DEL delete it).

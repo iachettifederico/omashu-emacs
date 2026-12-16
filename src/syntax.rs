@@ -56,6 +56,23 @@ pub fn mode_name_for_path(path: &Path) -> Option<&'static str> {
     })
 }
 
+/// Returns the Tree-sitter language behind an Emacs-compatible major-mode name.
+pub fn language_for_mode_name(mode_name: &str) -> Option<Language> {
+    Some(match mode_name {
+        "ruby-mode" => Language::Ruby,
+        "js-json-mode" => Language::Json,
+        "js-mode" => Language::JavaScript,
+        "css-mode" => Language::Css,
+        "html-mode" => Language::Html,
+        "nix-mode" => Language::Nix,
+        "yaml-mode" => Language::Yaml,
+        "rust-mode" => Language::Rust,
+        "markdown-mode" => Language::Markdown,
+        "web-mode" => Language::Erb,
+        _ => return None,
+    })
+}
+
 struct Layer {
     language: Language,
     tagged: bool,
@@ -179,6 +196,33 @@ impl Syntax {
         }
     }
 
+    /// Computes the two-column indentation of `line` from its enclosing syntax blocks.
+    /// A block that starts on the line being indented does not add a level; closing
+    /// delimiters dedent one enclosing block.
+    pub(crate) fn indentation_for_line(&self, text: &Rope, line: usize) -> usize {
+        let start = text.line_to_char(line.min(text.len_lines().saturating_sub(1)));
+        let byte = text.char_to_byte(start);
+        let mut node = self.primary.tree.root_node().descendant_for_byte_range(byte, byte)
+            .unwrap_or_else(|| self.primary.tree.root_node());
+        let mut depth = 0usize;
+        loop {
+            if node.start_position().row < line && indentation_block(self.primary.language, node.kind()) {
+                depth += 1;
+            }
+            let Some(parent) = node.parent() else { break; };
+            node = parent;
+        }
+        let line = line.min(text.len_lines().saturating_sub(1));
+        let line_end = if line + 1 < text.len_lines() { text.line_to_char(line + 1).saturating_sub(1) } else { text.len_chars() };
+        let trimmed = text.slice(start..line_end).to_string();
+        let closing = match self.primary.language {
+            Language::Ruby => trimmed.trim_start().starts_with("end"),
+            Language::Html | Language::Erb => trimmed.trim_start().starts_with("</"),
+            _ => trimmed.trim_start().starts_with('}') || trimmed.trim_start().starts_with(']'),
+        };
+        depth.saturating_sub(usize::from(closing)) * 2
+    }
+
     /// Returns named Tree-sitter ancestors covering a character range and their
     /// delimiter-free contents.  All conversions stay at the syntax boundary:
     /// Tree-sitter supplies bytes; callers receive Rope character offsets.
@@ -229,6 +273,17 @@ impl Syntax {
 /// A trailing modifier (`body if cond`, `unless`, `while`, `until`, `rescue`: tree-sitter `*_modifier`
 /// nodes) also offers its clause, from the keyword through the end, so the whole condition can be
 /// selected and deleted before the expansion reaches the line (milestone 9 L9).
+fn indentation_block(language: Language, kind: &str) -> bool {
+    match language {
+        Language::Ruby => matches!(kind, "if" | "unless" | "while" | "until" | "for" | "case" | "begin" | "class" | "module" | "method" | "do_block" | "block"),
+        Language::JavaScript => matches!(kind, "statement_block" | "object" | "array"),
+        Language::Css => kind == "block",
+        Language::Json => matches!(kind, "object" | "array"),
+        Language::Html | Language::Erb => kind == "element",
+        _ => false,
+    }
+}
+
 fn modifier_clause(text: &Rope, node: tree_sitter::Node) -> Option<(usize, usize)> {
     if !node.kind().ends_with("_modifier") { return None; }
     let mut cursor = node.walk();
