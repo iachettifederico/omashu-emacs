@@ -57,6 +57,14 @@ impl BufferList {
         self.buffers.iter_mut().find(|buffer| buffer.name() == name)
     }
 
+    /// Kills the selected buffer and selects the next most-recent buffer.
+    /// The standard list always contains scratch and Messages, so this keeps a current buffer.
+    pub(crate) fn kill_current(&mut self) -> bool {
+        if self.buffers.len() <= 1 { return false; }
+        self.buffers.remove(0);
+        true
+    }
+
     /// Removes a non-current buffer by name. The selected buffer is never removed.
     pub fn remove_noncurrent(&mut self, name: &str) -> bool {
         self.buffers.iter().position(|buffer| buffer.name() == name).filter(|index| *index != 0)

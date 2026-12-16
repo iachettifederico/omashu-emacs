@@ -127,4 +127,52 @@ module Editor
   bind("H-l", "sort-lines")
   bind("C-<return>", "fiachetti/open-line-below")
   bind("C-S-<return>", "fiachetti/open-line-above")
+
+  COMMANDS["fiachetti/delete-file-and-buffer"] = proc do
+    path = File.path
+    if !path.empty? && File.exists? && y_or_n_p("Really delete '#{path}'?")
+      File.delete_current
+      message "Deleted #{path}"
+    end
+  end
+
+  COMMANDS["fiachetti/rename-current-file"] = proc do
+    old_name = File.path
+    new_name = read_file_name("Rename to: ")
+    destination = File.destination_path(new_name)
+    if File.destination_exists?(new_name) && !y_or_n_p("File #{destination} already exists; rename to it anyway? ")
+      File.refuse_rename(destination)
+    end
+    renamed = File.rename_current(new_name, true)
+    message "Renamed to #{renamed}"
+  end
+
+  COMMANDS["fiachetti/copy-file-path"] = proc do
+    path = File.path
+    path = File.default_directory + "/" if path.empty?
+    kill_new path
+    message "Copied: #{path}"
+  end
+
+  COMMANDS["fiachetti/copy-file-name"] = proc do
+    path = File.path
+    name = path.empty? ? "" : path.split("/").last
+    kill_new name
+    message "Copied: #{name}"
+  end
+
+  COMMANDS["fiachetti/change-file-mode"] = proc do
+    path = File.path
+    next if path.empty?
+    # The native primitive returns Emacs's symbolic-mode parser error unchanged.
+    mode = read_string("chmod (was #{File.mode}): ")
+    File.chmod(mode)
+    message "Changed mode to #{mode} for #{path}"
+  end
+
+  bind("H-D d", "fiachetti/delete-file-and-buffer")
+  bind("H-D r", "fiachetti/rename-current-file")
+  bind("H-D p", "fiachetti/copy-file-path")
+  bind("H-D n", "fiachetti/copy-file-name")
+  bind("H-D m", "fiachetti/change-file-mode")
 end

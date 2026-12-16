@@ -350,7 +350,8 @@ easier to understand. The current packages work well; ivy/swiper felt simpler.
    - Keys: =C-<= / =C->= and =M-<= / =M->= move to the beginning / end of the buffer.
    - Does: Dired remaps those commands to the first / last real entry.
 
-** IN-PROGRESS File commands
+** DONE File commands
+   - Done in milestone 12 (odd/tasks/files-buffers-m12.md); chmod also accepts octal modes (user L4).
    - Source: =fiachetti/delete-file-and-buffer=, =fiachetti/rename-current-file=,
      =fiachetti/copy-file-path=, =fiachetti/copy-file-name=, =fiachetti/change-file-mode=
      — § File commands

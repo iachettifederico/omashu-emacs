@@ -166,6 +166,14 @@ impl Buffer {
         self.name = name;
     }
 
+    /// Makes this buffer visit `path`, updating its display name and directory.
+    pub(crate) fn set_visited_file_name(&mut self, path: PathBuf) {
+        self.name = file_name(&path);
+        self.default_directory = absolute_parent(&path);
+        self.path = Some(path);
+        self.modified = false;
+    }
+
     /// Inserts text at point and advances point by its character length.
     pub fn insert_str(&mut self, value: &str) {
         if !self.writable() { return; }
