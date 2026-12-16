@@ -17,11 +17,28 @@ fn fixture() -> Value {
 fn emacs_recording_preserves_lisp_interaction_shapes() {
     let cases = fixture()["cases"].as_array().unwrap().clone();
     let case = |name: &str| cases.iter().find(|case| case["name"] == name).unwrap();
+
+    let mut editor = Editor::new_scratch().unwrap();
+    editor.erase_current_buffer().unwrap(); editor.insert_current_text("1 + 2");
+    press(&mut editor, "C-j");
     assert_eq!(case("eval print last sexp")["after"], "(+ 1 2)\n3\n▮");
+    assert_eq!(editor.buffer().contents(), "1 + 2\n# => 3", "C-j inserts the inspected Ruby value");
+
+    editor.erase_current_buffer().unwrap(); editor.insert_current_text("1 + 2");
+    press(&mut editor, "C-x C-e");
     assert_eq!(case("eval last sexp echoes")["after"], "(+ 1 2)▮");
-    assert_eq!(case("eval defun")["after"], "(defun scratch-recorded-function () 42)\n▮");
+    assert_eq!(editor.echo_message(), "3", "C-x C-e echoes the Ruby value");
+
+    editor.erase_current_buffer().unwrap(); editor.insert_current_text("raise 'scratch recorded failure'");
+    press(&mut editor, "C-x C-e");
     assert_eq!(case("eval error")["error"], "scratch recorded failure");
+    assert!(editor.echo_message().contains("scratch recorded failure"), "Ruby errors echo their message");
+
+    editor.erase_current_buffer().unwrap(); editor.insert_current_text("1 + 2\n3 + 4");
+    editor.eval("Editor::Buffer.set_mark(0); Editor::Buffer.goto(Editor::Buffer.point_max)", "scratch-recording-shape.rb");
+    press(&mut editor, "C-x C-e");
     assert_eq!(case("eval last sexp with active region")["after"], "(+ 1 2)◆\n(+ 3 4)▮");
+    assert_eq!(editor.echo_message(), "7", "active regions are evaluated as Ruby");
 }
 
 #[test]
