@@ -556,6 +556,14 @@ pub struct LineNumberLayout {
     pub face: &'static str,
 }
 
+/// A one-physical-pixel indentation guide positioned at a text-cell left edge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IndentBarLayout {
+    pub row: usize,
+    pub column: usize,
+    pub current: bool,
+}
+
 /// Pure rows and geometry for one rendered window.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WindowRenderLayout {
@@ -673,6 +681,16 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
                 if visible_rows.len() >= body_rows { break; }
             }
         }
+        let indent_bars = visible_rows.iter().enumerate().flat_map(|(offset, source)| {
+            let metadata = input.face_runs.iter().filter(|run| run.line == source.source_line - top_line)
+                .find_map(|run| crate::indent_bars::parse_metadata(&run.face));
+            metadata.into_iter().flat_map(move |(levels, current)| levels.into_iter().filter_map(move |level| {
+                // Horizontal scrolling is in display cells.  A guide left of the
+                // source viewport is clipped rather than painted in the number gutter.
+                let column = level.checked_sub(hscroll)?;
+                (column < text_columns).then_some(IndentBarLayout { row: top + offset, column: left + gutter_columns + column, current: current == Some(level) })
+            }))
+        }).collect::<Vec<_>>();
         let mut rows = visible_rows.iter().map(|source| {
             let (line, source_offset, _) = &source_lines[source.source_line - top_line];
             line.chars().skip(source.source_start - source_offset).take(source.source_end - source.source_start).collect()
@@ -715,7 +733,9 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
                     .then_some((top + offset, gutter_columns + crate::wrap::display_width(line, source.source_start - source_offset, input.point.1.saturating_sub(*source_offset)).min(text_columns.saturating_sub(1)), if input.selected { CursorStyle::Filled } else { CursorStyle::Hollow }))
             })
         };
-        WindowRenderLayout { id: input.id, edges: input.edges, rows, line_numbers, gutter_columns, dired_decorations: input.dired_decorations, face_runs: input.face_runs.into_iter().filter(|run| run.face != "__word_wrap_start" && !run.face.starts_with("__word_wrap_source:") && run.face != "__word_wrap_source_offset").collect(), visible_rows, mode_line_row, text_columns, top_line, cursor, region, selected: input.selected }
+        let mut face_runs = input.face_runs.into_iter().filter(|run| run.face != "__word_wrap_start" && !run.face.starts_with("__word_wrap_source:") && run.face != "__word_wrap_source_offset" && !run.face.starts_with(crate::indent_bars::METADATA_PREFIX)).collect::<Vec<_>>();
+        face_runs.extend(indent_bars.into_iter().map(|bar| FaceRun { line: usize::MAX, start: 0, end: 0, face: format!("__indent_bar_layout:{}:{}:{}", bar.row, bar.column, usize::from(bar.current)) }));
+        WindowRenderLayout { id: input.id, edges: input.edges, rows, line_numbers, gutter_columns, dired_decorations: input.dired_decorations, face_runs, visible_rows, mode_line_row, text_columns, top_line, cursor, region, selected: input.selected }
     }).collect();
     FrameWindowLayout { columns, window_rows: bottom_start_row, bottom_start_row, bottom_rows: bottom.rows.clone(), windows, dividers }
 }
@@ -731,6 +751,14 @@ pub struct BackgroundRectangle {
 
 /// Converts a frame layout into every background rectangle, in paint order.
 /// Region rectangles are emitted first so cursors remain visible above a selection.
+/// Extracts private indentation-guide layout metadata from a rendered window.
+pub fn indent_bar_layouts(window: &WindowRenderLayout) -> Vec<IndentBarLayout> {
+    window.face_runs.iter().filter_map(|run| {
+        let mut fields = run.face.strip_prefix("__indent_bar_layout:")?.split(':');
+        Some(IndentBarLayout { row: fields.next()?.parse().ok()?, column: fields.next()?.parse().ok()?, current: fields.next()? == "1" })
+    }).collect()
+}
+
 pub fn background_rectangles(frame: &FrameWindowLayout) -> Vec<BackgroundRectangle> {
     background_rectangles_with_fake_cursors(frame, &[])
 }
@@ -1419,6 +1447,12 @@ impl WindowState {
                 "ivy-current-match" => rectangle(left, top, right, bottom, gpu_color(self.theme.candidate_selection().0, surface_is_srgb)),
                 face => rectangle(left, top, right, bottom, gpu_color(self.theme.face(face).background.unwrap_or(self.theme.face(face).foreground), surface_is_srgb)),
             }
+        }
+        // Guides use the same pre-blended sRGB-to-linear solid-fill route as every
+        // other rectangle.  One physical pixel stays one pixel on HiDPI displays.
+        for guide in frame_layout.windows.iter().flat_map(indent_bar_layouts) {
+            let (left, top, _right, bottom) = cell_rect_with_metrics(guide.row..guide.row + 1, guide.column..guide.column + 1, self.metrics);
+            rectangle(left, top, left + 1.0 / scale, bottom, gpu_color(self.theme.indent_bar_color(guide.current), surface_is_srgb));
         }
         if let Some((row, column)) = bottom.cursor { let (left, top, right, bottom) = cell_rect_with_metrics(row..row + 1, column..column + 1, self.metrics); rectangle(left, top, right, bottom, gpu_color(self.theme.face("cursor").background.unwrap_or(self.theme.face("cursor").foreground), surface_is_srgb)); }
         for (row, underlines) in screen_underlines.iter().enumerate() {

@@ -83,6 +83,16 @@ impl Theme {
         }
     }
 
+    /// Indentation guides are a pre-blended solid fill: line-number foreground at
+    /// 35% over the default background, or 70% for the block containing point.
+    pub fn indent_bar_color(&self, current: bool) -> Rgb {
+        let foreground = self.face("line-number").foreground;
+        let background = self.face("default").background.expect("default has background");
+        let opacity = if current { 0.70 } else { 0.35 };
+        let blend = |foreground: u8, background: u8| (background as f32 + (foreground as f32 - background as f32) * opacity).round() as u8;
+        Rgb(blend(foreground.0, background.0), blend(foreground.1, background.1), blend(foreground.2, background.2))
+    }
+
     pub fn face(&self, name: &str) -> &Face {
         self.faces.iter().find(|(face_name, _)| face_name == name)
             .map(|(_, face)| face)

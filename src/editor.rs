@@ -1750,6 +1750,13 @@ impl Editor {
             // Private render metadata: do not change the public input shape used by
             // existing pure-layout callers.  `start` is the first wrapped row to draw.
             face_runs.push(FaceRun { line: usize::MAX, start: window.wrap_row, end: window.hscroll, face: "__word_wrap_start".into() });
+            // Syntax is queried only for source lines that can contribute rows to this
+            // viewport.  The metadata stays private, like the wrap source above, so
+            // pure WindowRenderInput constructors retain their stable shape.
+            let indent_bars = buffer.indent_bar_lines(first_line, first_line + source_lines.len(), window.point.saturating_sub(1));
+            face_runs.extend(indent_bars.into_iter().filter(|line| !line.levels.is_empty()).map(|line| FaceRun {
+                line: line.line - first_line, start: 0, end: 0, face: crate::indent_bars::metadata(&line.levels, line.current),
+            }));
             face_runs.extend(source_lines.into_iter().enumerate().flat_map(|(line, (text, start))| {
                 let continuing = start > 0 && buffer.line_start(first_line + line).and_then(|line_start| buffer.char_at(line_start + start - 1).zip(buffer.char_at(line_start + start)))
                     .is_some_and(|(previous, at)| crate::wrap::continues_overlong(previous, at));

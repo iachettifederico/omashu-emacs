@@ -18,6 +18,15 @@ pub const INITIAL_SCRATCH_MESSAGE: &str = "# This buffer is for text that is not
 static TEMPFILE_COUNTER: AtomicUsize = AtomicUsize::new(0);
 static BUFFER_ID: AtomicU64 = AtomicU64::new(1);
 
+/// Viewport-bounded tree-sitter indentation data for the renderer.  Columns are
+/// two-cell block depths, never character offsets.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct IndentBarLine {
+    pub(crate) line: usize,
+    pub(crate) levels: Vec<usize>,
+    pub(crate) current: Option<usize>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct FileStamp { modified: SystemTime, size: u64 }
 
@@ -501,6 +510,13 @@ impl Buffer {
             return crate::syntax::comment_string_highlights(&self.text, start_line, end_line, '#');
         }
         self.syntax.as_ref().map_or_else(Vec::new, |syntax| syntax.highlights(&self.text, start_line, end_line))
+    }
+
+    /// Returns only the requested viewport's indentation-guide data.  Buffers
+    /// without a Tree-sitter language (Magit, Dired, minibuffers, plain text)
+    /// intentionally return no guides.
+    pub(crate) fn indent_bar_lines(&self, start_line: usize, end_line: usize, point: usize) -> Vec<IndentBarLine> {
+        self.syntax.as_ref().map_or_else(Vec::new, |syntax| syntax.indent_bar_levels(&self.text, start_line, end_line, point).into_iter().map(|(line, levels, current)| IndentBarLine { line, levels, current }).collect())
     }
 
     /// Tree-sitter expansion candidates for a Rope character range, if this

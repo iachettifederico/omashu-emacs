@@ -13,6 +13,7 @@ pub mod buffers; // M2 T3: buffer list
 pub mod completion; // M2 T5: ivy-style completion engine
 pub mod editor; // T6
 pub mod icons; // M7 T7: display-only Dired Nerd Font icons
+pub(crate) mod indent_bars; // M13 S14: private indentation-guide render metadata
 pub mod keys; // T4
 pub mod killring; // M3 T5: internal kill ring
 pub mod minibuffer; // M2 T4

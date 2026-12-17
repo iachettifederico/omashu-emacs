@@ -237,6 +237,46 @@ impl Syntax {
         depth.saturating_sub(usize::from(closing)) * 2
     }
 
+    /// Returns indentation-guide levels for just `[start_line, end_line)`, with the
+    /// innermost block containing `point` marked on its interior rows.  A guide begins
+    /// after its opener and ends before its closer; blank lines retain their ancestors.
+    pub(crate) fn indent_bar_levels(&self, text: &Rope, start_line: usize, end_line: usize, point: usize) -> Vec<(usize, Vec<usize>, Option<usize>)> {
+        let line_count = text.len_lines();
+        let point_line = text.char_to_line(point.min(text.len_chars()));
+        let point_byte = text.char_to_byte(point.min(text.len_chars()));
+        let mut point_node = self.primary.tree.root_node().descendant_for_byte_range(point_byte, point_byte)
+            .unwrap_or_else(|| self.primary.tree.root_node());
+        let active = loop {
+            if point_node.start_position().row < point_line && point_line < point_node.end_position().row
+                && indentation_block(self.primary.language, point_node.kind())
+            { break Some((point_node.start_byte(), point_node.end_byte())); }
+            let Some(parent) = point_node.parent() else { break None; };
+            point_node = parent;
+        };
+        (start_line.min(line_count)..end_line.min(line_count)).map(|line| {
+            let start = text.line_to_char(line);
+            let byte = text.char_to_byte(start);
+            let mut node = self.primary.tree.root_node().descendant_for_byte_range(byte, byte)
+                .unwrap_or_else(|| self.primary.tree.root_node());
+            let mut blocks = Vec::new();
+            loop {
+                let start_row = node.start_position().row;
+                let end_row = node.end_position().row;
+                if start_row < line && line < end_row && indentation_block(self.primary.language, node.kind()) { blocks.push(node); }
+                let Some(parent) = node.parent() else { break; };
+                node = parent;
+            }
+            blocks.reverse();
+            let levels = if blocks.is_empty() {
+                let end = if line + 1 < line_count { text.line_to_char(line + 1).saturating_sub(1) } else { text.len_chars() };
+                let spaces = (start..end).take_while(|index| matches!(text.char(*index), ' ' | '\t')).count();
+                (1..=spaces / 2).map(|level| level * 2).collect()
+            } else { (1..=blocks.len()).map(|level| level * 2).collect() };
+            let current = active.and_then(|(start, end)| blocks.iter().position(|block| block.start_byte() == start && block.end_byte() == end).map(|index| (index + 1) * 2));
+            (line, levels, current)
+        }).collect()
+    }
+
     /// Returns named Tree-sitter ancestors covering a character range and their
     /// delimiter-free contents.  All conversions stay at the syntax boundary:
     /// Tree-sitter supplies bytes; callers receive Rope character offsets.
