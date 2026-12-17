@@ -1,0 +1,42 @@
+[
+  {
+    "name": "ruby reindent strips whitespace and untabifies",
+    "mode": "ruby-mode",
+    "keys": "H-+",
+    "before": "if true  \n\tputs :ok   ▮\nend\t  ",
+    "after": "if true\n  puts :ok▮\nend",
+    "message": null
+  },
+  {
+    "name": "javascript reindent strips whitespace and untabifies",
+    "mode": "js-mode",
+    "keys": "H-+",
+    "before": "if (true) {  \n\tvalue();   ▮\n}\t  ",
+    "after": "if (true) {\n  value();▮\n}",
+    "message": null
+  },
+  {
+    "name": "json reindent strips whitespace and untabifies",
+    "mode": "js-json-mode",
+    "keys": "H-+",
+    "before": "{  \n\t\"a\": 1   ▮\n}\t  ",
+    "after": "{\n  \"a\": 1▮\n}",
+    "message": null
+  },
+  {
+    "name": "css reindent strips whitespace and untabifies",
+    "mode": "css-mode",
+    "keys": "H-+",
+    "before": "a {  \n\tcolor: red;   ▮\n}\t  ",
+    "after": "a {\n  color: red;▮\n}",
+    "message": null
+  },
+  {
+    "name": "format falls back to reindent",
+    "mode": "ruby-mode",
+    "keys": "H-=",
+    "before": "if true  \n\tputs :ok   ▮\nend\t  ",
+    "after": "if true\n  puts :ok▮\nend",
+    "message": null
+  }
+]

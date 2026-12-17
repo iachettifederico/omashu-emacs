@@ -1,0 +1,46 @@
+[
+  {
+    "name": "binds a two-key sequence",
+    "keys": "H-k C-c x forward-char RET C-c x",
+    "key_prompt": "Set key globally: ",
+    "command_prompt": "Set key C-c x to command: ",
+    "outcome": "returned",
+    "error": null,
+    "binding": "forward-char",
+    "after": "a",
+    "point": 1
+  },
+  {
+    "name": "binds a multi-key prefix sequence",
+    "keys": "H-k C-x 4 z forward-char RET C-x 4 z",
+    "key_prompt": "Set key globally: ",
+    "command_prompt": "Set key C-x 4 z to command: ",
+    "outcome": "returned",
+    "error": null,
+    "binding": "forward-char",
+    "after": "a",
+    "point": 1
+  },
+  {
+    "name": "quits at key prompt",
+    "keys": "H-k C-g",
+    "key_prompt": "Set key globally: ",
+    "command_prompt": null,
+    "outcome": "quit",
+    "error": null,
+    "binding": null,
+    "after": "a",
+    "point": 0
+  },
+  {
+    "name": "quits at command prompt",
+    "keys": "H-k C-c x C-g",
+    "key_prompt": "Set key globally: ",
+    "command_prompt": "Set key C-c x to command: ",
+    "outcome": "quit",
+    "error": null,
+    "binding": null,
+    "after": "a",
+    "point": 0
+  }
+]
