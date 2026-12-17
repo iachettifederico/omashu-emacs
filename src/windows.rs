@@ -51,6 +51,9 @@ impl Windows {
         leaf.buffer = buffer.into(); leaf.point = point; leaf.top_line = 0; leaf.wrap_row = 0;
     }
 
+    /// Renames every window which displays a buffer, preserving its per-window view.
+    pub fn rename_buffer(&mut self, old: &str, new: &str) { Self::rename_buffer_in(&mut self.root, old, new); }
+
     pub fn split_selected(&mut self, axis: Axis, width: usize, height: usize) -> Result<(), String> {
         let edges = Self::edges_of(&self.root, self.selected, [0, 1, width, height]).expect("selected leaf exists");
         let extent = match axis { Axis::Vertical => edges[2] - edges[0], Axis::Horizontal => edges[3] - edges[1] };
@@ -223,6 +226,10 @@ impl Windows {
             _ => 1,
         }
     }
+    fn rename_buffer_in(node: &mut Node, old: &str, new: &str) { match node {
+        Node::Leaf(leaf) => if leaf.buffer == old { leaf.buffer = new.to_owned(); },
+        Node::Split { left, right, .. } => { Self::rename_buffer_in(left, old, new); Self::rename_buffer_in(right, old, new); }
+    } }
     fn ids(&self) -> Vec<usize> { let mut ids = Vec::new(); Self::collect_ids(&self.root, &mut ids); ids }
     fn collect_ids(node: &Node, ids: &mut Vec<usize>) { match node { Node::Leaf(leaf) => ids.push(leaf.id), Node::Split { left, right, .. } => { Self::collect_ids(left, ids); Self::collect_ids(right, ids); } } }
     fn leaf(&self, id: usize) -> Option<&Leaf> { Self::find(&self.root, id) }

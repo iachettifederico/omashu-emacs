@@ -99,6 +99,14 @@ impl BufferList {
         self.buffers.iter_mut().find(|buffer| buffer.file_path() == Some(path))
     }
 
+    /// Saves the still-live file buffer identified when an asynchronous prompt began.
+    pub(crate) fn save_file_buffer(&mut self, path: &Path) -> Result<(), String> {
+        let canonical = canonical_file_path(path);
+        let buffer = self.buffers.iter_mut().find(|buffer| buffer.file_path().is_some_and(|file| canonical_file_path(file) == canonical))
+            .ok_or_else(|| format!("File buffer is no longer visiting {}", path.display()))?;
+        buffer.save().map(|_| ()).map_err(|error| error.to_string())
+    }
+
     /// Returns buffer names in most-recently-selected order.
     pub fn names(&self) -> Vec<String> {
         self.buffers.iter().map(|buffer| buffer.name().to_string()).collect()

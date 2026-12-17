@@ -67,7 +67,7 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
 | T12 | S12 | worker: editor server + my-emacs-client (after T6, T11) | 35cb24a, a43f0b5 |
 | T13 | S13 | worker: test harness over the server (before T9) | bb75859 |
 | T14 | S2-S4, S6, S12 | workers: fix L17 findings | 51c71f3, 9b7fdec, 17a65f8, (this commit) |
-| T15 | S2, S4, S6, S12 | workers: fix L20 (backup prefix match, client wait timeout, Dired test now; rename overwrite, window name, C-x # target after T9) | |
+| T15 | S2, S4, S6, S12 | workers: fix L20 | 2eb3a9a, (this commit) |
 | T10 | S1-S9, S11-S13 | verify: suite, independent verify (risk: data writes S2-S4), user hands-on check | |
 
 ## Log

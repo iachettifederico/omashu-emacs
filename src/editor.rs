@@ -1266,11 +1266,11 @@ impl Editor {
                 let prompt = format!("Save file {}? ", path.display());
                 self.start_minibuffer(prompt, MinibufferKind::YesOrNo, MinibufferCallback::Rust(Box::new(move |editor, answer| {
                     match answer.as_deref() {
-                        Some("y") => match editor.run_command_by_name("save-buffer") {
-                            Ok(()) => editor.complete_server_edit(path),
+                        Some("y") => match editor.save_server_buffer(&path) {
+                            Ok(()) => { editor.complete_server_edit(path); }
                             Err(error) => editor.state.borrow_mut().echo_message = error,
                         },
-                        Some("n") => editor.complete_server_edit(path),
+                        Some("n") => { editor.complete_server_edit(path); }
                         None => {} // C-g leaves the server client waiting.
                         _ => unreachable!("YesOrNo only returns y, n, or cancellation"),
                     }
@@ -1281,15 +1281,25 @@ impl Editor {
         }
     }
 
+    fn save_server_buffer(&mut self, path: &Path) -> Result<(), String> {
+        self.state.borrow_mut().buffers.save_file_buffer(path)
+    }
+
     fn complete_server_edit(&mut self, path: PathBuf) {
         let mut state = self.state.borrow_mut();
+        // A prompt can outlive the buffer it was opened for.  Keep the waiter pending
+        // rather than completing an unrelated current buffer.
+        if !state.buffers.visits_file(&path) { return; }
         state.server_buffers.remove(&path);
         let created = state.server_created_buffers.remove(&path);
-        if created { state.buffers.kill_current(); }
-        else { let _ = state.buffers.switch_to("*scratch*"); }
-        let name = state.buffers.current().name().to_owned();
-        let point = state.buffers.current().point_char_index();
-        state.windows.set_selected_buffer(name, point);
+        let was_current = state.buffers.current().file_path().is_some_and(|file| canonical_server_path(file) == path);
+        if created { state.buffers.remove_file_buffer(&path); }
+        else if was_current { let _ = state.buffers.switch_to("*scratch*"); }
+        if was_current {
+            let name = state.buffers.current().name().to_owned();
+            let point = state.buffers.current().point_char_index();
+            state.windows.set_selected_buffer(name, point);
+        }
         // server-buffer-done switches or buries after saving; unlike save-buffer,
         // completing C-x # leaves no write notification in the echo area.
         state.echo_message.clear();
@@ -5422,16 +5432,26 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
             let old = PathBuf::from(old); let path = PathBuf::from(destination); let path = if path.is_absolute() { path } else { old.parent().unwrap_or(Path::new("/")).join(path) };
             if name == "file_destination_path" { Ok(Some(path.display().to_string())) } else { Ok(Some(path.exists().to_string())) }
         }
-        ("file_rename_current", [old, destination, _overwrite]) => {
+        ("file_rename_current", [old, destination, overwrite]) => {
             let old = PathBuf::from(old); if !state.borrow().buffers.visits_exact_file(&old) { return Err(format!("File buffer is no longer visiting {}", old.display())); }
             let path = PathBuf::from(destination); let new = if path.is_absolute() { path } else { old.parent().unwrap_or(Path::new("/")).join(path) };
             if new.parent().is_none_or(|parent| !parent.is_dir()) { return Err(format!("No such directory: {}", new.parent().unwrap_or(Path::new("")).display())); }
+            let overwrite = overwrite == "true";
             let tracked = Command::new("git").arg("-C").arg(old.parent().unwrap_or(Path::new("/"))).args(["ls-files", "--error-unmatch", "--"]).arg(old.file_name().unwrap_or_default()).output().map(|output| output.status.success()).unwrap_or(false);
             if tracked {
                 let mut command = Command::new("git"); command.arg("-C").arg(old.parent().unwrap_or(Path::new("/"))).arg("mv");
+                if overwrite { command.arg("-f"); }
                 let status = command.arg(&old).arg(&new).status().map_err(|error| error.to_string())?; if !status.success() { return Err(format!("git mv {} {} failed", old.display(), new.display())); }
-            } else { no_replace_rename(&old, &new).map_err(|error| error.to_string())?; }
-            let mut state = state.borrow_mut(); let buffer = state.buffers.file_buffer_mut(&old).expect("validated before rename"); buffer.set_visited_file_name(new.clone());
+            } else if overwrite { fs::rename(&old, &new).map_err(|error| error.to_string())?; }
+            else { no_replace_rename(&old, &new).map_err(|error| error.to_string())?; }
+            let mut state = state.borrow_mut();
+            let (old_name, new_name) = {
+                let buffer = state.buffers.file_buffer_mut(&old).expect("validated before rename");
+                let old_name = buffer.name().to_owned();
+                buffer.set_visited_file_name(new.clone());
+                (old_name, buffer.name().to_owned())
+            };
+            state.windows.rename_buffer(&old_name, &new_name);
             Ok(Some(new.display().to_string()))
         }
         ("file_chmod_current", [path, spec]) => {
