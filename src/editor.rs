@@ -1878,14 +1878,7 @@ impl Editor {
 
     /// Opens `path`, or selects its existing buffer when it is already open.
     pub fn find_file(&mut self, path: impl AsRef<Path>) -> io::Result<()> {
-        let mut state = self.state.borrow_mut();
-        let was_visited = state.buffers.visits_file(path.as_ref());
-        state.buffers.find_file(path)?;
-        if !was_visited { restore_current_place(&mut state); }
-        let name = state.buffers.current().name().to_owned();
-        let point = state.buffers.current().point_char_index();
-        state.windows.set_selected_buffer(name, point);
-        Ok(())
+        find_file_in_state(&mut self.state.borrow_mut(), path.as_ref())
     }
 
     /// Kills the selected buffer and selects the next most-recent buffer.
@@ -5811,6 +5804,32 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
             state.minibuffer = Some((minibuffer, MinibufferCallback::Ruby));
             Ok(None)
         }
+        ("data_read", [name]) => {
+            validate_data_name(name)?;
+            let path = state.borrow().data_directory.as_ref().map(|directory| directory.join(name));
+            match path.map(fs::read_to_string).transpose() {
+                Ok(Some(contents)) => Ok(Some(contents)),
+                Ok(None) => Ok(None),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+                Err(error) => Err(error.to_string()),
+            }
+        }
+        ("data_write", [name, contents]) => {
+            validate_data_name(name)?;
+            let Some(directory) = state.borrow().data_directory.clone() else { return Ok(Some("false".into())); };
+            write_data_atomically(&directory, name, contents).map_err(|error| error.to_string())?;
+            Ok(Some("true".into()))
+        }
+        ("visit_file_at", [path, position]) => {
+            let position = parse_host_number(position, "position")?;
+            let mut state = state.borrow_mut();
+            find_file_in_state(&mut state, Path::new(path)).map_err(|error| error.to_string())?;
+            let point = position.min(state.buffers.current().size());
+            state.buffers.current_mut().set_point(point)?;
+            let name = state.buffers.current().name().to_owned();
+            state.windows.set_selected_buffer(name, point);
+            Ok(None)
+        }
         ("read", [kind, prompt, candidates @ ..]) => {
             let kind = match kind.as_str() {
                 "string" => MinibufferKind::String,
@@ -5828,6 +5847,39 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
         }
         _ => Err(format!("invalid Editor host call {name}")),
     }
+}
+
+fn find_file_in_state(state: &mut State, path: &Path) -> io::Result<()> {
+    let was_visited = state.buffers.visits_file(path);
+    state.buffers.find_file(path)?;
+    if !was_visited { restore_current_place(state); }
+    let name = state.buffers.current().name().to_owned();
+    let point = state.buffers.current().point_char_index();
+    state.windows.set_selected_buffer(name, point);
+    Ok(())
+}
+
+fn validate_data_name(name: &str) -> Result<(), String> {
+    if name.is_empty() || name.contains('/') || name.contains("..") {
+        return Err(format!("Editor::UserError: data file name must be a fixed leaf name: {name:?}"));
+    }
+    Ok(())
+}
+
+fn write_data_atomically(directory: &Path, name: &str, contents: &str) -> io::Result<()> {
+    use std::{io::Write, sync::atomic::{AtomicUsize, Ordering}};
+    static TEMPORARY: AtomicUsize = AtomicUsize::new(0);
+    fs::create_dir_all(directory)?;
+    let temporary = directory.join(format!(".{name}.my-emacs-{}-{}.tmp", std::process::id(), TEMPORARY.fetch_add(1, Ordering::Relaxed)));
+    let result = (|| -> io::Result<()> {
+        let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&temporary)?;
+        file.write_all(contents.as_bytes())?;
+        file.sync_all()?;
+        fs::rename(&temporary, directory.join(name))?;
+        fs::File::open(directory)?.sync_all()
+    })();
+    if result.is_err() { let _ = fs::remove_file(&temporary); }
+    result
 }
 
 fn parse_host_number(value: &str, name: &str) -> Result<usize, String> {

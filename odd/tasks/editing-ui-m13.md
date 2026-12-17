@@ -128,3 +128,11 @@ Quotes are from `features.org` (the user's inventory) unless marked otherwise.
   continues_overlong rule. Accepted deviation from L15: RowIndex keeps every resolved row (not sparse checkpoints;
   ~3 MB for a 1 MB line), and IncrementalRows keeps its own continuation code; both are covered by the seeded parity
   tests at 9k/40k/70k+ and render parity. Gate: full suite 0, clippy clean, window tests green.
+- L17 (T2 re-verify of 78bd4a4, not pushed): fixed: CRLF hang, wrap_source reset, mouse start, tab region (ordinary).
+  HIGH: IncrementalRows (second implementation) still diverges (x*4200 + 20 spaces + tail, widths 8/16); renderer
+  suffixes (render.rs:664, editor.rs:573/1094) use IncrementalRows::new and drop the overlong state. MEDIUM: RowIndex
+  key is (name, revision, line, width): not a buffer identity; line number lost when hscroll lands inside a tab
+  ("\ta", hscroll 1); wheel up/down asymmetric because a retained wrap_source after a distant jump is not a true row
+  start. Parent decision: IncrementalRows becomes a slice chain over WrapLayout::continuing (one wrap rule); every
+  retained wrap_source is snapped to a true row start (RowIndex, O(line) once per revision per L15); RowIndex keys on
+  a per-Buffer unique id.

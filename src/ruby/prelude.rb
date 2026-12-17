@@ -88,6 +88,29 @@ module Editor
     answer
   end
 
+  # Persistent editor data is deliberately opt-in: embedding hosts leave the
+  # data directory unset, in which case reads return nil and writes return false.
+  # Names are fixed leaves, never paths, so Ruby runtimes cannot escape it.
+  def self.data_name!(name)
+    name = name.to_s
+    if name.empty? || name.include?("/") || name.include?("..")
+      raise UserError, "data file name must be a fixed leaf name: #{name.inspect}"
+    end
+    name
+  end
+
+  def self.data_read(name)
+    __host("data_read", data_name!(name))
+  end
+
+  def self.data_write(name, contents)
+    __host("data_write", data_name!(name), contents.to_s) == "true"
+  end
+
+  def self.visit_file_at(path, position)
+    __host("visit_file_at", path.to_s, position.to_i.to_s)
+  end
+
   def self.completing_read(prompt, candidates)
     answer = __request("completion", prompt, *candidates)
     raise Quit if answer.nil?
