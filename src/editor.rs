@@ -30,6 +30,23 @@ use crate::{
     windows::{Axis, WindowSnapshot, Windows},
 };
 
+/// Runs OPERATION through the sudo-compatible COMMAND without ever letting the
+/// password reach it.  A cached credential (or a NOPASSWD rule) makes sudo run
+/// the operation without reading stdin, so the password goes only to a separate
+/// validation (`-k` ignores the cache, `-v` runs nothing), and the operation runs
+/// with `-n`, which fails instead of reading a password from its input.
+fn sudo_run(command: &[String], password: &str, operation: &[String], input: &[u8]) -> Result<Vec<u8>, String> {
+    let mut validate = command.to_vec();
+    validate.extend(["-k", "-p", "", "-v"].map(String::from));
+    let mut secret = password.as_bytes().to_vec();
+    secret.push(b'\n');
+    run_with_stdin(&validate, &secret)?;
+    let mut run = command.to_vec();
+    run.push("-n".into());
+    run.extend(operation.iter().cloned());
+    run_with_stdin(&run, input)
+}
+
 fn canonical_server_path(path: impl AsRef<Path>) -> PathBuf {
     let path = path.as_ref();
     fs::canonicalize(path).or_else(|_| {
@@ -2161,14 +2178,7 @@ impl Editor {
             (state.sudo_command.clone(), state.buffers.current().contents(), state.buffers.current().sudo_target() == Some(target))
         };
         if !still_current { return Err("sudo buffer is no longer current".into()); }
-        let mut helper = command;
-        helper.push("tee".into());
-        helper.push(target.display().to_string());
-        let mut input = Vec::with_capacity(password.len() + contents.len() + 1);
-        input.extend_from_slice(password.as_bytes());
-        input.push(b'\n');
-        input.extend_from_slice(contents.as_bytes());
-        run_with_stdin(&helper, &input)?;
+        sudo_run(&command, password, &["tee".into(), target.display().to_string()], contents.as_bytes())?;
         self.state.borrow_mut().buffers.current_mut().mark_sudo_saved();
         self.state.borrow_mut().echo_message = format!("Wrote {}", target.display());
         Ok(())
@@ -5847,12 +5857,8 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
         }
         ("sudo_open", [path, password]) => {
             let target = canonical_server_path(path);
-            let mut helper = state.borrow().sudo_command.clone();
-            helper.push("cat".into());
-            helper.push(target.display().to_string());
-            let mut input = password.as_bytes().to_vec();
-            input.push(b'\n');
-            let output = run_with_stdin(&helper, &input)?;
+            let command = state.borrow().sudo_command.clone();
+            let output = sudo_run(&command, password, &["cat".into(), target.display().to_string()], &[])?;
             let contents = String::from_utf8(output).map_err(|_| "sudo helper returned non-UTF-8 text".to_owned())?;
             let mut state = state.borrow_mut();
             let buffer = Buffer::open_sudo(target, contents);

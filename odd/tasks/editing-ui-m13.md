@@ -145,3 +145,8 @@ Quotes are from `features.org` (the user's inventory) unless marked otherwise.
 - L20 (T3): the Dired recordings (M12) were made without the user's global (fset 'yes-or-no-p 'y-or-n-p), so they
   answer "yes RET"; S2 makes y/n apply everywhere. Parent approved re-recording Dired with the fset (recordings win,
   but they must reflect the real config); only confirmation prompts/keys may change.
+- L21 (T11): the independent sudo verify was blocked by a content filter; the parent reviewed the risky path itself and
+  found a HIGH bug: with a cached sudo credential (or NOPASSWD) `sudo -S tee` reads no password, so the password line
+  prepended to tee's stdin was written into the saved file. Fix: sudo_run validates with `-k -p "" -v` (password
+  only) and runs the operation with `-n` (content only). The stand-in helper now models the credential cache; the
+  save test was RED on bb7c462 (file began with the password) and is GREEN.

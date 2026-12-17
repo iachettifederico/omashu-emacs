@@ -62,10 +62,13 @@ fn sudo_edit_saves_through_the_helper_with_password_only_on_stdin() {
     type_text(&mut editor, PASSWORD);
     press(&mut editor, "RET");
 
+    // The helper caches the credential after the open, as sudo does; a save that
+    // prepended the password to tee's input would write it into the file.
     assert_eq!(fs::read_to_string(&path).unwrap(), "before\nafter");
     let argv = fs::read_to_string(&log).unwrap();
-    assert!(argv.lines().any(|line| line == format!("cat {}", path.display())));
-    assert!(argv.lines().any(|line| line == format!("tee {}", path.display())));
+    assert!(argv.lines().any(|line| line == format!("-n cat {}", path.display())), "{argv}");
+    assert!(argv.lines().any(|line| line == format!("-n tee {}", path.display())), "{argv}");
+    assert!(argv.lines().filter(|line| line.ends_with("-v")).all(|line| line.starts_with("-k ")), "validation ignores a cached credential: {argv}");
     assert!(!argv.contains(PASSWORD));
 }
 
