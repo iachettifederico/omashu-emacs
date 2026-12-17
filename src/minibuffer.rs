@@ -11,8 +11,10 @@ pub enum MinibufferKind {
     /// A `y` or `n` question.
     YesOrNo,
     /// A yes-or-no question which accepts the words `yes` and `no` after RET.
-    /// Dired uses this to match Emacs's `yes-or-no-p` prompts.
     YesOrNoWords,
+    /// Dired's `dired-query` confirmation, whose prompt and reply keys differ
+    /// from the user's global `y-or-n-p` setting.
+    DiredQuery,
 }
 
 /// One visible completion row for front ends.
@@ -85,6 +87,12 @@ impl Minibuffer {
                 point_column: self.point,
                 candidates: Vec::new(),
             },
+            MinibufferKind::DiredQuery => MinibufferView {
+                display_prompt: format!("{} [Type yn!q or C-h] ", self.prompt),
+                input_start_column: self.prompt.chars().count() + " [Type yn!q or C-h] ".len(),
+                point_column: 0,
+                candidates: Vec::new(),
+            },
             MinibufferKind::String => MinibufferView {
                 display_prompt: format!("{}{}", self.prompt, self.input),
                 input_start_column: self.prompt.chars().count(),
@@ -124,10 +132,12 @@ impl Minibuffer {
         if is_ctrl(&key, 'g') {
             return InputResult::Finish(None);
         }
-        if matches!(self.kind, MinibufferKind::YesOrNo) {
+        if matches!(self.kind, MinibufferKind::YesOrNo | MinibufferKind::DiredQuery) {
             return match key {
                 Key { modifiers, base: KeyBase::Char('y') } if modifiers == Modifiers::default() => InputResult::Finish(Some("y".into())),
+                Key { modifiers, base: KeyBase::Char('!') } if modifiers == Modifiers::default() && matches!(self.kind, MinibufferKind::DiredQuery) => InputResult::Finish(Some("y".into())),
                 Key { modifiers, base: KeyBase::Char('n') } if modifiers == Modifiers::default() => InputResult::Finish(Some("n".into())),
+                Key { modifiers, base: KeyBase::Char('q') } if modifiers == Modifiers::default() && matches!(self.kind, MinibufferKind::DiredQuery) => InputResult::Finish(None),
                 _ => InputResult::Message("Please answer y or n".into()),
             };
         }

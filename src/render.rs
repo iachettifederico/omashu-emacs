@@ -115,8 +115,11 @@ pub fn min_text_scale_amount() -> i32 {
 impl RenderMetrics {
     /// Font-derived metrics for a scale factor without measuring the cell width (cell_width 0).
     pub fn scaled(factor: f32) -> Self { Self { factor, font_size: FONT_SIZE * factor, line_height: LINE_HEIGHT * factor, cell_width: 0.0, padding: PADDING } }
-    pub fn new(font_system: &mut FontSystem, factor: f32) -> Self {
-        let mut metrics = Self { factor, font_size: FONT_SIZE * factor, line_height: LINE_HEIGHT * factor, cell_width: 0.0, padding: PADDING };
+    pub fn new(font_system: &mut FontSystem, factor: f32) -> Self { Self::with_font_size(font_system, FONT_SIZE, factor) }
+    /// Metrics for the point-sized default face after independent C-wheel scaling.
+    pub fn with_font_size(font_system: &mut FontSystem, default_font_size: f32, factor: f32) -> Self {
+        let font_size = default_font_size * factor;
+        let mut metrics = Self { factor, font_size, line_height: font_size * LINE_HEIGHT / FONT_SIZE, cell_width: 0.0, padding: PADDING };
         metrics.cell_width = measure_cell_width_with_metrics(font_system, metrics);
         metrics
     }
@@ -1274,10 +1277,11 @@ impl WindowState {
         let logical_width = self.config.width as f32 / scale;
         let logical_height = self.config.height as f32 / scale;
         let text_scale = editor.text_scale_factor();
-        // Recreate the Glyphon buffer only when C-wheel changes metrics; ordinary frames
-        // retain its allocation and atlas-facing state.
-        if self.metrics.factor != text_scale {
-            self.metrics = RenderMetrics::new(&mut self.font_system, text_scale);
+        let default_font_size = editor.default_font_size_pixels();
+        // Recreate the Glyphon buffer only when a frame-wide font setting changes;
+        // ordinary frames retain its allocation and atlas-facing state.
+        if self.metrics.factor != text_scale || self.metrics.font_size != editor.render_font_size_pixels() {
+            self.metrics = RenderMetrics::with_font_size(&mut self.font_system, default_font_size, text_scale);
             self.text = TextBuffer::new(&mut self.font_system, self.metrics.glyphon());
             self.nerd_icon_font_size = self.metrics.nerd_icon_font_size(&mut self.font_system, '\u{f15c}');
             let (width, height) = minimum_window_size(self.metrics);

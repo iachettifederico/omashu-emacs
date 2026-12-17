@@ -99,6 +99,9 @@ struct State {
     last_auto_revert_check: Instant,
     /// User-confirmed divergence (mouse-m10 L4): C-wheel scale is frame-wide.
     text_scale_amount: i32,
+    /// Default face height in tenths of a point, as Emacs's `:height` uses it.
+    /// Integer tenths preserve exact 0.5-point H-[ / H-] round trips.
+    default_font_size_tenths: i32,
     magit_status: Option<MagitStatusSession>,
     magit_log: Option<MagitLogSession>,
     magit_revision: Option<MagitRevisionSession>,
@@ -673,6 +676,7 @@ impl Editor {
             dired_listings: HashMap::new(),
             last_auto_revert_check: Instant::now(),
             text_scale_amount: 0,
+            default_font_size_tenths: 150,
             magit_status: None,
             magit_log: None,
             magit_revision: None,
@@ -1065,6 +1069,12 @@ impl Editor {
     pub fn text_scale_amount(&self) -> i32 { self.state.borrow().text_scale_amount }
     /// Returns the frame's text scale using Emacs's 1.2 step.
     pub fn text_scale_factor(&self) -> f32 { crate::render::TEXT_SCALE_STEP.powi(self.text_scale_amount()) }
+    /// The frame-wide default face height, in points.
+    pub fn default_font_size_points(&self) -> f32 { self.state.borrow().default_font_size_tenths as f32 / 10.0 }
+    /// Default face height in logical pixels at 96 DPI (one point is 4/3 pixels).
+    pub fn default_font_size_pixels(&self) -> f32 { self.default_font_size_points() * 4.0 / 3.0 }
+    /// Default face height after the independent C-wheel text scale is applied.
+    pub fn render_font_size_pixels(&self) -> f32 { self.default_font_size_pixels() * self.text_scale_factor() }
 
     /// Returns the buffer character position below a cell in the selected frame.
     pub fn mouse_hit_test(&self, position: MousePosition, gutter_visible: bool) -> Option<usize> {
@@ -1790,7 +1800,14 @@ impl Editor {
             let snapshot = state.windows.snapshots(state.frame_size.0, state.frame_size.1).into_iter().find(|snapshot| snapshot.id == layout.id)?;
             let buffer = state.buffers.get(&snapshot.buffer)?;
             let body_rows = layout.rows.len().saturating_sub(1);
-            Some((layout.id, buffer.highlights(layout.top_line, layout.top_line + body_rows)))
+            let mut highlights = buffer.highlights(layout.top_line, layout.top_line + body_rows);
+            if let Some(range) = crate::show_paren::matching_delimiter(&buffer.contents(), buffer.point_char_index())
+                && let (Ok((line, start)), Ok((end_line, end))) = (buffer.position(range.start), buffer.position(range.end))
+                && line == end_line
+            {
+                highlights.push((line, start, end, "show-paren-match".into()));
+            }
+            Some((layout.id, highlights))
         }).collect()
     }
 
@@ -2396,6 +2413,14 @@ impl Editor {
                 return;
             }
             "execute-extended-command" => { self.start_command_prompt(); return; }
+            "increase-font" | "decrease-font" => {
+                let mut state = self.state.borrow_mut();
+                let step = if name == "increase-font" { 5 } else { -5 };
+                let min = (crate::render::MIN_FONT_SIZE * 3.0 / 4.0 * 10.0).ceil() as i32;
+                let max = (crate::render::MAX_FONT_SIZE * 3.0 / 4.0 * 10.0).floor() as i32;
+                state.default_font_size_tenths = (state.default_font_size_tenths + step).clamp(min, max);
+                return;
+            }
             "find-file" => { self.start_find_file(self.current_directory()); return; }
             "dired" => { self.start_dired(); return; }
             "magit-status" => { self.start_magit_status(); return; }
@@ -4858,8 +4883,8 @@ impl Editor {
         let paths = self.dired_paths_for_mark('D', false);
         if paths.is_empty() { return; }
         let names = paths.iter().filter_map(|path| path.file_name()).map(|name| name.to_string_lossy()).collect::<Vec<_>>().join(" ");
-        self.start_minibuffer(format!("Delete {names} (yes or no) "), MinibufferKind::YesOrNoWords, MinibufferCallback::Rust(Box::new(move |editor, answer| {
-            if answer.as_deref() == Some("yes") { editor.delete_dired_paths(paths); }
+        self.start_minibuffer(format!("Delete {names}"), MinibufferKind::YesOrNo, MinibufferCallback::Rust(Box::new(move |editor, answer| {
+            if answer.as_deref() == Some("y") { editor.delete_dired_paths(paths); }
         })));
     }
 
@@ -4867,8 +4892,8 @@ impl Editor {
         let paths = self.dired_paths_for_mark('*', true);
         if paths.is_empty() { return; }
         let names = paths.iter().filter_map(|path| path.file_name()).map(|name| name.to_string_lossy()).collect::<Vec<_>>().join(" ");
-        self.start_minibuffer(format!("Delete {names} (yes or no) "), MinibufferKind::YesOrNoWords, MinibufferCallback::Rust(Box::new(move |editor, answer| {
-            if answer.as_deref() == Some("yes") { editor.delete_dired_paths(paths); }
+        self.start_minibuffer(format!("Delete {names}"), MinibufferKind::YesOrNo, MinibufferCallback::Rust(Box::new(move |editor, answer| {
+            if answer.as_deref() == Some("y") { editor.delete_dired_paths(paths); }
         })));
     }
 
@@ -4966,10 +4991,9 @@ impl Editor {
                 for (source, target) in paths.iter().zip(&targets) { editor.dired_transfer(source, target, rename); }
             };
             if let Some(existing) = existing {
-                let prompt = format!("Overwrite ‘{}’? [Type yn!q or C-h] ", existing.display());
-                editor.start_minibuffer(prompt, MinibufferKind::YesOrNoWords, MinibufferCallback::Rust(Box::new(move |editor, overwrite| {
-                    if overwrite.as_deref() == Some("yes") { transfer(editor); }
-                    else if overwrite.as_deref() == Some("no") { editor.command_error(format!("Move: destination ‘{}’ already exists", existing.display())); }
+                editor.start_minibuffer(format!("Overwrite ‘{}’?", existing.display()), MinibufferKind::DiredQuery, MinibufferCallback::Rust(Box::new(move |editor, overwrite| {
+                    if overwrite.as_deref() == Some("y") { transfer(editor); }
+                    else if overwrite.as_deref() == Some("n") { editor.command_error(format!("Move: destination ‘{}’ already exists", existing.display())); }
                 })));
             } else { transfer(editor); }
         })));

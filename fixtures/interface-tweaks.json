@@ -1,0 +1,57 @@
+{
+  "show_paren_face": {
+    "foreground": null,
+    "background": null,
+    "weight": null,
+    "slant": null,
+    "underline": "t",
+    "inverse-video": null
+  },
+  "show_paren": [
+    {
+      "name": "after closer",
+      "text": "(x)",
+      "point": 4,
+      "default_result": [
+        3,
+        4,
+        1,
+        2,
+        null
+      ],
+      "match_start": null,
+      "match_end": null,
+      "face": null
+    },
+    {
+      "name": "before opener",
+      "text": "(x)",
+      "point": 1,
+      "default_result": [
+        1,
+        2,
+        3,
+        4,
+        null
+      ],
+      "match_start": null,
+      "match_end": null,
+      "face": null
+    },
+    {
+      "name": "nested after closer",
+      "text": "([x])",
+      "point": 5,
+      "default_result": [
+        4,
+        5,
+        2,
+        3,
+        null
+      ],
+      "match_start": null,
+      "match_end": null,
+      "face": null
+    }
+  ]
+}

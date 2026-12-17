@@ -41,7 +41,7 @@ fn deleting_a_symlink_removes_only_the_link() {
     let mut editor = dired(directory.path());
     // `alpha-link` follows the two directories in this compact fixture.
     for _ in 0..2 { press(&mut editor, "n"); }
-    press(&mut editor, "D"); type_text(&mut editor, "yes"); press(&mut editor, "RET");
+    press(&mut editor, "D"); press(&mut editor, "y");
     assert!(!directory.path().join("alpha-link").exists());
     assert_eq!(fs::read_to_string(directory.path().join("alpha.txt")).unwrap(), "alpha\n");
 }
@@ -72,7 +72,7 @@ fn copy_and_rename_can_target_a_subdirectory() {
 fn nonempty_directory_deletion_is_refused_without_changes() {
     let directory = fixture(); let before = tree(directory.path()); let mut editor = dired(directory.path());
     // Initial point is `nonempty`; it is the first directory alphabetically.
-    press(&mut editor, "D"); type_text(&mut editor, "yes"); press(&mut editor, "RET");
+    press(&mut editor, "D"); press(&mut editor, "y");
     assert_eq!(editor.echo_message(), format!("Refusing to delete non-empty directory {} without recursive-deletion confirmation", directory.path().join("nonempty").display()));
     assert_eq!(tree(directory.path()), before);
 }

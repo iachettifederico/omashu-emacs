@@ -59,6 +59,8 @@
       text)))
 
 (defun dired-record-setup ()
+  ;; Match the user's global init: every yes-or-no prompt accepts a single key.
+  (fset 'yes-or-no-p 'y-or-n-p)
   (require 'package)
   (setq package-user-dir (expand-file-name "~/.emacs.d/elpa"))
   (package-initialize)

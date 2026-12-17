@@ -36,8 +36,7 @@ fn batch_delete_validates_every_target_first() {
     press(&mut editor, "m"); // a-empty (first entry after ..)
     press(&mut editor, "m"); // b-full
     press(&mut editor, "D");
-    type_text(&mut editor, "yes");
-    press(&mut editor, "RET");
+    press(&mut editor, "y");
     assert!(root.path().join("a-empty").is_dir(), "nothing is deleted when one target is refused");
     assert!(root.path().join("b-full/keep.txt").is_file());
 }

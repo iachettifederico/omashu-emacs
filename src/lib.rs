@@ -23,6 +23,7 @@ pub mod render; // T5
 pub mod save_place; // M12 S6: persisted file cursor positions
 pub(crate) mod scratch; // M12 S7: Ruby scratch evaluation ranges
 pub mod server; // M12 S12: private editor server and client protocol
+pub mod show_paren; // M13 S2: point-local matching delimiter display
 pub(crate) mod revert_diff; // M12 S5: fileio.c REPLACE point/mark mapping on file reverts
 pub mod project; // M6 T4: Git project discovery
 pub mod process; // M6 T5: asynchronous external processes

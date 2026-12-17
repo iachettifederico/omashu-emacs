@@ -46,11 +46,11 @@
  (:name "delete flagged confirmation and tree"
   :setup ((load (expand-file-name "dired-support.el" (file-name-directory capture-interactive--cases-file))) (dired-record-setup))
   :normalize dired-record-normalize :visible-text t :capture-buffer t
-  :recursive-edit t :start (dired-record-open-at-file t) :actions ( (:keys "d") (:keys "x" :snapshot "confirm") (:keys "yes RET" :snapshot "deleted") (:command dired-record-tree)))
+  :recursive-edit t :start (dired-record-open-at-file t) :actions ( (:keys "d") (:keys "x" :snapshot "confirm") (:keys "y" :snapshot "deleted") (:command dired-record-tree)))
  (:name "delete at point prompt and result"
   :setup ((load (expand-file-name "dired-support.el" (file-name-directory capture-interactive--cases-file))) (dired-record-setup))
   :normalize dired-record-normalize :visible-text t :capture-buffer t
-  :recursive-edit t :start (dired-record-open-at-file t) :actions ( (:keys "D" :snapshot "confirm") (:keys "yes RET" :snapshot "deleted") (:command dired-record-tree)))
+  :recursive-edit t :start (dired-record-open-at-file t) :actions ( (:keys "D" :snapshot "confirm") (:keys "y" :snapshot "deleted") (:command dired-record-tree)))
  (:name "create directory prompt and result"
   :setup ((load (expand-file-name "dired-support.el" (file-name-directory capture-interactive--cases-file))) (dired-record-setup))
   :normalize dired-record-normalize :visible-text t :capture-buffer t

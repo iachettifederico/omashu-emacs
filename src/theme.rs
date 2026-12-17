@@ -37,7 +37,7 @@ impl Theme {
         let magit_json = include_str!("../fixtures/magit-faces.json");
         let names = [
             "default", "cursor", "region", "highlight", "hl-line", "mode-line", "mode-line-inactive",
-            "vertical-border", "minibuffer-prompt", "line-number", "line-number-current-line", "font-lock-keyword-face", "font-lock-string-face",
+            "show-paren-match", "vertical-border", "minibuffer-prompt", "line-number", "line-number-current-line", "font-lock-keyword-face", "font-lock-string-face",
             "font-lock-doc-face", "font-lock-comment-face", "font-lock-preprocessor-face", "font-lock-function-name-face",
             "font-lock-function-call-face", "font-lock-variable-name-face", "font-lock-variable-use-face",
             "font-lock-type-face", "font-lock-constant-face", "font-lock-builtin-face", "font-lock-number-face",
@@ -52,8 +52,11 @@ impl Theme {
             "diredfl-number", "diredfl-date-time",
         ];
         let default = parse_face(json, "default", None).expect("theme fixture has default face");
+        let show_paren = include_str!("../fixtures/interface-tweaks.json");
         let mut faces = names.into_iter().map(|name| {
-            (name.to_owned(), parse_face(json, name, Some(default.foreground)).expect("theme fixture has listed face"))
+            let fixture = if name == "show-paren-match" { show_paren } else { json };
+            let recorded_name = if name == "show-paren-match" { "show_paren_face" } else { name };
+            (name.to_owned(), parse_face(fixture, recorded_name, Some(default.foreground)).expect("theme fixture has listed face"))
         }).collect::<Vec<_>>();
         let magit_names = [
             "error", "git-commit-comment-action", "git-commit-comment-branch-local", "git-commit-comment-file", "git-commit-comment-heading", "git-commit-summary", "git-rebase-action", "git-rebase-comment-hash", "git-rebase-comment-heading", "git-rebase-description", "git-rebase-hash", "help-key-binding",

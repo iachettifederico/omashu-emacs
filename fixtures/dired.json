@@ -528,16 +528,17 @@
       "Loading <HOME> (source)...",
       "Loading <HOME> (source)...done",
       "Mark set",
+      "Delete alpha.txt (y or n) y",
       "Deleting...",
       "Deleting...done"
     ],
     "snapshots": [
       {
         "label": "confirm",
-        "prompt": "Delete alpha.txt (yes or no) ",
-        "display_prompt": "Delete alpha.txt (yes or no) ",
+        "prompt": "Delete alpha.txt (y or n) ",
+        "display_prompt": "Delete alpha.txt (y or n) ",
         "contents": "",
-        "minibuffer_text": "Delete alpha.txt (yes or no) ",
+        "minibuffer_text": "Delete alpha.txt (y or n) ",
         "candidate_lines": [],
         "selected_index": 0,
         "selected": null,
@@ -576,16 +577,17 @@
       "Loading <HOME> (source)...",
       "Loading <HOME> (source)...done",
       "Mark set",
+      "Delete alpha.txt (y or n) y",
       "Deleting...",
       "Deleting...done"
     ],
     "snapshots": [
       {
         "label": "confirm",
-        "prompt": "Delete alpha.txt (yes or no) ",
-        "display_prompt": "Delete alpha.txt (yes or no) ",
+        "prompt": "Delete alpha.txt (y or n) ",
+        "display_prompt": "Delete alpha.txt (y or n) ",
         "contents": "",
-        "minibuffer_text": "Delete alpha.txt (yes or no) ",
+        "minibuffer_text": "Delete alpha.txt (y or n) ",
         "candidate_lines": [],
         "selected_index": 0,
         "selected": null,

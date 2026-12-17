@@ -139,3 +139,9 @@ Quotes are from `features.org` (the user's inventory) unless marked otherwise.
 - L18 (T2 re-check of b984ece): all five L17 items fixed. Advisory (pre-existing, not blocking): IncrementalRows over
   multi-line text can omit the empty row WrapLayout emits after a newline (x*4088 + "\r\ntail words", width 8);
   editor callers pass single logical lines (no LF), so no user path hits it. Word wrap pushed to main.
+- L19 (T11): sudo-edit recorded (fixtures/sudo-edit.json, uncommitted: buffer protected.conf, file
+  /sudo:root@localhost:<path>, no prompt in batch). Needs a hidden-input minibuffer kind (src/minibuffer.rs, masked view)
+  and Ruby host actions for sudo open/save in src/editor.rs; resumes after the T3/T8 worker releases those files.
+- L20 (T3): the Dired recordings (M12) were made without the user's global (fset 'yes-or-no-p 'y-or-n-p), so they
+  answer "yes RET"; S2 makes y/n apply everywhere. Parent approved re-recording Dired with the fset (recordings win,
+  but they must reflect the real config); only confirmation prompts/keys may change.
