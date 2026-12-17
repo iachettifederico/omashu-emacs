@@ -60,6 +60,115 @@ fn advance(column: usize, character: char) -> usize {
     if character == '\t' { (column / 2 + 1) * 2 } else { column + 1 }
 }
 
+/// Display-cell width of the scalar source range. Tabs share the two-cell
+/// tab-stop rule used by wrapping, cursor placement, and hit testing.
+pub fn display_width(text: &str, start: usize, end: usize) -> usize {
+    text.chars().skip(start).take(end.saturating_sub(start)).fold(0, advance)
+}
+
+/// Lazily drives the one authoritative `WrapLayout` algorithm over bounded
+/// windows.  Every call starts at a known row boundary and materializes only
+/// enough Unicode scalars to decide the next row; source offsets stay scalar
+/// indices while `byte` is used solely for UTF-8 slicing.
+pub struct IncrementalRows<'a> {
+    text: &'a str,
+    width: usize,
+    source: usize,
+    byte: usize,
+    emitted_empty: bool,
+    /// True when the next boundary remains inside a token that WrapLayout has
+    /// already established as overlong.
+    overlong_token: bool,
+    /// Small logical lines retain their authoritative rows directly; this also
+    /// makes parity checking independent of window boundaries.
+    full_rows: Option<Vec<Row>>,
+    full_index: usize,
+}
+
+impl<'a> IncrementalRows<'a> {
+    pub fn new(text: &'a str, width: usize) -> Self {
+        let width = width.max(1);
+        let full_rows = (text.len() <= 4096).then(|| WrapLayout::new(text, width).rows);
+        Self { text, width, source: 0, byte: 0, emitted_empty: false, overlong_token: false, full_rows, full_index: 0 }
+    }
+
+    /// `source` must be a row boundary returned by `WrapLayout` or an earlier
+    /// `IncrementalRows` row.  Resolving a cache miss is scalar-based only.
+    pub fn at_source(text: &'a str, width: usize, source: usize) -> Self {
+        let byte = text.char_indices().nth(source).map_or(text.len(), |(byte, _)| byte);
+        Self { text, width: width.max(1), source, byte, emitted_empty: false, overlong_token: false, full_rows: None, full_index: 0 }
+    }
+}
+
+impl Iterator for IncrementalRows<'_> {
+    type Item = Row;
+
+    fn next(&mut self) -> Option<Row> {
+        if let Some(rows) = &self.full_rows {
+            let row = *rows.get(self.full_index)?;
+            self.full_index += 1;
+            return Some(row);
+        }
+        if self.text.is_empty() && !self.emitted_empty {
+            self.emitted_empty = true;
+            return Some(Row { start: 0, end: 0, width: 0 });
+        }
+        if self.byte >= self.text.len() { return None; }
+
+        if self.overlong_token {
+            let mut end = self.byte;
+            let mut chars = 0;
+            let mut column = 0;
+            while end < self.text.len() {
+                let character = self.text[end..].chars().next()?;
+                if character.is_whitespace() { break; }
+                let next = advance(column, character);
+                if next > self.width && chars > 0 { break; }
+                column = next;
+                chars += 1;
+                end += character.len_utf8();
+                if character == '\t' { break; }
+            }
+            if chars > 0 {
+                self.source += chars;
+                self.byte = end;
+                self.overlong_token = self.text[self.byte..].chars().next().is_some_and(|character| !character.is_whitespace());
+                return Some(Row { start: self.source - chars, end: self.source, width: column });
+            }
+            self.overlong_token = false;
+        }
+
+        // Three rows plus two scalars provides a complete first row and enough
+        // look-ahead for the authoritative layout to recognize an overlong
+        // token.  The final row of this bounded layout is intentionally never
+        // used: its word break can depend on text outside the window.
+        let window_chars = self.width.saturating_mul(3).saturating_add(2).max(4096);
+        let window = self.text[self.byte..].chars().take(window_chars).collect::<String>();
+        let local = WrapLayout::new(&window, self.width);
+        let row = *local.rows().first()?;
+        let row_byte = window.char_indices().nth(row.end).map_or(window.len(), |(byte, _)| byte);
+        self.source += row.end;
+        self.byte += row_byte;
+        let previous = self.text[..self.byte].chars().next_back();
+        self.overlong_token = row.width >= self.width
+            && previous.is_some_and(|character| !character.is_whitespace())
+            && self.text[self.byte..].chars().next().is_some_and(|character| !character.is_whitespace());
+        Some(Row { start: self.source - row.end, end: self.source, width: row.width })
+    }
+}
+
+/// Finds a scalar source boundary in one already-materialized row at a display
+/// column, preferring the first boundary at or beyond the requested column.
+pub fn row_source_at(text: &str, row: Row, column: usize) -> usize {
+    let mut display = 0;
+    for (offset, character) in text.chars().skip(row.start).take(row.end - row.start).enumerate() {
+        if display >= column { return row.start + offset; }
+        display = advance(display, character);
+        if display >= column { return row.start + offset + 1; }
+    }
+    row.end
+}
+
 fn layout_line(characters: &[char], start: usize, end: usize, width: usize, first_row: usize, positions: &mut [Position], rows: &mut Vec<Row>) {
     if start == end {
         positions[start] = Position { row: first_row, column: 0 };

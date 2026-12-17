@@ -6,7 +6,7 @@ use serde::Deserialize;
 
 #[derive(Debug, Deserialize)] pub struct Window { pub buffer: String, pub point: usize }
 #[derive(Debug, Deserialize)] pub struct Cursor { pub x: u32, pub y: u32 }
-#[derive(Debug, Deserialize)] pub struct State { pub buffer: String, pub contents: String, pub point: usize, pub mark: Option<usize>, pub windows: Vec<Window>, pub echo_message: String, pub minibuffer_prompt: Option<String>, pub window_width: u32, pub window_height: u32, pub cell_width: f32, pub cell_height: f32, pub cursor: Cursor }
+#[derive(Debug, Deserialize)] pub struct State { pub buffer: String, pub contents: String, pub point: usize, pub mark: Option<usize>, pub windows: Vec<Window>, pub echo_message: String, pub minibuffer_prompt: Option<String>, pub minibuffer_candidates: Vec<String>, pub window_width: u32, pub window_height: u32, pub cell_width: f32, pub cell_height: f32, pub cursor: Cursor }
 pub struct Image { width: u32, height: u32 }
 impl Image { pub fn width(&self) -> u32 { self.width } pub fn height(&self) -> u32 { self.height } }
 pub struct Harness { socket: PathBuf, log: PathBuf, directory: tempfile::TempDir, pid: u32 }

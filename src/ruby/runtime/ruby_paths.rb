@@ -80,4 +80,6 @@ module Editor
 
   bind_in_mode("ruby-mode", "H-o n", "fiachetti/ruby-path-to-constant")
   bind_in_mode("ruby-mode", "H-o p", "fiachetti/ruby-constant-to-path")
+
+  COMMANDS.each_key { |name| __host("command", name) }
 end

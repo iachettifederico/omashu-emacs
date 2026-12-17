@@ -44,7 +44,10 @@ fn run() -> Result<(), String> {
 /// Opens startup files through `Editor::find_file`, matching interactive find-file's
 /// parent-directory creation behavior.
 fn open_startup_editor(path: &std::path::Path) -> Result<Editor, String> {
-    let mut editor = Editor::with_system_clipboard(Buffer::new())?;
+    // Start from the real Ruby scratch buffer, then visit the requested path.  Starting
+    // with `Buffer::new()` makes that empty caller-owned `*scratch*` survive after the
+    // file is selected, instead of the standard welcome-buffer created by BufferList.
+    let mut editor = Editor::with_system_clipboard(Buffer::scratch())?;
     // A directory argument opens dired, like `emacs <directory>` (dired-m7 L8).
     if path.is_dir() { editor.dired(path); } else { editor.find_file(path).map_err(|error| format!("could not open {}: {error}", path.display()))?; }
     Ok(editor)

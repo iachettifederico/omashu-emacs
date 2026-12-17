@@ -19,6 +19,9 @@ fn buffer_with_lines(count: usize) -> Buffer {
 fn drawn_split_body_rows_hit_their_source_lines_with_or_without_a_gutter() {
     let mut editor = Editor::new(buffer_with_lines(30)).unwrap();
     editor.set_frame_size(80, 24);
+    // Point starts at the top: inserting the lines left it at EOF, and (like Emacs redisplay) the window
+    // scrolls to keep point visible (M13 T2), which would move these rows away from the buffer origin.
+    editor.goto_char(0).unwrap();
     editor.run_command_by_name("split-window-right").unwrap();
     let window = editor.window_layout(80, 24)[0].clone();
     let body_rows = window.edges[3] - window.edges[1] - 1;

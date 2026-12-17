@@ -32,7 +32,7 @@ pub fn language_for_path(path: &Path) -> Option<Language> {
         name if name.ends_with(".css") => Some(Language::Css),
         // Test the compound extension before `.html` so ERB owns template files.
         name if name.ends_with(".html.erb") => Some(Language::Erb),
-        name if name.ends_with(".html") => Some(Language::Erb),
+        name if name.ends_with(".html") => Some(Language::Html),
         "Makefile" | "GNUmakefile" => Some(Language::Makefile),
         name if name.ends_with(".mk") => Some(Language::Makefile),
         name if name.ends_with(".nix") => Some(Language::Nix),
@@ -58,7 +58,7 @@ pub fn mode_name_for_path(path: &Path) -> Option<&'static str> {
             Language::Json => "js-json-mode",
             Language::JavaScript => "js-ts-mode",
             Language::Css => "css-mode",
-            Language::Html => "html-mode",
+            Language::Html => "web-mode", // the user maps .html to web-mode (M13 S13); highlighting stays HTML
             Language::Nix => "nix-ts-mode",
             Language::Yaml => "yaml-ts-mode",
             Language::Rust => "rust-mode",

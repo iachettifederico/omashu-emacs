@@ -99,7 +99,7 @@ impl Buffer {
     }
 
     /// Creates the editor-owned Ruby scratch buffer without marking its welcome text modified.
-    pub(crate) fn scratch() -> Self {
+    pub fn scratch() -> Self {
         let text = Rope::from_str(INITIAL_SCRATCH_MESSAGE);
         Self {
             name: "*scratch*".into(), mode_name: "ruby-mode".into(), read_only: false, rejected_edit: false,
@@ -403,14 +403,27 @@ impl Buffer {
         else { Some(self.text.len_chars()) }
     }
 
+    /// Returns the Unicode-scalar length of line `index`, excluding its trailing line feed.
+    /// This is rope metadata and never materializes the line.
+    pub fn line_char_len(&self, index: usize) -> Option<usize> {
+        (index < self.text.len_lines()).then(|| self.line_end_char(index) - self.text.line_to_char(index))
+    }
+
+    /// Copies a bounded Unicode-scalar range of one logical line, excluding its
+    /// trailing line feed.  The returned length is the complete line length,
+    /// so callers can request a viewport slice without first copying a minified
+    /// line.  `range` must be within the line's scalar boundaries.
+    pub fn line_slice(&self, index: usize, range: std::ops::Range<usize>) -> Option<(String, usize)> {
+        let length = self.line_char_len(index)?;
+        if range.start > range.end || range.end > length { return None; }
+        let start = self.text.line_to_char(index);
+        Some((self.text.slice(start + range.start..start + range.end).chars().collect(), length))
+    }
+
     /// Returns line `index` without its trailing line feed, if it exists.
     pub fn line_text(&self, index: usize) -> Option<String> {
-        if index >= self.text.len_lines() {
-            return None;
-        }
-        let start = self.text.line_to_char(index);
-        let end = self.line_end_char(index);
-        Some(self.text.slice(start..end).chars().collect())
+        let length = self.line_char_len(index)?;
+        self.line_slice(index, 0..length).map(|(text, _)| text)
     }
 
     /// Returns point as its zero-based `(line, column)` character coordinates.

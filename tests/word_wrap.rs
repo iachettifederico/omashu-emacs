@@ -99,3 +99,42 @@ fn literal_tabs_take_two_cells_and_narrow_split_uses_its_text_width() {
     split.set_word_wrap_width(12);
     assert_eq!(split.visual_cell_at(12), [0, 1]);
 }
+
+fn assert_incremental_matches_layout(text: &str, width: usize) {
+    let expected = my_emacs::wrap::WrapLayout::new(text, width).rows().to_vec();
+    let actual = my_emacs::wrap::IncrementalRows::new(text, width).collect::<Vec<_>>();
+    assert_eq!(actual, expected, "width {width}, text {text:?}");
+}
+
+#[test]
+fn incremental_rows_match_recorded_and_seeded_wrap_inputs() {
+    let fixtures: Vec<Fixture> = serde_json::from_str(include_str!("../fixtures/word-wrap.json")).expect("fixture JSON");
+    for fixture in &fixtures {
+        for snapshot in &fixture.snapshots {
+            assert_incremental_matches_layout(&snapshot.contents, snapshot.window_body_width.saturating_sub(1));
+        }
+    }
+
+    // Deterministic mixed tokens exercise spaces, tabs, overlong words and
+    // scalar offsets without depending on an external random generator.
+    let mut state = 0x5eed_1234_u64;
+    for width in 1..=40 {
+        for _ in 0..64 {
+            let mut line = String::new();
+            for _ in 0..48 {
+                state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+                match state % 8 {
+                    0 => line.push(' '),
+                    1 => line.push_str("   "),
+                    2 => line.push('\t'),
+                    3 => line.push('超'),
+                    4 => line.push('é'),
+                    5 => line.push_str("abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz"),
+                    _ => line.push_str(match state % 3 { 0 => "a", 1 => "word", _ => "xy" }),
+                }
+            }
+            assert_incremental_matches_layout(&line, width);
+        }
+    }
+    for width in 1..=40 { assert_incremental_matches_layout("", width); }
+}

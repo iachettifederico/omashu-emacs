@@ -177,4 +177,8 @@ module Editor
   bind("H-D p", "fiachetti/copy-file-path")
   bind("H-D n", "fiachetti/copy-file-name")
   bind("H-D m", "fiachetti/change-file-mode")
+
+  # Runtime commands are installed before user init, so register them with the
+  # host as M-x candidates after every definition above is present.
+  COMMANDS.each_key { |name| __host("command", name) }
 end

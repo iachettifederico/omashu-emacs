@@ -647,31 +647,34 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
         // Editor inputs retain their old, already-scrolled `lines` API.  The matching
         // raw viewport source is private metadata so layout can preserve continuation
         // rows and map all render features back to buffer character coordinates.
-        let source_lines = (0..input.lines.len()).map(|line| input.face_runs.iter()
-            .find(|run| run.line == line && run.face.starts_with("__word_wrap_source:"))
-            .map(|run| run.face.trim_start_matches("__word_wrap_source:").to_owned())
-            .unwrap_or_else(|| input.lines[line].clone()))
-            .collect::<Vec<_>>();
+        let source_lines = (0..input.lines.len()).map(|line| {
+            let text = input.face_runs.iter().find(|run| run.line == line && run.face.starts_with("__word_wrap_source:"))
+                .map(|run| run.face.trim_start_matches("__word_wrap_source:").to_owned())
+                .unwrap_or_else(|| input.lines[line].clone());
+            let offset = input.face_runs.iter().find(|run| run.line == line && run.face == "__word_wrap_source_offset").map_or(0, |run| run.start);
+            (text, offset)
+        }).collect::<Vec<_>>();
         let mut visible_rows = Vec::<VisibleRow>::new();
         if text_columns > 0 {
-            for (offset, line) in source_lines.iter().enumerate() {
+            for (offset, (line, source_offset)) in source_lines.iter().enumerate() {
                 let logical_line = top_line + offset;
-                let layout = crate::wrap::WrapLayout::new(line, wrap_columns);
-                for (wrapped_row, row) in layout.rows().iter().enumerate() {
-                    if offset == 0 && wrapped_row < wrap_start { continue; }
+                // Render only the body rows.  In particular, never construct a
+                // WrapLayout for an entire minified logical line just to draw a
+                // small viewport.
+                for (wrapped_row, row) in crate::wrap::IncrementalRows::new(line, wrap_columns).enumerate() {
+                    if offset == 0 && *source_offset == 0 && wrapped_row < wrap_start { continue; }
                     // hscroll is a display-cell offset, not a UTF-8 or character
-                    // index.  `source_at` preserves that distinction for tabs and
-                    // non-ASCII text while keeping source coordinates scalar-based.
-                    let start = layout.source_at(wrapped_row, hscroll).unwrap_or(row.end).clamp(row.start, row.end);
-                    visible_rows.push(VisibleRow { source_line: logical_line, source_start: start, source_end: row.end });
+                    // index.  The incremental row retains scalar boundaries.
+                    let start = crate::wrap::row_source_at(line, row, hscroll).clamp(row.start, row.end);
+                    visible_rows.push(VisibleRow { source_line: logical_line, source_start: source_offset + start, source_end: source_offset + row.end });
                     if visible_rows.len() >= body_rows { break; }
                 }
                 if visible_rows.len() >= body_rows { break; }
             }
         }
         let mut rows = visible_rows.iter().map(|source| {
-            let line = &source_lines[source.source_line - top_line];
-            line.chars().skip(source.source_start).take(source.source_end - source.source_start).collect()
+            let (line, source_offset) = &source_lines[source.source_line - top_line];
+            line.chars().skip(source.source_start - source_offset).take(source.source_end - source.source_start).collect()
         }).collect::<Vec<_>>();
         let region = input.selected.then_some(input.region).flatten().map(|(start, end)| {
             visible_rows.iter().enumerate().filter_map(|(row, source)| {
@@ -686,7 +689,7 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
             let source = visible_rows.get(offset)?;
             // Horizontal scrolling changes the visible source boundary, not
             // whether this is the first screen row of a logical line.
-            (source.source_start == hscroll).then(|| LineNumberLayout {
+            (source.source_start == source_lines[source.source_line - top_line].1 + hscroll).then(|| LineNumberLayout {
                 text: format!(" {:>number_width$} ", source.source_line + 1),
                 face: if source.source_line == input.point.0 { "line-number-current-line" } else { "line-number" },
             })
@@ -700,11 +703,12 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
         } else {
             visible_rows.iter().enumerate().find_map(|(offset, source)| {
                 let continuation_follows = visible_rows.get(offset + 1).is_some_and(|next| next.source_line == source.source_line);
+                let (line, source_offset) = &source_lines[source.source_line - top_line];
                 (source.source_line == input.point.0 && source.source_start <= input.point.1 && (input.point.1 < source.source_end || (input.point.1 == source.source_end && !continuation_follows)))
-                    .then_some((top + offset, gutter_columns + input.point.1.saturating_sub(source.source_start).min(text_columns.saturating_sub(1)), if input.selected { CursorStyle::Filled } else { CursorStyle::Hollow }))
+                    .then_some((top + offset, gutter_columns + crate::wrap::display_width(line, source.source_start - source_offset, input.point.1.saturating_sub(*source_offset)).min(text_columns.saturating_sub(1)), if input.selected { CursorStyle::Filled } else { CursorStyle::Hollow }))
             })
         };
-        WindowRenderLayout { id: input.id, edges: input.edges, rows, line_numbers, gutter_columns, dired_decorations: input.dired_decorations, face_runs: input.face_runs.into_iter().filter(|run| run.face != "__word_wrap_start" && !run.face.starts_with("__word_wrap_source:")).collect(), visible_rows, mode_line_row, text_columns, top_line, cursor, region, selected: input.selected }
+        WindowRenderLayout { id: input.id, edges: input.edges, rows, line_numbers, gutter_columns, dired_decorations: input.dired_decorations, face_runs: input.face_runs.into_iter().filter(|run| run.face != "__word_wrap_start" && !run.face.starts_with("__word_wrap_source:") && run.face != "__word_wrap_source_offset").collect(), visible_rows, mode_line_row, text_columns, top_line, cursor, region, selected: input.selected }
     }).collect();
     FrameWindowLayout { columns, window_rows: bottom_start_row, bottom_start_row, bottom_rows: bottom.rows.clone(), windows, dividers }
 }
@@ -1075,11 +1079,17 @@ pub fn convert_key(logical_key: &WinitKey, text: Option<&str>, modifiers: Modifi
 /// Converts test transport notation into the same `convert_key` path used by
 /// `WindowEvent::KeyboardInput`; the test server never dispatches parsed keys directly.
 fn test_key(notation: &str) -> Result<Key, String> {
-    let parsed: Key = notation.parse()?;
-    let modifiers = (if parsed.modifiers.ctrl { ModifiersState::CONTROL } else { ModifiersState::empty() })
-        | (if parsed.modifiers.meta { ModifiersState::ALT } else { ModifiersState::empty() })
+    // JSON transports literal text one scalar at a time; whitespace is valid text
+    // even though it is intentionally invalid in symbolic key notation.
+    let parsed: Key = if notation.chars().count() == 1 && notation.chars().next().is_some_and(char::is_whitespace) {
+        Key::new(Modifiers::default(), KeyBase::Char(notation.chars().next().expect("checked scalar")))
+    } else { notation.parse()? };
+    // Hyper is produced by the physical Menu chord (Ctrl+Alt+Super), then
+    // `Editor::handle_key` applies `translate_hyper`, exactly as real winit input does.
+    let modifiers = (if parsed.modifiers.ctrl || parsed.modifiers.hyper { ModifiersState::CONTROL } else { ModifiersState::empty() })
+        | (if parsed.modifiers.meta || parsed.modifiers.hyper { ModifiersState::ALT } else { ModifiersState::empty() })
         | (if parsed.modifiers.shift { ModifiersState::SHIFT } else { ModifiersState::empty() })
-        | (if parsed.modifiers.super_key { ModifiersState::SUPER } else { ModifiersState::empty() });
+        | (if parsed.modifiers.super_key || parsed.modifiers.hyper { ModifiersState::SUPER } else { ModifiersState::empty() });
     let (logical, text) = match parsed.base {
         KeyBase::Char(character) => (WinitKey::Character(SmolStr::new(character.to_string())), Some(character.to_string())),
         KeyBase::Backspace => (WinitKey::Named(NamedKey::Backspace), None), KeyBase::Delete => (WinitKey::Named(NamedKey::Delete), None),
@@ -1235,6 +1245,7 @@ impl WindowState {
             "buffer": buffer.name(), "contents": buffer.contents(), "point": buffer.point_char_index(), "mark": buffer.mark_char_index(),
             "windows": snapshots.into_iter().map(|window| json!({"buffer": window.buffer, "point": window.point.saturating_sub(1), "geometry": window.edges})).collect::<Vec<_>>(),
             "echo_message": echo, "minibuffer_prompt": minibuffer.map(|view| view.display_prompt.clone()),
+            "minibuffer_candidates": minibuffer.map(|view| view.candidates.iter().map(|candidate| candidate.text.clone()).collect::<Vec<_>>()).unwrap_or_default(),
             "window_width": self.config.width, "window_height": self.config.height,
             "cell_width": self.metrics.cell_width * scale, "cell_height": self.metrics.line_height * scale,
             "cursor": {"x": cursor.0, "y": cursor.1}
@@ -1451,13 +1462,23 @@ impl WindowState {
 
 #[cfg(test)]
 mod tests {
-    use super::test_key;
-    use crate::keys::{Key, KeyBase};
+    use super::{convert_key, test_key};
+    use crate::keys::{Key, KeyBase, Modifiers};
+    use winit::keyboard::{Key as WinitKey, ModifiersState, SmolStr};
 
     #[test]
     fn test_transport_maps_ret_through_winit_translation() {
         assert_eq!(test_key("RET").unwrap(), Key::named(KeyBase::GuiReturn));
         assert_eq!(test_key("<return>").unwrap(), Key::named(KeyBase::GuiReturn));
+        assert_eq!(test_key(" ").unwrap(), Key::named(KeyBase::Char(' ')));
+    }
+
+    #[test]
+    fn test_transport_and_winit_menu_chord_produce_the_same_hyper_input() {
+        let menu = ModifiersState::CONTROL | ModifiersState::ALT | ModifiersState::SUPER;
+        let winit = convert_key(&WinitKey::Character(SmolStr::new("o")), Some("o"), menu).unwrap();
+        assert_eq!(test_key("H-o").unwrap(), winit);
+        assert_eq!(crate::keys::translate_hyper(winit), Key::new(Modifiers { hyper: true, ..Modifiers::default() }, KeyBase::Char('o')));
     }
 }
 

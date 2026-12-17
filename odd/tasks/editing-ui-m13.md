@@ -63,6 +63,7 @@ Quotes are from `features.org` (the user's inventory) unless marked otherwise.
 | T12 | S13 | worker: file associations, web-mode, Makefile, Dockerfile, ledger | |
 | T13 | S14 | worker: indent bars | |
 | T14 | S15 | inline + worker: engine entries (config reload, M-:) | |
+| T16 | S6, S7, S10 | inline/worker: Ruby host bridges run_command + read_key_sequence (after T2) | |
 | T15 | S1-S15 | verify: suite, real-window tests, independent verify, cmp | |
 
 ## Log
@@ -79,3 +80,21 @@ Quotes are from `features.org` (the user's inventory) unless marked otherwise.
 - L4 (T6): H-o n / H-o p path <-> constant done in Ruby (src/ruby/runtime/ruby_paths.rb), 8 of 9 recorded cases
   replayed. The "outside ruby mode" recording is a capture.el artifact (an undefined key aborts the keyboard macro, so
   `n` never runs); interactively Emacs beeps at H-o and inserts `n`, as the editor does; that case is skipped.
+- L5 (T7): Ruby cannot run built-in commands (no Editor.run_command); format/reindent (T7), H-k (T6/S7) and which-key
+  (T9) need host bridges in src/editor.rs: Editor.run_command(name) and a key-sequence reader. Added as one small
+  task (T16) right after T2 releases editor.rs.
+- L6 (T2): IncrementalRows reimplementations kept diverging from WrapLayout (space breaks, tab after an overlong
+  token). Parent decision: WrapLayout's line algorithm is the only wrapping logic; the incremental path runs it on a
+  bounded slice from a known row boundary ((rows+2) x width chars) and drops the last row when the slice ends before
+  the line, so parity holds by construction; a seeded parity test against WrapLayout is the gate.
+- L7 (user, 2026-12-17): "something we need to add for ruby buffers is the ability to use seeing is believing. C-c
+  C-c should run seeing is believing on the current buffer and H-; should add the `# =>` mark at the end of the
+  line". New feature (not in the Emacs config; gem not installed system-wide): added to features.org; built in M15
+  (IDE), which provides the per-project environment (direnv/devenv) the gem runs in.
+- L8 (user, 2026-12-17): "`# =>` should be properly aligned and leave at least 1 space at the end of the original
+  line". Parent rule: marks in a chunk of consecutive code lines share one column, one space past the chunk's
+  longest line; H-; adds/realigns; C-c C-c runs the gem with --alignment-strategy chunk.
+- L9 (T2 review): (1) the real-window H-o n fix had widened symbol bounds to `/` and `:`, contradicting the Emacs
+  recording (symbol at point stops at `/`, so a whole path converts via the region): reverted, window test selects
+  the region. (2) 937ae47 made .html use the ERB highlighter; .html keeps Html highlighting under the mode name
+  web-mode (fixed). Lesson: every commit runs the FULL suite, not only its own tests.

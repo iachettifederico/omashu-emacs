@@ -17,6 +17,8 @@ fn wheel_targets_the_window_under_the_pointer_without_selecting_it() {
     let mut buffer = Buffer::new();
     buffer.insert_str("left\nleft\nleft\nleft\nleft\nleft\nleft\nleft\nleft\nleft\nleft\nleft\nleft\nleft\nleft\nleft\nleft\nleft\nleft\nleft\nleft\nleft\nleft\nleft\n");
     let mut editor = Editor::new(buffer).unwrap();
+    // Point at the top: inserting left it at EOF, and the window scrolls to keep point visible (M13 T2).
+    editor.goto_char(0).unwrap();
     editor.run_command_by_name("split-window-right").unwrap();
     editor.run_command_by_name("other-window").unwrap();
     editor.select_or_create_buffer("right");

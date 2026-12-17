@@ -10,12 +10,17 @@ fn file_editor(path: &std::path::Path) -> Editor { Editor::new(Buffer::open(path
 
 #[test]
 fn mx_runs_builtin_and_ruby_commands() {
+    // Baseline: every built-in and runtime Ruby command a fresh editor lists in M-x.
+    let mut fresh = Editor::new(Buffer::new()).unwrap();
+    press(&mut fresh, "M-x");
+    let baseline: usize = fresh.minibuffer().unwrap().display_prompt.split_whitespace().next().unwrap().parse().unwrap();
+    assert!(baseline > Editor::builtin_command_names().len(), "runtime Ruby commands are listed in M-x");
     let mut editor = Editor::new(Buffer::new()).unwrap();
     editor.eval("Editor.command(:ruby_command) { Editor.insert('ruby') }", "test.rb");
     assert_eq!(editor.echo_message(), "");
     press(&mut editor, "M-x");
     let view = editor.minibuffer().unwrap();
-    let count = Editor::builtin_command_names().len() + 1; // test-defined ruby_command
+    let count = baseline + 1; // plus the test-defined ruby_command
     assert_eq!(view.display_prompt, format!("{count}   M-x "));
     type_text(&mut editor, "ruby_command");
     assert_eq!(editor.minibuffer().unwrap().candidates[0].text, "ruby_command");

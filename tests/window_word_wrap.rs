@@ -27,6 +27,28 @@ fn editor(text: &str) -> Editor {
 }
 
 #[test]
+fn split_keeps_origin_when_inherited_point_is_inside_new_body() {
+    let mut editor = editor(&"aa\n".repeat(5));
+    editor.set_frame_size(80, 24);
+    editor.run_command_by_name("split-window-right").unwrap();
+    let selected = editor.window_layout(80, 24).into_iter().find(|window| window.selected).unwrap();
+    assert_eq!(selected.top_line, 0);
+}
+
+#[test]
+fn split_scrolls_when_inherited_point_is_outside_new_body() {
+    let mut editor = editor(&"aa\n".repeat(30));
+    editor.set_frame_size(80, 24);
+    editor.run_command_by_name("split-window-right").unwrap();
+    let selected = editor.window_layout(80, 24).into_iter().find(|window| window.selected).unwrap();
+    assert_eq!(selected.top_line, 30);
+    let bottom = bottom_area_layout(24, "", None);
+    let frame = layout_frame_windows(80, 24, &bottom, editor.render_window_inputs(80, bottom.buffer_rows));
+    let drawn = frame.windows.iter().find(|window| window.id == selected.id).unwrap();
+    assert_eq!(drawn.visible_rows.first().map(|row| row.source_line), Some(30));
+}
+
+#[test]
 fn render_inputs_expand_a_long_logical_line_into_screen_rows() {
     let editor = editor("abcdefghijklmnopqrst");
     let bottom = bottom_area_layout(8, "", None);
@@ -121,6 +143,45 @@ fn hscroll_keeps_first_row_line_number() {
     assert!(frame.windows[0].line_numbers[0].is_some());
 }
 
+
+#[test]
+#[ignore = "requires Wayland, GPU, and Hyprland workspace 2"]
+fn actual_window_registers_ruby_commands_and_translates_hyper_keys() {
+    let directory = tempfile::tempdir().unwrap();
+    let ruby = directory.path().join("path.rb");
+    fs::write(&ruby, "foo/bar").unwrap();
+    let mut harness = Harness::launch(&ruby).unwrap();
+
+    // Like Emacs, the symbol at point stops at `/`, so convert the whole path through the region.
+    harness.press("C-SPC C-e H-o n").unwrap();
+    harness.wait_idle().unwrap();
+    assert_eq!(harness.state().unwrap().contents, "Foo::Bar");
+
+    harness.press("H-D p").unwrap();
+    harness.wait_idle().unwrap();
+    assert!(harness.state().unwrap().echo_message.starts_with("Copied: "));
+
+    harness.press("C-x C-w").unwrap();
+    harness.wait_idle().unwrap();
+    let scratch = harness.state().unwrap();
+    assert_eq!(scratch.buffer, "*scratch*");
+    assert_eq!(scratch.contents, my_emacs::buffer::INITIAL_SCRATCH_MESSAGE);
+    harness.type_text("1 + 2").unwrap();
+    harness.press("C-x C-e").unwrap();
+    harness.wait_idle().unwrap();
+    assert_eq!(harness.state().unwrap().echo_message, "3");
+    harness.press("C-j").unwrap();
+    harness.wait_idle().unwrap();
+    assert!(harness.state().unwrap().contents.contains("# => 3"));
+
+    harness.press("M-x").unwrap();
+    harness.type_text("copy-file").unwrap();
+    harness.wait_idle().unwrap();
+    let command_prompt = harness.state().unwrap();
+    assert!(command_prompt.minibuffer_candidates.contains(&"fiachetti/copy-file-path".to_owned()));
+    assert!(command_prompt.minibuffer_candidates.contains(&"fiachetti/copy-file-name".to_owned()));
+}
+
 #[test]
 #[ignore = "requires Wayland, GPU, and Hyprland workspace 2"]
 fn actual_window_wraps_continuations_and_draws_two_cell_tabs() {
@@ -133,8 +194,9 @@ fn actual_window_wraps_continuations_and_draws_two_cell_tabs() {
     harness.press("C-n").unwrap();
     harness.wait_idle().unwrap();
     let continuation = harness.state().unwrap();
+    assert!(continuation.point > 0, "C-n moves to the wrapped continuation");
     let continuation_row = ((continuation.cursor.y.saturating_sub(13) as f32) / continuation.cell_height).floor() as u32;
-    assert_eq!(continuation_row, 2, "C-n places point on body screen row 1");
+    assert_eq!(continuation_row, 1, "C-n places point on body screen row 1");
     harness.screenshot(&screenshot).unwrap();
     let background = theme_background("default");
     let row_top = continuation.cursor.y.saturating_sub(continuation.cell_height as u32);

@@ -524,63 +524,62 @@ fn window_text_width(state: &State, window: &WindowSnapshot) -> usize {
         .max(1)
 }
 
-/// Keeps one retained `(logical line, wrapped row)` window start valid for the
-/// current geometry.  It lays out at most one viewport before a distant point
-/// is made the new start, so ordinary key motion never becomes O(buffer).
+/// Keeps a retained window start valid without materializing a whole logical
+/// line.  In particular, self-insert must not rewrap a minified buffer for
+/// every key: only rows that could fit in this viewport are inspected.
 fn keep_window_point_visible(state: &mut State, window: &WindowSnapshot) {
-    let (top, wrap_row) = {
-        let Some(buffer) = state.buffers.get(&window.buffer) else { return; };
-        let line_count = buffer.line_count();
-        if line_count == 0 { return; }
-        let body_rows = window.edges[3].saturating_sub(window.edges[1]).saturating_sub(1);
-        if body_rows == 0 { return; }
-        let point = buffer.position(window.point.saturating_sub(1)).unwrap_or((0, 0));
-        let top = window.top_line.min(line_count - 1);
-        let mut start_row = window.wrap_row;
-        let width = window.edges[2].saturating_sub(window.edges[0])
-            .saturating_sub(crate::render::line_number_gutter_columns((top + body_rows).min(line_count).max(1))).max(1);
-        let start_rows = crate::wrap::WrapLayout::new(&buffer.line_text(top).unwrap_or_default(), width).rows().len();
-        start_row = start_row.min(start_rows.saturating_sub(1));
-        let point_layout = crate::wrap::WrapLayout::new(&buffer.line_text(point.0).unwrap_or_default(), width);
-        let point_row = point_layout.position(point.1).row;
+    let Some(buffer) = state.buffers.get(&window.buffer) else { return; };
+    let line_count = buffer.line_count();
+    if line_count == 0 { return; }
+    let body_rows = window.edges[3].saturating_sub(window.edges[1]).saturating_sub(1);
+    if body_rows == 0 { return; }
+    let top = window.top_line.min(line_count - 1);
+    let point = buffer.position(window.point.saturating_sub(1)).unwrap_or((0, 0));
+    let width = window_text_width(state, window);
 
-        if point.0 < top {
-            (point.0, point_row)
-        } else {
-            let mut visible_before = 0usize;
-            let mut line = top;
-            loop {
-                let rows = if line == point.0 { point_layout.rows().len() } else { crate::wrap::WrapLayout::new(&buffer.line_text(line).unwrap_or_default(), width).rows().len() };
-                let first = if line == top { start_row } else { 0 };
-                if line == point.0 {
-                    let cursor_screen_row = visible_before + point_row.saturating_sub(first);
-                    if point_row >= first && cursor_screen_row < body_rows { break (top, start_row); }
-                    if point_row >= first && cursor_screen_row < body_rows.saturating_mul(2) {
-                        let mut skip = cursor_screen_row + 1 - body_rows;
-                        let mut new_top = top;
-                        let mut new_row = start_row;
-                        while skip > 0 {
-                            let count = crate::wrap::WrapLayout::new(&buffer.line_text(new_top).unwrap_or_default(), width).rows().len();
-                            let available = count.saturating_sub(new_row);
-                            if skip < available { new_row += skip; break; }
-                            skip = skip.saturating_sub(available);
-                            if new_top + 1 >= line_count { new_row = count.saturating_sub(1); break; }
-                            new_top += 1; new_row = 0;
-                        }
-                        break (new_top, new_row);
+    // A retained source boundary is authoritative for the current first row.
+    // Materialize just enough following text to cover the viewport plus one
+    // look-ahead row.  `IncrementalRows` remains the sole wrapping algorithm.
+    // Continue across short logical lines: a point on a later physical line
+    // can already be visible without moving the window start.
+    if point.0 >= top {
+        let limit = width.saturating_mul(body_rows.saturating_add(2)).saturating_add(2);
+        // Looking one viewport beyond the current start preserves Emacs's
+        // just-enough scroll: a point one screen row below the body advances
+        // the retained start by one row, rather than jumping to point.
+        let maximum_rows = body_rows.saturating_mul(2);
+        let mut rows = Vec::with_capacity(maximum_rows);
+        'lines: for line in top..=point.0 {
+            let start = if line == top { window.wrap_source.min(buffer.line_char_len(line).unwrap_or(0)) } else { 0 };
+            let length = buffer.line_char_len(line).unwrap_or(0);
+            let Some((text, _)) = buffer.line_slice(line, start..start.saturating_add(limit).min(length)) else { break; };
+            for layout in crate::wrap::IncrementalRows::new(&text, width) {
+                let row_start = start + layout.start;
+                let row_end = start + layout.end;
+                let row = rows.len();
+                rows.push((line, row_start));
+                if line == point.0 && point.1 >= row_start
+                    && (point.1 < row_end || (point.1 == row_end && row_end == length))
+                {
+                    if row < body_rows { return; }
+                    if line == top && row < maximum_rows {
+                        let shift = row + 1 - body_rows;
+                        let (new_top, new_source) = rows[shift];
+                        let wrap_row = if new_top == top { window.wrap_row + shift } else { 0 };
+                        state.windows.set_top_screen_row_source(window.id, new_top, wrap_row, new_source);
+                        return;
                     }
-                    break (point.0, point_row);
+                    break 'lines;
                 }
-                visible_before += rows.saturating_sub(first);
-                // Do not scan a distant buffer after a jump: starting at point
-                // keeps it visible and bounds this path to one viewport.
-                if visible_before >= body_rows { break (point.0, point_row); }
-                line += 1;
-                if line >= line_count { break (top, start_row); }
+                if rows.len() >= maximum_rows { break 'lines; }
             }
         }
-    };
-    state.windows.set_top_screen_row(window.id, top, wrap_row);
+    }
+
+    // A distant jump starts a new retained viewport at point.  This is a
+    // bounded fallback: render-window input starts there too, so no later key
+    // needs to rediscover a row boundary by scanning the full logical line.
+    state.windows.set_top_screen_row_source(window.id, point.0, 0, point.1);
 }
 
 impl Editor {
@@ -1611,11 +1610,9 @@ impl Editor {
 
     /// Produces viewport-only buffer snapshots for rendering each window.
     pub fn render_window_inputs(&self, columns: usize, lines: usize) -> Vec<WindowRenderInput> {
-        {
-            let mut state = self.state.borrow_mut();
-            let snapshots = state.windows.snapshots(columns, lines);
-            for snapshot in &snapshots { keep_window_point_visible(&mut state, snapshot); }
-        }
+        // Window-start updates happen with navigation, scrolling, and resize.
+        // Rendering must be read-only: re-laying out a whole logical line here
+        // made every frame quadratic for minified files.
         let state = self.state.borrow();
         state.windows.snapshots(columns, lines).into_iter().filter_map(|window| {
             let buffer = state.buffers.get(&window.buffer)?;
@@ -1627,21 +1624,43 @@ impl Editor {
             // a logical line.  One extra source line covers a first line whose
             // retained wrapped-row offset consumed part of the body.
             let first_line = window.top_line.min(line_count.saturating_sub(1));
-            let mut source_lines = (first_line..first_line.saturating_add(body_rows + 1).min(line_count)).filter_map(|line| buffer.line_text(line)).collect::<Vec<_>>();
+            let width = window_text_width(&state, &window);
+            // One row of look-ahead lets IncrementalRows decide whether the
+            // final visible token continues.  The rope slice is scalar-indexed;
+            // only this bounded viewport is materialized.
+            let slice_limit = width.saturating_mul(body_rows.saturating_add(2)).saturating_add(2);
+            let mut source_lines = (first_line..first_line.saturating_add(body_rows + 1).min(line_count)).filter_map(|line| {
+                let mut start = if line == first_line { window.wrap_source } else { 0 };
+                // The bottom area can reduce the rendered body below the frame
+                // size used when point visibility was last retained.  For a
+                // deep unbroken token, move the bounded slice forward so its
+                // final visible row still contains point; retained row starts
+                // handle the ordinary path without a line-wide render scan.
+                if line == first_line && point.0 == line && point.1 >= start.saturating_add(width.saturating_mul(body_rows)) {
+                    start = point.1.saturating_sub(width.saturating_mul(body_rows.saturating_sub(1)));
+                }
+                let length = buffer.line_char_len(line)?;
+                let end = start.saturating_add(slice_limit).min(length);
+                buffer.line_slice(line, start..end).map(|(text, _)| (text, start))
+            }).collect::<Vec<_>>();
             // Header suffixes are display-only, but they must be part of the raw
             // source passed to the wrapper or its rendered row would discard them.
             if first_line == 0 && buffer.mode_name() == "dired-mode"
                 && let Some(listing) = state.dired_listings.get(buffer.name())
-                && let Some(header) = source_lines.first_mut()
+                && let Some((header, start)) = source_lines.first_mut()
             {
-                if let Some(free) = listing.free_space_hint() { header.push_str(&free); }
-                let hidden = listing.hidden_count();
-                if hidden > 0 { header.push_str(&format!(" ({hidden} hidden — . to show)")); }
+                // The header is short and always starts at zero; retain Dired's
+                // display-only suffix when it is in the viewport.
+                if *start == 0 {
+                    if let Some(free) = listing.free_space_hint() { header.push_str(&free); }
+                    let hidden = listing.hidden_count();
+                    if hidden > 0 { header.push_str(&format!(" ({hidden} hidden — . to show)")); }
+                }
             }
             // Keep this public viewport input's established horizontally-scrolled rows
             // for callers and recordings.  The unshifted source is retained privately
             // below so wrapped-row geometry still uses the original layout.
-            let lines = source_lines.iter().map(|text| text.chars().skip(window.hscroll).collect::<String>()).collect::<Vec<_>>();
+            let lines = source_lines.iter().map(|(text, _)| text.chars().skip(window.hscroll).collect::<String>()).collect::<Vec<_>>();
             let dired_decorations = state.dired_listings.get(buffer.name()).map(|listing| listing.visible_line_decorations().into_iter().skip(first_line).take(lines.len()).collect()).unwrap_or_else(|| vec![None; lines.len()]);
             let has_magit_faces = state.magit_status.as_ref().is_some_and(|session| buffer.name() == session.buffer_name)
                 || state.magit_log.as_ref().is_some_and(|session| buffer.name() == session.buffer_name)
@@ -1658,12 +1677,10 @@ impl Editor {
             // Private render metadata: do not change the public input shape used by
             // existing pure-layout callers.  `start` is the first wrapped row to draw.
             face_runs.push(FaceRun { line: usize::MAX, start: window.wrap_row, end: window.hscroll, face: "__word_wrap_start".into() });
-            face_runs.extend(source_lines.into_iter().enumerate().map(|(line, text)| FaceRun {
-                line,
-                start: 0,
-                end: 0,
-                face: format!("__word_wrap_source:{text}"),
-            }));
+            face_runs.extend(source_lines.into_iter().enumerate().flat_map(|(line, (text, start))| [
+                FaceRun { line, start, end: 0, face: format!("__word_wrap_source:{text}") },
+                FaceRun { line, start, end: 0, face: "__word_wrap_source_offset".into() },
+            ]));
             Some(WindowRenderInput {
                 id: window.id,
                 edges: window.edges,
@@ -5104,6 +5121,11 @@ impl Editor {
         state.windows.save_selected_point(point);
         let (columns, lines) = state.frame_size;
         state.windows.split_selected(axis, columns, lines)?;
+        // A new split starts its selected pane at the buffer origin; otherwise
+        // an insertion-built buffer whose point is at EOF makes first-row
+        // mouse hits address an offscreen final line.
+        let selected = state.windows.snapshots(columns, lines).into_iter().find(|window| window.selected).expect("selected window exists");
+        state.windows.set_top_line(selected.id, 0);
         drop(state);
         self.record_window_layout();
         Ok(())

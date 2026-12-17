@@ -20,10 +20,13 @@ pub struct WindowSnapshot {
     pub hscroll: usize,
     /// First visible wrapped screen row within `top_line`.
     pub wrap_row: usize,
+    /// Unicode-scalar offset of that row within `top_line`, retained so a
+    /// renderer can request only its visible rope slice.
+    pub wrap_source: usize,
 }
 
 #[derive(Clone)]
-struct Leaf { id: usize, buffer: String, point: usize, top_line: usize, hscroll: usize, wrap_row: usize }
+struct Leaf { id: usize, buffer: String, point: usize, top_line: usize, hscroll: usize, wrap_row: usize, wrap_source: usize }
 #[derive(Clone)]
 enum Node {
     Leaf(Leaf),
@@ -40,7 +43,7 @@ impl Windows {
     pub const MIN_HEIGHT: usize = 4;
 
     pub fn new(buffer: impl Into<String>, point: usize) -> Self {
-        Self { root: Node::Leaf(Leaf { id: 0, buffer: buffer.into(), point, top_line: 0, hscroll: 0, wrap_row: 0 }), selected: 0, next_id: 1 }
+        Self { root: Node::Leaf(Leaf { id: 0, buffer: buffer.into(), point, top_line: 0, hscroll: 0, wrap_row: 0, wrap_source: 0 }), selected: 0, next_id: 1 }
     }
 
     pub fn selected_buffer(&self) -> &str { self.leaf(self.selected).expect("selected leaf exists").buffer.as_str() }
@@ -48,7 +51,7 @@ impl Windows {
     pub fn save_selected_point(&mut self, point: usize) { self.leaf_mut(self.selected).expect("selected leaf exists").point = point; }
     pub fn set_selected_buffer(&mut self, buffer: impl Into<String>, point: usize) {
         let leaf = self.leaf_mut(self.selected).expect("selected leaf exists");
-        leaf.buffer = buffer.into(); leaf.point = point; leaf.top_line = 0; leaf.wrap_row = 0;
+        leaf.buffer = buffer.into(); leaf.point = point; leaf.top_line = 0; leaf.wrap_row = 0; leaf.wrap_source = 0;
     }
 
     /// Renames every window which displays a buffer, preserving its per-window view.
@@ -61,7 +64,7 @@ impl Windows {
         if extent < minimum * 2 { return Err("Window is too small for splitting".into()); }
         let first = extent.div_ceil(2);
         let id = self.next_id; self.next_id += 1;
-        let new_leaf = { let old = self.leaf(self.selected).expect("selected leaf exists"); Leaf { id, buffer: old.buffer.clone(), point: old.point, top_line: old.top_line, hscroll: old.hscroll, wrap_row: old.wrap_row } };
+        let new_leaf = { let old = self.leaf(self.selected).expect("selected leaf exists"); Leaf { id, buffer: old.buffer.clone(), point: old.point, top_line: old.top_line, hscroll: old.hscroll, wrap_row: old.wrap_row, wrap_source: old.wrap_source } };
         Self::split_leaf(&mut self.root, self.selected, axis, first, extent, &new_leaf);
         Ok(())
     }
@@ -141,12 +144,18 @@ impl Windows {
         let leaf = self.leaf_mut(id).expect("window leaf exists");
         leaf.top_line = top_line;
         leaf.wrap_row = 0;
+        leaf.wrap_source = 0;
     }
     /// Retains the first logical line and its wrapped-row offset together.
     pub fn set_top_screen_row(&mut self, id: usize, top_line: usize, wrap_row: usize) {
+        self.set_top_screen_row_source(id, top_line, wrap_row, 0);
+    }
+    /// Retains a known scalar boundary for the first visual row.
+    pub fn set_top_screen_row_source(&mut self, id: usize, top_line: usize, wrap_row: usize, wrap_source: usize) {
         let leaf = self.leaf_mut(id).expect("window leaf exists");
         leaf.top_line = top_line;
         leaf.wrap_row = wrap_row;
+        leaf.wrap_source = wrap_source;
     }
     pub fn set_hscroll(&mut self, id: usize, hscroll: usize) { self.leaf_mut(id).expect("window leaf exists").hscroll = hscroll; }
     pub fn window_hscroll(&self, id: usize) -> usize { self.leaf(id).expect("window leaf exists").hscroll }
@@ -190,7 +199,7 @@ impl Windows {
     }
     fn collect(node: &Node, edges: [usize; 4], selected: usize, out: &mut Vec<WindowSnapshot>) {
         match node {
-            Node::Leaf(leaf) => out.push(WindowSnapshot { id: leaf.id, buffer: leaf.buffer.clone(), edges, selected: leaf.id == selected, point: leaf.point + 1, top_line: leaf.top_line, hscroll: leaf.hscroll, wrap_row: leaf.wrap_row }),
+            Node::Leaf(leaf) => out.push(WindowSnapshot { id: leaf.id, buffer: leaf.buffer.clone(), edges, selected: leaf.id == selected, point: leaf.point + 1, top_line: leaf.top_line, hscroll: leaf.hscroll, wrap_row: leaf.wrap_row, wrap_source: leaf.wrap_source }),
             Node::Split { axis, first, extent, left, right } => {
                 let cut = Self::scaled_first(*first, *extent, match axis { Axis::Vertical => edges[2] - edges[0], Axis::Horizontal => edges[3] - edges[1] });
                 let mut second = edges; let mut first_edges = edges;
@@ -238,8 +247,8 @@ impl Windows {
     fn find_mut(node: &mut Node, id: usize) -> Option<&mut Leaf> { match node { Node::Leaf(leaf) if leaf.id == id => Some(leaf), Node::Leaf(_) => None, Node::Split { left, right, .. } => Self::find_mut(left, id).or_else(|| Self::find_mut(right, id)) } }
     fn split_leaf(node: &mut Node, id: usize, axis: Axis, first: usize, extent: usize, new_leaf: &Leaf) -> bool { match node { Node::Leaf(leaf) if leaf.id == id => { let old = leaf.clone(); *node = Node::Split { axis, first, extent, left: Box::new(Node::Leaf(old)), right: Box::new(Node::Leaf(new_leaf.clone())) }; true }, Node::Leaf(_) => false, Node::Split { left, right, .. } => Self::split_leaf(left, id, axis, first, extent, new_leaf) || Self::split_leaf(right, id, axis, first, extent, new_leaf) } }
     fn delete_leaf(node: &mut Node, id: usize) -> Option<usize> { match node { Node::Leaf(_) => None, Node::Split { left, right, .. } => {
-        if matches!(left.as_ref(), Node::Leaf(Leaf { id: found, .. }) if *found == id) { let replacement = std::mem::replace(&mut **right, Node::Leaf(Leaf { id: usize::MAX, buffer: String::new(), point: 0, top_line: 0, hscroll: 0, wrap_row: 0 })); let selected = Self::first_id(&replacement); *node = replacement; return Some(selected); }
-        if matches!(right.as_ref(), Node::Leaf(Leaf { id: found, .. }) if *found == id) { let replacement = std::mem::replace(&mut **left, Node::Leaf(Leaf { id: usize::MAX, buffer: String::new(), point: 0, top_line: 0, hscroll: 0, wrap_row: 0 })); let selected = Self::first_id(&replacement); *node = replacement; return Some(selected); }
+        if matches!(left.as_ref(), Node::Leaf(Leaf { id: found, .. }) if *found == id) { let replacement = std::mem::replace(&mut **right, Node::Leaf(Leaf { id: usize::MAX, buffer: String::new(), point: 0, top_line: 0, hscroll: 0, wrap_row: 0, wrap_source: 0 })); let selected = Self::first_id(&replacement); *node = replacement; return Some(selected); }
+        if matches!(right.as_ref(), Node::Leaf(Leaf { id: found, .. }) if *found == id) { let replacement = std::mem::replace(&mut **left, Node::Leaf(Leaf { id: usize::MAX, buffer: String::new(), point: 0, top_line: 0, hscroll: 0, wrap_row: 0, wrap_source: 0 })); let selected = Self::first_id(&replacement); *node = replacement; return Some(selected); }
         Self::delete_leaf(left, id).or_else(|| Self::delete_leaf(right, id))
     } } }
     fn first_id(node: &Node) -> usize { match node { Node::Leaf(leaf) => leaf.id, Node::Split { left, .. } => Self::first_id(left) } }
