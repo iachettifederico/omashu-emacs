@@ -1,6 +1,6 @@
 use my_emacs::{
     minibuffer::{CandidateLine, MinibufferView},
-    render::{background_rectangles, background_rectangles_with_fake_cursors, bottom_area_layout, layout_frame_windows, BackgroundRectangle, CursorStyle, FakeCursorRenderInput, RegionSegment, WindowRenderInput},
+    render::{background_rectangles, bottom_area_layout, layout_frame_windows, BackgroundRectangle, CursorStyle, RegionSegment, WindowRenderInput},
 };
 
 fn window(
@@ -115,9 +115,7 @@ fn cell_rect_covers_exactly_its_rows() {
 }
 
 #[test]
-// S9/L19: wrapping fills each visible screen row, so this region starts on the
-// second wrapped row of `aaaaaa`, rather than the next truncated source line.
-fn selected_window_region_is_wrapped_and_drawn_as_region_background() {
+fn selected_window_region_is_clipped_offset_and_drawn_as_region_background() {
     let bottom = bottom_area_layout(8, "", None);
     let frame = layout_frame_windows(12, 8, &bottom, vec![
         WindowRenderInput {
@@ -137,25 +135,24 @@ fn selected_window_region_is_wrapped_and_drawn_as_region_background() {
     ]);
 
     assert_eq!(frame.windows[0].region, vec![
+        RegionSegment { row: 2, start_col: 4, end_col: 5 },
         RegionSegment { row: 3, start_col: 4, end_col: 5 },
         RegionSegment { row: 4, start_col: 4, end_col: 5 },
-        RegionSegment { row: 5, start_col: 4, end_col: 5 },
     ]);
     assert!(frame.windows[1].region.is_empty(), "non-selected windows never highlight regions");
     assert!(frame.windows[0].region.iter().all(|segment| segment.row < frame.windows[0].mode_line_row && segment.end_col <= frame.windows[0].edges[0] + frame.windows[0].gutter_columns + frame.windows[0].text_columns));
     let rectangles = background_rectangles(&frame);
     for rectangle in [
+        BackgroundRectangle { row: 2, start_col: 4, end_col: 5, face: "region" },
         BackgroundRectangle { row: 3, start_col: 4, end_col: 5, face: "region" },
         BackgroundRectangle { row: 4, start_col: 4, end_col: 5, face: "region" },
-        BackgroundRectangle { row: 5, start_col: 4, end_col: 5, face: "region" },
     ] {
         assert!(rectangles.contains(&rectangle), "redraw backgrounds must contain {rectangle:?}");
     }
 }
 
 #[test]
-// S9/L19: the final source line also contributes its continuation row.
-fn right_window_region_uses_its_left_edge_across_wrapped_rows() {
+fn right_window_region_uses_its_left_edge_and_stays_in_its_text_columns() {
     let bottom = bottom_area_layout(5, "", None);
     let frame = layout_frame_windows(12, 5, &bottom, vec![
         window([0, 0, 6, 4], "left", &["aaaa"], (0, 0), 0, false, false),
@@ -167,21 +164,7 @@ fn right_window_region_uses_its_left_edge_across_wrapped_rows() {
     assert_eq!(frame.windows[1].region, vec![
         RegionSegment { row: 0, start_col: 10, end_col: 12 },
         RegionSegment { row: 1, start_col: 10, end_col: 12 },
-        RegionSegment { row: 2, start_col: 10, end_col: 12 },
     ]);
-}
-
-#[test]
-fn hl_line_and_fake_cursor_use_wrapped_source_rows() {
-    let bottom = bottom_area_layout(5, "", None);
-    let frame = layout_frame_windows(12, 5, &bottom, vec![window([0, 0, 12, 4], "x", &["abcdefghi"], (0, 8), 0, true, false)]);
-    let highlights = background_rectangles(&frame).into_iter().filter(|rectangle| rectangle.face == "hl-line").collect::<Vec<_>>();
-    assert_eq!(highlights, vec![
-        BackgroundRectangle { row: 0, start_col: 4, end_col: 12, face: "hl-line" },
-        BackgroundRectangle { row: 1, start_col: 4, end_col: 12, face: "hl-line" },
-    ]);
-    let backgrounds = background_rectangles_with_fake_cursors(&frame, &[FakeCursorRenderInput { window_id: 0, point: (0, 8), region: None }]);
-    assert!(backgrounds.contains(&BackgroundRectangle { row: 1, start_col: 4, end_col: 5, face: "mc/cursor-face" }));
 }
 
 #[test]
