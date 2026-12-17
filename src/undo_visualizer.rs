@@ -27,8 +27,10 @@ pub(crate) fn draw(history: &UndoHistory, width: usize) -> Diagram {
     for (index, node) in leaves.into_iter().enumerate() { columns[node] = start + index * 4; }
     fn place(node: usize, nodes: &[crate::undo::Node], columns: &mut [usize]) -> usize {
         if nodes[node].children.is_empty() { return columns[node]; }
-        let first = place(nodes[node].children[0], nodes, columns);
-        let last = place(*nodes[node].children.last().expect("non-leaf has child"), nodes, columns);
+        let first_child = nodes[node].children[0];
+        let first = place(first_child, nodes, columns);
+        let last = if nodes[node].children.len() == 1 { first }
+            else { place(*nodes[node].children.last().expect("non-leaf has child"), nodes, columns) };
         columns[node] = (first + last) / 2;
         columns[node]
     }

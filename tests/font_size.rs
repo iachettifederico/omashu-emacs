@@ -29,6 +29,20 @@ fn font_size_is_bounded_and_repeated_steps_round_trip_without_drift() {
 }
 
 #[test]
+fn combined_default_and_wheel_scaling_stays_within_render_bounds() {
+    use std::time::Duration;
+    use my_emacs::{keys::Modifiers, mouse::{MousePosition, WheelDirection, WheelEvent}};
+
+    let mut editor = Editor::new(Buffer::new()).unwrap();
+    for _ in 0..200 { press(&mut editor, "H-["); }
+    for _ in 0..100 { editor.handle_wheel(WheelEvent::new(WheelDirection::Up, MousePosition::cell(1, 1), Modifiers { ctrl: true, ..Modifiers::default() }, Duration::ZERO)); }
+    assert!(editor.render_font_size_pixels() <= MAX_FONT_SIZE);
+    for _ in 0..400 { press(&mut editor, "H-]"); }
+    for _ in 0..200 { editor.handle_wheel(WheelEvent::new(WheelDirection::Down, MousePosition::cell(1, 1), Modifiers { ctrl: true, ..Modifiers::default() }, Duration::ZERO)); }
+    assert!(editor.render_font_size_pixels() >= MIN_FONT_SIZE);
+}
+
+#[test]
 fn default_font_size_composes_with_control_wheel_scaling() {
     use std::time::Duration;
     use my_emacs::{keys::Modifiers, mouse::{MousePosition, WheelDirection, WheelEvent}};

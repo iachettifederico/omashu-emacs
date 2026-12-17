@@ -73,6 +73,29 @@ fn sudo_edit_saves_through_the_helper_with_password_only_on_stdin() {
 }
 
 #[test]
+fn save_and_quit_prompts_then_saves_sudo_buffer_without_buffer_save() {
+    let _environment = ENV_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let root = tempdir().unwrap();
+    let path = root.path().join("protected.conf");
+    let log = root.path().join("helper.log");
+    fs::write(&path, "before\n").unwrap();
+    unsafe { std::env::set_var("SUDO_EDIT_LOG", &log); std::env::set_var("SUDO_EDIT_PASSWORD", PASSWORD); }
+    let mut editor = sudo_editor(&path, &log);
+    open_as_sudo(&mut editor, PASSWORD);
+    press(&mut editor, "M->");
+    type_text(&mut editor, "after\n");
+
+    press(&mut editor, "C-x C-c y");
+    assert_eq!(editor.minibuffer().unwrap().display_prompt, "Password: ");
+    assert_eq!(fs::read_to_string(&path).unwrap(), "before\n");
+    type_text(&mut editor, PASSWORD);
+    press(&mut editor, "RET");
+
+    assert_eq!(fs::read_to_string(&path).unwrap(), "before\nafter");
+    assert!(editor.should_quit());
+}
+
+#[test]
 fn sudo_edit_rejects_a_wrong_password_without_leaking_or_writing() {
     let _environment = ENV_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let root = tempdir().unwrap();
@@ -87,6 +110,25 @@ fn sudo_edit_rejects_a_wrong_password_without_leaking_or_writing() {
     assert_eq!(fs::read_to_string(&path).unwrap(), "before\n");
     assert!(!editor.echo_message().contains("wrong-password"));
     assert!(editor.last_command_error().unwrap_or_default().contains("sudo"));
+}
+
+#[test]
+fn sudo_reopen_keeps_the_selected_buffer_unique_name() {
+    let _environment = ENV_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let root = tempdir().unwrap();
+    let first = root.path().join("a/config");
+    let second = root.path().join("b/config");
+    fs::create_dir_all(first.parent().unwrap()).unwrap();
+    fs::create_dir_all(second.parent().unwrap()).unwrap();
+    fs::write(&first, "a").unwrap();
+    fs::write(&second, "b").unwrap();
+    unsafe { std::env::set_var("SUDO_EDIT_PASSWORD", PASSWORD); }
+    let mut editor = sudo_editor(&first, &root.path().join("helper.log"));
+    editor.find_file(&second).unwrap();
+    assert_eq!(editor.buffer().name(), "config<2>");
+    open_as_sudo(&mut editor, PASSWORD);
+    assert_eq!(editor.buffer().name(), "config<2>");
+    assert!(editor.buffer_names().iter().any(|name| name == "config"));
 }
 
 #[test]

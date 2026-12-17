@@ -504,6 +504,9 @@ impl Buffer {
     /// Returns point as a zero-based character offset.
     pub fn point_char_index(&self) -> usize { self.point }
 
+    /// Read-only rope access for point-local render queries that must not copy a buffer.
+    pub(crate) fn rope(&self) -> &Rope { &self.text }
+
     /// Moves point to `char_index`, rejecting offsets beyond the buffer contents.
     pub fn set_point(&mut self, char_index: usize) -> Result<(), String> {
         if char_index > self.text.len_chars() { return Err(format!("point {char_index} is beyond buffer end")); }

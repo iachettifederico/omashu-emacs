@@ -98,17 +98,17 @@ pub fn minimum_window_size(metrics: RenderMetrics) -> (f32, f32) {
     (2.0 * metrics.padding + MIN_FRAME_COLUMNS * metrics.cell_width, 2.0 * metrics.padding + MIN_FRAME_LINES * metrics.line_height)
 }
 
-/// The highest C-wheel text-scale amount whose font is still at most MAX_FONT_SIZE.
-pub fn max_text_scale_amount() -> i32 {
+/// The highest C-wheel text-scale amount whose effective font is still at most MAX_FONT_SIZE.
+pub fn max_text_scale_amount(default_font_size: f32) -> i32 {
     let mut amount = 0;
-    while FONT_SIZE * TEXT_SCALE_STEP.powi(amount + 1) <= MAX_FONT_SIZE { amount += 1; }
+    while default_font_size * TEXT_SCALE_STEP.powi(amount + 1) <= MAX_FONT_SIZE { amount += 1; }
     amount
 }
 
-/// The lowest C-wheel text-scale amount whose font is still at least MIN_FONT_SIZE.
-pub fn min_text_scale_amount() -> i32 {
+/// The lowest C-wheel text-scale amount whose effective font is still at least MIN_FONT_SIZE.
+pub fn min_text_scale_amount(default_font_size: f32) -> i32 {
     let mut amount = 0;
-    while FONT_SIZE * TEXT_SCALE_STEP.powi(amount - 1) >= MIN_FONT_SIZE { amount -= 1; }
+    while default_font_size * TEXT_SCALE_STEP.powi(amount - 1) >= MIN_FONT_SIZE { amount -= 1; }
     amount
 }
 

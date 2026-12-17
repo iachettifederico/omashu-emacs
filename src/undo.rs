@@ -86,7 +86,10 @@ impl UndoHistory {
     }
 
     pub(crate) fn redo_child(&mut self, child: usize) -> Result<(Vec<Change>, usize), String> {
-        let node = *self.nodes[self.current].children.get(child).ok_or_else(|| "No further redo information".to_owned())?;
+        let parent = self.current;
+        let node = *self.nodes[parent].children.get(child).ok_or_else(|| "No further redo information".to_owned())?;
+        self.preferred_children.resize(self.nodes.len(), 0);
+        self.preferred_children[parent] = child;
         self.current = node;
         Ok((self.nodes[node].changes.clone(), self.nodes[node].point))
     }

@@ -64,6 +64,15 @@ fn replays_which_key_recording_after_the_recorded_idle_delay_and_pages() {
 }
 
 #[test]
+fn which_key_shows_deeper_only_continuations_as_prefixes() {
+    let mut editor = Editor::new(Buffer::new()).unwrap();
+    editor.bind_global("H-o n a", "deep-command").unwrap();
+    press(&mut editor, "H-o");
+    assert!(editor.tick(Instant::now() + Duration::from_secs(1)));
+    assert!(editor.which_key_rows().iter().any(|row| row.contains("n : +prefix")));
+}
+
+#[test]
 fn ruby_prefix_uses_command_names_and_truncates_long_descriptions() {
     let mut editor = Editor::new(Buffer::new()).unwrap();
     editor.bind_global("H-o n", "ruby-path-to-constant").unwrap();

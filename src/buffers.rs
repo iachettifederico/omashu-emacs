@@ -57,7 +57,11 @@ impl BufferList {
 
     /// Replaces the selected buffer in place, preserving window selection and
     /// the display name used by an in-progress `sudo-edit` reopen.
-    pub(crate) fn replace_current(&mut self, buffer: Buffer) { self.buffers[0] = buffer; }
+    pub(crate) fn replace_current(&mut self, mut buffer: Buffer) {
+        let name = self.buffers[0].name().to_owned();
+        buffer.set_name(name);
+        self.buffers[0] = buffer;
+    }
 
     /// Finds an open buffer by its unique display name without changing selection order.
     pub fn get(&self, name: &str) -> Option<&Buffer> {
@@ -239,6 +243,21 @@ impl BufferList {
         self.buffers.iter().filter_map(|buffer| buffer.file_path().map(|path| (path.to_path_buf(), buffer.point_char_index()))).collect()
     }
 
+    /// Modified sudo-backed targets, saved by the editor's password-routed path.
+    pub(crate) fn modified_sudo_targets(&self) -> Vec<PathBuf> {
+        self.buffers.iter().filter(|buffer| buffer.is_modified()).filter_map(|buffer| buffer.sudo_target().map(Path::to_path_buf)).collect()
+    }
+
+    pub(crate) fn sudo_contents(&self, target: &Path) -> Option<String> {
+        self.buffers.iter().find(|buffer| buffer.sudo_target() == Some(target)).map(Buffer::contents)
+    }
+
+    pub(crate) fn mark_sudo_saved(&mut self, target: &Path) -> bool {
+        let Some(buffer) = self.buffers.iter_mut().find(|buffer| buffer.sudo_target() == Some(target)) else { return false; };
+        buffer.mark_sudo_saved();
+        true
+    }
+
     /// Whether any file-backed buffer has unsaved edits.
     pub fn has_modified_file_buffer(&self) -> bool {
         self.buffers.iter().any(|buffer| buffer.file_path().is_some() && buffer.is_modified())
@@ -250,6 +269,7 @@ impl BufferList {
         let mut first_error = None;
         for buffer in &mut self.buffers {
             if buffer.file_path().is_some()
+                && buffer.sudo_target().is_none()
                 && buffer.is_modified()
                 && let Err(error) = buffer.save()
             {

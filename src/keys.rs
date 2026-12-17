@@ -224,10 +224,17 @@ impl Keymap {
 
     /// Immediate continuations of a pending prefix, retaining their command names.
     pub fn continuations(&self, prefix: &KeySequence) -> Vec<(Key, String)> {
-        self.bindings.iter()
-            .filter(|(binding, _)| binding.keys().starts_with(prefix.keys()) && binding.keys().len() == prefix.keys().len() + 1)
-            .map(|(binding, command)| (binding.keys()[prefix.keys().len()].clone(), command.clone()))
-            .collect()
+        let mut continuations = Vec::new();
+        for (binding, command) in self.bindings.iter().filter(|(binding, _)| binding.keys().starts_with(prefix.keys()) && binding.keys().len() > prefix.keys().len()) {
+            let key = binding.keys()[prefix.keys().len()].clone();
+            if let Some((_, description)) = continuations.iter_mut().find(|(existing, _)| *existing == key) {
+                if binding.keys().len() == prefix.keys().len() + 1 { *description = command.clone(); }
+            } else {
+                let description = if binding.keys().len() == prefix.keys().len() + 1 { command.clone() } else { "+prefix".into() };
+                continuations.push((key, description));
+            }
+        }
+        continuations
     }
 }
 

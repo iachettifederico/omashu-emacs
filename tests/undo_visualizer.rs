@@ -41,6 +41,21 @@ fn replays_recorded_visualizer_tree_navigation_and_quit() {
 }
 
 #[test]
+fn visualizer_draws_a_linear_history_in_linear_time() {
+    use std::time::Instant;
+
+    let mut editor = Editor::new(Buffer::new()).unwrap();
+    for index in 0..200 {
+        type_text(&mut editor, &char::from_u32('a' as u32 + (index % 26) as u32).unwrap().to_string());
+        press(&mut editor, "C-a");
+        press(&mut editor, "C-e");
+    }
+    let started = Instant::now();
+    press(&mut editor, "C-x u");
+    assert!(started.elapsed().as_millis() < 100, "visualizer took {:?}", started.elapsed());
+}
+
+#[test]
 fn control_q_aborts_to_the_visualizer_opening_state() {
     let fixture = fixture();
     let case = fixture.as_array().unwrap().iter().find(|case| case["name"] == "abort restores opening state").unwrap();
@@ -53,4 +68,15 @@ fn control_q_aborts_to_the_visualizer_opening_state() {
     press(&mut editor, "C-x u p C-q");
     assert_eq!(editor.buffer().contents(), case["after_abort"].as_str().unwrap());
     assert_eq!(editor.buffer().point_char_index() + 1, case["after_abort_point"].as_u64().unwrap() as usize);
+}
+
+#[test]
+fn control_q_restores_the_opening_redo_branch() {
+    let mut editor = Editor::new(Buffer::new()).unwrap();
+    type_text(&mut editor, "a");
+    press(&mut editor, "C-/");
+    type_text(&mut editor, "b");
+    press(&mut editor, "C-x u p f n C-q");
+    press(&mut editor, "C-/ C-?");
+    assert_eq!(editor.buffer().contents(), "b");
 }

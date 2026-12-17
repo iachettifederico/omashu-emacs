@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}, render::{bottom_area_layout, layout_frame_windows}, theme::Theme};
 
 fn editor_at(text: &str, point: usize) -> Editor {
@@ -15,6 +17,19 @@ fn show_paren_marks_the_matching_delimiter_before_an_opener_or_after_a_closer() 
         let frame = layout_frame_windows(20, 8, &bottom, editor.render_window_inputs(20, bottom.buffer_rows));
         let highlights = editor.visible_highlights(&frame.windows);
         assert!(highlights[0].1.iter().any(|(_, start, end, face)| (*start, *end, face.as_str()) == (expected.0, expected.1, "show-paren-match")), "{text:?} at {point}");
+    }
+}
+
+#[test]
+fn show_paren_rendering_is_point_local_in_large_buffers() {
+    for (text, point) in [(format!("{}(){}", "x".repeat(1_000_000), "x".repeat(8)), 1_000_000), ("x".repeat(1_000_000), 500_000)] {
+        let editor = editor_at(&text, point);
+        let bottom = bottom_area_layout(80, "", None);
+        let started = Instant::now();
+        for _ in 0..100 {
+            let _ = editor.render_window_inputs(80, bottom.buffer_rows);
+        }
+        assert!(started.elapsed().as_millis() < 50, "show-paren work took {:?}", started.elapsed());
     }
 }
 

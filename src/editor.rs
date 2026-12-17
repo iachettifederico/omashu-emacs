@@ -1055,10 +1055,11 @@ impl Editor {
         let crate::keys::Lookup::Command(command) = command else { return; };
         let mut state = self.state.borrow_mut();
         let snapshot = state.windows.snapshots(state.frame_size.0, state.frame_size.1).into_iter().find(|snapshot| snapshot.id == window).expect("mouse target window exists");
+        let default_font_size = state.default_font_size_tenths as f32 * 2.0 / 15.0;
         // Stop at the largest font instead of growing without bound (mouse-m10 L10).
-        if command == "text-scale-increase" { if state.text_scale_amount < crate::render::max_text_scale_amount() { state.text_scale_amount += 1; } return; }
+        if command == "text-scale-increase" { if state.text_scale_amount < crate::render::max_text_scale_amount(default_font_size) { state.text_scale_amount += 1; } return; }
         // Stop at the smallest readable font instead of shrinking toward zero (mouse-m10 L9).
-        if command == "text-scale-decrease" { if state.text_scale_amount > crate::render::min_text_scale_amount() { state.text_scale_amount -= 1; } return; }
+        if command == "text-scale-decrease" { if state.text_scale_amount > crate::render::min_text_scale_amount(default_font_size) { state.text_scale_amount -= 1; } return; }
         if command != "mwheel-scroll" { return; }
         // Emacs retains window-hscroll even when visual-line wrapping is active
         // (M12 L23).  Horizontal scrolling is orthogonal to choosing wrapped rows.
@@ -1902,7 +1903,7 @@ impl Editor {
             let buffer = state.buffers.get(&snapshot.buffer)?;
             let body_rows = layout.rows.len().saturating_sub(1);
             let mut highlights = buffer.highlights(layout.top_line, layout.top_line + body_rows);
-            if let Some(range) = crate::show_paren::matching_delimiter(&buffer.contents(), buffer.point_char_index())
+            if let Some(range) = crate::show_paren::matching_delimiter(buffer.rope(), buffer.point_char_index())
                 && let (Ok((line, start)), Ok((end_line, end))) = (buffer.position(range.start), buffer.position(range.end))
                 && line == end_line
             {
@@ -2195,15 +2196,18 @@ impl Editor {
             return;
         }
         self.read(QUIT_SAVE_QUESTION, MinibufferKind::YesOrNo, |editor, answer| {
-            let mut state = editor.state.borrow_mut();
-            match answer.as_deref() {
-                Some("y") => match state.buffers.save_modified_file_buffers() {
-                    Ok(()) => { record_all_places(&mut state); state.should_quit = true }
-                    Err(error) => state.echo_message = error,
-                },
-                Some(_) => state.should_quit = true,
-                None => {} // C-g: the minibuffer already echoed "Quit".
+            if answer.as_deref() != Some("y") {
+                if answer.is_some() { editor.state.borrow_mut().should_quit = true; }
+                return;
             }
+            let sudo_targets = {
+                let mut state = editor.state.borrow_mut();
+                match state.buffers.save_modified_file_buffers() {
+                    Ok(()) => state.buffers.modified_sudo_targets(),
+                    Err(error) => { state.echo_message = error; return; }
+                }
+            };
+            editor.save_sudo_buffers_then_quit(sudo_targets);
         });
     }
 
@@ -2254,15 +2258,28 @@ impl Editor {
     }
 
     fn save_sudo_buffer(&mut self, target: &Path, password: &str) -> Result<(), String> {
-        let (command, contents, still_current) = {
+        let (command, contents) = {
             let state = self.state.borrow();
-            (state.sudo_command.clone(), state.buffers.current().contents(), state.buffers.current().sudo_target() == Some(target))
+            (state.sudo_command.clone(), state.buffers.sudo_contents(target).ok_or_else(|| "sudo buffer is no longer open".to_owned())?)
         };
-        if !still_current { return Err("sudo buffer is no longer current".into()); }
         sudo_run(&command, password, &["tee".into(), target.display().to_string()], contents.as_bytes())?;
-        self.state.borrow_mut().buffers.current_mut().mark_sudo_saved();
+        self.state.borrow_mut().buffers.mark_sudo_saved(target);
         self.state.borrow_mut().echo_message = format!("Wrote {}", target.display());
         Ok(())
+    }
+
+    fn save_sudo_buffers_then_quit(&mut self, mut targets: Vec<PathBuf>) {
+        let Some(target) = targets.pop() else {
+            let mut state = self.state.borrow_mut();
+            record_all_places(&mut state);
+            state.should_quit = true;
+            return;
+        };
+        self.start_minibuffer("Password: ".into(), MinibufferKind::Password, MinibufferCallback::Rust(Box::new(move |editor, password| {
+            let Some(password) = password else { return; };
+            if let Err(error) = editor.save_sudo_buffer(&target, &password) { editor.command_error(error); return; }
+            editor.save_sudo_buffers_then_quit(targets);
+        })));
     }
 
     fn start_minibuffer(&mut self, prompt: String, kind: MinibufferKind, callback: MinibufferCallback) {
@@ -2541,6 +2558,11 @@ impl Editor {
                 let min = (crate::render::MIN_FONT_SIZE * 3.0 / 4.0 * 10.0).ceil() as i32;
                 let max = (crate::render::MAX_FONT_SIZE * 3.0 / 4.0 * 10.0).floor() as i32;
                 state.default_font_size_tenths = (state.default_font_size_tenths + step).clamp(min, max);
+                let default_font_size = state.default_font_size_tenths as f32 * 2.0 / 15.0;
+                state.text_scale_amount = state.text_scale_amount.clamp(
+                    crate::render::min_text_scale_amount(default_font_size),
+                    crate::render::max_text_scale_amount(default_font_size),
+                );
                 return;
             }
             "find-file" => { self.start_find_file(self.current_directory()); return; }
