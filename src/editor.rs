@@ -885,23 +885,40 @@ impl Editor {
         // Stop at the smallest readable font instead of shrinking toward zero (mouse-m10 L9).
         if command == "text-scale-decrease" { if state.text_scale_amount > crate::render::min_text_scale_amount() { state.text_scale_amount -= 1; } return; }
         if command != "mwheel-scroll" { return; }
+        // Emacs retains window-hscroll even when visual-line wrapping is active
+        // (M12 L23).  Horizontal scrolling is orthogonal to choosing wrapped rows.
         if event.modifiers.shift {
             let hscroll = state.windows.window_hscroll(window);
-            state.windows.set_hscroll(window, match event.direction { WheelDirection::Down => hscroll.saturating_add(1), WheelDirection::Up => hscroll.saturating_sub(1) });
+            state.windows.set_hscroll(window, match event.direction {
+                WheelDirection::Down => hscroll.saturating_add(1),
+                WheelDirection::Up => hscroll.saturating_sub(1),
+            });
             return;
         }
         let (line_count, point_line) = {
             let buffer = state.buffers.get(&snapshot.buffer).expect("window buffer exists");
             (buffer.line_count(), buffer.position(snapshot.point.saturating_sub(1)).map(|position| position.0).unwrap_or(0))
         };
-        let top = match event.direction { WheelDirection::Down => snapshot.top_line.saturating_add(1).min(line_count.saturating_sub(1)), WheelDirection::Up => snapshot.top_line.saturating_sub(1) };
+        let text_width = snapshot.edges[2].saturating_sub(snapshot.edges[0]).saturating_sub(crate::render::line_number_gutter_columns((snapshot.top_line + snapshot.edges[3].saturating_sub(snapshot.edges[1]).saturating_sub(1)).min(line_count).max(1))).max(1);
+        let buffer = state.buffers.get(&snapshot.buffer).expect("window buffer exists");
+        let rows = crate::wrap::WrapLayout::new(&buffer.line_text(snapshot.top_line).unwrap_or_default(), text_width).rows().len();
+        let (top, wrap_row) = match event.direction {
+            WheelDirection::Down if snapshot.wrap_row + 1 < rows => (snapshot.top_line, snapshot.wrap_row + 1),
+            WheelDirection::Down => (snapshot.top_line.saturating_add(1).min(line_count.saturating_sub(1)), 0),
+            WheelDirection::Up if snapshot.wrap_row > 0 => (snapshot.top_line, snapshot.wrap_row - 1),
+            WheelDirection::Up if snapshot.top_line > 0 => {
+                let previous = snapshot.top_line - 1;
+                let count = crate::wrap::WrapLayout::new(&buffer.line_text(previous).unwrap_or_default(), text_width).rows().len();
+                (previous, count.saturating_sub(1))
+            }
+            WheelDirection::Up => (0, 0),
+        };
         let offset = if event.direction == WheelDirection::Down && point_line < top {
-            let buffer = state.buffers.get(&snapshot.buffer).expect("window buffer exists");
             let mut offset = 0;
             for _ in 0..top { offset = buffer.line_end_at(offset).unwrap_or(offset).saturating_add(1); }
             Some(offset)
         } else { None };
-        state.windows.set_top_line(window, top);
+        state.windows.set_top_screen_row(window, top, wrap_row);
         if let Some(offset) = offset {
             if snapshot.selected { let _ = state.buffers.current_mut().set_point(offset); }
             state.windows.save_selected_point(offset);
@@ -931,16 +948,27 @@ impl Editor {
         // for the hidden menu bar.  Their shared origin is therefore `edges.top`.
         let relative_row = position.row.saturating_sub(snapshot.edges[1]);
         if relative_row >= body_rows { return Some((snapshot.id, buffer.size())); }
-        let line = snapshot.top_line.saturating_add(relative_row);
-        if line >= buffer.line_count() { return Some((snapshot.id, buffer.size())); }
         let gutter = if gutter_visible { crate::render::line_number_gutter_columns((snapshot.top_line + body_rows).min(buffer.line_count()).max(1)) } else { 0 };
+        let text_width = snapshot.edges[2].saturating_sub(snapshot.edges[0]).saturating_sub(gutter).max(1);
         let text_column = column.saturating_sub(snapshot.edges[0] + gutter).saturating_add(snapshot.hscroll);
-        // Buffer exposes line ends in character offsets; advancing this small number of
-        // viewport lines avoids materializing text and keeps all offsets character-based.
-        let mut offset = 0;
-        for _ in 0..line { offset = buffer.line_end_at(offset).ok()?.saturating_add(1); }
-        let end = buffer.line_end_at(offset).ok()?;
-        Some((snapshot.id, (offset + text_column).min(end)))
+        // Resolve only logical lines that can occupy this viewport.  Source positions
+        // remain Unicode-scalar offsets while WrapLayout converts its display cells.
+        let mut screen_row = 0;
+        for line in snapshot.top_line..buffer.line_count() {
+            let text = buffer.line_text(line)?;
+            let layout = crate::wrap::WrapLayout::new(&text, text_width);
+            for (wrapped_row, row) in layout.rows().iter().enumerate() {
+                if line == snapshot.top_line && wrapped_row < snapshot.wrap_row { continue; }
+                if screen_row == relative_row {
+                    let source = layout.source_at(wrapped_row, text_column).unwrap_or(row.end);
+                    let start = buffer.line_start(line)?;
+                    return Some((snapshot.id, start + source));
+                }
+                screen_row += 1;
+                if screen_row >= body_rows { return Some((snapshot.id, buffer.size())); }
+            }
+        }
+        Some((snapshot.id, buffer.size()))
     }
 
     fn minibuffer_candidate_at(&self, position: MousePosition) -> Option<usize> {
@@ -1469,7 +1497,11 @@ impl Editor {
             let buffer = state.buffers.get(&window.buffer)?;
             let mut offset = 0;
             for _ in 0..window.top_line { offset = buffer.line_end_at(offset).ok()?.saturating_add(1); }
-            Some((window.id, offset, window.hscroll))
+            let text_width = columns.saturating_sub(crate::render::line_number_gutter_columns((window.top_line + lines).min(buffer.line_count()).max(1))).max(1);
+            let text = buffer.line_text(window.top_line)?;
+            let layout = crate::wrap::WrapLayout::new(&text, text_width);
+            let row = layout.rows().get(window.wrap_row)?;
+            Some((window.id, offset + row.start, window.hscroll))
         }).collect()
     }
 
@@ -1483,7 +1515,11 @@ impl Editor {
             let body_rows = window.edges[3].saturating_sub(window.edges[1]).saturating_sub(1);
             let line_count = buffer.line_count();
             let first_line = visible_top_line(body_rows, line_count, window.top_line, point.0);
-            let mut lines = (first_line..first_line.saturating_add(body_rows).min(line_count)).filter_map(|line| buffer.line_text(line).map(|text| text.chars().skip(window.hscroll).collect::<String>())).collect::<Vec<_>>();
+            let source_lines = (first_line..first_line.saturating_add(body_rows).min(line_count)).filter_map(|line| buffer.line_text(line)).collect::<Vec<_>>();
+            // Keep this public viewport input's established horizontally-scrolled rows
+            // for callers and recordings.  The unshifted source is retained privately
+            // below so wrapped-row geometry still uses the original layout.
+            let mut lines = source_lines.iter().map(|text| text.chars().skip(window.hscroll).collect::<String>()).collect::<Vec<_>>();
             let dired_decorations = state.dired_listings.get(buffer.name()).map(|listing| listing.visible_line_decorations().into_iter().skip(first_line).take(lines.len()).collect()).unwrap_or_else(|| vec![None; lines.len()]);
             let has_magit_faces = state.magit_status.as_ref().is_some_and(|session| buffer.name() == session.buffer_name)
                 || state.magit_log.as_ref().is_some_and(|session| buffer.name() == session.buffer_name)
@@ -1492,11 +1528,20 @@ impl Editor {
                 || state.magit_interactive_select.as_ref().is_some_and(|session| buffer.name() == session.buffer_name)
                 || state.transient.as_ref().is_some_and(|session| buffer.name() == session.buffer_name)
                 || buffer.mode_name() == "Git Rebase";
-            let face_runs = if has_magit_faces {
+            let mut face_runs = if has_magit_faces {
                 let contents = buffer.contents();
                 let magit_faces = magit_faces_for(&state, buffer.name(), &contents);
                 visible_magit_face_runs(&contents, &magit_faces, first_line, window.hscroll, &lines)
             } else { Vec::new() };
+            // Private render metadata: do not change the public input shape used by
+            // existing pure-layout callers.  `start` is the first wrapped row to draw.
+            face_runs.push(FaceRun { line: usize::MAX, start: window.wrap_row, end: window.hscroll, face: "__word_wrap_start".into() });
+            face_runs.extend(source_lines.into_iter().enumerate().map(|(line, text)| FaceRun {
+                line,
+                start: 0,
+                end: 0,
+                face: format!("__word_wrap_source:{text}"),
+            }));
             // Header suffixes are display-only: preserve recordings, point, and buffer columns.
             if first_line == 0 && buffer.mode_name() == "dired-mode"
                 && let Some(listing) = state.dired_listings.get(buffer.name())
