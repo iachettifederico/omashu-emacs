@@ -1,0 +1,74 @@
+[
+  {
+    "name": "C-x 8 apostrophe e inserts e acute",
+    "keys": "C-x 8 ' e",
+    "after": "é",
+    "point": 1,
+    "message": null,
+    "error": null
+  },
+  {
+    "name": "C-x 8 grave a inserts a grave",
+    "keys": "C-x 8 ` a",
+    "after": "à",
+    "point": 1,
+    "message": null,
+    "error": null
+  },
+  {
+    "name": "C-x 8 quote u inserts u umlaut",
+    "keys": "C-x 8 \" u",
+    "after": "ü",
+    "point": 1,
+    "message": null,
+    "error": null
+  },
+  {
+    "name": "C-x 8 tilde n inserts n tilde",
+    "keys": "C-x 8 ~ n",
+    "after": "ñ",
+    "point": 1,
+    "message": null,
+    "error": null
+  },
+  {
+    "name": "dead acute e inserts e acute",
+    "keys": "<dead-acute> e",
+    "after": "é",
+    "point": 1,
+    "message": null,
+    "error": null
+  },
+  {
+    "name": "dead grave a inserts a grave",
+    "keys": "<dead-grave> a",
+    "after": "à",
+    "point": 1,
+    "message": null,
+    "error": null
+  },
+  {
+    "name": "dead diaeresis u inserts u umlaut",
+    "keys": "<dead-diaeresis> u",
+    "after": "ü",
+    "point": 1,
+    "message": null,
+    "error": null
+  },
+  {
+    "name": "dead tilde n inserts n tilde",
+    "keys": "<dead-tilde> n",
+    "after": "ñ",
+    "point": 1,
+    "message": null,
+    "error": null
+  },
+  {
+    "name": "undefined compose continuation reports an error",
+    "keys": "C-x 8 ' q",
+    "after": "",
+    "point": 0,
+    "message": null,
+    "error": null
+  }
+]

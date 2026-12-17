@@ -517,6 +517,13 @@ fn parse_base(value: &str) -> Result<KeyBase, String> {
             "drag-mouse-3" => Ok(KeyBase::Mouse(MouseKey::DragMouse3)),
             "wheel-up" => Ok(KeyBase::Mouse(MouseKey::WheelUp)),
             "wheel-down" => Ok(KeyBase::Mouse(MouseKey::WheelDown)),
+            // These private-use scalars carry named dead-key events through the
+            // frontend-independent keymap without making ordinary text input
+            // self-insert them.  The GUI still needs WinitKey::Dead translation.
+            "dead-acute" => Ok(KeyBase::Char('\u{f000}')),
+            "dead-grave" => Ok(KeyBase::Char('\u{f001}')),
+            "dead-diaeresis" => Ok(KeyBase::Char('\u{f002}')),
+            "dead-tilde" => Ok(KeyBase::Char('\u{f003}')),
             _ => Err(format!("unknown named key {value:?}")), 
         };
     }
@@ -530,6 +537,10 @@ fn parse_base(value: &str) -> Result<KeyBase, String> {
 fn display_base(base: &KeyBase, modified: bool) -> String {
     match base {
         KeyBase::Char(' ') => "SPC".into(),
+        KeyBase::Char('\u{f000}') => "<dead-acute>".into(),
+        KeyBase::Char('\u{f001}') => "<dead-grave>".into(),
+        KeyBase::Char('\u{f002}') => "<dead-diaeresis>".into(),
+        KeyBase::Char('\u{f003}') => "<dead-tilde>".into(),
         KeyBase::Char(character) => character.to_string(),
         KeyBase::Return if !modified => "RET".into(),
         KeyBase::GuiReturn if !modified => "RET".into(),

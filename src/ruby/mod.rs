@@ -74,6 +74,7 @@ impl Ruby {
         self.eval(include_str!("runtime/editing.rb"), "<my-emacs runtime/editing.rb>")?;
         self.eval(include_str!("runtime/ruby_paths.rb"), "<my-emacs runtime/ruby_paths.rb>")?;
         self.eval(include_str!("runtime/formatting.rb"), "<my-emacs runtime/formatting.rb>")?;
+        self.eval(include_str!("runtime/dead_characters.rb"), "<my-emacs runtime/dead_characters.rb>")?;
         self.eval(include_str!("runtime/define_key.rb"), "<my-emacs runtime/define_key.rb>").map(|_| ())
     }
 

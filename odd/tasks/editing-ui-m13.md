@@ -115,3 +115,7 @@ Quotes are from `features.org` (the user's inventory) unless marked otherwise.
   recorded for Ruby/JS/JSON/CSS. Gap: the buffer-local formatter hook is process-global until a Ruby buffer-local
   state primitive exists (revisit in M15 with the LSP formatter). Amalgamation: undo-tree groups 21/21/3 for 45
   inserts (recording wins over the nominal 20); tests/undo_perf.rs now expects 10 undos for 200 inserts.
+- L14 (T10): bookmarks recorded (fixtures/bookmarks.json: default name = file name, consult prompt "Bookmark: ",
+  jump restores file+position, same name overwrites). Needs Ruby host actions in editor.rs: data_read/data_write_atomic
+  for a fixed leaf under State::data_directory (none when unset) and file_visit_at(path, pos) via find_file; queued
+  after the T2 row-index worker.

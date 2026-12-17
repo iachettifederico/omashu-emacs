@@ -1,0 +1,25 @@
+{
+  "set": {
+    "prompt": "Set bookmark named (default bookmark-record.txt): ",
+    "default": [
+      "bookmark-record.txt"
+    ],
+    "file": "<RUN>bookmark-record.txt",
+    "position": 9,
+    "point": 8
+  },
+  "jump": {
+    "prompt": "Bookmark: ",
+    "candidates": [
+      "named"
+    ],
+    "file": "<RUN>bookmark-record.txt",
+    "point": 8
+  },
+  "overwrite": {
+    "file": "<RUN>bookmark-record.txt",
+    "position": 13,
+    "count": 1,
+    "point": 0
+  }
+}
