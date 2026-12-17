@@ -67,6 +67,7 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
 | T12 | S12 | worker: editor server + my-emacs-client (after T6, T11) | 35cb24a, a43f0b5 |
 | T13 | S13 | worker: test harness over the server (before T9) | bb75859 |
 | T14 | S2-S4, S6, S12 | workers: fix L17 findings | 51c71f3, 9b7fdec, 17a65f8, (this commit) |
+| T15 | S2, S4, S6, S12 | workers: fix L20 (backup prefix match, client wait timeout, Dired test now; rename overwrite, window name, C-x # target after T9) | |
 | T10 | S1-S9, S11-S13 | verify: suite, independent verify (risk: data writes S2-S4), user hands-on check | |
 
 ## Log
@@ -164,3 +165,25 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
   window; the narrow-right case is a recorded divergence. Wrapping rule confirmed on all wrapping cases: a
   continued row holds W-1 text cells (W = recorded tty window-body-width = GUI width + 1), with break whitespace
   allowed in the last cell.
+- L20 (T10 re-verify of 53ad5ce): FIXED (reproduced): fallback backup symlink, socket-dir symlink + 0700, stale
+  cleanup of regular files, oversized requests; a!b vs a/b collision fixed. NEW HIGH (reproduced): a file named
+  `!important` loses backup history (decoding `!!!` is ambiguous; every save overwrites version 1) -> match
+  backups by encoding this file's own prefix, as Emacs does, never by decoding. Regressions by reading: a
+  confirmed overwrite ("rename anyway" y) is refused and the test asserts that; rename no longer updates the
+  window's buffer name; waiting my-emacs-client times out after 30 s; C-x # still saves/kills the CURRENT
+  buffer (pre-existing race). Weak test left: tests/save_place.rs Dired outcomes hard-coded.
+- L21 (T9): word wrap replaces the old truncating renderer (S9 + L19). Three hand-written layout tests in
+  tests/render_windows_m4.rs encoded truncation: the two region tests may be updated to the wrap-rule layout
+  (commented); the third exposed a real regression (a window with no room for text reporting 1 text column) and
+  stays unchanged. Recorded Emacs tests never change expectations for wrapping.
+- L22 (T9): with lines wrapping in every window (S9 + L19), no line extends past the right edge, so horizontal
+  scrolling (S-wheel hscroll from milestone 10) becomes a no-op in wrapped windows; the hand-written hscroll
+  regression test is updated to that. If the user later chooses Emacs's narrow-window truncation (L19), hscroll
+  returns for truncated windows.
+- L23 (T9): L22 reversed. tests/mouse_wheel.rs replays an Emacs recording (emacs -Q, where truncate-lines is nil)
+  in which S-wheel sets window-hscroll to 1 in a window whose lines wrap: Emacs keeps horizontal scrolling with
+  continuation lines. So hscroll composes with wrapping: each visual row is drawn from the hscroll column and
+  clicks map through hscroll; the hscroll regression test is restored unchanged.
+- L24 (T9): the real-window harness caught a crash the headless suite missed: drawing panicked on body rows below
+  the end of the buffer ("every body row has a visible source map"); those rows now draw empty. Real-window
+  mouse injection was declined as new harness scope; continuation-row clicks are proven headless.
