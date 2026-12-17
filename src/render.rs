@@ -456,6 +456,16 @@ pub struct RegionSegment {
     pub end_col: usize,
 }
 
+/// One body row's source range.  This is the durable visible-row ↔ source map:
+/// every display feature resolves a wrapped row through it rather than assuming
+/// that viewport offset and logical-line offset are interchangeable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VisibleRow {
+    pub source_line: usize,
+    pub source_start: usize,
+    pub source_end: usize,
+}
+
 /// One fake cursor from multiple-cursors, assigned to the window displaying its buffer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FakeCursorRenderInput {
@@ -561,6 +571,8 @@ pub struct WindowRenderLayout {
     pub dired_decorations: Vec<Option<crate::dired::LineDecoration>>,
     /// Viewport-aligned Magit/transient face spans retained for the final rich-text pass.
     pub face_runs: Vec<FaceRun>,
+    /// Source location of each body row; continuation rows retain their logical line.
+    pub visible_rows: Vec<VisibleRow>,
     pub mode_line_row: usize,
     pub text_columns: usize,
     pub top_line: usize,
@@ -622,32 +634,75 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
         // window (rather than from the buffer's total line count).
         let last_visible_line = top_line.saturating_add(body_rows).min(input.line_count).max(1);
         let gutter_columns = line_number_gutter_columns(last_visible_line);
+        // Keep the reported width truthful: a divider-only window has no text cells.
+        // WrapLayout itself clamps its width, but such a window emits no text rows.
         let text_columns = window_columns.saturating_sub(gutter_columns);
-        let mut rows = input.lines.iter().take(body_rows).map(|line| {
-            // Icons are injected only in WindowState after its font probe; layout stays in
-            // buffer coordinates so point, columns, and recordings remain unchanged.
-            line.chars().take(text_columns).collect()
-        }).collect::<Vec<String>>();
-        let visible_lengths = rows.iter().map(|line| line.chars().count()).chain(std::iter::repeat(0)).take(body_rows).collect::<Vec<_>>();
-        let region = input.selected.then_some(input.region).flatten().map(|(start, end)| region_segments(start, end, top_line, &visible_lengths)).unwrap_or_default().into_iter().map(|segment| RegionSegment {
-            row: top + segment.row,
-            start_col: left + gutter_columns + segment.start_col,
-            end_col: left + gutter_columns + segment.end_col,
-        }).collect();
+        let wrap_columns = text_columns.max(1);
+        // `lines` intentionally remain logical buffer lines at the editor/render boundary.
+        // Expand only the viewport candidates here: wrapping must never make typing cost
+        // proportional to the buffer size.
+        let wrap_state = input.face_runs.iter().find(|run| run.face == "__word_wrap_start");
+        let wrap_start = wrap_state.map_or(0, |run| run.start);
+        let hscroll = wrap_state.map_or(0, |run| run.end);
+        // Editor inputs retain their old, already-scrolled `lines` API.  The matching
+        // raw viewport source is private metadata so layout can preserve continuation
+        // rows and map all render features back to buffer character coordinates.
+        let source_lines = (0..input.lines.len()).map(|line| input.face_runs.iter()
+            .find(|run| run.line == line && run.face.starts_with("__word_wrap_source:"))
+            .map(|run| run.face.trim_start_matches("__word_wrap_source:").to_owned())
+            .unwrap_or_else(|| input.lines[line].clone()))
+            .collect::<Vec<_>>();
+        let mut visible_rows = Vec::<VisibleRow>::new();
+        if text_columns > 0 {
+            for (offset, line) in source_lines.iter().enumerate() {
+                let logical_line = top_line + offset;
+                let layout = crate::wrap::WrapLayout::new(line, wrap_columns);
+                for (wrapped_row, row) in layout.rows().iter().enumerate() {
+                    if offset == 0 && wrapped_row < wrap_start { continue; }
+                    // hscroll is a display-cell offset, not a UTF-8 or character
+                    // index.  `source_at` preserves that distinction for tabs and
+                    // non-ASCII text while keeping source coordinates scalar-based.
+                    let start = layout.source_at(wrapped_row, hscroll).unwrap_or(row.end).clamp(row.start, row.end);
+                    visible_rows.push(VisibleRow { source_line: logical_line, source_start: start, source_end: row.end });
+                    if visible_rows.len() >= body_rows { break; }
+                }
+                if visible_rows.len() >= body_rows { break; }
+            }
+        }
+        let mut rows = visible_rows.iter().map(|source| {
+            let line = &source_lines[source.source_line - top_line];
+            line.chars().skip(source.source_start).take(source.source_end - source.source_start).collect()
+        }).collect::<Vec<_>>();
+        let region = input.selected.then_some(input.region).flatten().map(|(start, end)| {
+            visible_rows.iter().enumerate().filter_map(|(row, source)| {
+                if source.source_line < start.0 || source.source_line > end.0 { return None; }
+                let first = if source.source_line == start.0 { start.1.max(source.source_start) } else { source.source_start };
+                let last = if source.source_line == end.0 { end.1.min(source.source_end) } else { source.source_end };
+                (first < last).then_some(RegionSegment { row: top + row, start_col: left + gutter_columns + first - source.source_start, end_col: left + gutter_columns + last - source.source_start })
+            }).collect()
+        }).unwrap_or_default();
         let number_width = line_number_display_width(last_visible_line);
         let line_numbers = (0..body_rows).map(|offset| {
-            let line = top_line + offset;
-            (line < input.line_count).then(|| LineNumberLayout {
-                text: format!(" {:>number_width$} ", line + 1),
-                face: if line == input.point.0 { "line-number-current-line" } else { "line-number" },
+            let source = visible_rows.get(offset)?;
+            (source.source_start == 0).then(|| LineNumberLayout {
+                text: format!(" {:>number_width$} ", source.source_line + 1),
+                face: if source.source_line == input.point.0 { "line-number-current-line" } else { "line-number" },
             })
         }).collect::<Vec<_>>();
         rows.resize(body_rows, String::new());
         let mode_line_row = top + body_rows;
         // The mode line spans the entire window, including the left margin.
         rows.push(mode_line_text(&input.buffer_name, input.modified, input.point.0 + 1).chars().take(window_columns).collect());
-        let cursor = (input.point.0.saturating_sub(top_line) < body_rows).then_some((top + input.point.0.saturating_sub(top_line), gutter_columns + input.point.1.min(text_columns.saturating_sub(1)), if input.selected { CursorStyle::Filled } else { CursorStyle::Hollow }));
-        WindowRenderLayout { id: input.id, edges: input.edges, rows, line_numbers, gutter_columns, dired_decorations: input.dired_decorations, face_runs: input.face_runs, mode_line_row, text_columns, top_line, cursor, region, selected: input.selected }
+        let cursor = if text_columns == 0 {
+            (input.point.0 == top_line).then_some((top, gutter_columns, if input.selected { CursorStyle::Filled } else { CursorStyle::Hollow }))
+        } else {
+            visible_rows.iter().enumerate().find_map(|(offset, source)| {
+                let continuation_follows = visible_rows.get(offset + 1).is_some_and(|next| next.source_line == source.source_line);
+                (source.source_line == input.point.0 && source.source_start <= input.point.1 && (input.point.1 < source.source_end || (input.point.1 == source.source_end && !continuation_follows)))
+                    .then_some((top + offset, gutter_columns + input.point.1.saturating_sub(source.source_start).min(text_columns.saturating_sub(1)), if input.selected { CursorStyle::Filled } else { CursorStyle::Hollow }))
+            })
+        };
+        WindowRenderLayout { id: input.id, edges: input.edges, rows, line_numbers, gutter_columns, dired_decorations: input.dired_decorations, face_runs: input.face_runs.into_iter().filter(|run| run.face != "__word_wrap_start" && !run.face.starts_with("__word_wrap_source:")).collect(), visible_rows, mode_line_row, text_columns, top_line, cursor, region, selected: input.selected }
     }).collect();
     FrameWindowLayout { columns, window_rows: bottom_start_row, bottom_start_row, bottom_rows: bottom.rows.clone(), windows, dividers }
 }
@@ -674,22 +729,31 @@ pub fn background_rectangles_with_fake_cursors(frame: &FrameWindowLayout, fake_c
     // global-hl-line is visible only in the selected window (the Emacs default
     // global-hl-line-sticky-flag is nil) and must be below region/text paint.  The
     // line-number margin has its own current-line face, so hl-line starts at text.
-    let mut rectangles = frame.windows.iter().filter_map(|window| window.selected.then_some(window.cursor).flatten().map(|(row, _, _)| BackgroundRectangle {
-        row, start_col: window.edges[0] + window.gutter_columns, end_col: window.edges[0] + window.gutter_columns + window.text_columns, face: "hl-line",
-    })).collect::<Vec<_>>();
+    let mut rectangles = frame.windows.iter().flat_map(|window| {
+        let point_line = window.selected.then_some(window.cursor).flatten()
+            .and_then(|(row, _, _)| row.checked_sub(window.edges[1]))
+            .and_then(|offset| window.visible_rows.get(offset))
+            .map(|source| source.source_line);
+        point_line.map_or_else(Vec::new, |line| window.visible_rows.iter().enumerate().filter(|(_, source)| source.source_line == line).map(|(offset, _)| BackgroundRectangle {
+            row: window.edges[1] + offset, start_col: window.edges[0] + window.gutter_columns, end_col: window.edges[0] + window.gutter_columns + window.text_columns, face: "hl-line",
+        }).collect())
+    }).collect::<Vec<_>>();
     rectangles.extend(frame.windows.iter().flat_map(|window| window.region.iter().map(|segment| BackgroundRectangle {
         row: segment.row, start_col: segment.start_col, end_col: segment.end_col, face: "region",
     })));
     for fake in fake_cursors {
         let Some(window) = frame.windows.iter().find(|window| window.id == fake.window_id) else { continue; };
-        let body_rows = window.rows.len().saturating_sub(1);
-        let visible_lengths = window.rows.iter().take(body_rows).map(|line| line.chars().count()).collect::<Vec<_>>();
         if let Some((start, end)) = fake.region {
-            rectangles.extend(region_segments(start, end, window.top_line, &visible_lengths).into_iter().map(|segment| BackgroundRectangle {
-                row: window.edges[1] + segment.row,
-                start_col: window.edges[0] + window.gutter_columns + segment.start_col,
-                end_col: window.edges[0] + window.gutter_columns + segment.end_col,
-                face: "region",
+            rectangles.extend(window.visible_rows.iter().enumerate().filter_map(|(offset, source)| {
+                if source.source_line < start.0 || source.source_line > end.0 { return None; }
+                let first = if source.source_line == start.0 { start.1.max(source.source_start) } else { source.source_start };
+                let last = if source.source_line == end.0 { end.1.min(source.source_end) } else { source.source_end };
+                (first < last).then_some(BackgroundRectangle {
+                    row: window.edges[1] + offset,
+                    start_col: window.edges[0] + window.gutter_columns + first - source.source_start,
+                    end_col: window.edges[0] + window.gutter_columns + last - source.source_start,
+                    face: "region",
+                })
             }));
         }
     }
@@ -703,11 +767,12 @@ pub fn background_rectangles_with_fake_cursors(frame: &FrameWindowLayout, fake_c
     }
     for fake in fake_cursors {
         let Some(window) = frame.windows.iter().find(|window| window.id == fake.window_id) else { continue; };
-        let body_rows = window.rows.len().saturating_sub(1);
-        if fake.point.0 < window.top_line || fake.point.0 >= window.top_line + body_rows { continue; }
-        let row = window.edges[1] + fake.point.0 - window.top_line;
-        let column = fake.point.1.min(window.text_columns.saturating_sub(1));
-        rectangles.push(BackgroundRectangle { row, start_col: window.edges[0] + window.gutter_columns + column, end_col: window.edges[0] + window.gutter_columns + column + 1, face: "mc/cursor-face" });
+        let Some((offset, source)) = window.visible_rows.iter().enumerate().find(|(offset, source)| {
+            let continuation_follows = window.visible_rows.get(*offset + 1).is_some_and(|next| next.source_line == source.source_line);
+            source.source_line == fake.point.0 && source.source_start <= fake.point.1 && (fake.point.1 < source.source_end || (fake.point.1 == source.source_end && !continuation_follows))
+        }) else { continue; };
+        let column = fake.point.1.saturating_sub(source.source_start).min(window.text_columns.saturating_sub(1));
+        rectangles.push(BackgroundRectangle { row: window.edges[1] + offset, start_col: window.edges[0] + window.gutter_columns + column, end_col: window.edges[0] + window.gutter_columns + column + 1, face: "mc/cursor-face" });
     }
     for (column, top, bottom) in &frame.dividers {
         rectangles.extend((*top..*bottom).map(|row| BackgroundRectangle { row, start_col: *column, end_col: *column + 1, face: "vertical-border" }));
@@ -1196,7 +1261,11 @@ impl WindowState {
                         }
                     }
                 }
-                let decoration = body_row.then(|| window.dired_decorations.get(offset).and_then(Option::as_ref)).flatten();
+                let source = body_row.then(|| window.visible_rows.get(offset)).flatten();
+                // Dired's icon belongs to the logical line's first screen row only.
+                let decoration = source.filter(|source| source.source_start == 0)
+                    .and_then(|source| window.dired_decorations.get(source.source_line.saturating_sub(window.top_line)))
+                    .and_then(Option::as_ref);
                 let display = dired_display_layout(text, decoration, self.nerd_icon_font_size.is_some(), text_left);
                 for (column, character) in display.text.chars().enumerate() {
                     if text_left + column < columns { screen[row][text_left + column] = character; }
@@ -1206,16 +1275,19 @@ impl WindowState {
                 { screen_icons[row][icon_column] = true; }
                 // The last row is the mode line, not buffer text.  Every other row
                 // requests only this window's visible source line and clips to its columns.
-                if body_row {
-                    let source_line = window.top_line + offset;
-                    let line_highlights = highlights.iter().filter(|(line, _, _, _)| *line == source_line)
-                        .map(|(_, start, end, capture)| (*start, *end, capture.clone())).collect::<Vec<_>>();
-                    let magit_faces = window.face_runs.iter().filter(|run| run.line == offset)
-                        .map(|run| (run.start, run.end, run.face.clone())).collect::<Vec<_>>();
+                // Rows below the end of the buffer have no source line: they stay empty.
+                if body_row && let Some(source) = source {
+                    let line_highlights = highlights.iter().filter_map(|(line, start, end, capture)| (*line == source.source_line).then(|| {
+                        ((*start).max(source.source_start) - source.source_start, (*end).min(source.source_end).saturating_sub(source.source_start), capture.clone())
+                    }).filter(|(start, end, _)| start < end)).collect::<Vec<_>>();
+                    let magit_faces = window.face_runs.iter().filter_map(|run| (run.line == source.source_line.saturating_sub(window.top_line)).then(|| {
+                        (run.start.max(source.source_start) - source.source_start, run.end.min(source.source_end).saturating_sub(source.source_start), run.face.clone())
+                    }).filter(|(start, end, _)| start < end)).collect::<Vec<_>>();
+                    let rows_columns = 0..text.chars().count();
                     let runs = if magit_faces.is_empty() {
-                        build_line_spans(text, &line_highlights, 0..window.text_columns)
+                        build_line_spans(text, &line_highlights, rows_columns)
                     } else {
-                        magit_line_spans(text, &magit_faces, 0..window.text_columns)
+                        magit_line_spans(text, &magit_faces, rows_columns)
                     };
                     let mut column = 0;
                     for run in runs {

@@ -1,4 +1,4 @@
-use my_emacs::render::{background_rectangles, FrameWindowLayout, WindowRenderLayout};
+use my_emacs::render::{background_rectangles, FrameWindowLayout, VisibleRow, WindowRenderLayout};
 
 fn window(id: usize, edges: [usize; 4], selected: bool, cursor: Option<(usize, usize)>) -> WindowRenderLayout {
     WindowRenderLayout {
@@ -9,6 +9,7 @@ fn window(id: usize, edges: [usize; 4], selected: bool, cursor: Option<(usize, u
         gutter_columns: 0,
         dired_decorations: vec![None],
         face_runs: vec![],
+        visible_rows: (0..9).map(|source_line| VisibleRow { source_line, source_start: 0, source_end: 4 }).collect(),
         mode_line_row: edges[3] - 1,
         text_columns: edges[2] - edges[0],
         top_line: 0,
