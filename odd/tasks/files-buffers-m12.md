@@ -68,7 +68,7 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
 | T13 | S13 | worker: test harness over the server (before T9) | bb75859 |
 | T14 | S2-S4, S6, S12 | workers: fix L17 findings | 51c71f3, 9b7fdec, 17a65f8, (this commit) |
 | T15 | S2, S4, S6, S12 | workers: fix L20 | 2eb3a9a, (this commit) |
-| T10 | S1-S9, S11-S13 | verify: suite, independent verify (risk: data writes S2-S4), user hands-on check | |
+| T10 | S1-S9, S11-S13 | verify: suite, independent verify (risk: data writes S2-S4), user hands-on check | verify L17, L20, L25 done |
 
 ## Log
 
@@ -196,3 +196,7 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
   ~230 ms/frame vs the 50 ms bound). So main must not freeze on minified files: word wrap (6563298, 6009e00) is
   REVERTED on the branch and main (7a3cbff, 5bce0ae); all its work, the later fixes for the review findings and the
   RED 1 MB performance tests are kept on branch `wip/word-wrap` (2f3a790) to resume. S9/T9 stays open.
+- L27 (user, 2026-12-17): "finish everything! don't ask me, just finish every single feature marked for
+  implementing. Ignore the maybes and the dropped ones". Parent decisions in place of the open questions: L18 tab
+  width stays 2; L19 lines wrap in every window. M12 closes here (T10 done); word wrap (T9, branch
+  wip/word-wrap) moves to milestone 13 as its first task.
