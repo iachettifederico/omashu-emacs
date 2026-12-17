@@ -42,6 +42,10 @@ State of the project when work moved to another computer (2026-12-13), and what 
      launch with `hyprctl eval "hl.exec_cmd('[workspace 2 silent] <script>')"`; the script must run
      `devenv shell -- bash -c "timeout N cargo run -q -- FILE; echo \$? > <exit file>"`.
 
+## Desktop install
+
+Run `scripts/install-desktop.sh` after updating the editor to build committed HEAD in `/tmp` and refresh the user-local `~/bin/my-emacs` command and desktop-menu entry. The script never builds in this repository's `target/` directory.
+
 ## How work is done here
 
 - Port behaviour with the `port-from-emacs` skill: record real Emacs first, replay fixtures through
