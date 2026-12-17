@@ -361,5 +361,67 @@
         ]
       }
     ]
+  },
+  {
+    "name": "consult-buffer accepts recent file and bookmark",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading /tmp/gpvKtTh1/ga6GFgle/tmp.Js8Ouekx35/.emacs.d/recentf.eld...",
+      "Loading /tmp/gpvKtTh1/ga6GFgle/tmp.Js8Ouekx35/.emacs.d/recentf.eld...done",
+      "Cleaning up the recentf list...",
+      "Cleaning up the recentf list...done (0 removed)"
+    ],
+    "final_buffer": "▮recent text\n",
+    "snapshots": [
+      {
+        "label": "recent-preview",
+        "prompt": "Switch to: ",
+        "contents": "",
+        "candidates": [
+          "m14 beta",
+          "*scratch*",
+          "*Messages*",
+          "m14 alpha",
+          "<RUN>/.cache/consult-m14/recent.txt",
+          "M14 mark"
+        ],
+        "vertico_index": 4,
+        "vertico_total": 6,
+        "buffer": "alpha buffer\n▮"
+      }
+    ]
+  },
+  {
+    "name": "consult-buffer accepts bookmark",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Loading /tmp/gpvKtTh1/ga6GFgle/tmp.Js8Ouekx35/.emacs.d/recentf.eld...",
+      "Loading /tmp/gpvKtTh1/ga6GFgle/tmp.Js8Ouekx35/.emacs.d/recentf.eld...done",
+      "Cleaning up the recentf list...",
+      "Cleaning up the recentf list...done (0 removed)"
+    ],
+    "final_buffer": "▮marked text\n",
+    "snapshots": [
+      {
+        "label": "bookmark-preview",
+        "prompt": "Switch to: ",
+        "contents": "",
+        "candidates": [
+          "m14 beta",
+          "*scratch*",
+          "*Messages*",
+          "m14 alpha",
+          "<RUN>/.cache/consult-m14/recent.txt",
+          "M14 mark"
+        ],
+        "vertico_index": 5,
+        "vertico_total": 6,
+        "buffer": "alpha buffer\n▮"
+      }
+    ]
   }
 ]

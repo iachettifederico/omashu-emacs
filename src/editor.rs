@@ -98,6 +98,8 @@ struct State {
     data_directory: Option<PathBuf>,
     /// Most-recent-first saved file places, loaded only after `set_data_directory`.
     saved_places: Vec<crate::save_place::Place>,
+    /// Most-recent-first visited files for Consult's recent-file source.
+    recent_files: Vec<PathBuf>,
     kill_ring: KillRing,
     clipboard: Option<Box<dyn Clipboard>>,
     last_clipboard_text: Option<String>,
@@ -445,6 +447,23 @@ struct RubyKeyRead {
     dispatcher: Dispatcher,
 }
 
+#[derive(Clone)]
+enum ConsultBufferSource {
+    Buffer(String),
+    RecentFile(PathBuf),
+    Bookmark { name: String, path: PathBuf, position: usize },
+}
+
+impl ConsultBufferSource {
+    fn label(&self) -> String {
+        match self {
+            Self::Buffer(name) => name.clone(),
+            Self::RecentFile(path) => path.display().to_string(),
+            Self::Bookmark { name, .. } => name.clone(),
+        }
+    }
+}
+
 enum MinibufferCallback {
     Rust(Box<RustMinibufferCallback>),
     Ruby,
@@ -453,7 +472,7 @@ enum MinibufferCallback {
     FindFileOtherWindow { directory: PathBuf },
     SwitchBuffer,
     SwitchBufferOtherWindow,
-    ConsultBuffer { original: String, windows: Windows },
+    ConsultBuffer { original: String, windows: Windows, sources: Vec<ConsultBufferSource> },
     ConsultFind { root: PathBuf },
     ConsultImenu { original_point: usize, entries: Vec<String>, positions: Vec<usize> },
     YankPop,
@@ -691,6 +710,7 @@ impl Editor {
             should_quit: false,
             data_directory: None,
             saved_places: Vec::new(),
+            recent_files: Vec::new(),
             kill_ring: KillRing::new(),
             clipboard: Some(clipboard),
             last_clipboard_text: None,
@@ -1645,6 +1665,7 @@ impl Editor {
         state.buffers.set_backup_directory(Some(directory.join("backup-files")));
         state.buffers.set_undo_directory(Some(directory.join("undo")));
         state.saved_places = crate::save_place::load(&directory.join("places"));
+        state.recent_files = crate::recentf::load(&directory.join("recentf"));
         state.data_directory = Some(directory);
         restore_current_place(&mut state);
     }
@@ -2351,13 +2372,13 @@ impl Editor {
                 if let Some(text) = yank_preview { self.preview_yank_pop(&text); }
                 let consult_find = if input_changed { self.state.borrow().minibuffer.as_ref().and_then(|(minibuffer, callback)| match callback { MinibufferCallback::ConsultFind { root } => Some((root.clone(), minibuffer.input().trim_start_matches('#').to_owned())), _ => None }) } else { None };
                 if let Some((root, filter)) = consult_find { self.refresh_consult_find(root, &filter); }
-                let consult_preview = selection_changed.and_then(|_| self.state.borrow().minibuffer.as_ref().and_then(|(minibuffer, callback)| match callback { MinibufferCallback::ConsultBuffer { .. } => minibuffer.selected_completion(), MinibufferCallback::ConsultImenu { positions, .. } => minibuffer.selected_index().and_then(|index| positions.get(index)).map(|point| format!("\0{point}")), _ => None }));
-                if let Some(selection) = consult_preview {
-                    if let Some(point) = selection.strip_prefix('\0').and_then(|point| point.parse::<usize>().ok()) { let _ = self.state.borrow_mut().buffers.current_mut().set_point(point); }
-                    // Use the established switch primitive: it saves the leaving window's
-                    // point before changing buffers, which preview must not bypass.
-                    else { let _ = self.switch_to_buffer(&selection); }
-                }
+                let consult_preview = (!input_changed).then(|| selection_changed.as_ref().and_then(|_| self.state.borrow().minibuffer.as_ref().and_then(|(minibuffer, callback)| match callback {
+                    MinibufferCallback::ConsultBuffer { sources, .. } => minibuffer.selected_index().and_then(|index| sources.get(index)).cloned(),
+                    _ => None,
+                }))).flatten();
+                if let Some(ConsultBufferSource::Buffer(name)) = consult_preview { let _ = self.switch_to_buffer(&name); }
+                let imenu_preview = selection_changed.as_ref().and_then(|_| self.state.borrow().minibuffer.as_ref().and_then(|(minibuffer, callback)| match callback { MinibufferCallback::ConsultImenu { positions, .. } => minibuffer.selected_index().and_then(|index| positions.get(index)).copied(), _ => None }));
+                if let Some(point) = imenu_preview { let _ = self.state.borrow_mut().buffers.current_mut().set_point(point); }
             }
             InputResult::Message(message) => self.state.borrow_mut().echo_message = message,
             InputResult::Finish(answer) => {
@@ -2380,11 +2401,13 @@ impl Editor {
                     MinibufferCallback::FindFileOtherWindow { directory } => {
                         if let Some(answer) = answer { let _ = self.split_window(Axis::Vertical); self.other_window(); self.finish_find_file(directory, &answer); }
                     }
-                    MinibufferCallback::ConsultBuffer { original, windows } => {
-                        if let Some(name) = answer {
-                            // The selected candidate has normally already been previewed; the
-                            // public primitive still preserves M12's per-window point invariant.
-                            if !self.switch_to_buffer(&name) { self.select_or_create_buffer(&name); }
+                    MinibufferCallback::ConsultBuffer { original, windows, sources } => {
+                        if let Some(answer) = answer {
+                            if let Some(source) = sources.iter().find(|source| source.label() == answer) {
+                                self.activate_consult_buffer_source(source);
+                            } else {
+                                self.select_or_create_buffer(&answer);
+                            }
                         } else {
                             let mut state = self.state.borrow_mut();
                             state.windows = windows;
@@ -5416,13 +5439,32 @@ impl Editor {
     }
 
     fn start_consult_buffer(&mut self, other_window: bool) {
-        let (original, names, windows) = {
+        let (original, mut names, recent_files, data_directory, windows) = {
             let state = self.state.borrow();
-            (state.buffers.current().name().to_owned(), state.buffers.names(), state.windows.clone())
+            (state.buffers.current().name().to_owned(), state.buffers.names(), state.recent_files.clone(), state.data_directory.clone(), state.windows.clone())
         };
+        // Consult lists other live buffers first, with the current buffer last.
+        names.retain(|name| name != &original);
+        names.push(original.clone());
+        let mut sources = names.into_iter().map(ConsultBufferSource::Buffer).collect::<Vec<_>>();
+        sources.extend(recent_files.into_iter().map(ConsultBufferSource::RecentFile));
+        if let Some(directory) = data_directory {
+            sources.extend(read_bookmarks(&directory.join("bookmarks")).into_iter().map(|(name, path, position)| ConsultBufferSource::Bookmark { name, path, position }));
+        }
+        let labels = sources.iter().map(ConsultBufferSource::label).collect();
         // consult-buffer-other-window creates its target window before previewing.
         if other_window && self.split_window(Axis::Vertical).is_ok() { self.other_window(); }
-        self.start_minibuffer("Switch to: ".into(), MinibufferKind::Completion(crate::completion::Completion::with_initial_selection(names, 0)), MinibufferCallback::ConsultBuffer { original, windows });
+        self.start_minibuffer("Switch to: ".into(), MinibufferKind::Completion(crate::completion::Completion::with_initial_selection(labels, 0)), MinibufferCallback::ConsultBuffer { original, windows, sources });
+    }
+
+    fn activate_consult_buffer_source(&mut self, source: &ConsultBufferSource) {
+        match source {
+            ConsultBufferSource::Buffer(name) => { let _ = self.switch_to_buffer(name); }
+            ConsultBufferSource::RecentFile(path) => { let _ = self.find_file(path); }
+            ConsultBufferSource::Bookmark { path, position, .. } => {
+                if self.find_file(path).is_ok() { let _ = self.goto_char(*position); }
+            }
+        }
     }
 
     fn start_consult_find(&mut self) {
@@ -6211,10 +6253,29 @@ fn find_file_in_state(state: &mut State, path: &Path) -> io::Result<()> {
     let was_visited = state.buffers.visits_file(path);
     state.buffers.find_file(path)?;
     if !was_visited { restore_current_place(state); }
+    if let Some(directory) = &state.data_directory {
+        let path = state.buffers.current().file_path().expect("find_file selects a file buffer").to_path_buf();
+        crate::recentf::record(&mut state.recent_files, &path);
+        crate::recentf::write(&directory.join("recentf"), &state.recent_files);
+    }
     let name = state.buffers.current().name().to_owned();
     let point = state.buffers.current().point_char_index();
     state.windows.set_selected_buffer(name, point);
     Ok(())
+}
+
+fn read_bookmarks(file: &Path) -> Vec<(String, PathBuf, usize)> {
+    let Ok(contents) = fs::read_to_string(file) else { return Vec::new(); };
+    contents.lines().filter_map(|line| {
+        let mut fields = line.splitn(3, '\t');
+        let (Some(name), Some(path), Some(position)) = (fields.next(), fields.next(), fields.next()) else { return None; };
+        let position = position.parse().ok()?;
+        Some((bookmark_unescape(name), PathBuf::from(bookmark_unescape(path)), position))
+    }).collect()
+}
+
+fn bookmark_unescape(value: &str) -> String {
+    value.replace("%0D", "\r").replace("%0A", "\n").replace("%09", "\t").replace("%25", "%")
 }
 
 fn validate_data_name(name: &str) -> Result<(), String> {

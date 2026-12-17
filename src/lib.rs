@@ -26,6 +26,7 @@ pub mod server; // M12 S12: private editor server and client protocol
 pub mod show_paren; // M13 S2: point-local matching delimiter display
 pub(crate) mod revert_diff; // M12 S5: fileio.c REPLACE point/mark mapping on file reverts
 pub mod project; // M6 T4: Git project discovery
+pub mod recentf; // M14 T1: persistent Consult recent-file source
 pub mod process; // M6 T5: asynchronous external processes
 pub mod ripgrep; // M6 T5: Consult-compatible ripgrep command construction
 pub mod ruby; // T2
