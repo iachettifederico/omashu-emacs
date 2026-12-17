@@ -119,3 +119,8 @@ Quotes are from `features.org` (the user's inventory) unless marked otherwise.
   jump restores file+position, same name overwrites). Needs Ruby host actions in editor.rs: data_read/data_write_atomic
   for a fixed leaf under State::data_directory (none when unset) and file_visit_at(path, pos) via find_file; queued
   after the T2 row-index worker.
+- L15 (T2, parent decision after two partial runs): RowIndex rows come only from WrapLayout run on a slice that starts
+  at a known row start (overlapping slices; the last rows of a slice that does not reach the line end are discarded;
+  carry the start column if tabs make the suffix layout differ). Wheel bound: the first deep event may build the
+  index once per buffer revision (Emacs is also O(line) there), bounded separately; the remaining events must stay
+  under 50 ms total. This narrows the parent-set L10 bound only; correctness bounds are unchanged.

@@ -48,6 +48,14 @@ static int finish_value(mrb_state *mrb, mrb_value value, char **result) {
   return *result != NULL;
 }
 
+static mrb_value environment_method(mrb_state *mrb, mrb_value self) {
+  (void)self;
+  const char *name;
+  mrb_get_args(mrb, "z", &name);
+  const char *value = getenv(name);
+  return value == NULL ? mrb_nil_value() : mrb_str_new_cstr(mrb, value);
+}
+
 static mrb_value host_method(mrb_state *mrb, mrb_value self) {
   (void)self;
   ruby_vm *vm = mrb->ud;
@@ -100,6 +108,7 @@ ruby_vm *ruby_open(void *context, ruby_host_callback host_callback) {
   vm->mrb->ud = vm;
   struct RClass *editor = mrb_define_module(vm->mrb, "Editor");
   mrb_define_module_function(vm->mrb, editor, "__host", host_method, MRB_ARGS_ANY());
+  mrb_define_module_function(vm->mrb, editor, "__env", environment_method, MRB_ARGS_REQ(1));
   return vm;
 }
 

@@ -75,7 +75,8 @@ impl Ruby {
         self.eval(include_str!("runtime/ruby_paths.rb"), "<my-emacs runtime/ruby_paths.rb>")?;
         self.eval(include_str!("runtime/formatting.rb"), "<my-emacs runtime/formatting.rb>")?;
         self.eval(include_str!("runtime/dead_characters.rb"), "<my-emacs runtime/dead_characters.rb>")?;
-        self.eval(include_str!("runtime/define_key.rb"), "<my-emacs runtime/define_key.rb>").map(|_| ())
+        self.eval(include_str!("runtime/define_key.rb"), "<my-emacs runtime/define_key.rb>")?;
+        self.eval(include_str!("runtime/engine_entries.rb"), "<my-emacs runtime/engine_entries.rb>").map(|_| ())
     }
 
     pub fn eval(&mut self, code: &str, filename: &str) -> Result<String, String> {
