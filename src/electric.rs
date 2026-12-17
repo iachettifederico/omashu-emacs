@@ -144,7 +144,7 @@ impl Lexer {
 
     fn consume_normal(&mut self, character: char) -> bool {
         let ruby = self.mode == "ruby-mode";
-        let javascript = matches!(self.mode.as_str(), "js-json-mode" | "json-mode" | "js-mode");
+        let javascript = matches!(self.mode.as_str(), "js-json-mode" | "json-mode" | "js-mode" | "js-ts-mode");
         if matches!(character, '"' | '\'') {
             self.state = LexState::Quote(character);
             self.slash = false;
@@ -173,4 +173,4 @@ fn is_closer(mode: &str, character: char) -> bool {
     matches!(character, ')' | ']' | '}' | '"') || (quote_pairs(mode) && matches!(character, '\'' | '`'))
 }
 
-fn quote_pairs(mode: &str) -> bool { matches!(mode, "ruby-mode" | "js-json-mode" | "json-mode" | "js-mode") }
+fn quote_pairs(mode: &str) -> bool { matches!(mode, "ruby-mode" | "js-json-mode" | "json-mode" | "js-mode" | "js-ts-mode") }

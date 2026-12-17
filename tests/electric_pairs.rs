@@ -21,6 +21,20 @@ fn electric_pair_recordings_match_emacs() {
 }
 
 #[test]
+fn javascript_ts_mode_keeps_electric_quote_pairing() {
+    let directory = tempfile::tempdir().expect("temporary directory");
+    let path = directory.path().join("pair.js");
+    std::fs::write(&path, "").expect("write JavaScript probe");
+    let mut editor = Editor::new(Buffer::open(&path).expect("open JavaScript probe")).expect("editor");
+
+    editor.handle_key(Key::named(KeyBase::Char('\'')));
+
+    assert_eq!(editor.buffer().mode_name(), "js-ts-mode");
+    assert_eq!(editor.buffer().contents(), "''");
+    assert_eq!(editor.buffer().point_char_index(), 1);
+}
+
+#[test]
 fn ruby_electric_pair_balance_is_bounded_on_large_buffers() {
     let mut buffer = Buffer::new();
     buffer.set_mode_name("ruby-mode");

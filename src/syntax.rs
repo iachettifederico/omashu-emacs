@@ -19,6 +19,7 @@ pub enum Language {
     Rust,
     Markdown,
     Erb,
+    Makefile,
 }
 
 /// Returns the language selected by a file's base name or extension.
@@ -31,7 +32,9 @@ pub fn language_for_path(path: &Path) -> Option<Language> {
         name if name.ends_with(".css") => Some(Language::Css),
         // Test the compound extension before `.html` so ERB owns template files.
         name if name.ends_with(".html.erb") => Some(Language::Erb),
-        name if name.ends_with(".html") => Some(Language::Html),
+        name if name.ends_with(".html") => Some(Language::Erb),
+        "Makefile" | "GNUmakefile" => Some(Language::Makefile),
+        name if name.ends_with(".mk") => Some(Language::Makefile),
         name if name.ends_with(".nix") => Some(Language::Nix),
         name if name.ends_with(".yml") || name.ends_with(".yaml") => Some(Language::Yaml),
         name if name.ends_with(".rs") => Some(Language::Rust),
@@ -42,17 +45,27 @@ pub fn language_for_path(path: &Path) -> Option<Language> {
 
 /// The Emacs major-mode name corresponding to the file extension selection.
 pub fn mode_name_for_path(path: &Path) -> Option<&'static str> {
-    Some(match language_for_path(path)? {
-        Language::Ruby => "ruby-mode",
-        Language::Json => "js-json-mode",
-        Language::JavaScript => "js-mode",
-        Language::Css => "css-mode",
-        Language::Html => "html-mode",
-        Language::Nix => "nix-mode",
-        Language::Yaml => "yaml-mode",
-        Language::Rust => "rust-mode",
-        Language::Markdown => "markdown-mode",
-        Language::Erb => "web-mode",
+    let name = path.file_name()?.to_string_lossy();
+    Some(match name.as_ref() {
+        "Makefile" | "GNUmakefile" => "makefile-gmake-mode",
+        name if name.ends_with(".mk") => "makefile-gmake-mode",
+        "Dockerfile.dev" => "dockerfile-ts-mode-maybe",
+        "Dockerfile" => "dockerfile-ts-mode",
+        name if name.ends_with(".dockerfile") => "dockerfile-ts-mode",
+        name if name.ends_with(".journal") => "ledger-mode",
+        _ => match language_for_path(path)? {
+            Language::Ruby => "ruby-mode",
+            Language::Json => "js-json-mode",
+            Language::JavaScript => "js-ts-mode",
+            Language::Css => "css-mode",
+            Language::Html => "html-mode",
+            Language::Nix => "nix-ts-mode",
+            Language::Yaml => "yaml-ts-mode",
+            Language::Rust => "rust-mode",
+            Language::Markdown => "markdown-mode",
+            Language::Erb => "web-mode",
+            Language::Makefile => unreachable!("named paths are handled above"),
+        },
     })
 }
 
@@ -61,11 +74,12 @@ pub fn language_for_mode_name(mode_name: &str) -> Option<Language> {
     Some(match mode_name {
         "ruby-mode" => Language::Ruby,
         "js-json-mode" => Language::Json,
-        "js-mode" => Language::JavaScript,
+        "js-mode" | "js-ts-mode" => Language::JavaScript,
         "css-mode" => Language::Css,
         "html-mode" => Language::Html,
-        "nix-mode" => Language::Nix,
-        "yaml-mode" => Language::Yaml,
+        "nix-mode" | "nix-ts-mode" => Language::Nix,
+        "yaml-mode" | "yaml-ts-mode" => Language::Yaml,
+        "makefile-gmake-mode" => Language::Makefile,
         "rust-mode" => Language::Rust,
         "markdown-mode" => Language::Markdown,
         "web-mode" => Language::Erb,
@@ -436,6 +450,7 @@ fn grammar(language: Language) -> TsLanguage {
         Language::Rust => tree_sitter_rust::LANGUAGE.into(),
         Language::Markdown => tree_sitter_md::LANGUAGE.into(),
         Language::Erb => tree_sitter_embedded_template::LANGUAGE.into(),
+        Language::Makefile => tree_sitter_make::LANGUAGE.into(),
     }
 }
 
@@ -452,6 +467,7 @@ fn highlight_query(language: Language, inline_markdown: bool) -> String {
         Language::Markdown if inline_markdown => format!("{}\n{}", tree_sitter_md::HIGHLIGHT_QUERY_INLINE, MARKDOWN_INLINE_EXTRA_QUERY),
         Language::Markdown => format!("{}\n{}", tree_sitter_md::HIGHLIGHT_QUERY_BLOCK, MARKDOWN_BLOCK_EXTRA_QUERY),
         Language::Erb => tree_sitter_embedded_template::HIGHLIGHTS_QUERY.to_owned(),
+        Language::Makefile => tree_sitter_make::HIGHLIGHTS_QUERY.to_owned()
     }
 }
 
@@ -477,3 +493,26 @@ const MARKDOWN_BLOCK_EXTRA_QUERY: &str = r#"
 [(fenced_code_block) (indented_code_block)] @text.literal.block
 (link_title) @link.title
 "#;
+
+/// Dockerfile and Ledger have no compatible Tree-sitter grammar crate in this
+/// dependency set. Keep their named major modes useful with comment and quoted
+/// string highlighting, without pretending this scanner supplies structure.
+pub(crate) fn comment_string_highlights(text: &Rope, start_line: usize, end_line: usize, comment_character: char) -> Vec<(usize, usize, usize, String)> {
+    let mut spans = Vec::new();
+    for line in start_line..end_line.min(text.len_lines()) {
+        let source = text.line(line).to_string();
+        let source = source.strip_suffix('\n').unwrap_or(&source);
+        let characters = source.chars().collect::<Vec<_>>();
+        let comment = characters.iter().position(|character| *character == comment_character).unwrap_or(characters.len());
+        let mut quoted = None;
+        for (index, character) in characters.iter().take(comment).enumerate() {
+            if *character == '"' {
+                if let Some(start) = quoted.take() { spans.push((line, start, index + 1, "string".into())); }
+                else { quoted = Some(index); }
+            }
+        }
+        if let Some(start) = quoted { spans.push((line, start, comment, "string".into())); }
+        if comment < characters.len() { spans.push((line, comment, characters.len(), "comment".into())); }
+    }
+    spans
+}

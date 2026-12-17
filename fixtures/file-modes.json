@@ -1,0 +1,62 @@
+[
+  {
+    "file": "foo.js",
+    "mode": "js-ts-mode"
+  },
+  {
+    "file": "foo.jsx",
+    "mode": "js-ts-mode"
+  },
+  {
+    "file": "foo.html",
+    "mode": "web-mode"
+  },
+  {
+    "file": "foo.html.erb",
+    "mode": "web-mode"
+  },
+  {
+    "file": "Makefile",
+    "mode": "makefile-gmake-mode"
+  },
+  {
+    "file": "GNUmakefile",
+    "mode": "makefile-gmake-mode"
+  },
+  {
+    "file": "foo.mk",
+    "mode": "makefile-gmake-mode"
+  },
+  {
+    "file": "foo.yml",
+    "mode": "yaml-ts-mode"
+  },
+  {
+    "file": "foo.yaml",
+    "mode": "yaml-ts-mode"
+  },
+  {
+    "file": "default.nix",
+    "mode": "nix-ts-mode"
+  },
+  {
+    "file": "Dockerfile",
+    "mode": "dockerfile-ts-mode"
+  },
+  {
+    "file": "Dockerfile.dev",
+    "mode": "dockerfile-ts-mode-maybe"
+  },
+  {
+    "file": "foo.dockerfile",
+    "mode": "dockerfile-ts-mode"
+  },
+  {
+    "file": "journal.ledger",
+    "mode": "nil"
+  },
+  {
+    "file": "foo.journal",
+    "mode": "ledger-mode"
+  }
+]

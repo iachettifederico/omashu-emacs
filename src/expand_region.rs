@@ -31,7 +31,7 @@ pub fn expand(buffer: &mut Buffer) -> bool {
     match buffer.mode_name() {
         "text-mode" => candidates.extend(text_candidates(buffer, point)),
         "ruby-mode" => candidates.extend(ruby_block_candidates(buffer, point)),
-        "js-json-mode" | "json-mode" | "js-mode" => {}
+        "js-json-mode" | "json-mode" | "js-mode" | "js-ts-mode" => {}
         _ => {}
     }
     candidates.push((0, buffer.size())); // er/mark-defun at the buffer level

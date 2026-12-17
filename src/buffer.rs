@@ -273,7 +273,11 @@ impl Buffer {
         let line = self.current_line();
         // In Fundamental mode, Emacs's `indent-for-tab-command` advances the
         // existing indentation by tab-width; syntax modes use their block depth.
-        let indentation = self.indentation_for_line(line).unwrap_or_else(|| self.leading_indentation(line) + 2);
+        let indentation = if self.mode_name == "makefile-gmake-mode" {
+            self.leading_indentation(line) + 1
+        } else {
+            self.indentation_for_line(line).unwrap_or_else(|| self.leading_indentation(line) + 2)
+        };
         self.set_line_indentation(line, indentation);
     }
 
@@ -282,7 +286,8 @@ impl Buffer {
         if !self.writable() { return; }
         let (start, end) = self.region().map(|(start, end)| (start.0, end.0)).unwrap_or((0, self.text.len_lines().saturating_sub(1)));
         for line in start..=end {
-            let indentation = self.indentation_for_line(line).unwrap_or(0);
+            let indentation = if self.mode_name == "makefile-gmake-mode" { self.leading_indentation(line) }
+                else { self.indentation_for_line(line).unwrap_or(0) };
             self.set_line_indentation(line, indentation);
         }
     }
@@ -445,6 +450,10 @@ impl Buffer {
     /// Columns are rope character columns. Overlaps use the innermost capture, then
     /// the last query pattern/capture when spans have equal specificity.
     pub fn highlights(&self, start_line: usize, end_line: usize) -> Vec<(usize, usize, usize, String)> {
+        if self.mode_name == "ledger-mode" { return crate::syntax::comment_string_highlights(&self.text, start_line, end_line, ';'); }
+        if matches!(self.mode_name.as_str(), "dockerfile-ts-mode" | "dockerfile-ts-mode-maybe") {
+            return crate::syntax::comment_string_highlights(&self.text, start_line, end_line, '#');
+        }
         self.syntax.as_ref().map_or_else(Vec::new, |syntax| syntax.highlights(&self.text, start_line, end_line))
     }
 
@@ -844,6 +853,7 @@ impl Buffer {
     }
 
     fn indentation_for_line(&mut self, line: usize) -> Option<usize> {
+        if self.mode_name == "makefile-gmake-mode" { return None; }
         if self.syntax.is_none() {
             self.syntax = language_for_mode_name(&self.mode_name).map(|language| Syntax::new(language, &self.text));
         }
@@ -863,12 +873,14 @@ impl Buffer {
         let point = self.point;
         let after_old = start + old;
         if old > 0 { self.remove_chars(start..after_old); }
+        let prefix = if self.mode_name == "makefile-gmake-mode" { "\t".repeat(indentation) } else { " ".repeat(indentation) };
+        let new_length = prefix.chars().count();
         self.point = start;
-        self.insert_str(&" ".repeat(indentation));
+        self.insert_str(&prefix);
         self.point = if point < start { point }
-            else if point == start { start + indentation }
-            else if point < after_old { start + point.saturating_sub(start).min(indentation) }
-            else { point - old + indentation };
+            else if point == start { start + new_length }
+            else if point < after_old { start + point.saturating_sub(start).min(new_length) }
+            else { point - old + new_length };
     }
 
     /// Scratch's parser is intentionally lazy: every file editor owns scratch, and
