@@ -16,6 +16,7 @@ pub struct BufferList {
     /// True only for the standard scratch slot this list created itself.
     scratch_owned: bool,
     backup_directory: Option<PathBuf>,
+    undo_directory: Option<PathBuf>,
 }
 
 impl BufferList {
@@ -41,7 +42,7 @@ impl BufferList {
         let mut messages = named_empty(MESSAGES);
         messages.set_default_directory(directory);
         buffers.push(messages);
-        Self { buffers, scratch_owned, backup_directory: None }
+        Self { buffers, scratch_owned, backup_directory: None, undo_directory: None }
     }
 
     /// Returns the current buffer.
@@ -190,6 +191,7 @@ impl BufferList {
 
         let mut buffer = Buffer::open(path)?;
         buffer.set_backup_directory(self.backup_directory.clone());
+        buffer.set_undo_directory(self.undo_directory.clone());
         let name = self.unique_name(buffer.name());
         buffer.set_name(name);
         self.buffers.insert(0, buffer);
@@ -200,6 +202,12 @@ impl BufferList {
     pub(crate) fn set_backup_directory(&mut self, directory: Option<PathBuf>) {
         self.backup_directory = directory.clone();
         for buffer in &mut self.buffers { buffer.set_backup_directory(directory.clone()); }
+    }
+
+    /// Configures versioned undo persistence for current and future file buffers.
+    pub fn set_undo_directory(&mut self, directory: Option<PathBuf>) {
+        self.undo_directory = directory.clone();
+        for buffer in &mut self.buffers { buffer.set_undo_directory(directory.clone()); }
     }
 
     /// Starts an undo group in every buffer (a command may edit more than one).

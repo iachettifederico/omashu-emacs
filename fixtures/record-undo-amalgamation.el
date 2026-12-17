@@ -1,0 +1,43 @@
+;; -*- lexical-binding: t; -*-
+;; Record undo-tree's self-insert amalgamation limit in batch Emacs.
+;; Run with HOME isolated and undo-tree on `load-path`; this writes the JSON fixture.
+(require 'json)
+(require 'undo-tree)
+(global-undo-tree-mode 1)
+(defun my-emacs-undo-amalgamation--text ()
+  (buffer-substring-no-properties (point-min) (point-max)))
+(defun my-emacs-undo-amalgamation--insert (character)
+  ;; This is the command loop's undo-boundary protocol for self-insert.
+  (undo-auto-amalgamate)
+  (let ((this-command 'self-insert-command)) (self-insert-command 1 character))
+  (undo-boundary)
+  (setq last-command 'self-insert-command))
+(let ((json-encoding-pretty-print t)
+      (cases nil))
+  (with-temp-buffer
+    (fundamental-mode)
+    (buffer-enable-undo)
+    (undo-tree-mode 1)
+    (dotimes (_ 45) (my-emacs-undo-amalgamation--insert ?x))
+    (let ((after (my-emacs-undo-amalgamation--text)))
+      (undo-tree-undo)
+      (let ((one (my-emacs-undo-amalgamation--text)))
+        (undo-tree-undo)
+        (let ((two (my-emacs-undo-amalgamation--text)))
+          (undo-tree-undo)
+          (push `((name . "45 inserts split at 20")
+                  (after . ,after) (after_one_undo . ,one) (after_two_undos . ,two)
+                  (after_three_undos . ,(my-emacs-undo-amalgamation--text))) cases)))))
+  (with-temp-buffer
+    (fundamental-mode)
+    (buffer-enable-undo)
+    (undo-tree-mode 1)
+    (dotimes (_ 20) (my-emacs-undo-amalgamation--insert ?a))
+    (forward-char -1)
+    (undo-boundary)
+    (my-emacs-undo-amalgamation--insert ?b)
+    (undo-tree-undo)
+    (push `((name . "cursor motion breaks amalgamation")
+            (after_undo . ,(my-emacs-undo-amalgamation--text))) cases))
+  (with-temp-file "fixtures/undo-amalgamation.json"
+    (insert (json-encode (vconcat (nreverse cases))) "\n")))

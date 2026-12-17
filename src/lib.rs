@@ -32,5 +32,6 @@ pub mod theme; // M5 T4: recorded Emacs theme and capture mapping
 pub mod transient; // M11 T6: transient popup menus
 pub mod trash; // M11 T5c: freedesktop.org trash for Magit untracked discard
 pub mod undo; // M3 T6: per-buffer branching undo
+pub mod undo_persist; // M13 S4: versioned undo history persistence
 pub mod windows; // M4 T3: frame-level window tree
 pub mod wrap; // M12 S9: visual word-wrap layout

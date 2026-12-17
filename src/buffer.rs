@@ -38,6 +38,7 @@ pub struct Buffer {
     /// Backups are made at most once for one visit, as in Emacs.
     backup_made: bool,
     backup_directory: Option<PathBuf>,
+    undo_directory: Option<PathBuf>,
     point: usize,
     /// Emacs-style marker: it follows edits before it and stays before text inserted at it.
     mark: Option<usize>,
@@ -80,6 +81,7 @@ impl Buffer {
             file_stamp: None,
             backup_made: true,
             backup_directory: None,
+            undo_directory: None,
             point: 0,
             mark: None,
             active_region: false,
@@ -103,7 +105,7 @@ impl Buffer {
         let text = Rope::from_str(INITIAL_SCRATCH_MESSAGE);
         Self {
             name: "*scratch*".into(), mode_name: "ruby-mode".into(), read_only: false, rejected_edit: false,
-            text: text.clone(), path: None, file_stamp: None, backup_made: true, backup_directory: None,
+            text: text.clone(), path: None, file_stamp: None, backup_made: true, backup_directory: None, undo_directory: None,
             point: 0, mark: None, active_region: false, modified: false, goal_column: None,
             // Scratch is present for every file-backed editor too.  Defer its Ruby
             // parser until the first edit so opening files does not parse this banner.
@@ -138,6 +140,7 @@ impl Buffer {
                 path: Some(path),
                 backup_made: false,
                 backup_directory: None,
+                undo_directory: None,
                 point: 0,
                 mark: None,
                 active_region: false,
@@ -167,6 +170,7 @@ impl Buffer {
                 path: Some(path),
                 backup_made: true,
                 backup_directory: None,
+                undo_directory: None,
                 point: 0,
                 mark: None,
                 active_region: false,
@@ -226,6 +230,16 @@ impl Buffer {
 
     /// Configures the directory where Emacs-style backups are stored.
     pub(crate) fn set_backup_directory(&mut self, directory: Option<PathBuf>) { self.backup_directory = directory; }
+
+    /// Configures versioned undo persistence and restores matching saved history.
+    pub(crate) fn set_undo_directory(&mut self, directory: Option<PathBuf>) {
+        self.undo_directory = directory;
+        if !self.modified
+            && let Some(path) = self.path.as_deref()
+            && let Ok(path) = absolute_path(path)
+            && let Some(history) = crate::undo_persist::load(self.undo_directory.as_deref(), &path, &self.contents())
+        { self.undo = history; }
+    }
 
     /// Inserts text at point and advances point by its character length.
     pub fn insert_str(&mut self, value: &str) {
@@ -624,7 +638,7 @@ impl Buffer {
 
     /// Starts collecting the edits of one editor command. Edits made outside a command
     /// (e.g. building a buffer in tests or on load) are not part of undo history.
-    pub(crate) fn begin_undo_group(&mut self) {
+    pub fn begin_undo_group(&mut self) {
         self.rejected_edit = false;
         self.cursor_edits.clear();
         self.undo_recording = true;
@@ -634,7 +648,7 @@ impl Buffer {
 
     /// Ends the running command: its edits, if any, become one undo group.
     /// Cost is proportional to the edited text, never to the buffer size.
-    pub(crate) fn finish_undo_group(&mut self, amalgamate: bool) -> bool {
+    pub fn finish_undo_group(&mut self, amalgamate: bool) -> bool {
         self.undo_recording = false;
         if !self.pending_undo.is_empty() {
             let changes = std::mem::take(&mut self.pending_undo);
@@ -651,7 +665,7 @@ impl Buffer {
     }
 
     /// Reverts the most recent command group, preserving branches for redo.
-    pub(crate) fn undo(&mut self) -> Result<(), String> {
+    pub fn undo(&mut self) -> Result<(), String> {
         if !self.writable() { return Ok(()); }
         let (changes, point) = self.undo.undo()?;
         for change in changes.iter().rev() { self.apply_change(change, true); }
@@ -752,6 +766,7 @@ impl Buffer {
         if let Err(error) = result { let _ = fs::remove_file(&temporary_path); return Err(error); }
         self.modified = false;
         self.file_stamp = file_stamp(&absolute_path);
+        let _ = crate::undo_persist::save(self.undo_directory.as_deref(), &absolute_path, &self.contents(), &self.undo);
         Ok(backup_warning.map_or_else(|| format!("Wrote {}", absolute_path.display()), |path| format!("Cannot write backup file; backing up in {}", path.display())))
     }
 

@@ -1,0 +1,98 @@
+[
+  {
+    "name": "45 inserts split at 20",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set"
+    ],
+    "command_errors": [],
+    "snapshots": [
+      {
+        "label": "after",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx▮"
+      },
+      {
+        "label": "one",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx▮"
+      },
+      {
+        "label": "two",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "xxxxxxxxxxxxxxxxxxxxx",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "xxxxxxxxxxxxxxxxxxxxx▮"
+      },
+      {
+        "label": "three",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "▮"
+      }
+    ]
+  },
+  {
+    "name": "cursor motion breaks amalgamation",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set"
+    ],
+    "command_errors": [],
+    "snapshots": [
+      {
+        "label": "after",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "aaaaaaaaaaaaaaaaaaaba",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "aaaaaaaaaaaaaaaaaaab▮a"
+      },
+      {
+        "label": "undo",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "aaaaaaaaaaaaaaaaaaaa",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "buffer": "aaaaaaaaaaaaaaaaaaa▮a"
+      }
+    ]
+  }
+]

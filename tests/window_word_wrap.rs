@@ -134,6 +134,30 @@ fn long_wrapped_line_keeps_point_visible() {
 }
 
 #[test]
+fn redraw_retains_exact_source_start() {
+    let mut editor = editor(&"x".repeat(200));
+    editor.set_frame_size(24, 7);
+    editor.goto_char(173).unwrap();
+    let bottom = bottom_area_layout(7, "", None);
+    let first = layout_frame_windows(24, 7, &bottom, editor.render_window_inputs(24, bottom.buffer_rows));
+    let source_start = first.windows[0].visible_rows[0].source_start;
+    editor.save_window_top_lines(&first.windows);
+    let second = layout_frame_windows(24, 7, &bottom, editor.render_window_inputs(24, bottom.buffer_rows));
+    assert_eq!(second.windows[0].visible_rows[0].source_start, source_start);
+}
+
+#[test]
+fn click_uses_retained_source_start() {
+    let mut editor = editor(&"x".repeat(200));
+    editor.set_frame_size(24, 7);
+    editor.goto_char(173).unwrap();
+    let bottom = bottom_area_layout(7, "", None);
+    let frame = layout_frame_windows(24, 7, &bottom, editor.render_window_inputs(24, bottom.buffer_rows));
+    let source_start = frame.windows[0].visible_rows[0].source_start;
+    assert_eq!(editor.mouse_hit_test(MousePosition::cell(5, 1), true), Some(source_start));
+}
+
+#[test]
 fn hscroll_keeps_first_row_line_number() {
     let mut editor = editor("abcdef");
     editor.set_frame_size(24, 7);

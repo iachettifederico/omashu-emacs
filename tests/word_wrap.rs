@@ -88,6 +88,18 @@ fn next_previous_are_visual_with_goal_column_and_home_end_stay_logical() {
 }
 
 #[test]
+fn visual_moves_return_to_origin_on_an_unbroken_wrapped_line() {
+    let mut editor = editor(&"x".repeat(2_000));
+    editor.set_word_wrap_width(24);
+    editor.goto_char(0).expect("start");
+
+    for _ in 0..3 { editor.handle_key("C-n".parse::<Key>().expect("key")); }
+    for _ in 0..3 { editor.handle_key("C-p".parse::<Key>().expect("key")); }
+
+    assert_eq!(editor.buffer().point_char_index(), 0);
+}
+
+#[test]
 fn literal_tabs_take_two_cells_and_narrow_split_uses_its_text_width() {
     let mut tabs_editor = editor("ab\tc");
     tabs_editor.set_word_wrap_width(8);

@@ -1,0 +1,18 @@
+((:name "45 inserts split at 20"
+  :no-ivy t :capture-buffer t :capture-errors t :requires (undo-tree)
+  :setup ((switch-to-buffer (get-buffer-create "undo-amalgamation-record"))
+          (erase-buffer) (fundamental-mode) (global-undo-tree-mode 1))
+  :start (recursive-edit)
+  :actions ((:keys "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" :snapshot "after")
+            (:keys "C-/" :snapshot "one")
+            (:keys "C-/" :snapshot "two")
+            (:keys "C-/" :snapshot "three")
+            (:keys "C-]")))
+ (:name "cursor motion breaks amalgamation"
+  :no-ivy t :capture-buffer t :capture-errors t :requires (undo-tree)
+  :setup ((switch-to-buffer (get-buffer-create "undo-amalgamation-record"))
+          (erase-buffer) (fundamental-mode) (global-undo-tree-mode 1))
+  :start (recursive-edit)
+  :actions ((:keys "aaaaaaaaaaaaaaaaaaaa <left> b" :snapshot "after")
+            (:keys "C-/" :snapshot "undo")
+            (:keys "C-]"))))

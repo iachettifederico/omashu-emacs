@@ -98,3 +98,20 @@ Quotes are from `features.org` (the user's inventory) unless marked otherwise.
   recording (symbol at point stops at `/`, so a whole path converts via the region): reverted, window test selects
   the region. (2) 937ae47 made .html use the ERB highlighter; .html keeps Html highlighting under the mode name
   web-mode (fixed). Lesson: every commit runs the FULL suite, not only its own tests.
+- L10 (T2 verify of 86fd113, not pushed): HIGH: CRLF lines hang wrapping (wrap.rs:206-212 stops at \r without
+  advancing); save_window_top_lines -> set_top_screen_row resets wrap_source every frame (editor.rs:1738, windows.rs:150);
+  mouse mapping wraps from line start and ignores wrap_source after a distant jump (editor.rs:1027). MEDIUM:
+  IncrementalRows still diverges after an overlong token followed by spaces (x*4200 + "   tail", widths 16/76/100)
+  and the parity test never reached the incremental path (lines < 4096); line numbers vanish under tab-aware
+  hscroll (render.rs:692, scalar vs display cells); C-n/C-p and wheel/mouse still lay out whole lines.
+  Pre-existing: tab region geometry is scalar-based (ends at col 7 not 8).
+- L11 (T13, parent decision per the user's "different look"): indent bars are 1-px lines at each level's left
+  cell edge, line-number foreground at ~35% opacity; the innermost block around point at ~70%; code buffers only;
+  levels from tree-sitter block depth with a leading-space fallback; computed for visible rows only.
+- L12 (T13): indent bars need src/buffer.rs (a viewport-bounded query over the maintained Syntax: block depth per
+  line with leading-space fallback) and src/editor.rs (attach it to render inputs as private metadata, like FaceRun);
+  queued after the T2 editor.rs worker releases editor.rs.
+- L13 (T6/T7): H-k recorded by batch execute-kbd-macro (terminal f24 marker broke read-key-sequence); format/reindent
+  recorded for Ruby/JS/JSON/CSS. Gap: the buffer-local formatter hook is process-global until a Ruby buffer-local
+  state primitive exists (revisit in M15 with the LSP formatter). Amalgamation: undo-tree groups 21/21/3 for 45
+  inserts (recording wins over the nominal 20); tests/undo_perf.rs now expects 10 undos for 200 inserts.

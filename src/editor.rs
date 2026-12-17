@@ -1045,18 +1045,20 @@ impl Editor {
         let gutter = if gutter_visible { crate::render::line_number_gutter_columns((snapshot.top_line + body_rows).min(buffer.line_count()).max(1)) } else { 0 };
         let text_width = snapshot.edges[2].saturating_sub(snapshot.edges[0]).saturating_sub(gutter).max(1);
         let text_column = column.saturating_sub(snapshot.edges[0] + gutter).saturating_add(snapshot.hscroll);
-        // Resolve only logical lines that can occupy this viewport.  Source positions
-        // remain Unicode-scalar offsets while WrapLayout converts its display cells.
+        // Start at the same retained source boundary as the renderer.  A click
+        // therefore addresses the rows on screen after a distant jump, without
+        // re-laying out the preceding portion of a minified logical line.
         let mut screen_row = 0;
         for line in snapshot.top_line..buffer.line_count() {
-            let text = buffer.line_text(line)?;
-            let layout = crate::wrap::WrapLayout::new(&text, text_width);
-            for (wrapped_row, row) in layout.rows().iter().enumerate() {
-                if line == snapshot.top_line && wrapped_row < snapshot.wrap_row { continue; }
+            let start = if line == snapshot.top_line { snapshot.wrap_source } else { 0 };
+            let length = buffer.line_char_len(line)?;
+            let remaining_rows = body_rows.saturating_sub(screen_row);
+            let limit = text_width.saturating_mul(remaining_rows.saturating_add(2)).saturating_add(2);
+            let (text, _) = buffer.line_slice(line, start..start.saturating_add(limit).min(length))?;
+            for row in crate::wrap::IncrementalRows::new(&text, text_width) {
                 if screen_row == relative_row {
-                    let source = layout.source_at(wrapped_row, text_column).unwrap_or(row.end);
-                    let start = buffer.line_start(line)?;
-                    return Some((snapshot.id, start + source));
+                    let source = start + crate::wrap::row_source_at(&text, row, text_column);
+                    return Some((snapshot.id, buffer.line_start(line)? + source));
                 }
                 screen_row += 1;
                 if screen_row >= body_rows { return Some((snapshot.id, buffer.size())); }
@@ -1482,6 +1484,7 @@ impl Editor {
     pub fn set_data_directory(&mut self, directory: PathBuf) {
         let mut state = self.state.borrow_mut();
         state.buffers.set_backup_directory(Some(directory.join("backup-files")));
+        state.buffers.set_undo_directory(Some(directory.join("undo")));
         state.saved_places = crate::save_place::load(&directory.join("places"));
         state.data_directory = Some(directory);
         restore_current_place(&mut state);
@@ -1760,9 +1763,9 @@ impl Editor {
     pub fn save_window_top_lines(&mut self, windows: &[WindowRenderLayout]) {
         let mut state = self.state.borrow_mut();
         for window in windows {
-            let wrap_row = state.windows.snapshots(state.frame_size.0, state.frame_size.1).into_iter().find(|snapshot| snapshot.id == window.id)
-                .map_or(0, |snapshot| snapshot.wrap_row);
-            state.windows.set_top_screen_row(window.id, window.top_line, wrap_row);
+            let (wrap_row, wrap_source) = state.windows.snapshots(state.frame_size.0, state.frame_size.1).into_iter().find(|snapshot| snapshot.id == window.id)
+                .map_or((0, 0), |snapshot| (snapshot.wrap_row, snapshot.wrap_source));
+            state.windows.set_top_screen_row_source(window.id, window.top_line, wrap_row, wrap_source);
         }
     }
 
