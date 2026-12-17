@@ -157,3 +157,15 @@ Quotes are from `features.org` (the user's inventory) unless marked otherwise.
   header "C-x- Control-X-prefix (1 of 8) [C-h paging/help]". Parent decision: paging is recorded on C-x itself (8
   pages) with C-h n / C-h p instead of a generated prefix; only 80 columns are recorded (the recorder fixes 80x24);
   layout rules are generalised from it.
+- L24 (T15 closing verify of a29ef23..491e723, source-confirmed, not run): HIGH: show-paren copies the whole buffer
+  every frame (editor.rs:1905 buffer.contents(), show_paren.rs:8 Vec<char>, unbounded scan); undo visualizer
+  placement recurses twice into the same subtree (undo_visualizer.rs:30-31) so a linear history is exponential;
+  C-x C-c save-and-quit saves sudo buffers through Buffer::save (editor.rs:2200, buffers.rs:285). MEDIUM: font
+  bounds not enforced when H-[ composes with C-wheel (editor.rs:1059, render.rs:102); sudo reopen drops buffer-name
+  uniqueness (buffer.rs:240, buffers.rs:60); C-q restores the node but not the preferred redo branch (buffer.rs:765,
+  undo.rs:89); which-key omits continuations that are prefixes with only deeper bindings (keys.rs:228).
+- L25 (user report): the desktop launcher failed because my-emacs required a file argument; with no file it now
+  starts in *scratch* (src/main.rs), tested by unit tests and a real no-argument launch on workspace 2.
+- L26 (user launcher): a second instance while one already owns the server socket now opens without a server and
+  echoes "Unable to start the my-emacs server: another my-emacs is already running it" (Emacs warns and continues
+  too); verified by a unit test and two simultaneous no-file launches on workspace 2.

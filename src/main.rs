@@ -14,7 +14,7 @@ fn main() -> ExitCode {
 
 fn run() -> Result<(), String> {
     let (path, init, test_socket) = parse_args(env::args().skip(1))?;
-    let mut editor = open_startup_editor(&path)?;
+    let mut editor = open_startup_editor(path.as_deref())?;
     // The editor's own data (backups, files-buffers-m12 L2) lives in ~/.my-emacs.
     if let Some(directory) = my_emacs::backup::default_data_directory() { editor.set_data_directory(directory); }
     match init {
@@ -25,57 +25,80 @@ fn run() -> Result<(), String> {
             }
         }
     }
-    let file_name = path
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_else(|| path.to_string_lossy().into_owned());
+    // Without a file (e.g. the desktop launcher) the window starts in *scratch*.
+    let file_name = match &path {
+        Some(path) => path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| path.to_string_lossy().into_owned()),
+        None => editor.buffer().name().to_owned(),
+    };
     // Library editors and tests never create runtime sockets; only the application owns one.
     let server = match &test_socket {
-        Some(path) => Server::start_test_at(path, Arc::new(|| {}))?,
-        None => Server::start_default(Arc::new(|| {}))?,
+        Some(path) => Some(Server::start_test_at(path, Arc::new(|| {}))?),
+        None => start_default_server(&mut editor, || Server::start_default(Arc::new(|| {}))),
     };
-    let pid_file = test_socket.as_ref().map(|_| server.socket_path().parent().expect("socket always has parent").join("my-emacs.pid"));
+    let pid_file = test_socket.as_ref().and(server.as_ref()).map(|server| server.socket_path().parent().expect("socket always has parent").join("my-emacs.pid"));
     if let Some(pid_file) = &pid_file { fs::write(pid_file, std::process::id().to_string()).map_err(|error| format!("could not write test server PID: {error}"))?; }
-    let result = run_window_with_server(editor, format!("my-emacs — {file_name}"), Some(server));
+    let result = run_window_with_server(editor, format!("my-emacs — {file_name}"), server);
     if let Some(pid_file) = pid_file { let _ = fs::remove_file(pid_file); }
     result
 }
 
+/// Echoed when another my-emacs already owns the server socket.
+const SERVER_ALREADY_RUNNING: &str = "Unable to start the my-emacs server: another my-emacs is already running it";
+
+/// Like Emacs's `server-start` with a live server elsewhere, a second instance
+/// still opens, without a server, and says why.  Other failures are reported too.
+fn start_default_server(editor: &mut Editor, start: impl FnOnce() -> Result<Server, String>) -> Option<Server> {
+    match start() {
+        Ok(server) => Some(server),
+        Err(error) => {
+            let message = if error.contains("already running") { SERVER_ALREADY_RUNNING.to_owned() } else { format!("Unable to start the my-emacs server: {error}") };
+            eprintln!("{message}");
+            editor.eval(&format!("Editor.message({message:?})"), "<startup>");
+            None
+        }
+    }
+}
+
 /// Opens startup files through `Editor::find_file`, matching interactive find-file's
 /// parent-directory creation behavior.
-fn open_startup_editor(path: &std::path::Path) -> Result<Editor, String> {
+fn open_startup_editor(path: Option<&std::path::Path>) -> Result<Editor, String> {
     // Start from the real Ruby scratch buffer, then visit the requested path.  Starting
     // with `Buffer::new()` makes that empty caller-owned `*scratch*` survive after the
     // file is selected, instead of the standard welcome-buffer created by BufferList.
     let mut editor = Editor::with_system_clipboard(Buffer::scratch())?;
+    // No file: stay in *scratch*, like `emacs` started without arguments.
+    let Some(path) = path else { return Ok(editor); };
     // A directory argument opens dired, like `emacs <directory>` (dired-m7 L8).
     if path.is_dir() { editor.dired(path); } else { editor.find_file(path).map_err(|error| format!("could not open {}: {error}", path.display()))?; }
     Ok(editor)
 }
 
-fn parse_args(args: impl Iterator<Item = String>) -> Result<(PathBuf, Option<PathBuf>, Option<PathBuf>), String> {
+/// The optional file, `--init` path and `--test-server` socket.
+type StartupArgs = (Option<PathBuf>, Option<PathBuf>, Option<PathBuf>);
+
+fn parse_args(args: impl Iterator<Item = String>) -> Result<StartupArgs, String> {
     let mut path = None;
     let mut init = None;
     let mut test_socket = None;
     let mut args = args.peekable();
     while let Some(argument) = args.next() {
         if argument == "--init" {
-            let value = args.next().ok_or_else(|| "--init requires a path\nusage: my-emacs [--init <path>] [--test-server <socket-path>] <file>".to_owned())?;
+            let value = args.next().ok_or_else(|| "--init requires a path\nusage: my-emacs [--init <path>] [--test-server <socket-path>] [<file>]".to_owned())?;
             if init.replace(PathBuf::from(value)).is_some() {
-                return Err("--init may only be given once\nusage: my-emacs [--init <path>] [--test-server <socket-path>] <file>".to_owned());
+                return Err("--init may only be given once\nusage: my-emacs [--init <path>] [--test-server <socket-path>] [<file>]".to_owned());
             }
         } else if argument == "--test-server" {
-            let value = args.next().ok_or_else(|| "--test-server requires a socket path\nusage: my-emacs [--init <path>] [--test-server <socket-path>] <file>".to_owned())?;
+            let value = args.next().ok_or_else(|| "--test-server requires a socket path\nusage: my-emacs [--init <path>] [--test-server <socket-path>] [<file>]".to_owned())?;
             if test_socket.replace(PathBuf::from(value)).is_some() {
-                return Err("--test-server may only be given once\nusage: my-emacs [--init <path>] [--test-server <socket-path>] <file>".to_owned());
+                return Err("--test-server may only be given once\nusage: my-emacs [--init <path>] [--test-server <socket-path>] [<file>]".to_owned());
             }
         } else if argument.starts_with('-') {
-            return Err(format!("unknown option: {argument}\nusage: my-emacs [--init <path>] [--test-server <socket-path>] <file>"));
+            return Err(format!("unknown option: {argument}\nusage: my-emacs [--init <path>] [--test-server <socket-path>] [<file>]"));
         } else if path.replace(PathBuf::from(argument)).is_some() {
-            return Err("expected exactly one file path\nusage: my-emacs [--init <path>] <file>".to_owned());
+            return Err("expected exactly one file path\nusage: my-emacs [--init <path>] [<file>]".to_owned());
         }
     }
-    path.map(|path| (path, init, test_socket)).ok_or_else(|| "missing file path\nusage: my-emacs [--init <path>] [--test-server <socket-path>] <file>".to_owned())
+    Ok((path, init, test_socket))
 }
 
 #[cfg(test)]
@@ -85,8 +108,36 @@ mod tests {
     #[test]
     fn startup_file_creates_missing_parent_directories() {
         let temp = tempfile::tempdir().unwrap(); let file = temp.path().join("a/b/new.rb");
-        let editor = open_startup_editor(&file).unwrap();
+        let editor = open_startup_editor(Some(&file)).unwrap();
         assert_eq!(editor.buffer().file_path(), Some(file.as_path()));
         assert!(file.parent().unwrap().is_dir());
+    }
+
+    #[test]
+    fn no_file_argument_starts_in_the_scratch_buffer() {
+        let (path, init, test_socket) = parse_args(std::iter::empty()).unwrap();
+        assert_eq!((path, init, test_socket), (None, None, None));
+        let editor = open_startup_editor(None).unwrap();
+        assert_eq!(editor.buffer().name(), "*scratch*");
+        assert_eq!(editor.buffer().file_path(), None);
+    }
+
+    #[test]
+    fn a_second_instance_starts_without_a_server_and_says_so() {
+        use std::os::unix::fs::PermissionsExt;
+        let directory = tempfile::tempdir().unwrap();
+        fs::set_permissions(directory.path(), fs::Permissions::from_mode(0o700)).unwrap();
+        let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(|| {});
+        let _first = Server::start_in(directory.path(), wake.clone()).unwrap();
+        let mut editor = open_startup_editor(None).unwrap();
+        let server = start_default_server(&mut editor, || Server::start_in(directory.path(), wake));
+        assert!(server.is_none());
+        assert_eq!(editor.echo_message(), SERVER_ALREADY_RUNNING);
+    }
+
+    #[test]
+    fn options_without_a_file_still_parse() {
+        let (path, init, _) = parse_args(["--init".to_owned(), "/tmp/init.rb".to_owned()].into_iter()).unwrap();
+        assert_eq!((path, init), (None, Some(PathBuf::from("/tmp/init.rb"))));
     }
 }
