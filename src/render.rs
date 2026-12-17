@@ -1075,6 +1075,26 @@ pub fn convert_key(logical_key: &WinitKey, text: Option<&str>, modifiers: Modifi
             modifiers.shift = false;
             KeyBase::Char(character[0])
         }
+        WinitKey::Dead(dead) => {
+            // winit reports the first half of a hardware compose sequence as
+            // `Dead`, then normally reports the continuation as a character.
+            // Some platforms instead attach the already-composed text here;
+            // pass that text through rather than leaving a keymap prefix that
+            // could combine with it a second time.
+            let committed = text.filter(|text| text.chars().count() == 1 && !text.chars().next().is_some_and(char::is_control));
+            if let Some(character) = committed.and_then(|text| text.chars().next()).filter(|character| Some(*character) != *dead) {
+                modifiers.shift = false;
+                KeyBase::Char(character)
+            } else {
+                match dead {
+                    Some('´' | '\'') => KeyBase::Char('\u{f000}'),
+                    Some('`') => KeyBase::Char('\u{f001}'),
+                    Some('¨') => KeyBase::Char('\u{f002}'),
+                    Some('~') => KeyBase::Char('\u{f003}'),
+                    _ => return None,
+                }
+            }
+        }
         _ => return None,
     };
     // TODO(features.org: "Menu key as Hyper"): winit does not expose Hyper.
@@ -1096,6 +1116,10 @@ fn test_key(notation: &str) -> Result<Key, String> {
         | (if parsed.modifiers.shift { ModifiersState::SHIFT } else { ModifiersState::empty() })
         | (if parsed.modifiers.super_key || parsed.modifiers.hyper { ModifiersState::SUPER } else { ModifiersState::empty() });
     let (logical, text) = match parsed.base {
+        KeyBase::Char('\u{f000}') => (WinitKey::Dead(Some('´')), None),
+        KeyBase::Char('\u{f001}') => (WinitKey::Dead(Some('`')), None),
+        KeyBase::Char('\u{f002}') => (WinitKey::Dead(Some('¨')), None),
+        KeyBase::Char('\u{f003}') => (WinitKey::Dead(Some('~')), None),
         KeyBase::Char(character) => (WinitKey::Character(SmolStr::new(character.to_string())), Some(character.to_string())),
         KeyBase::Backspace => (WinitKey::Named(NamedKey::Backspace), None), KeyBase::Delete => (WinitKey::Named(NamedKey::Delete), None),
         KeyBase::Tab => (WinitKey::Named(NamedKey::Tab), None), KeyBase::Escape => (WinitKey::Named(NamedKey::Escape), None),
@@ -1476,6 +1500,16 @@ mod tests {
         assert_eq!(test_key("RET").unwrap(), Key::named(KeyBase::GuiReturn));
         assert_eq!(test_key("<return>").unwrap(), Key::named(KeyBase::GuiReturn));
         assert_eq!(test_key(" ").unwrap(), Key::named(KeyBase::Char(' ')));
+    }
+
+    #[test]
+    fn dead_key_translation_maps_known_accents_and_prefers_committed_text() {
+        let modifiers = ModifiersState::default();
+        for (dead, expected) in [('´', '\u{f000}'), ('\'', '\u{f000}'), ('`', '\u{f001}'), ('¨', '\u{f002}'), ('~', '\u{f003}')] {
+            assert_eq!(convert_key(&WinitKey::Dead(Some(dead)), None, modifiers), Some(Key::named(KeyBase::Char(expected))), "{dead:?}");
+        }
+        assert_eq!(convert_key(&WinitKey::Dead(Some('´')), Some("é"), modifiers), Some(Key::named(KeyBase::Char('é'))), "platform text wins over a dead-key prefix");
+        assert_eq!(test_key("<dead-acute>").unwrap(), Key::named(KeyBase::Char('\u{f000}')));
     }
 
     #[test]
