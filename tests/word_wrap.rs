@@ -1,3 +1,5 @@
+use std::time::{Duration, Instant};
+
 use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 use serde::Deserialize;
 
@@ -97,6 +99,124 @@ fn visual_moves_return_to_origin_on_an_unbroken_wrapped_line() {
     for _ in 0..3 { editor.handle_key("C-p".parse::<Key>().expect("key")); }
 
     assert_eq!(editor.buffer().point_char_index(), 0);
+}
+
+#[test]
+fn visual_moves_on_a_megabyte_wrapped_line_are_bounded_and_preserve_goal_column() {
+    let mut editor = editor(&"x".repeat(1_000_000));
+    editor.set_word_wrap_width(24);
+    editor.goto_char(0).expect("start");
+
+    let started = Instant::now();
+    for _ in 0..20 { editor.handle_key("C-n".parse::<Key>().expect("key")); }
+    for _ in 0..20 { editor.handle_key("C-p".parse::<Key>().expect("key")); }
+    assert!(started.elapsed() < Duration::from_millis(50), "visual round trip took {:?}", started.elapsed());
+    assert_eq!(editor.buffer().point_char_index(), 0);
+
+    editor.goto_char(500_000).expect("deep point");
+    editor.handle_key("C-n".parse::<Key>().expect("key"));
+    let goal = editor.visual_cursor_cell()[0];
+    let started = Instant::now();
+    for _ in 0..20 { editor.handle_key("C-n".parse::<Key>().expect("key")); }
+    assert!(started.elapsed() < Duration::from_millis(50), "warm visual moves took {:?}", started.elapsed());
+    assert_eq!(editor.visual_cursor_cell()[0], goal, "goal column survives row moves");
+}
+
+#[test]
+fn wrap_layout_suffixes_match_remaining_rows_at_true_row_starts() {
+    // A RowIndex slice may only begin at a row boundary emitted by the
+    // authoritative layout. Every such suffix must retain the same rows,
+    // shifted back into its original scalar coordinate space.
+    let mut state = 0x5eed_1234_u64;
+    for width in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 40, 80] {
+        for _ in 0..32 {
+            let mut line = String::new();
+            for _ in 0..96 {
+                state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+                match state % 6 {
+                    0 => line.push_str("word   "),
+                    1 => line.push_str(&"x".repeat(97)),
+                    2 => line.push('\t'),
+                    3 => line.push_str("超é"),
+                    4 => line.push_str("  tail "),
+                    _ => line.push_str("abcdef"),
+                }
+            }
+            let layout = my_emacs::wrap::WrapLayout::new(&line, width);
+            let rows = layout.rows().to_vec();
+            for (number, row) in rows.iter().enumerate() {
+                let suffix = line.chars().skip(row.start).collect::<String>();
+                let scalars = line.chars().collect::<Vec<_>>();
+                let continuing = row.start > 0 && row.start < scalars.len()
+                    && my_emacs::wrap::continues_overlong(scalars[row.start - 1], scalars[row.start]);
+                let actual = my_emacs::wrap::WrapLayout::continuing(&suffix, width, continuing).rows().iter()
+                    .map(|suffix_row| my_emacs::wrap::Row {
+                        start: suffix_row.start + row.start,
+                        end: suffix_row.end + row.start,
+                        width: suffix_row.width,
+                    }).collect::<Vec<_>>();
+                assert_eq!(actual, rows[number..], "width {width}, row {number}, prior {:?}, suffix {:?}", line.chars().skip(row.start.saturating_sub(4)).take(4).collect::<String>(), line.chars().skip(row.start).take(8).collect::<String>());
+            }
+        }
+    }
+}
+
+#[test]
+fn row_index_matches_wrap_layout_and_invalidates_after_same_length_edit() {
+    let mut state = 0x5eed_1234_u64;
+    for width in [1, 2, 8, 16, 76, 100] {
+        let mut line = "x".repeat(4_200);
+        for _ in 0..48 {
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+            line.push_str(match state % 5 { 0 => "   ", 1 => "\t", 2 => "超", 3 => "é", _ => "word" });
+        }
+        let mut buffer = Buffer::new();
+        buffer.insert_str(&line);
+        let expected = my_emacs::wrap::WrapLayout::new(&line, width).rows().to_vec();
+        let mut index = my_emacs::wrap::RowIndex::new();
+        for (number, row) in expected.iter().enumerate() {
+            assert_eq!(index.row_start(&buffer, 0, width, number), Some(*row), "width {width}, row {number}");
+            assert_eq!(index.row_containing(&buffer, 0, width, row.start).map(|(_, found)| found), Some(*row));
+        }
+
+        buffer.set_point(0).unwrap();
+        buffer.delete_forward();
+        buffer.insert_str("y");
+        let changed = buffer.line_text(0).unwrap();
+        let changed_expected = my_emacs::wrap::WrapLayout::new(&changed, width).rows().to_vec();
+        assert_eq!(index.row_start(&buffer, 0, width, 1), changed_expected.get(1).copied(), "same-length edit invalidates cached rows");
+    }
+}
+
+#[test]
+fn row_index_matches_layout_beyond_8192_scalars_with_out_of_order_queries() {
+    let mut state = 0x5eed_1234_u64;
+    for target in [9_000, 16_384, 40_000, 70_000] {
+        let mut line = String::new();
+        while line.chars().count() < target {
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+            match state % 6 {
+                0 => line.push_str(&"x".repeat(97)),
+                1 => line.push_str("     "),
+                2 => line.push('\t'),
+                3 => line.push_str("超é"),
+                4 => line.push_str(&"overlong".repeat(19)),
+                _ => line.push_str("word "),
+            }
+        }
+        for width in [8, 16, 76, 100] {
+            let expected = my_emacs::wrap::WrapLayout::new(&line, width).rows().to_vec();
+            let mut buffer = Buffer::new();
+            buffer.insert_str(&line);
+            let mut index = my_emacs::wrap::RowIndex::new();
+            let middle = expected.len() / 2;
+            let order = [expected.len() - 1, middle, middle / 2, 0, middle + 1];
+            for number in order {
+                assert_eq!(index.row_start(&buffer, 0, width, number), Some(expected[number]), "length {target}, width {width}, row {number}");
+                assert_eq!(index.row_containing(&buffer, 0, width, expected[number].start), Some((number, expected[number])));
+            }
+        }
+    }
 }
 
 #[test]

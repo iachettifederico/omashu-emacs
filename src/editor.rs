@@ -47,6 +47,8 @@ struct State {
     word_wrap_width: usize,
     /// Desired display cell for successive visual C-n/C-p motions.
     visual_goal_column: Option<usize>,
+    /// Bounded wrapped-row checkpoints for hot visual motion and mouse queries.
+    row_index: crate::wrap::RowIndex,
     keymap: Keymap,
     mode_keymaps: HashMap<String, Keymap>,
     dispatcher: Dispatcher,
@@ -629,6 +631,7 @@ impl Editor {
             frame_size: (80, 24),
             word_wrap_width: 80,
             visual_goal_column: None,
+            row_index: crate::wrap::RowIndex::new(),
             dispatcher: Dispatcher::new(keymap.clone()),
             keymap,
             mode_keymaps: HashMap::new(),
@@ -961,7 +964,20 @@ impl Editor {
             self.handle_minibuffer_key(key);
             return;
         }
-        let Some((window, _)) = self.mouse_target(event.position, true) else { return; };
+        // Wheel scrolling only needs the target window, not a text hit test.
+        // Avoid materializing even a viewport slice merely to resolve its id.
+        let window = {
+            let state = self.state.borrow();
+            let (columns, rows) = state.frame_size;
+            let Some(column) = event.position.column.checked_sub(1) else { return; };
+            state.windows.snapshots(columns, rows).into_iter().find(|snapshot|
+                snapshot.edges[0] <= column && column < snapshot.edges[2]
+                    && snapshot.edges[1] <= event.position.row && event.position.row < snapshot.edges[3])
+                .or_else(|| state.windows.snapshots(columns, rows).into_iter().find(|snapshot|
+                    snapshot.selected && snapshot.edges[0] <= column && column < snapshot.edges[2]))
+                .map(|snapshot| snapshot.id)
+        };
+        let Some(window) = window else { return; };
         let mouse = match event.direction { WheelDirection::Up => MouseKey::WheelUp, WheelDirection::Down => MouseKey::WheelDown };
         let key = Key::new(event.modifiers, KeyBase::Mouse(mouse));
         let command = {
@@ -989,30 +1005,50 @@ impl Editor {
             });
             return;
         }
-        let (line_count, point_line) = {
-            let buffer = state.buffers.get(&snapshot.buffer).expect("window buffer exists");
-            (buffer.line_count(), buffer.position(snapshot.point.saturating_sub(1)).map(|position| position.0).unwrap_or(0))
-        };
+        let line_count = state.buffers.get(&snapshot.buffer).expect("window buffer exists").line_count();
         let text_width = snapshot.edges[2].saturating_sub(snapshot.edges[0]).saturating_sub(crate::render::line_number_gutter_columns((snapshot.top_line + snapshot.edges[3].saturating_sub(snapshot.edges[1]).saturating_sub(1)).min(line_count).max(1))).max(1);
-        let buffer = state.buffers.get(&snapshot.buffer).expect("window buffer exists");
-        let rows = crate::wrap::WrapLayout::new(&buffer.line_text(snapshot.top_line).unwrap_or_default(), text_width).rows().len();
-        let (top, wrap_row) = match event.direction {
-            WheelDirection::Down if snapshot.wrap_row + 1 < rows => (snapshot.top_line, snapshot.wrap_row + 1),
-            WheelDirection::Down => (snapshot.top_line.saturating_add(1).min(line_count.saturating_sub(1)), 0),
-            WheelDirection::Up if snapshot.wrap_row > 0 => (snapshot.top_line, snapshot.wrap_row - 1),
-            WheelDirection::Up if snapshot.top_line > 0 => {
-                let previous = snapshot.top_line - 1;
-                let count = crate::wrap::WrapLayout::new(&buffer.line_text(previous).unwrap_or_default(), text_width).rows().len();
-                (previous, count.saturating_sub(1))
+        let State { buffers, row_index, .. } = &mut *state;
+        let buffer = buffers.get(&snapshot.buffer).expect("window buffer exists");
+        let (top, wrap_row, wrap_source) = match event.direction {
+            // Downward scrolling starts from the retained visual-row boundary.
+            // It never asks RowIndex to rediscover that boundary from line zero.
+            WheelDirection::Down => {
+                let length = buffer.line_char_len(snapshot.top_line).unwrap_or(0);
+                let line_start = buffer.line_start(snapshot.top_line).expect("window line exists");
+                let continuing = snapshot.wrap_source > 0
+                    && buffer.char_at(line_start + snapshot.wrap_source - 1).zip(buffer.char_at(line_start + snapshot.wrap_source))
+                        .is_some_and(|(previous, at)| crate::wrap::continues_overlong(previous, at));
+                let end = snapshot.wrap_source.saturating_add(4_096).min(length);
+                let next = buffer.line_slice(snapshot.top_line, snapshot.wrap_source..end)
+                    .and_then(|(text, _)| crate::wrap::WrapLayout::continuing(&text, text_width, continuing).rows().get(1).copied())
+                    .map(|row| snapshot.wrap_source + row.start);
+                next.map_or_else(
+                    || (snapshot.top_line.saturating_add(1).min(line_count.saturating_sub(1)), 0, 0),
+                    |source| (snapshot.top_line, snapshot.wrap_row + 1, source),
+                )
             }
-            WheelDirection::Up => (0, 0),
+            WheelDirection::Up => {
+                let current = row_index.row_containing(buffer, snapshot.top_line, text_width, snapshot.wrap_source)
+                    .expect("window wrap source is a row boundary");
+                if let Some(previous) = row_index.previous_row(buffer, snapshot.top_line, text_width, current.0) {
+                    (snapshot.top_line, current.0 - 1, previous.start)
+                } else if snapshot.top_line > 0 {
+                    let previous_line = snapshot.top_line - 1;
+                    let last = row_index.row_containing(buffer, previous_line, text_width, buffer.line_char_len(previous_line).unwrap_or(0))
+                        .expect("previous line has a wrapped row");
+                    (previous_line, last.0, last.1.start)
+                } else { (0, 0, 0) }
+            }
         };
-        let offset = if event.direction == WheelDirection::Down && point_line < top {
-            let mut offset = 0;
-            for _ in 0..top { offset = buffer.line_end_at(offset).unwrap_or(offset).saturating_add(1); }
-            Some(offset)
+        let offset = if event.direction == WheelDirection::Down && top != snapshot.top_line {
+            let point_line = buffer.position(snapshot.point.saturating_sub(1)).map(|position| position.0).unwrap_or(0);
+            if point_line < top {
+                let mut offset = 0;
+                for _ in 0..top { offset = buffer.line_end_at(offset).unwrap_or(offset).saturating_add(1); }
+                Some(offset)
+            } else { None }
         } else { None };
-        state.windows.set_top_screen_row(window, top, wrap_row);
+        state.windows.set_top_screen_row_source(window, top, wrap_row, wrap_source);
         if let Some(offset) = offset {
             if snapshot.selected { let _ = state.buffers.current_mut().set_point(offset); }
             state.windows.save_selected_point(offset);
@@ -1548,16 +1584,18 @@ impl Editor {
         let width = state.word_wrap_width;
         let previous_goal = state.visual_goal_column;
         let (target, goal) = {
-            let buffer = state.buffers.current();
+            let State { buffers, row_index, .. } = &mut *state;
+            let buffer = buffers.current();
             let point = buffer.point_char_index();
             let line = buffer.line_index_at(point).unwrap_or(0);
             let start = buffer.line_start(line).unwrap_or(0);
-            let text = buffer.line_text(line).unwrap_or_default();
-            let layout = crate::wrap::WrapLayout::new(&text, width);
-            let here = layout.position(point.saturating_sub(start));
-            let goal = previous_goal.unwrap_or(here.column);
-            let target_row = if down { here.row.saturating_add(1) } else { here.row.saturating_sub(1) };
-            (if target_row != here.row { layout.source_at(target_row, goal).map(|source| start + source) } else { None }, goal)
+            let offset = point.saturating_sub(start);
+            let Some((row_number, row)) = row_index.row_containing(buffer, line, width, offset) else { return; };
+            let (prefix, _) = buffer.line_slice(line, row.start..offset.min(row.end)).expect("point is in indexed row");
+            let goal = previous_goal.unwrap_or(crate::wrap::display_width(&prefix, 0, prefix.chars().count()));
+            let target_row = if down { row_number.saturating_add(1) } else { row_number.saturating_sub(1) };
+            let target = if target_row != row_number { row_index.source_at(buffer, line, width, target_row, goal).map(|source| start + source) } else { None };
+            (target, goal)
         };
         if let Some(target) = target {
             let _ = state.buffers.current_mut().set_point(target);
@@ -1591,6 +1629,16 @@ impl Editor {
         for snapshot in &snapshots { keep_window_point_visible(&mut state, snapshot); }
         if let Some(selected) = snapshots.iter().find(|snapshot| snapshot.selected) {
             state.word_wrap_width = window_text_width(&state, selected).max(1);
+            // Prime only a small viewport's worth of row checkpoints. This is
+            // still lazy (no logical-line layout) and keeps the first wheel
+            // gesture as bounded as subsequent ones.
+            let width = state.word_wrap_width;
+            let State { buffers, row_index, .. } = &mut *state;
+            if let Some(buffer) = buffers.get(&selected.buffer) {
+                for row in selected.wrap_row..selected.wrap_row.saturating_add(64) {
+                    if row_index.row_start(buffer, selected.top_line, width, row).is_none() { break; }
+                }
+            }
         }
     }
 

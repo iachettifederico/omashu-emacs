@@ -124,3 +124,7 @@ Quotes are from `features.org` (the user's inventory) unless marked otherwise.
   carry the start column if tabs make the suffix layout differ). Wheel bound: the first deep event may build the
   index once per buffer revision (Emacs is also O(line) there), bounded separately; the remaining events must stay
   under 50 ms total. This narrows the parent-set L10 bound only; correctness bounds are unchanged.
+- L16 (T2): suffix-layout parity needed overlong-token state, not tab columns: WrapLayout::continuing + the two-scalar
+  continues_overlong rule. Accepted deviation from L15: RowIndex keeps every resolved row (not sparse checkpoints;
+  ~3 MB for a 1 MB line), and IncrementalRows keeps its own continuation code; both are covered by the seeded parity
+  tests at 9k/40k/70k+ and render parity. Gate: full suite 0, clippy clean, window tests green.

@@ -32,6 +32,8 @@ pub struct Buffer {
     read_only: bool,
     rejected_edit: bool,
     text: Rope,
+    /// Monotonically changes whenever the text rope is mutated.
+    revision: u64,
     path: Option<PathBuf>,
     /// Last file metadata observed by global auto-revert.  It is metadata-only until a change.
     file_stamp: Option<FileStamp>,
@@ -77,6 +79,7 @@ impl Buffer {
             read_only: false,
             rejected_edit: false,
             text: Rope::new(),
+            revision: 0,
             path: None,
             file_stamp: None,
             backup_made: true,
@@ -105,7 +108,7 @@ impl Buffer {
         let text = Rope::from_str(INITIAL_SCRATCH_MESSAGE);
         Self {
             name: "*scratch*".into(), mode_name: "ruby-mode".into(), read_only: false, rejected_edit: false,
-            text: text.clone(), path: None, file_stamp: None, backup_made: true, backup_directory: None, undo_directory: None,
+            text: text.clone(), revision: 0, path: None, file_stamp: None, backup_made: true, backup_directory: None, undo_directory: None,
             point: 0, mark: None, active_region: false, modified: false, goal_column: None,
             // Scratch is present for every file-backed editor too.  Defer its Ruby
             // parser until the first edit so opening files does not parse this banner.
@@ -136,6 +139,7 @@ impl Buffer {
                 syntax: language_for_path(&path).map(|language| Syntax::new(language, &text)),
                 lazy_ruby_syntax: false,
                 text,
+                revision: 0,
                 file_stamp: file_stamp(&path),
                 path: Some(path),
                 backup_made: false,
@@ -166,6 +170,7 @@ impl Buffer {
                 syntax: language_for_path(&path).map(|language| Syntax::new(language, &text)),
                 lazy_ruby_syntax: false,
                 text,
+                revision: 0,
                 file_stamp: None,
                 path: Some(path),
                 backup_made: true,
@@ -256,6 +261,7 @@ impl Buffer {
         self.adjust_markers_for_insert(self.point, length);
         if let Some(syntax) = &mut self.syntax { syntax.insert(&self.text, self.point, value); }
         self.text.insert(self.point, value);
+        self.revision = self.revision.wrapping_add(1);
         if !self.undo_recording { self.reparse_syntax(); }
         self.point += length;
         self.modified = true;
@@ -467,6 +473,9 @@ impl Buffer {
 
     /// Returns the complete buffer contents.
     pub fn contents(&self) -> String { self.text.chars().collect() }
+
+    /// Revision of the text contents, for invalidating derived layout caches.
+    pub fn revision(&self) -> u64 { self.revision }
 
     /// Returns one character without materializing the surrounding rope text.
     pub fn char_at(&self, index: usize) -> Option<char> {
@@ -712,6 +721,7 @@ impl Buffer {
         let point = crate::revert_diff::replacement_point(&old, &contents, self.point);
         let mark = self.mark.map(|mark| crate::revert_diff::replacement_mark(&old, &contents, mark));
         self.text = Rope::from_str(&contents);
+        self.revision = self.revision.wrapping_add(1);
         self.point = point.min(self.text.len_chars());
         self.mark = mark.map(|mark| mark.min(self.text.len_chars()));
         self.syntax = language_for_path(path).map(|language| Syntax::new(language, &self.text));
@@ -728,6 +738,7 @@ impl Buffer {
         let point = crate::revert_diff::replacement_point(&old, &contents, self.point);
         let mark = self.mark.map(|mark| crate::revert_diff::replacement_mark(&old, &contents, mark));
         self.text = Rope::from_str(&contents);
+        self.revision = self.revision.wrapping_add(1);
         self.point = point.min(self.text.len_chars());
         self.mark = mark.map(|mark| mark.min(self.text.len_chars()));
         self.syntax = language_for_path(path).map(|language| Syntax::new(language, &self.text));
@@ -780,6 +791,7 @@ impl Buffer {
                 self.adjust_markers_for_insert(*at, length);
                 if let Some(syntax) = &mut self.syntax { syntax.insert(&self.text, *at, text); }
                 self.text.insert(*at, text);
+                self.revision = self.revision.wrapping_add(1);
                 self.reparse_syntax();
             }
             (Change::Delete { at, text }, false) | (Change::Insert { at, text }, true) => {
@@ -858,6 +870,7 @@ impl Buffer {
         self.adjust_markers_for_delete(start, range.end);
         if let Some(syntax) = &mut self.syntax { syntax.delete(&self.text, start, range.end); }
         self.text.remove(range);
+        self.revision = self.revision.wrapping_add(1);
         if !self.undo_recording { self.reparse_syntax(); }
         self.modified = true;
     }

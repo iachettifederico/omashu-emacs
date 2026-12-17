@@ -72,6 +72,24 @@ fn mouse_and_wheel_use_wrapped_screen_rows() {
 }
 
 #[test]
+fn wheel_motion_on_a_megabyte_wrapped_line_is_bounded_and_returns_to_origin() {
+    let mut editor = editor(&"x".repeat(1_000_000));
+    editor.set_frame_size(80, 30);
+    let origin = editor.window_scroll_offsets(80, 30);
+    let event = |direction| WheelEvent::new(direction, MousePosition::cell(10, 1), Modifiers::default(), Duration::ZERO);
+
+    let started = Instant::now();
+    editor.handle_wheel(event(WheelDirection::Down));
+    assert!(started.elapsed() < Duration::from_millis(1_500), "first deep wheel event took {:?}", started.elapsed());
+
+    let started = Instant::now();
+    for _ in 0..19 { editor.handle_wheel(event(WheelDirection::Down)); }
+    for _ in 0..20 { editor.handle_wheel(event(WheelDirection::Up)); }
+    assert!(started.elapsed() < Duration::from_millis(50), "warm wheel events took {:?}", started.elapsed());
+    assert_eq!(editor.window_scroll_offsets(80, 30), origin);
+}
+
+#[test]
 fn cursor_visibility_and_window_start_follow_wrapped_screen_rows_after_resize() {
     let mut editor = editor("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen");
     editor.set_frame_size(20, 8);
