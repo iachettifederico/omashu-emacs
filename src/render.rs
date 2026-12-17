@@ -170,6 +170,7 @@ struct RectVertex { position: [f32; 2], color: [f32; 4] }
 struct RectRenderer {
     pipeline: wgpu::RenderPipeline,
     vertices: wgpu::Buffer,
+    capacity: usize,
     count: u32,
 }
 
@@ -181,12 +182,21 @@ impl RectRenderer {
             label: Some("region rectangles"), layout: Some(&layout), vertex: wgpu::VertexState { module: &shader, entry_point: Some("vs"), compilation_options: Default::default(), buffers: &[Some(wgpu::VertexBufferLayout { array_stride: std::mem::size_of::<RectVertex>() as u64, step_mode: wgpu::VertexStepMode::Vertex, attributes: &[wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x2, offset: 0, shader_location: 0 }, wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x4, offset: std::mem::size_of::<[f32; 2]>() as u64, shader_location: 1 }] })] },
             fragment: Some(wgpu::FragmentState { module: &shader, entry_point: Some("fs"), compilation_options: Default::default(), targets: &[Some(ColorTargetState { format, blend: None, write_mask: ColorWrites::ALL })] }), primitive: Default::default(), depth_stencil: None, multisample: Default::default(), multiview_mask: None, cache: None,
         });
-        let vertices = device.create_buffer(&BufferDescriptor { label: Some("region rectangle vertices"), size: 4096 * std::mem::size_of::<RectVertex>() as u64, usage: BufferUsages::VERTEX | BufferUsages::COPY_DST, mapped_at_creation: false });
-        Self { pipeline, vertices, count: 0 }
+        let capacity = 4096;
+        Self { pipeline, vertices: Self::vertex_buffer(device, capacity), capacity, count: 0 }
     }
 
-    fn update(&mut self, queue: &wgpu::Queue, vertices: &[RectVertex]) {
-        assert!(vertices.len() <= 4096, "visible region has too many rectangles");
+    fn vertex_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
+        device.create_buffer(&BufferDescriptor { label: Some("region rectangle vertices"), size: (capacity * std::mem::size_of::<RectVertex>()) as u64, usage: BufferUsages::VERTEX | BufferUsages::COPY_DST, mapped_at_creation: false })
+    }
+
+    /// A dense frame (many faced spans, guides and regions) can need more than the
+    /// initial capacity; grow the buffer instead of refusing to draw.
+    fn update(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, vertices: &[RectVertex]) {
+        if vertices.len() > self.capacity {
+            self.capacity = vertices.len().next_power_of_two();
+            self.vertices = Self::vertex_buffer(device, self.capacity);
+        }
         self.count = vertices.len() as u32;
         let bytes = unsafe { std::slice::from_raw_parts(vertices.as_ptr().cast::<u8>(), std::mem::size_of_val(vertices)) };
         queue.write_buffer(&self.vertices, 0, bytes);
@@ -1477,7 +1487,7 @@ impl WindowState {
                 }
             }
         }
-        self.region_renderer.update(&self.queue, &vertices);
+        self.region_renderer.update(&self.device, &self.queue, &vertices);
         self.viewport.update(&self.queue, Resolution { width: self.config.width, height: self.config.height });
         let bounds = TextBounds { left: 0, top: 0, right: self.config.width as i32, bottom: self.config.height as i32 };
         frame_stats::measure(&mut stats, frame_stats::Phase::Prepare, || self.text_renderer.prepare(&self.device, &self.queue, &mut self.font_system, &mut self.atlas, &self.viewport,

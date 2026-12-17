@@ -46,3 +46,19 @@ fn actual_window_accepts_keys_reports_state_splits_and_captures_cursor() {
     assert_eq!(harness.pixel(&screenshot, state.cursor.x, state.cursor.y).unwrap(), theme_background("cursor"));
     assert_eq!(harness.pixel(&screenshot, 0, 0).unwrap(), theme_background("default"));
 }
+
+#[test]
+#[ignore = "requires Wayland, GPU, and Hyprland workspace 2"]
+fn actual_window_draws_a_frame_with_more_rectangles_than_the_initial_buffer() {
+    // features.org once panicked "visible region has too many rectangles": a dense
+    // frame needs more than the 4096-vertex initial rectangle buffer.
+    let directory = tempfile::tempdir().unwrap();
+    let file = directory.path().join("features.org");
+    fs::write(&file, include_str!("../features.org")).unwrap();
+    let mut harness = Harness::launch(&file).unwrap();
+    harness.wait_idle().unwrap();
+    harness.press("M->").unwrap();
+    harness.wait_idle().unwrap();
+    let state = harness.state().unwrap();
+    assert_eq!(state.contents.len(), include_str!("../features.org").len());
+}
