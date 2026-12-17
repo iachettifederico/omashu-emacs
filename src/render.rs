@@ -679,9 +679,14 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
         let region = input.selected.then_some(input.region).flatten().map(|(start, end)| {
             visible_rows.iter().enumerate().filter_map(|(row, source)| {
                 if source.source_line < start.0 || source.source_line > end.0 { return None; }
+                let (line, source_offset) = &source_lines[source.source_line - top_line];
                 let first = if source.source_line == start.0 { start.1.max(source.source_start) } else { source.source_start };
                 let last = if source.source_line == end.0 { end.1.min(source.source_end) } else { source.source_end };
-                (first < last).then_some(RegionSegment { row: top + row, start_col: left + gutter_columns + first - source.source_start, end_col: left + gutter_columns + last - source.source_start })
+                (first < last).then_some(RegionSegment {
+                    row: top + row,
+                    start_col: left + gutter_columns + crate::wrap::display_width(line, source.source_start - source_offset, first - source_offset),
+                    end_col: left + gutter_columns + crate::wrap::display_width(line, source.source_start - source_offset, last - source_offset),
+                })
             }).collect()
         }).unwrap_or_default();
         let number_width = line_number_display_width(last_visible_line);
@@ -689,7 +694,7 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
             let source = visible_rows.get(offset)?;
             // Horizontal scrolling changes the visible source boundary, not
             // whether this is the first screen row of a logical line.
-            (source.source_start == source_lines[source.source_line - top_line].1 + hscroll).then(|| LineNumberLayout {
+            (crate::wrap::display_width(&source_lines[source.source_line - top_line].0, 0, source.source_start - source_lines[source.source_line - top_line].1) == hscroll).then(|| LineNumberLayout {
                 text: format!(" {:>number_width$} ", source.source_line + 1),
                 face: if source.source_line == input.point.0 { "line-number-current-line" } else { "line-number" },
             })
@@ -756,8 +761,8 @@ pub fn background_rectangles_with_fake_cursors(frame: &FrameWindowLayout, fake_c
                 let last = if source.source_line == end.0 { end.1.min(source.source_end) } else { source.source_end };
                 (first < last).then_some(BackgroundRectangle {
                     row: window.edges[1] + offset,
-                    start_col: window.edges[0] + window.gutter_columns + first - source.source_start,
-                    end_col: window.edges[0] + window.gutter_columns + last - source.source_start,
+                    start_col: window.edges[0] + window.gutter_columns + crate::wrap::display_width(&window.rows[offset], 0, first - source.source_start),
+                    end_col: window.edges[0] + window.gutter_columns + crate::wrap::display_width(&window.rows[offset], 0, last - source.source_start),
                     face: "region",
                 })
             }));
@@ -777,7 +782,7 @@ pub fn background_rectangles_with_fake_cursors(frame: &FrameWindowLayout, fake_c
             let continuation_follows = window.visible_rows.get(*offset + 1).is_some_and(|next| next.source_line == source.source_line);
             source.source_line == fake.point.0 && source.source_start <= fake.point.1 && (fake.point.1 < source.source_end || (fake.point.1 == source.source_end && !continuation_follows))
         }) else { continue; };
-        let column = fake.point.1.saturating_sub(source.source_start).min(window.text_columns.saturating_sub(1));
+        let column = crate::wrap::display_width(&window.rows[offset], 0, fake.point.1.saturating_sub(source.source_start)).min(window.text_columns.saturating_sub(1));
         rectangles.push(BackgroundRectangle { row: window.edges[1] + offset, start_col: window.edges[0] + window.gutter_columns + column, end_col: window.edges[0] + window.gutter_columns + column + 1, face: "mc/cursor-face" });
     }
     for (column, top, bottom) in &frame.dividers {

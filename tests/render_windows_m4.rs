@@ -191,3 +191,30 @@ fn absent_region_has_no_region_background_rectangles() {
     assert!(frame.windows[0].region.is_empty());
     assert!(background_rectangles(&frame).iter().all(|rectangle| rectangle.face != "region"));
 }
+
+#[test]
+fn tab_region_uses_display_cell_columns() {
+    let bottom = bottom_area_layout(5, "", None);
+    let frame = layout_frame_windows(12, 5, &bottom, vec![WindowRenderInput {
+        id: 1, edges: [0, 0, 12, 4], buffer_name: "x".into(), first_line: 0, line_count: 1,
+        lines: vec!["ab\tc".into()], dired_decorations: vec![], face_runs: vec![],
+        point: (0, 0), region: Some(((0, 0), (0, 3))), selected: true, modified: false,
+    }]);
+    assert_eq!(frame.windows[0].region, vec![RegionSegment { row: 0, start_col: 4, end_col: 8 }]);
+}
+
+#[test]
+fn line_number_survives_tab_aware_horizontal_scroll() {
+    let bottom = bottom_area_layout(5, "", None);
+    let frame = layout_frame_windows(20, 5, &bottom, vec![WindowRenderInput {
+        id: 1, edges: [0, 0, 20, 4], buffer_name: "x".into(), first_line: 0, line_count: 1,
+        lines: vec!["ab\tc".into()], dired_decorations: vec![],
+        face_runs: vec![
+            my_emacs::render::FaceRun { line: usize::MAX, start: 0, end: 4, face: "__word_wrap_start".into() },
+            my_emacs::render::FaceRun { line: 0, start: 0, end: 0, face: "__word_wrap_source:ab\tc".into() },
+            my_emacs::render::FaceRun { line: 0, start: 0, end: 0, face: "__word_wrap_source_offset".into() },
+        ],
+        point: (0, 3), region: None, selected: true, modified: false,
+    }]);
+    assert!(frame.windows[0].line_numbers[0].is_some(), "the first visible wrapped row retains its line number");
+}

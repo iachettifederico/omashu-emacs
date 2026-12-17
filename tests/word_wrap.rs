@@ -138,3 +138,50 @@ fn incremental_rows_match_recorded_and_seeded_wrap_inputs() {
     }
     for width in 1..=40 { assert_incremental_matches_layout("", width); }
 }
+
+#[test]
+fn crlf_whitespace_wraps_without_hanging() {
+    use std::{sync::mpsc, thread, time::Duration};
+
+    for text in ["hello\r", "a\rb", "\r\r", "\r", "\r\r\r"] {
+        let (done, result) = mpsc::sync_channel(1);
+        let text = text.to_owned();
+        let worker_text = text.clone();
+        let worker = thread::spawn(move || {
+            let layout = my_emacs::wrap::WrapLayout::new(&worker_text, 2);
+            done.send(layout.rows().to_vec()).expect("test receiver remains available");
+        });
+        let rows = result.recv_timeout(Duration::from_millis(250)).expect("CR whitespace must not leave the layout loop stuck");
+        worker.join().expect("layout worker must finish");
+        assert!(!rows.is_empty(), "{text:?}");
+    }
+}
+
+#[test]
+fn incremental_long_token_preserves_following_space_breaks() {
+    let text = format!("{}   tail words", "x".repeat(4200));
+    for width in [8, 16, 76, 100] { assert_incremental_matches_layout(&text, width); }
+}
+
+#[test]
+fn incremental_rows_match_layout_beyond_the_bounded_window() {
+    let boundary = 4096;
+    let inputs = [
+        "x".repeat(boundary + 128),
+        format!("{}     tail words", "x".repeat(boundary + 128)),
+        format!("{} boundary", "word ".repeat(boundary / 5)),
+        format!("{}\t終é tail", "x".repeat(boundary - 2)),
+    ];
+    for text in &inputs {
+        for width in [8, 16, 76, 100] { assert_incremental_matches_layout(text, width); }
+    }
+}
+
+#[test]
+fn redraw_setter_preserves_known_wrap_source_boundary() {
+    let mut windows = my_emacs::windows::Windows::new("scratch", 0);
+    windows.set_top_screen_row_source(0, 7, 3, 200);
+    windows.set_top_screen_row(0, 7, 3);
+    let snapshot = windows.snapshots(80, 24).pop().expect("sole window");
+    assert_eq!((snapshot.top_line, snapshot.wrap_row, snapshot.wrap_source), (7, 3, 200));
+}

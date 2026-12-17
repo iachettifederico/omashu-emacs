@@ -148,7 +148,13 @@ impl Windows {
     }
     /// Retains the first logical line and its wrapped-row offset together.
     pub fn set_top_screen_row(&mut self, id: usize, top_line: usize, wrap_row: usize) {
-        self.set_top_screen_row_source(id, top_line, wrap_row, 0);
+        // The redraw path updates the same retained row after materializing its
+        // bounded source slice. Preserve that known source boundary; callers
+        // that move to another row provide a replacement through the source
+        // variant below.
+        let leaf = self.leaf_mut(id).expect("window leaf exists");
+        leaf.top_line = top_line;
+        leaf.wrap_row = wrap_row;
     }
     /// Retains a known scalar boundary for the first visual row.
     pub fn set_top_screen_row_source(&mut self, id: usize, top_line: usize, wrap_row: usize, wrap_source: usize) {

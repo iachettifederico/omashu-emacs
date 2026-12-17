@@ -119,20 +119,27 @@ impl Iterator for IncrementalRows<'_> {
             let mut end = self.byte;
             let mut chars = 0;
             let mut column = 0;
+            let mut trailing_spaces = false;
             while end < self.text.len() {
                 let character = self.text[end..].chars().next()?;
-                if character.is_whitespace() { break; }
+                // WrapLayout attaches literal spaces to an overlong word's
+                // token, but not the word after them. Keep consuming precisely
+                // that run so the bounded path reaches the same boundary.
+                // Other whitespace (tabs, CR, and newlines) begins its own
+                // token.
+                if (character.is_whitespace() && character != ' ') || (trailing_spaces && character != ' ') { break; }
                 let next = advance(column, character);
                 if next > self.width && chars > 0 { break; }
                 column = next;
                 chars += 1;
+                trailing_spaces |= character == ' ';
                 end += character.len_utf8();
                 if character == '\t' { break; }
             }
             if chars > 0 {
                 self.source += chars;
                 self.byte = end;
-                self.overlong_token = self.text[self.byte..].chars().next().is_some_and(|character| !character.is_whitespace());
+                self.overlong_token = !trailing_spaces && self.text[self.byte..].chars().next().is_some_and(|character| !character.is_whitespace() || character == ' ');
                 return Some(Row { start: self.source - chars, end: self.source, width: column });
             }
             self.overlong_token = false;
@@ -215,6 +222,11 @@ fn layout_line(characters: &[char], start: usize, end: usize, width: usize, firs
             } else {
                 while segment_end < end && !characters[segment_end].is_whitespace() { segment_end += 1; }
                 while segment_end < end && characters[segment_end] == ' ' { segment_end += 1; }
+                // Space runs belong to the preceding word, but every other
+                // whitespace scalar (notably CR retained by CRLF input) is a
+                // one-cell token of its own.  Leaving it unconsumed would
+                // emit a zero-length row forever.
+                if segment_end == token_start && characters[segment_end].is_whitespace() { segment_end += 1; }
             }
             let mut token_column = column;
             for &character in &characters[token_start..segment_end] { token_column = advance(token_column, character); }
