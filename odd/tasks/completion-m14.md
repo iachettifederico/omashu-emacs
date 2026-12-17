@@ -50,3 +50,12 @@ with the user's config records the expected behavior (port-from-emacs); MAYBE en
   behavior matches what the user runs today; only the layout stays Ivy's.
 - L3 (parent decision, S7): until the M15 LSP exists, corfu's source is the buffer-word completion
   (dabbrev-style capf) recorded from Emacs; the M15 LSP plugs in as another source.
+- L4 (T2): orderless ported from the user's config (completion-styles (orderless basic); files use
+  partial-completion; matching styles literal + initialism; dispatch ~ flex, = literal, ! without-literal).
+  By L2 it replaces Ivy's in-order regex: the M2 Ivy recording "file find" (Ivy: no match; orderless: find-file,
+  find-file-other-window) is superseded and retired with this note. C-x C-f must pick CompletionStyle::File
+  (editor.rs ~5424) once the T1 worker releases editor.rs.
+- L5 (T2): the 16 M2 Ivy inputs were re-run under real orderless (fixtures/orderless.json ivy_inputs); the replay
+  now checks orderless's results. That caught an engine bug: a bare "!" excludes everything (orderless-without-literal "").
+  Flake: word_wrap visual_moves_on_a_megabyte (50 ms bound) took 102 ms at load average 8.6, passed alone and on
+  a full rerun.

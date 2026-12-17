@@ -1,8 +1,23 @@
 //! Pure Ivy-style completion state and matching for milestone 2 (T5).
 
-use regex::{Regex, RegexBuilder};
+/// The matching strategy for a completion session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CompletionStyle {
+    /// The user's configured Orderless literal, initialism, and dispatcher styles.
+    Orderless,
+    /// Emacs's `partial-completion` style for file-name completion.
+    File,
+}
 
-/// Front-end-independent state for an Ivy completion session.
+/// A Unicode-scalar range highlighted by a completion style.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MatchRange {
+    pub start: usize,
+    pub end: usize,
+    pub face: String,
+}
+
+/// Front-end-independent state for an Ivy-presented completion session.
 #[derive(Debug, Clone)]
 pub struct Completion {
     candidates: Vec<String>,
@@ -12,6 +27,8 @@ pub struct Completion {
     /// only the final filter portion.
     matcher_input: String,
     matches: Vec<String>,
+    highlights: Vec<(String, Vec<MatchRange>)>,
+    style: CompletionStyle,
     selected_index: usize,
     counter_format: String,
 }
@@ -19,18 +36,29 @@ pub struct Completion {
 impl Completion {
     /// Create a completion session with the first matching candidate selected.
     pub fn new(candidates: Vec<String>) -> Self {
-        Self::with_initial_selection(candidates, 0)
+        Self::with_style_and_initial_selection(candidates, CompletionStyle::Orderless, 0)
+    }
+
+    /// Create a completion session using a caller-selected matching strategy.
+    pub fn with_style(candidates: Vec<String>, style: CompletionStyle) -> Self {
+        Self::with_style_and_initial_selection(candidates, style, 0)
     }
 
     /// Create a completion session with an optional caller-selected initial row.
     ///
     /// An out-of-range index is clamped to the final matching candidate.
     pub fn with_initial_selection(candidates: Vec<String>, initial_selection: usize) -> Self {
+        Self::with_style_and_initial_selection(candidates, CompletionStyle::Orderless, initial_selection)
+    }
+
+    fn with_style_and_initial_selection(candidates: Vec<String>, style: CompletionStyle, initial_selection: usize) -> Self {
         let mut completion = Self {
             candidates,
             input: String::new(),
             matcher_input: String::new(),
             matches: Vec::new(),
+            highlights: Vec::new(),
+            style,
             selected_index: 0,
             counter_format: "%-4d ".to_owned(),
         };
@@ -132,6 +160,11 @@ impl Completion {
         self.matches.clone()
     }
 
+    /// Return every matched candidate and the styled Unicode-scalar segments it contains.
+    pub fn match_highlights(&self) -> Vec<(String, Vec<MatchRange>)> {
+        self.highlights.clone()
+    }
+
     pub fn selected_index(&self) -> usize {
         self.selected_index
     }
@@ -142,7 +175,12 @@ impl Completion {
     }
 
     fn refilter(&mut self) {
-        self.matches = ivy_matches(&self.candidates, &self.matcher_input);
+        let results = match self.style {
+            CompletionStyle::Orderless => orderless_matches(&self.candidates, &self.matcher_input),
+            CompletionStyle::File => partial_completion_matches(&self.candidates, &self.matcher_input),
+        };
+        self.matches = results.iter().map(|(candidate, _)| candidate.clone()).collect();
+        self.highlights = results;
     }
 
     fn clamp_index(&self, index: usize) -> usize {
@@ -182,92 +220,89 @@ impl Completion {
     }
 }
 
-/// Filter candidates using Ivy's `ivy--regex-plus` behavior needed by S3.
-pub fn ivy_matches(candidates: &[String], input: &str) -> Vec<String> {
-    if input.is_empty() {
-        return candidates.to_vec();
-    }
-
-    let (positive, negative) = split_negation(input);
+fn orderless_matches(candidates: &[String], input: &str) -> Vec<(String, Vec<MatchRange>)> {
+    let components: Vec<_> = input.split_whitespace().collect();
     let case_insensitive = !input.chars().any(char::is_uppercase);
-    let positive = compile_ordered(positive, case_insensitive);
-    let negative: Vec<_> = negative
-        .split_whitespace()
-        .map(|term| compile_emacs_regex(term, case_insensitive))
-        .collect();
-
-    candidates
-        .iter()
-        .filter(|candidate| {
-            positive
-                .as_ref()
-                .is_none_or(|regex| regex.is_match(candidate))
-                && negative.iter().all(|regex| match regex {
-                    Some(regex) => !regex.is_match(candidate),
-                    // Invalid input is Ivy's permissive match-all fallback.
-                    None => false,
-                })
-        })
-        .cloned()
-        .collect()
-}
-
-fn split_negation(input: &str) -> (&str, &str) {
-    let mut escaped = false;
-    for (index, character) in input.char_indices() {
-        if character == '!' && !escaped {
-            return (&input[..index], &input[index + character.len_utf8()..]);
-        }
-        escaped = character == '\\' && !escaped;
-        if character != '\\' {
-            escaped = false;
-        }
-    }
-    (input, "")
-}
-
-fn compile_ordered(input: &str, case_insensitive: bool) -> Option<Regex> {
-    let terms: Vec<_> = input.split_whitespace().collect();
-    if terms.is_empty() {
-        return Regex::new("(?s:.*)").ok();
-    }
-    let translated: Option<Vec<_>> = terms
-        .into_iter()
-        .map(translate_emacs_regex)
-        .collect();
-    let pattern = translated?.join(".*?");
-    build_regex(&pattern, case_insensitive)
-}
-
-fn compile_emacs_regex(input: &str, case_insensitive: bool) -> Option<Regex> {
-    build_regex(&translate_emacs_regex(input)?, case_insensitive)
-}
-
-fn translate_emacs_regex(input: &str) -> Option<String> {
-    let mut translated = String::with_capacity(input.len());
-    let mut chars = input.chars();
-    while let Some(character) = chars.next() {
-        if character == '\\' {
-            let escaped = chars.next()?;
-            match escaped {
-                '(' | ')' | '|' => translated.push(escaped),
-                _ => {
-                    translated.push('\\');
-                    translated.push(escaped);
-                }
+    candidates.iter().filter_map(|candidate| {
+        let mut ranges = Vec::new();
+        for (component_index, component) in components.iter().enumerate() {
+            let (kind, term) = match component.chars().next() {
+                Some('~') => (ComponentStyle::Flex, &component[1..]),
+                Some('=') => (ComponentStyle::Literal, &component[1..]),
+                Some('!') => (ComponentStyle::Exclude, &component[1..]),
+                _ => (ComponentStyle::Default, *component),
+            };
+            // A bare `!` is orderless-without-literal "": every candidate contains the empty
+            // string, so it excludes them all (recorded: "f ! other" matches nothing).
+            if term.is_empty() { if kind == ComponentStyle::Exclude { return None; } continue; }
+            if kind == ComponentStyle::Exclude {
+                if literal_ranges(candidate, term, case_insensitive).is_some() { return None; }
+                continue;
             }
-        } else {
-            translated.push(character);
+            let matched = match kind {
+                ComponentStyle::Literal => literal_ranges(candidate, term, case_insensitive),
+                ComponentStyle::Flex => flex_ranges(candidate, term, case_insensitive),
+                ComponentStyle::Default => literal_ranges(candidate, term, case_insensitive)
+                    .or_else(|| initialism_ranges(candidate, term, case_insensitive)),
+                ComponentStyle::Exclude => unreachable!(),
+            }?;
+            ranges.extend(matched.into_iter().map(|(start, end)| MatchRange { start, end, face: format!("orderless-match-face-{}", component_index % 4) }));
         }
-    }
-    Some(translated)
+        ranges.sort_by_key(|range| range.start);
+        Some((candidate.clone(), ranges))
+    }).collect()
 }
 
-fn build_regex(pattern: &str, case_insensitive: bool) -> Option<Regex> {
-    RegexBuilder::new(pattern)
-        .case_insensitive(case_insensitive)
-        .build()
-        .ok()
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ComponentStyle { Default, Flex, Literal, Exclude }
+
+fn literal_ranges(candidate: &str, term: &str, insensitive: bool) -> Option<Vec<(usize, usize)>> {
+    let candidate_chars: Vec<_> = candidate.chars().collect();
+    let term_chars: Vec<_> = term.chars().collect();
+    candidate_chars.windows(term_chars.len()).position(|window| equal_chars(window, &term_chars, insensitive))
+        .map(|start| vec![(start, start + term_chars.len())])
+}
+
+fn flex_ranges(candidate: &str, term: &str, insensitive: bool) -> Option<Vec<(usize, usize)>> {
+    subsequence_ranges(candidate, term, insensitive)
+}
+
+fn initialism_ranges(candidate: &str, term: &str, insensitive: bool) -> Option<Vec<(usize, usize)>> {
+    let chars: Vec<_> = candidate.chars().collect();
+    let initials: String = chars.iter().enumerate().filter_map(|(index, character)| {
+        (index == 0 || !chars[index - 1].is_alphanumeric()).then_some(*character)
+    }).collect();
+    let initial_positions: Vec<_> = chars.iter().enumerate().filter_map(|(index, _)| {
+        (index == 0 || !chars[index - 1].is_alphanumeric()).then_some(index)
+    }).collect();
+    let indexes = subsequence_ranges(&initials, term, insensitive)?;
+    Some(indexes.into_iter().map(|(start, _)| (initial_positions[start], initial_positions[start] + 1)).collect())
+}
+
+fn partial_completion_matches(candidates: &[String], input: &str) -> Vec<(String, Vec<MatchRange>)> {
+    candidates.iter().filter_map(|candidate| {
+        subsequence_ranges(candidate, input, true).map(|ranges| (candidate.clone(), ranges.into_iter().map(|(start, end)| MatchRange { start, end, face: "completions-common-part".to_owned() }).collect()))
+    }).collect()
+}
+
+fn subsequence_ranges(candidate: &str, term: &str, insensitive: bool) -> Option<Vec<(usize, usize)>> {
+    let chars: Vec<_> = candidate.chars().collect();
+    let mut next = 0;
+    let mut ranges = Vec::new();
+    for wanted in term.chars() {
+        let index = (next..chars.len()).find(|&index| chars_equal(chars[index], wanted, insensitive))?;
+        ranges.push((index, index + 1));
+        next = index + 1;
+    }
+    Some(ranges)
+}
+
+fn equal_chars(left: &[char], right: &[char], insensitive: bool) -> bool {
+    left.len() == right.len() && left.iter().zip(right).all(|(left, right)| chars_equal(*left, *right, insensitive))
+}
+
+fn chars_equal(left: char, right: char, insensitive: bool) -> bool {
+    if insensitive { left.to_lowercase().eq(right.to_lowercase()) } else { left == right }
 }
 
 fn longest_common_prefix(matches: &[String]) -> Option<String> {

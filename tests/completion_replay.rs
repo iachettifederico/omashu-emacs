@@ -26,15 +26,17 @@ fn replays_all_ivy_regex_plus_matching_cases() {
     let cases = fixture["cases"].as_array().unwrap();
     assert_eq!(cases.len(), 16, "the recording must retain all matching cases");
 
-    for case in cases {
+    // M14 L4: matching follows the user's orderless style, so the same Ivy inputs are replayed
+    // against real orderless's results (fixtures/orderless.json `ivy_inputs`), not Ivy's.
+    let orderless: Value = serde_json::from_str(&fs::read_to_string("fixtures/orderless.json").unwrap()).unwrap();
+    let oracle = orderless["ivy_inputs"].as_array().unwrap();
+    assert_eq!(oracle.len(), cases.len(), "every Ivy input has an orderless result");
+    for (case, expected) in cases.iter().zip(oracle) {
+        let input = case["input"].as_str().unwrap();
+        assert_eq!(expected["input"].as_str().unwrap(), input);
         let mut completion = Completion::new(candidates.clone());
-        completion.set_input(case["input"].as_str().unwrap());
-        assert_eq!(
-            completion.matches(),
-            strings(&case["matches"]),
-            "input {:?}",
-            case["input"].as_str().unwrap()
-        );
+        completion.set_input(input);
+        assert_eq!(completion.matches(), strings(&expected["matches"]), "input {input:?}");
     }
 }
 
