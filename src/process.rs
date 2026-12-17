@@ -5,13 +5,38 @@
 
 use std::{
     collections::HashMap,
-    io::{BufRead, BufReader},
+    io::{BufRead, BufReader, Write},
     process::{Child, Command, Stdio},
     sync::{mpsc::{self, Receiver, Sender}, Arc},
     thread,
 };
 
 pub type ProcessId = u64;
+
+/// Runs a bounded helper with private input.  Callers receive only a status
+/// description, never the supplied input, so credentials cannot leak into an
+/// error or an argv-derived message.
+pub fn run_with_stdin(command: &[String], input: &[u8]) -> Result<Vec<u8>, String> {
+    let (program, arguments) = command.split_first().ok_or_else(|| "sudo helper command is empty".to_owned())?;
+    let mut child = Command::new(program)
+        .args(arguments)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| format!("sudo helper could not start: {error}"))?;
+    // `tee` mirrors its input to stdout. Drain that pipe while a dedicated
+    // writer feeds stdin, otherwise a large privileged save could block with
+    // both pipes full.
+    let mut stdin = child.stdin.take().expect("stdin piped");
+    let input = input.to_vec();
+    let writer = thread::spawn(move || stdin.write_all(&input));
+    let output = child.wait_with_output().map_err(|error| format!("sudo helper failed: {error}"))?;
+    writer.join().map_err(|_| "sudo helper input thread panicked".to_owned())?
+        .map_err(|error| format!("sudo helper input failed: {error}"))?;
+    if output.status.success() { Ok(output.stdout) }
+    else { Err(format!("sudo helper failed with status {}", output.status)) }
+}
 
 #[derive(Debug, Clone)]
 pub struct ProcessOutput {

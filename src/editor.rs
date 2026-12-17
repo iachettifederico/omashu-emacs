@@ -26,7 +26,7 @@ use crate::{
     scratch::{self, Evaluation},
     render::{FaceRun, FakeCursorRenderInput, WindowRenderInput, WindowRenderLayout},
     git::{GitCommand, GitManager},
-    process::ProcessManager,
+    process::{run_with_stdin, ProcessManager},
     windows::{Axis, WindowSnapshot, Windows},
 };
 
@@ -63,6 +63,8 @@ struct State {
     winner_index: usize,
     /// ivy-count-format set from Ruby (`Editor.counter_format = ...`); None = ivy default.
     counter_format: Option<String>,
+    /// Privilege helper prefix, configured from Ruby. Passwords are always stdin.
+    sudo_command: Vec<String>,
     should_quit: bool,
     /// Opt-in application data directory; library editors leave this unset and never write $HOME.
     data_directory: Option<PathBuf>,
@@ -650,6 +652,7 @@ impl Editor {
             winner_history: Vec::new(),
             winner_index: 0,
             counter_format: None,
+            sudo_command: vec!["sudo".into(), "-S".into()],
             should_quit: false,
             data_directory: None,
             saved_places: Vec::new(),
@@ -2143,6 +2146,34 @@ impl Editor {
         }
     }
 
+    fn start_sudo_save(&mut self) {
+        let target = self.state.borrow().buffers.current().sudo_target().map(Path::to_path_buf);
+        let Some(target) = target else { return; };
+        self.start_minibuffer("Password: ".into(), MinibufferKind::Password, MinibufferCallback::Rust(Box::new(move |editor, password| {
+            let Some(password) = password else { return; };
+            if let Err(error) = editor.save_sudo_buffer(&target, &password) { editor.command_error(error); }
+        })));
+    }
+
+    fn save_sudo_buffer(&mut self, target: &Path, password: &str) -> Result<(), String> {
+        let (command, contents, still_current) = {
+            let state = self.state.borrow();
+            (state.sudo_command.clone(), state.buffers.current().contents(), state.buffers.current().sudo_target() == Some(target))
+        };
+        if !still_current { return Err("sudo buffer is no longer current".into()); }
+        let mut helper = command;
+        helper.push("tee".into());
+        helper.push(target.display().to_string());
+        let mut input = Vec::with_capacity(password.len() + contents.len() + 1);
+        input.extend_from_slice(password.as_bytes());
+        input.push(b'\n');
+        input.extend_from_slice(contents.as_bytes());
+        run_with_stdin(&helper, &input)?;
+        self.state.borrow_mut().buffers.current_mut().mark_sudo_saved();
+        self.state.borrow_mut().echo_message = format!("Wrote {}", target.display());
+        Ok(())
+    }
+
     fn start_minibuffer(&mut self, prompt: String, kind: MinibufferKind, callback: MinibufferCallback) {
         let mut state = self.state.borrow_mut();
         if state.minibuffer.is_some() {
@@ -2507,6 +2538,10 @@ impl Editor {
             "delete-window" => { if let Err(error) = self.delete_window() { self.command_error(error); } return; }
             "delete-other-windows" => { self.state.borrow_mut().windows.delete_other_windows(); self.record_window_layout(); return; }
             _ => {}
+        }
+        if name == "save-buffer" && self.state.borrow().buffers.current().sudo_target().is_some() {
+            self.start_sudo_save();
+            return;
         }
         if name == QUIT_COMMAND {
             self.cancel_ripgrep();
@@ -5806,6 +5841,27 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
             state.borrow_mut().counter_format = Some(format.clone());
             Ok(None)
         }
+        ("sudo_command", command) if !command.is_empty() => {
+            state.borrow_mut().sudo_command = command.to_vec();
+            Ok(None)
+        }
+        ("sudo_open", [path, password]) => {
+            let target = canonical_server_path(path);
+            let mut helper = state.borrow().sudo_command.clone();
+            helper.push("cat".into());
+            helper.push(target.display().to_string());
+            let mut input = password.as_bytes().to_vec();
+            input.push(b'\n');
+            let output = run_with_stdin(&helper, &input)?;
+            let contents = String::from_utf8(output).map_err(|_| "sudo helper returned non-UTF-8 text".to_owned())?;
+            let mut state = state.borrow_mut();
+            let buffer = Buffer::open_sudo(target, contents);
+            let name = buffer.name().to_owned();
+            let point = buffer.point_char_index();
+            state.buffers.replace_current(buffer);
+            state.windows.set_selected_buffer(name, point);
+            Ok(None)
+        }
         ("command", [command]) => {
             let mut state = state.borrow_mut();
             if !state.ruby_commands.contains(command) { state.ruby_commands.push(command.clone()); }
@@ -5868,7 +5924,8 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
         ("read", [kind, prompt, candidates @ ..]) => {
             let kind = match kind.as_str() {
                 "string" => MinibufferKind::String,
-                "completion" => MinibufferKind::Completion(crate::completion::Completion::new(candidates.to_vec())),
+                "password" => MinibufferKind::Password,
+                "completion" => MinibufferKind::Completion(crate::completion::Completion::new(candidates.to_vec())), 
                 "yes-or-no" => MinibufferKind::YesOrNo,
                 _ => return Err(format!("invalid minibuffer kind {kind}")),
             };

@@ -55,6 +55,10 @@ impl BufferList {
         &mut self.buffers[0]
     }
 
+    /// Replaces the selected buffer in place, preserving window selection and
+    /// the display name used by an in-progress `sudo-edit` reopen.
+    pub(crate) fn replace_current(&mut self, buffer: Buffer) { self.buffers[0] = buffer; }
+
     /// Finds an open buffer by its unique display name without changing selection order.
     pub fn get(&self, name: &str) -> Option<&Buffer> {
         self.buffers.iter().find(|buffer| buffer.name() == name)

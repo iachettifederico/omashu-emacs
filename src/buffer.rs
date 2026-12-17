@@ -47,6 +47,9 @@ pub struct Buffer {
     /// Monotonically changes whenever the text rope is mutated.
     revision: u64,
     path: Option<PathBuf>,
+    /// Real target for a sudo-backed visiting buffer. `path` remains the TRAMP-like
+    /// display identity so ordinary UI reports the recorded file name.
+    sudo_target: Option<PathBuf>,
     /// Last file metadata observed by global auto-revert.  It is metadata-only until a change.
     file_stamp: Option<FileStamp>,
     /// Backups are made at most once for one visit, as in Emacs.
@@ -94,6 +97,7 @@ impl Buffer {
             text: Rope::new(),
             revision: 0,
             path: None,
+            sudo_target: None,
             file_stamp: None,
             backup_made: true,
             backup_directory: None,
@@ -122,7 +126,7 @@ impl Buffer {
         Self {
             id: BUFFER_ID.fetch_add(1, Ordering::Relaxed),
             name: "*scratch*".into(), mode_name: "ruby-mode".into(), read_only: false, rejected_edit: false,
-            text: text.clone(), revision: 0, path: None, file_stamp: None, backup_made: true, backup_directory: None, undo_directory: None,
+            text: text.clone(), revision: 0, path: None, sudo_target: None, file_stamp: None, backup_made: true, backup_directory: None, undo_directory: None,
             point: 0, mark: None, active_region: false, modified: false, goal_column: None,
             // Scratch is present for every file-backed editor too.  Defer its Ruby
             // parser until the first edit so opening files does not parse this banner.
@@ -157,6 +161,7 @@ impl Buffer {
                 revision: 0,
                 file_stamp: file_stamp(&path),
                 path: Some(path),
+                sudo_target: None,
                 backup_made: false,
                 backup_directory: None,
                 undo_directory: None,
@@ -189,6 +194,7 @@ impl Buffer {
                 revision: 0,
                 file_stamp: None,
                 path: Some(path),
+                sudo_target: None,
                 backup_made: true,
                 backup_directory: None,
                 undo_directory: None,
@@ -224,6 +230,30 @@ impl Buffer {
         self.path.as_deref()
     }
 
+    /// The actual privileged target, if this is a sudo-backed buffer.
+    pub(crate) fn sudo_target(&self) -> Option<&Path> { self.sudo_target.as_deref() }
+
+    /// Builds a sudo-backed visiting buffer without attempting an unprivileged read.
+    pub(crate) fn open_sudo(target: PathBuf, contents: String) -> Self {
+        let text = Rope::from_str(&contents);
+        let displayed = PathBuf::from(format!("/sudo:root@localhost:{}", target.display()));
+        Self {
+            id: BUFFER_ID.fetch_add(1, Ordering::Relaxed),
+            name: file_name(&target), mode_name: mode_name_for_path(&target).unwrap_or("fundamental-mode").into(),
+            read_only: false, rejected_edit: false, text: text.clone(), revision: 0,
+            path: Some(displayed), sudo_target: Some(target.clone()), file_stamp: None,
+            backup_made: true, backup_directory: None, undo_directory: None, point: 0, mark: None,
+            active_region: false, modified: false, goal_column: None, undo: UndoHistory::new(),
+            default_directory: absolute_parent(&target), syntax: language_for_path(&target).map(|language| Syntax::new(language, &text)),
+            lazy_ruby_syntax: false, undo_recording: false, pending_undo: Vec::new(), pending_undo_point: 0,
+            cursor_edits: Vec::new(), markers: Vec::new(), free_markers: Vec::new(),
+        }
+    }
+
+    /// Marks a successfully helper-written sudo buffer clean without using its
+    /// synthetic TRAMP display path for filesystem metadata.
+    pub(crate) fn mark_sudo_saved(&mut self) { self.modified = false; }
+
     /// Returns this buffer's major-mode name.
     pub fn mode_name(&self) -> &str { &self.mode_name }
 
@@ -250,6 +280,7 @@ impl Buffer {
         self.backup_made = !path.exists();
         self.file_stamp = file_stamp(&path);
         self.path = Some(path);
+        self.sudo_target = None;
     }
 
     /// Configures the directory where Emacs-style backups are stored.

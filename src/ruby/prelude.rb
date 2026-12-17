@@ -88,6 +88,24 @@ module Editor
     answer
   end
 
+  # Password reads use the normal suspended-read contract, but their view is
+  # masked and the native side never copies their text to editor history/state.
+  def self.read_password(prompt)
+    answer = __request("password", prompt)
+    raise Quit if answer.nil?
+    answer
+  end
+
+  def self.sudo_command=(command)
+    command = command.map { |item| item.to_s }
+    raise ArgumentError, "sudo command must not be empty" if command.empty?
+    __host("sudo_command", *command)
+  end
+
+  def self.sudo_open(path, password)
+    __host("sudo_open", path.to_s, password.to_s)
+  end
+
   # Persistent editor data is deliberately opt-in: embedding hosts leave the
   # data directory unset, in which case reads return nil and writes return false.
   # Names are fixed leaves, never paths, so Ruby runtimes cannot escape it.

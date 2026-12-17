@@ -6,6 +6,8 @@ use crate::{completion::Completion, keys::{Key, KeyBase, Modifiers}};
 pub enum MinibufferKind {
     /// An unrestricted one-line string.
     String,
+    /// A one-line secret whose contents are never exposed through the rendered view.
+    Password,
     /// Ivy-style completion using the supplied completion engine.
     Completion(Completion),
     /// A `y` or `n` question.
@@ -95,6 +97,12 @@ impl Minibuffer {
             },
             MinibufferKind::String => MinibufferView {
                 display_prompt: format!("{}{}", self.prompt, self.input),
+                input_start_column: self.prompt.chars().count(),
+                point_column: self.point,
+                candidates: Vec::new(),
+            },
+            MinibufferKind::Password => MinibufferView {
+                display_prompt: format!("{}{}", self.prompt, "*".repeat(self.input.chars().count())),
                 input_start_column: self.prompt.chars().count(),
                 point_column: self.point,
                 candidates: Vec::new(),
