@@ -69,6 +69,19 @@ module Editor
   class UserError < StandardError
   end
 
+  def self.run_command(name)
+    name = name.to_s
+    raise UserError, "No such command: #{name}" unless __host("run_command", name) == "true"
+    Fiber.yield
+  end
+
+  def self.read_key_sequence(prompt)
+    __host("key_sequence", prompt.to_s)
+    answer = Fiber.yield
+    raise Quit if answer.nil?
+    answer
+  end
+
   def self.read_string(prompt)
     answer = __request("string", prompt)
     raise Quit if answer.nil?
@@ -114,18 +127,32 @@ module Editor
   def self.kill_new(text); __host("kill_new", text.to_s); end
 
   def self.__run(name)
+    raise RuntimeError, "Command attempted to use minibuffer while in minibuffer" if @waiting_fibers && !@waiting_fibers.empty?
+    __start_command(name)
+  end
+
+  # Rust uses this only to dispatch Editor.run_command after its caller has suspended.
+  def self.__run_bridge(name)
+    __start_command(name)
+  end
+
+  def self.__start_command(name)
     command = COMMANDS[name]
     raise NameError, "Unknown command: #{name}" unless command
-    raise RuntimeError, "Command attempted to use minibuffer while in minibuffer" if @waiting_fiber
-    @waiting_fiber = Fiber.new { command.call }
-    @waiting_fiber.resume
-    @waiting_fiber = nil unless @waiting_fiber.alive?
+    @waiting_fibers ||= []
+    fiber = Fiber.new { command.call }
+    @waiting_fibers << fiber
+    fiber.resume
+    @waiting_fibers.pop unless fiber.alive?
   end
 
   def self.__resume(answer)
-    fiber = @waiting_fiber
+    fiber = @waiting_fibers && @waiting_fibers.last
     raise RuntimeError, "no minibuffer fiber is waiting" unless fiber
-    fiber.resume(answer)
-    @waiting_fiber = nil unless fiber.alive?
+    begin
+      fiber.resume(answer)
+    ensure
+      @waiting_fibers.pop unless fiber.alive?
+    end
   end
 end

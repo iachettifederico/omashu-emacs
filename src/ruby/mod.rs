@@ -27,6 +27,7 @@ unsafe extern "C" {
         result: *mut *mut c_char,
     ) -> c_int;
     fn ruby_call_editor(vm: *mut RubyVm, name: *const c_char, result: *mut *mut c_char) -> c_int;
+    fn ruby_call_editor_bridge(vm: *mut RubyVm, name: *const c_char, result: *mut *mut c_char) -> c_int;
     fn ruby_resume_editor(vm: *mut RubyVm, answer: *const c_char, result: *mut *mut c_char) -> c_int;
     fn ruby_full_gc(vm: *mut RubyVm);
     fn ruby_string_free(value: *mut c_char);
@@ -93,6 +94,13 @@ impl Ruby {
         let name = c_string(name)?;
         let mut result = ptr::null_mut();
         let ok = unsafe { ruby_call_editor(self.vm.as_ptr(), name.as_ptr(), &mut result) };
+        self.take_result(ok, result).map(|_| ())
+    }
+
+    pub fn run_command_bridge(&mut self, name: &str) -> Result<(), String> {
+        let name = c_string(name)?;
+        let mut result = ptr::null_mut();
+        let ok = unsafe { ruby_call_editor_bridge(self.vm.as_ptr(), name.as_ptr(), &mut result) };
         self.take_result(ok, result).map(|_| ())
     }
 

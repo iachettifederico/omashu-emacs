@@ -133,6 +133,13 @@ int ruby_call_editor(ruby_vm *vm, const char *name, char **result) {
   return finish_value(vm->mrb, value, result);
 }
 
+int ruby_call_editor_bridge(ruby_vm *vm, const char *name, char **result) {
+  struct RClass *editor = mrb_module_get(vm->mrb, "Editor");
+  mrb_value value = mrb_funcall(vm->mrb, mrb_obj_value(editor), "__run_bridge", 1,
+                                mrb_str_new_cstr(vm->mrb, name));
+  return finish_value(vm->mrb, value, result);
+}
+
 int ruby_resume_editor(ruby_vm *vm, const char *answer, char **result) {
   struct RClass *editor = mrb_module_get(vm->mrb, "Editor");
   mrb_value value = mrb_funcall(vm->mrb, mrb_obj_value(editor), "__resume", 1,

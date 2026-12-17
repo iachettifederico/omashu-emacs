@@ -83,6 +83,10 @@ struct State {
     /// Point/mark pairs before each expand; any unrelated command clears it.
     expand_region_history: Vec<(usize, Option<usize>)>,
     minibuffer: Option<(Minibuffer, MinibufferCallback)>,
+    ruby_request: Option<RubyRequest>,
+    ruby_command_waiting_for_minibuffer: bool,
+    ruby_command_dispatch: bool,
+    ruby_key_read: Option<RubyKeyRead>,
     ripgrep: Option<RipgrepSearch>,
     next_ripgrep_generation: u64,
     yank_preview: Option<YankState>,
@@ -394,6 +398,17 @@ struct YankState {
     ring_index: usize,
 }
 
+enum RubyRequest {
+    RunCommand(String),
+    KeySequence(String),
+}
+
+struct RubyKeyRead {
+    prompt: String,
+    keys: Vec<Key>,
+    dispatcher: Dispatcher,
+}
+
 enum MinibufferCallback {
     Rust(Box<RustMinibufferCallback>),
     Ruby,
@@ -640,6 +655,10 @@ impl Editor {
             multiple_cursors: HashMap::new(),
             expand_region_history: Vec::new(),
             minibuffer: None,
+            ruby_request: None,
+            ruby_command_waiting_for_minibuffer: false,
+            ruby_command_dispatch: false,
+            ruby_key_read: None,
             ripgrep: None,
             next_ripgrep_generation: 1,
             yank_preview: None,
@@ -687,6 +706,9 @@ impl Editor {
     /// Feeds a front-end-independent key event to the editor.
     pub fn handle_key(&mut self, key: Key) {
         let key = crate::keys::translate_hyper(key);
+        if self.handle_ruby_key_read(key.clone()) {
+            return;
+        }
         if self.handle_transient_key(&key) {
             return;
         }
@@ -2125,13 +2147,7 @@ impl Editor {
                         if let Some(answer) = answer { self.finish_ripgrep(directory, &answer, &pattern); }
                     }
                     MinibufferCallback::Rust(callback) => callback(self, answer),
-                    MinibufferCallback::Ruby => self.record_edit(false, |editor| {
-                        if let Err(error) = editor.ruby.resume(answer.as_deref())
-                            && !error.starts_with("Editor::Quit")
-                        {
-                            editor.command_error(error);
-                        }
-                    }),
+                    MinibufferCallback::Ruby => self.resume_ruby(answer.as_deref()),
                     MinibufferCallback::Command => {
                         if let Some(name) = answer { self.dispatch_command(&name); }
                     }
@@ -2181,7 +2197,88 @@ impl Editor {
                         if answer.is_none() { self.set_dired_narrow_filter(&buffer_name, None); }
                     }
                 }
+                self.resume_ruby_command_after_minibuffer();
             }
+        }
+    }
+
+    fn handle_ruby_key_read(&mut self, key: Key) -> bool {
+        if self.state.borrow().ruby_key_read.is_none() {
+            return false;
+        }
+        if key == Key::from_str("C-g").expect("static key is valid") {
+            self.state.borrow_mut().ruby_key_read = None;
+            self.state.borrow_mut().echo_message = "Quit".into();
+            self.resume_ruby(None);
+            return true;
+        }
+
+        let answer = {
+            let mut state = self.state.borrow_mut();
+            let mode_keymap = state.mode_keymaps.get(state.buffers.current().mode_name()).cloned();
+            let global_keymap = state.keymap.clone();
+            let mut read = state.ruby_key_read.take().expect("active Ruby key read checked");
+            read.keys.push(key.clone());
+            let mut keymaps = Vec::new();
+            if let Some(mode_keymap) = &mode_keymap { keymaps.push(mode_keymap); }
+            keymaps.push(&global_keymap);
+            match read.dispatcher.feed_keymaps(&keymaps, key) {
+                DispatchOutcome::Pending(_) => {
+                    state.echo_message = format!("{}{}", read.prompt, KeySequence::new(read.keys.clone()).expect("key read has a key"));
+                    state.ruby_key_read = Some(read);
+                    None
+                }
+                DispatchOutcome::Run(_) | DispatchOutcome::SelfInsert(_) | DispatchOutcome::Undefined(_) =>
+                    Some(KeySequence::new(read.keys).expect("key read has a key").to_string()),
+            }
+        };
+        if let Some(answer) = answer { self.resume_ruby(Some(&answer)); }
+        true
+    }
+
+    fn process_ruby_request(&mut self) {
+        let request = self.state.borrow_mut().ruby_request.take();
+        match request {
+            Some(RubyRequest::RunCommand(name)) => {
+                self.state.borrow_mut().ruby_command_dispatch = true;
+                self.dispatch_command(&name);
+                self.state.borrow_mut().ruby_command_dispatch = false;
+                if self.state.borrow().minibuffer.is_some() {
+                    self.state.borrow_mut().ruby_command_waiting_for_minibuffer = true;
+                } else {
+                    self.resume_ruby(None);
+                }
+            }
+            Some(RubyRequest::KeySequence(prompt)) => {
+                let keymap = self.state.borrow().keymap.clone();
+                let mut state = self.state.borrow_mut();
+                state.echo_message.clone_from(&prompt);
+                state.ruby_key_read = Some(RubyKeyRead { prompt, keys: Vec::new(), dispatcher: Dispatcher::new(keymap) });
+            }
+            None => {}
+        }
+    }
+
+    fn resume_ruby_command_after_minibuffer(&mut self) {
+        let should_resume = {
+            let mut state = self.state.borrow_mut();
+            if state.ruby_command_waiting_for_minibuffer && state.minibuffer.is_none() {
+                state.ruby_command_waiting_for_minibuffer = false;
+                true
+            } else {
+                false
+            }
+        };
+        if should_resume { self.resume_ruby(None); }
+    }
+
+    fn resume_ruby(&mut self, answer: Option<&str>) {
+        let mut result = Ok(());
+        self.record_edit(false, |editor| result = editor.ruby.resume(answer));
+        match result {
+            Ok(()) => self.process_ruby_request(),
+            Err(error) if error.starts_with("Editor::Quit") => {}
+            Err(error) => self.command_error(error),
         }
     }
 
@@ -2371,7 +2468,15 @@ impl Editor {
                 state.last_command_error = Some(error);
             }
             None => {
-                if let Err(error) = self.ruby.run_command(name) { self.command_error(error); }
+                let result = if self.state.borrow().ruby_command_dispatch {
+                    self.ruby.run_command_bridge(name)
+                } else {
+                    self.ruby.run_command(name)
+                };
+                match result {
+                    Ok(()) => self.process_ruby_request(),
+                    Err(error) => self.command_error(error),
+                }
             }
         }
     }
@@ -5625,6 +5730,22 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
         ("command", [command]) => {
             let mut state = state.borrow_mut();
             if !state.ruby_commands.contains(command) { state.ruby_commands.push(command.clone()); }
+            Ok(None)
+        }
+        ("run_command", [command]) => {
+            let state_ref = state.borrow();
+            let known = crate::keys::command_names().iter().any(|name| name == command)
+                || state_ref.ruby_commands.iter().any(|name| name == command);
+            drop(state_ref);
+            if known {
+                state.borrow_mut().ruby_request = Some(RubyRequest::RunCommand(command.clone()));
+                Ok(Some("true".into()))
+            } else {
+                Ok(Some("false".into()))
+            }
+        }
+        ("key_sequence", [prompt]) => {
+            state.borrow_mut().ruby_request = Some(RubyRequest::KeySequence(prompt.clone()));
             Ok(None)
         }
         ("read_file_name", [prompt]) => {
