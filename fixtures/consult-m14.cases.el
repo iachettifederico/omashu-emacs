@@ -88,13 +88,37 @@
             (find-file (expand-file-name "alpha.txt" root))))
   :start (call-interactively #'consult-ripgrep)
   :actions ((:keys "needle" :wait 2 :snapshot "after-plain") (:keys "C-n" :snapshot "after-next-preview") (:keys "RET")))
- (:name "consult-imenu groups Ruby definitions previews accepts and quits"
+ (:name "consult-imenu Ruby ts-mode groups definitions previews accepts and quits"
   :capture-vertico t :capture-windows t :capture-buffer t :capture-final-buffer t
   :setup ((require 'package) (setq package-user-dir (getenv "EMACS_ORACLE_ELPA")) (package-initialize)
           (require 'consult) (require 'vertico) (vertico-mode 1)
+          (when-let ((treesit (getenv "EMACS_ORACLE_TREESIT")))
+            (setq treesit-extra-load-path (cons treesit treesit-extra-load-path)))
           (let ((path (expand-file-name ".cache/consult-m14-symbols.rb" capture-interactive--root)))
             (with-temp-file path (insert "class M14Thing\n  def alpha\n  end\n\n  def beta\n  end\nend\n"))
-            (find-file path) (goto-char (point-min))))
+            (find-file path) (ruby-ts-mode) (goto-char (point-min))))
+  :start (call-interactively #'consult-imenu)
+  :actions ((:snapshot "initial") (:keys "C-n C-n" :snapshot "after-beta") (:keys "C-g")))
+ (:name "consult-imenu JavaScript ts-mode groups definitions previews accepts and quits"
+  :capture-vertico t :capture-windows t :capture-buffer t :capture-final-buffer t
+  :setup ((require 'package) (setq package-user-dir (getenv "EMACS_ORACLE_ELPA")) (package-initialize)
+          (require 'consult) (require 'vertico) (vertico-mode 1)
+          (when-let ((treesit (getenv "EMACS_ORACLE_TREESIT")))
+            (setq treesit-extra-load-path (cons treesit treesit-extra-load-path)))
+          (let ((path (expand-file-name ".cache/consult-m14-symbols.js" capture-interactive--root)))
+            (with-temp-file path (insert "class M14Thing {\n  alpha() {}\n\n  beta() {}\n}\n"))
+            (find-file path) (js-ts-mode) (goto-char (point-min))))
+  :start (call-interactively #'consult-imenu)
+  :actions ((:snapshot "initial") (:keys "C-n C-n" :snapshot "after-beta") (:keys "C-g")))
+ (:name "consult-imenu Rust ts-mode groups definitions previews accepts and quits"
+  :capture-vertico t :capture-windows t :capture-buffer t :capture-final-buffer t
+  :setup ((require 'package) (setq package-user-dir (getenv "EMACS_ORACLE_ELPA")) (package-initialize)
+          (require 'consult) (require 'vertico) (vertico-mode 1)
+          (when-let ((treesit (getenv "EMACS_ORACLE_TREESIT")))
+            (setq treesit-extra-load-path (cons treesit treesit-extra-load-path)))
+          (let ((path (expand-file-name ".cache/consult-m14-symbols.rs" capture-interactive--root)))
+            (with-temp-file path (insert "struct M14Thing;\n\nimpl M14Thing {\n    fn alpha() {}\n\n    fn beta() {}\n}\n"))
+            (find-file path) (rust-ts-mode) (goto-char (point-min))))
   :start (call-interactively #'consult-imenu)
   :actions ((:snapshot "initial") (:keys "C-n C-n" :snapshot "after-beta") (:keys "C-g")))
  (:name "consult-buffer accepts recent file and bookmark"

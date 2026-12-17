@@ -127,16 +127,28 @@ fn consult_find_and_ripgrep_use_the_project_root() {
 }
 
 #[test]
-fn consult_imenu_uses_ruby_definition_labels_and_quit_restores_point() {
-    let temp = tempdir().unwrap(); let path = temp.path().join("symbols.rb");
-    fs::write(&path, "class Thing\n  def alpha\n  end\n  def beta\n  end\nend\n").unwrap();
-    let mut editor = Editor::new(Buffer::open(path).unwrap()).unwrap();
-    editor.handle_key(key("C-c")); editor.handle_key(key("m"));
-    assert_eq!(editor.minibuffer().unwrap().candidates.iter().map(|c| c.text.as_str()).collect::<Vec<_>>(), ["Thing", "Thing#alpha", "Thing#beta"]);
-    editor.handle_key(key("C-n")); editor.handle_key(key("C-n"));
-    assert_eq!(editor.buffer().point().0, 3);
-    editor.handle_key(key("RET"));
-    assert_eq!(editor.buffer().point().0, 3, "RET keeps the selected definition's preview point");
+fn replays_consult_imenu_tree_sitter_preview_and_quit_recordings() {
+    for (name, file, source) in [
+        ("consult-imenu Ruby ts-mode groups definitions previews accepts and quits", "symbols.rb", "class M14Thing\n  def alpha\n  end\n\n  def beta\n  end\nend\n"),
+        ("consult-imenu JavaScript ts-mode groups definitions previews accepts and quits", "symbols.js", "class M14Thing {\n  alpha() {}\n\n  beta() {}\n}\n"),
+        ("consult-imenu Rust ts-mode groups definitions previews accepts and quits", "symbols.rs", "struct M14Thing;\n\nimpl M14Thing {\n    fn alpha() {}\n\n    fn beta() {}\n}\n"),
+    ] {
+        let case = recorded(name);
+        let initial = &case["snapshots"][0];
+        let preview = &case["snapshots"][1];
+        let temp = tempdir().unwrap(); let path = temp.path().join(file);
+        fs::write(&path, source).unwrap();
+        let mut editor = Editor::new(Buffer::open(path).unwrap()).unwrap();
+        press(&mut editor, "C-c m");
+        assert_eq!(editor.minibuffer().unwrap().candidates.iter().map(|candidate| candidate.text.as_str()).collect::<Vec<_>>(), candidates(initial, Path::new("")), "{name}: candidates and grouping");
+        press(&mut editor, "C-n C-n");
+        assert_eq!(editor.buffer().point_char_index(), preview["windows"][0]["point"].as_u64().unwrap() as usize - 1, "{name}: recorded preview point");
+        press(&mut editor, "C-g");
+        assert_eq!(editor.buffer().point_char_index(), 0, "{name}: C-g restores point");
+        press(&mut editor, "C-c m C-n C-n RET");
+        assert!(editor.minibuffer().is_none(), "{name}: RET finishes imenu");
+        assert_eq!(editor.buffer().point_char_index(), preview["windows"][0]["point"].as_u64().unwrap() as usize - 1, "{name}: RET lands at the recorded point");
+    }
 }
 
 fn consult_ripgrep_editor() -> (Editor, tempfile::TempDir) {

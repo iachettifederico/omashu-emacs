@@ -309,6 +309,55 @@ impl Syntax {
         Some((text.byte_to_char(node.start_byte()), text.byte_to_char(node.end_byte())))
     }
 
+    /// Emacs tree-sitter imenu entries, using the same maintained parse tree as
+    /// highlighting and indentation. Positions are Rope character offsets.
+    pub(crate) fn imenu_entries(&self, text: &Rope) -> Vec<(String, usize)> {
+        #[derive(Debug)]
+        struct Entry { group: usize, order: usize, label: String, point: usize }
+        fn name(node: tree_sitter::Node, text: &Rope) -> Option<String> {
+            node.child_by_field_name("name").or_else(|| {
+                let mut cursor = node.walk();
+                node.named_children(&mut cursor).next()
+            }).map(|node| text.byte_slice(node.byte_range()).to_string())
+        }
+        fn walk(node: tree_sitter::Node, language: Language, text: &Rope, ruby_class: Option<String>, entries: &mut Vec<Entry>) {
+            let mut next_ruby_class = ruby_class.clone();
+            let add = |group, label: String, entries: &mut Vec<Entry>| {
+                let order = entries.len();
+                entries.push(Entry { group, order, label, point: text.byte_to_char(node.start_byte()) });
+            };
+            match (language, node.kind()) {
+                (Language::Ruby, "class") | (Language::Ruby, "module") => {
+                    if let Some(label) = name(node, text) { add(0, label, entries); }
+                    next_ruby_class = name(node, text);
+                }
+                (Language::Ruby, "method") | (Language::Ruby, "singleton_method") => {
+                    if let Some(method) = name(node, text) {
+                        let label = ruby_class.as_deref().map_or(method.clone(), |class| format!("{class}#{method}"));
+                        add(0, label, entries);
+                    }
+                }
+                (Language::JavaScript, "class_declaration") => if let Some(value) = name(node, text) { add(0, format!("Class {value}"), entries); },
+                (Language::JavaScript, "method_definition") => if let Some(value) = name(node, text) { add(1, format!("Method {value}"), entries); },
+                (Language::JavaScript, "function_declaration") => if let Some(value) = name(node, text) { add(2, format!("Function {value}"), entries); },
+                (Language::JavaScript, "lexical_declaration" | "using_declaration" | "variable_declaration") => if let Some(value) = name(node, text) { add(3, format!("Variable {value}"), entries); },
+                (Language::Rust, "mod_item") => if let Some(value) = name(node, text) { add(0, format!("Module {value}"), entries); },
+                (Language::Rust, "enum_item") => if let Some(value) = name(node, text) { add(1, format!("Enum {value}"), entries); },
+                (Language::Rust, "impl_item") => if let Some(value) = name(node, text) { add(2, format!("Impl {value}"), entries); },
+                (Language::Rust, "type_item") => if let Some(value) = name(node, text) { add(3, format!("Type {value}"), entries); },
+                (Language::Rust, "struct_item") => if let Some(value) = name(node, text) { add(4, format!("Struct {value}"), entries); },
+                (Language::Rust, "function_item") => if let Some(value) = name(node, text) { add(5, format!("Fn {value}"), entries); },
+                _ => {}
+            }
+            let mut cursor = node.walk();
+            for child in node.named_children(&mut cursor) { walk(child, language, text, next_ruby_class.clone(), entries); }
+        }
+        let mut entries = Vec::new();
+        walk(self.primary.tree.root_node(), self.primary.language, text, None, &mut entries);
+        if !matches!(self.primary.language, Language::Ruby) { entries.sort_by_key(|entry| (entry.group, entry.order)); }
+        entries.into_iter().map(|entry| (entry.label, entry.point)).collect()
+    }
+
     pub(crate) fn highlights(&self, text: &Rope, start_line: usize, end_line: usize) -> Vec<(usize, usize, usize, String)> {
         if start_line >= end_line || start_line >= text.len_lines() { return Vec::new(); }
         let end_line = end_line.min(text.len_lines());

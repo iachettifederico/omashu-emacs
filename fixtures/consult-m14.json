@@ -423,7 +423,7 @@
     ]
   },
   {
-    "name": "consult-imenu groups Ruby definitions previews accepts and quits",
+    "name": "consult-imenu Ruby ts-mode groups definitions previews accepts and quits",
     "outcome": "quit",
     "result": null,
     "error": null,
@@ -467,7 +467,7 @@
         ],
         "vertico_index": 2,
         "vertico_total": 3,
-        "buffer": "class M14Thing\n  def alpha\n  end\n\n▮  def beta\n  end\nend\n",
+        "buffer": "class M14Thing\n  def alpha\n  end\n\n  ▮def beta\n  end\nend\n",
         "windows": [
           {
             "buffer": "consult-m14-symbols.rb",
@@ -478,7 +478,133 @@
               21
             ],
             "selected": false,
-            "point": 35
+            "point": 37
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "consult-imenu JavaScript ts-mode groups definitions previews accepts and quits",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "final_buffer": "▮class M14Thing {\n  alpha() {}\n\n  beta() {}\n}\n",
+    "snapshots": [
+      {
+        "label": "initial",
+        "prompt": "Go to item: ",
+        "contents": "",
+        "candidates": [
+          "Class M14Thing",
+          "Method alpha",
+          "Method beta"
+        ],
+        "vertico_index": 0,
+        "vertico_total": 3,
+        "buffer": "▮class M14Thing {\n  alpha() {}\n\n  beta() {}\n}\n",
+        "windows": [
+          {
+            "buffer": "consult-m14-symbols.js",
+            "edges": [
+              0,
+              1,
+              80,
+              21
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "after-beta",
+        "prompt": "Go to item: ",
+        "contents": "",
+        "candidates": [
+          "Class M14Thing",
+          "Method alpha",
+          "Method beta"
+        ],
+        "vertico_index": 2,
+        "vertico_total": 3,
+        "buffer": "class M14Thing {\n  alpha() {}\n\n  ▮beta() {}\n}\n",
+        "windows": [
+          {
+            "buffer": "consult-m14-symbols.js",
+            "edges": [
+              0,
+              1,
+              80,
+              21
+            ],
+            "selected": false,
+            "point": 34
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "consult-imenu Rust ts-mode groups definitions previews accepts and quits",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "final_buffer": "▮struct M14Thing;\n\nimpl M14Thing {\n    fn alpha() {}\n\n    fn beta() {}\n}\n",
+    "snapshots": [
+      {
+        "label": "initial",
+        "prompt": "Go to item: ",
+        "contents": "",
+        "candidates": [
+          "Impl M14Thing",
+          "Struct M14Thing",
+          "Fn alpha",
+          "Fn beta"
+        ],
+        "vertico_index": 0,
+        "vertico_total": 4,
+        "buffer": "struct M14Thing;\n\n▮impl M14Thing {\n    fn alpha() {}\n\n    fn beta() {}\n}\n",
+        "windows": [
+          {
+            "buffer": "consult-m14-symbols.rs",
+            "edges": [
+              0,
+              1,
+              80,
+              20
+            ],
+            "selected": false,
+            "point": 19
+          }
+        ]
+      },
+      {
+        "label": "after-beta",
+        "prompt": "Go to item: ",
+        "contents": "",
+        "candidates": [
+          "Impl M14Thing",
+          "Struct M14Thing",
+          "Fn alpha",
+          "Fn beta"
+        ],
+        "vertico_index": 2,
+        "vertico_total": 4,
+        "buffer": "struct M14Thing;\n\nimpl M14Thing {\n    ▮fn alpha() {}\n\n    fn beta() {}\n}\n",
+        "windows": [
+          {
+            "buffer": "consult-m14-symbols.rs",
+            "edges": [
+              0,
+              1,
+              80,
+              20
+            ],
+            "selected": false,
+            "point": 39
           }
         ]
       }

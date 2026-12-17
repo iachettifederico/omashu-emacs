@@ -5489,15 +5489,9 @@ impl Editor {
     fn start_consult_imenu(&mut self) {
         let (entries, positions, original_point) = {
             let buffer = self.buffer();
-            let mut class = String::new(); let mut entries = Vec::new(); let mut positions = Vec::new();
-            let mut offset = 0;
-            for line in buffer.contents().split_inclusive('\n') {
-                let trimmed = line.trim_start();
-                let label = if let Some(name) = trimmed.strip_prefix("class ").and_then(|text| text.split_whitespace().next()) { class = name.to_owned(); Some(class.clone()) }
-                    else { trimmed.strip_prefix("def ").and_then(|text| text.split(|c: char| c == '(' || c.is_whitespace()).next()).map(|name| if class.is_empty() { name.to_owned() } else { format!("{class}#{name}") }) };
-                if let Some(label) = label { entries.push(label); positions.push(offset); }
-                offset += line.chars().count();
-            }
+            // The maintained tree is walked once per invocation; this avoids both
+            // rescanning text and rebuilding a parser for every minibuffer move.
+            let (entries, positions): (Vec<_>, Vec<_>) = buffer.syntax_imenu_entries().into_iter().unzip();
             (entries, positions, buffer.point_char_index())
         };
         self.start_minibuffer("Go to item: ".into(), MinibufferKind::Completion(crate::completion::Completion::with_initial_selection(entries.clone(), 0)), MinibufferCallback::ConsultImenu { original_point, entries, positions });

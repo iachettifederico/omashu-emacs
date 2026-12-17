@@ -78,3 +78,7 @@ with the user's config records the expected behavior (port-from-emacs); MAYBE en
   recording (M6 a custom path sort, then a reverse sort). Parent decision: the editor sorts ripgrep results by path,
   then line (deterministic, readable); replays compare ripgrep candidate lists as sets where the recorded order is
   only arrival order, and drive preview/RET by candidate text.
+- L10 (T1c): the devenv Emacs has no tree-sitter API; the system Emacs 31.1 has it, and the user's grammars live in
+  the Nix emacs-packages-deps lib dir (ruby, javascript, rust all load via treesit-extra-load-path). Recorders that
+  need ts-modes take EMACS_ORACLE_BIN (the tree-sitter Emacs) and EMACS_ORACLE_TREESIT (the grammar dir) from the
+  environment, never hard-coded store paths. Replaces the timeout recordings.

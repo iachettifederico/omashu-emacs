@@ -6,7 +6,16 @@ set -euo pipefail
 : "${RECORD_INTERACTIVE_RUN_BASE:?set an empty system-temporary recorder directory}"
 home=$(mktemp -d)
 trap 'rm -rf "$home" "$RECORD_INTERACTIVE_RUN_BASE"' EXIT
-HOME="$home" env -u GIT_EDITOR EMACS_ORACLE_ELPA="$EMACS_ORACLE_ELPA" \
+oracle_bin=${EMACS_ORACLE_BIN:-emacs}
+mkdir -p "$home/bin"
+cat > "$home/bin/emacs" <<'EOF'
+#!/usr/bin/env bash
+exec "$EMACS_ORACLE_BIN" "$@"
+EOF
+chmod +x "$home/bin/emacs"
+HOME="$home" PATH="$home/bin:$PATH" env -u GIT_EDITOR \
+  EMACS_ORACLE_ELPA="$EMACS_ORACLE_ELPA" EMACS_ORACLE_BIN="$oracle_bin" \
+  EMACS_ORACLE_TREESIT="${EMACS_ORACLE_TREESIT:-}" \
   RECORD_INTERACTIVE_RUN_BASE="$RECORD_INTERACTIVE_RUN_BASE" \
   .agents/skills/port-from-emacs/assets/record-interactive.sh \
   fixtures/consult-m14.cases.el fixtures/consult-m14.json

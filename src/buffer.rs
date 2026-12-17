@@ -564,6 +564,11 @@ impl Buffer {
         self.syntax.as_ref()?.top_level_range(&self.text, self.point)
     }
 
+    /// Tree-sitter imenu entries from this buffer's maintained syntax tree.
+    pub(crate) fn syntax_imenu_entries(&self) -> Vec<(String, usize)> {
+        self.syntax.as_ref().map_or_else(Vec::new, |syntax| syntax.imenu_entries(&self.text))
+    }
+
     /// The indentation-free, trailing-whitespace-free line span containing a
     /// range, provided it stays on one physical statement line.
     pub(crate) fn statement_line_candidate(&self, start: usize, end: usize) -> Option<(usize, usize)> {
