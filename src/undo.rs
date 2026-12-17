@@ -25,11 +25,19 @@ pub(crate) struct Node {
 pub struct UndoHistory {
     pub(crate) nodes: Vec<Node>,
     pub(crate) current: usize,
+    /// Per-parent redo choice.  New edits select their own branch, preserving
+    /// the historical default while the visualizer can choose another child.
+    #[serde(default)]
+    preferred_children: Vec<usize>,
 }
 
 impl UndoHistory {
     pub fn new() -> Self {
-        Self { nodes: vec![Node { parent: None, children: Vec::new(), changes: Vec::new(), point: 0 }], current: 0 }
+        Self {
+            nodes: vec![Node { parent: None, children: Vec::new(), changes: Vec::new(), point: 0 }],
+            current: 0,
+            preferred_children: vec![0],
+        }
     }
 
     /// Adds a command group, or extends the current self-insert group.
@@ -51,6 +59,8 @@ impl UndoHistory {
         let node = self.nodes.len();
         self.nodes.push(Node { parent: Some(parent), children: Vec::new(), changes, point });
         self.nodes[parent].children.push(node);
+        self.preferred_children.resize(self.nodes.len(), 0);
+        self.preferred_children[parent] = self.nodes[parent].children.len() - 1;
         self.current = node;
     }
 
@@ -72,17 +82,41 @@ impl UndoHistory {
     }
 
     pub fn redo(&mut self) -> Result<(Vec<Change>, usize), String> {
-        let Some(&child) = self.nodes[self.current].children.last() else {
-            return Err("No further redo information".into());
-        };
-        self.current = child;
-        let node = &self.nodes[child];
-        Ok((node.changes.clone(), node.point))
+        self.redo_child(self.preferred_child()?)
+    }
+
+    pub(crate) fn redo_child(&mut self, child: usize) -> Result<(Vec<Change>, usize), String> {
+        let node = *self.nodes[self.current].children.get(child).ok_or_else(|| "No further redo information".to_owned())?;
+        self.current = node;
+        Ok((self.nodes[node].changes.clone(), self.nodes[node].point))
+    }
+
+    pub(crate) fn current(&self) -> usize { self.current }
+    pub(crate) fn parent(&self, node: usize) -> Option<usize> { self.nodes.get(node).and_then(|node| node.parent) }
+    pub(crate) fn children(&self, node: usize) -> &[usize] { self.nodes.get(node).map(|node| node.children.as_slice()).unwrap_or(&[]) }
+    pub(crate) fn preferred_child(&self) -> Result<usize, String> {
+        let children = &self.nodes[self.current].children;
+        if children.is_empty() { return Err("No further redo information".into()); }
+        Ok(*self.preferred_children.get(self.current).unwrap_or(&(children.len() - 1)))
+    }
+
+    /// Chooses a different child for the next redo without replaying it.
+    pub(crate) fn select_sibling(&mut self, direction: isize) -> bool {
+        let count = self.nodes[self.current].children.len();
+        if count == 0 { return false; }
+        // Older persisted histories predate this display-only preference.
+        self.preferred_children.resize(self.nodes.len(), 0);
+        let selected = self.preferred_children[self.current].min(count - 1);
+        self.preferred_children[self.current] = (selected as isize + direction).clamp(0, count as isize - 1) as usize;
+        true
     }
 
     /// Checks that deserialized history can replay safely against `contents`.
     pub(crate) fn is_valid_for_contents(&self, contents: &str) -> bool {
-        if self.nodes.is_empty() || self.current >= self.nodes.len() || self.nodes[0].parent.is_some() { return false; }
+        if self.nodes.is_empty() || self.current >= self.nodes.len() || self.nodes[0].parent.is_some()
+            || (!self.preferred_children.is_empty() && (self.preferred_children.len() != self.nodes.len()
+                || self.preferred_children.iter().enumerate().any(|(node, child)| !self.nodes[node].children.is_empty() && *child >= self.nodes[node].children.len())))
+        { return false; }
         let mut root = contents.chars().collect::<Vec<_>>();
         let mut node = self.current;
         while node != 0 {

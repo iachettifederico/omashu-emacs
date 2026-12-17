@@ -54,6 +54,12 @@ fn canonical_server_path(path: impl AsRef<Path>) -> PathBuf {
     }).unwrap_or_else(|_| path.to_path_buf())
 }
 
+struct UndoVisualizerSession {
+    source: String,
+    opening_node: usize,
+    saved_windows: Windows,
+}
+
 struct State {
     buffers: BufferList,
     windows: Windows,
@@ -143,6 +149,7 @@ struct State {
     /// The log-style commit selector used before an interactive rebase.
     magit_interactive_select: Option<MagitInteractiveSelect>,
     transient: Option<TransientSession>,
+    undo_visualizer: Option<UndoVisualizerSession>,
     /// One with-editor-style Git session.  Commit, rebase continuation, and future
     /// editor-backed Magit commands all hand their message file through this channel.
     magit_editor: Option<MagitWaitingEditorSession>,
@@ -713,6 +720,7 @@ impl Editor {
             magit_ignore: None,
             magit_interactive_select: None,
             transient: None,
+            undo_visualizer: None,
             magit_editor: None,
             process_environment: None,
             server_buffers: HashSet::new(),
@@ -730,6 +738,13 @@ impl Editor {
             ("C-c C-b", "scratch-eval-buffer"),
         ] {
             editor.bind_in_mode("ruby-mode", keys, command).expect("static scratch binding is valid");
+        }
+        for (keys, command) in [
+            ("p", "undo-tree-visualize-parent"), ("n", "undo-tree-visualize-child"),
+            ("b", "undo-tree-visualize-branch-left"), ("f", "undo-tree-visualize-branch-right"),
+            ("q", "undo-tree-visualize-quit"), ("C-q", "undo-tree-visualize-abort"),
+        ] {
+            editor.bind_in_mode("undo-tree-visualizer-mode", keys, command).expect("static undo visualizer binding is valid");
         }
         Ok(editor)
     }
@@ -2135,7 +2150,7 @@ impl Editor {
         if name == "server-edit" { self.server_edit(); return; }
         if !matches!(name, "expand-region" | "contract-region") { self.state.borrow_mut().expand_region_history.clear(); }
         let mirror = self.current_multiple_cursor_count() > 0 && !multiple_cursor_run_once(name);
-        if matches!(name, "undo-tree-undo" | "undo-tree-redo") {
+        if matches!(name, "undo-tree-undo" | "undo-tree-redo" | "undo-tree-visualize" | "undo-tree-visualize-parent" | "undo-tree-visualize-child" | "undo-tree-visualize-branch-left" | "undo-tree-visualize-branch-right" | "undo-tree-visualize-quit" | "undo-tree-visualize-abort") {
             self.run_command(name);
         } else {
             self.record_edit(false, |editor| {
@@ -2518,6 +2533,13 @@ impl Editor {
             "dired-do-rename" => { self.dired_rename(); return; }
             "dired-do-copy" => { self.dired_copy(); return; }
             "revert-buffer" => { self.revert_current_buffer(); return; }
+            "undo-tree-visualize" => { self.open_undo_visualizer(); return; }
+            "undo-tree-visualize-parent" => { self.navigate_undo_visualizer(|buffer| buffer.undo_tree_parent().map(|_| ())); return; }
+            "undo-tree-visualize-child" => { self.navigate_undo_visualizer(|buffer| buffer.undo_tree_child().map(|_| ())); return; }
+            "undo-tree-visualize-branch-left" => { self.navigate_undo_visualizer(|buffer| { buffer.undo_tree_select_sibling(1); Ok(()) }); return; }
+            "undo-tree-visualize-branch-right" => { self.navigate_undo_visualizer(|buffer| { buffer.undo_tree_select_sibling(-1); Ok(()) }); return; }
+            "undo-tree-visualize-quit" => { self.close_undo_visualizer(false); return; }
+            "undo-tree-visualize-abort" => { self.close_undo_visualizer(true); return; }
             "scratch-eval-line-or-region" => { self.evaluate_scratch(Evaluation::LineOrRegion, false); return; }
             "scratch-eval-print-line-or-region" => { self.evaluate_scratch(Evaluation::LineOrRegion, true); return; }
             "scratch-eval-top-level" => { self.evaluate_scratch(Evaluation::TopLevel, false); return; }
@@ -5342,6 +5364,73 @@ impl Editor {
         drop(state);
         let completion = crate::completion::Completion::with_initial_selection(names, 1);
         self.start_minibuffer(format!("Switch to buffer (default {default}): "), MinibufferKind::Completion(completion), MinibufferCallback::SwitchBuffer);
+    }
+
+    fn open_undo_visualizer(&mut self) {
+        let mut state = self.state.borrow_mut();
+        if state.undo_visualizer.is_some() { return; }
+        let source = state.buffers.current().name().to_owned();
+        let opening_node = state.buffers.current().undo_tree_current_node();
+        let point = state.buffers.current().point_char_index();
+        state.windows.save_selected_point(point);
+        let saved_windows = state.windows.clone();
+        let (columns, lines) = state.frame_size;
+        if let Err(error) = state.windows.split_selected(Axis::Horizontal, columns, lines) {
+            state.echo_message = error;
+            return;
+        }
+        state.windows.other_window();
+        let visualizer = state.buffers.get_or_create("*undo-tree*");
+        visualizer.set_mode_name("undo-tree-visualizer-mode");
+        visualizer.set_read_only(false);
+        let size = visualizer.size();
+        let _ = visualizer.delete_range(0, size);
+        visualizer.set_read_only(true);
+        state.buffers.switch_to("*undo-tree*");
+        state.windows.set_selected_buffer("*undo-tree*", 0);
+        state.undo_visualizer = Some(UndoVisualizerSession { source, opening_node, saved_windows });
+        drop(state);
+        self.refresh_undo_visualizer();
+    }
+
+    fn navigate_undo_visualizer(&mut self, action: impl FnOnce(&mut Buffer) -> Result<(), String>) {
+        let result = {
+            let mut state = self.state.borrow_mut();
+            let Some(source) = state.undo_visualizer.as_ref().map(|session| session.source.clone()) else { return; };
+            action(state.buffers.get_mut(&source).expect("visualizer source buffer exists"))
+        };
+        if let Err(error) = result { self.command_error(error); }
+        self.refresh_undo_visualizer();
+    }
+
+    fn refresh_undo_visualizer(&mut self) {
+        let mut state = self.state.borrow_mut();
+        let Some(source) = state.undo_visualizer.as_ref().map(|session| session.source.clone()) else { return; };
+        let diagram = {
+            let buffer = state.buffers.get(&source).expect("visualizer source buffer exists");
+            crate::undo_visualizer::draw(buffer.undo_tree_nodes(), state.frame_size.0)
+        };
+        let current = state.buffers.get(&source).expect("visualizer source buffer exists").undo_tree_current_node();
+        let buffer = state.buffers.get_mut("*undo-tree*").expect("visualizer buffer exists");
+        buffer.set_read_only(false);
+        let size = buffer.size();
+        let _ = buffer.delete_range(0, size);
+        buffer.insert_str(&diagram.text);
+        let _ = buffer.set_point(diagram.points[current]);
+        buffer.set_read_only(true);
+        state.windows.save_selected_point(diagram.points[current]);
+    }
+
+    fn close_undo_visualizer(&mut self, abort: bool) {
+        let mut state = self.state.borrow_mut();
+        let Some(session) = state.undo_visualizer.take() else { return; };
+        if abort
+            && let Err(error) = state.buffers.get_mut(&session.source).expect("visualizer source buffer exists").undo_tree_restore(session.opening_node) {
+            state.echo_message = error;
+        }
+        state.windows.restore(session.saved_windows);
+        state.buffers.switch_to(&session.source);
+        state.buffers.remove_noncurrent("*undo-tree*");
     }
 
     fn split_window(&mut self, axis: Axis) -> Result<(), String> {

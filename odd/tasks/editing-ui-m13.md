@@ -150,3 +150,6 @@ Quotes are from `features.org` (the user's inventory) unless marked otherwise.
   prepended to tee's stdin was written into the saved file. Fix: sudo_run validates with `-k -p "" -v` (password
   only) and runs the operation with `-n` (content only). The stand-in helper now models the credential cache; the
   save test was RED on bb7c462 (file began with the password) and is GREEN.
+- L22 (T4): C-x u visualizer replays the undo-tree recording (drawing, p/n/b/f live, q, C-q). Flake observed once:
+  window_word_wrap actual_window_wraps_continuations_and_draws_two_cell_tabs "right padding strip has no overflowing
+  text pixels" failed once, then passed on 2 reruns of the same build; watch it at T15.

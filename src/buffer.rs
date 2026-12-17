@@ -753,7 +753,36 @@ impl Buffer {
     /// Reapplies the latest branch below the current undo node.
     pub(crate) fn redo(&mut self) -> Result<(), String> {
         if !self.writable() { return Ok(()); }
-        let (changes, point) = self.undo.redo()?;
+        self.redo_undo_child(self.undo.preferred_child()?)
+    }
+
+    /// Undo-tree navigation used by the visualizer.  These retain the ordinary
+    /// undo/redo application path so syntax, marks, markers and point cannot
+    /// drift from command-loop undo.
+    pub(crate) fn undo_tree_current_node(&self) -> usize { self.undo.current() }
+    pub(crate) fn undo_tree_nodes(&self) -> &crate::undo::UndoHistory { &self.undo }
+    pub(crate) fn undo_tree_parent(&mut self) -> Result<(), String> { self.undo() }
+    pub(crate) fn undo_tree_child(&mut self) -> Result<(), String> { self.redo() }
+    pub(crate) fn undo_tree_select_sibling(&mut self, direction: isize) -> bool { self.undo.select_sibling(direction) }
+    pub(crate) fn undo_tree_restore(&mut self, target: usize) -> Result<(), String> {
+        if target >= self.undo.nodes.len() { return Err("Unknown undo-tree node".into()); }
+        let mut target_path = vec![target];
+        while let Some(parent) = self.undo.parent(*target_path.last().expect("path has target")) { target_path.push(parent); }
+        let mut current_path = vec![self.undo.current()];
+        while let Some(parent) = self.undo.parent(*current_path.last().expect("path has current")) { current_path.push(parent); }
+        let common = current_path.iter().copied().find(|node| target_path.contains(node)).expect("undo tree has root");
+        while self.undo.current() != common { self.undo_tree_parent()?; }
+        let mut downward = target_path.into_iter().take_while(|node| *node != common).collect::<Vec<_>>();
+        downward.reverse();
+        for child in downward {
+            let index = self.undo.children(self.undo.current()).iter().position(|candidate| *candidate == child).ok_or_else(|| "Undo tree is disconnected".to_owned())?;
+            self.redo_undo_child(index)?;
+        }
+        Ok(())
+    }
+
+    fn redo_undo_child(&mut self, index: usize) -> Result<(), String> {
+        let (changes, point) = self.undo.redo_child(index)?;
         for change in &changes { self.apply_change(change, false); }
         self.point = point;
         self.deactivate_mark();

@@ -1,0 +1,290 @@
+[
+  {
+    "name": "quit keeps selected state",
+    "snapshots": [
+      {
+        "label": "open",
+        "tree": "\n                                        o\n                                        | \n                                       / \\\n                                      x   o",
+        "tree_point": 168,
+        "source": "b",
+        "source_point": 2,
+        "windows": [
+          {
+            "buffer": " *undo-tree*",
+            "edges": [
+              0,
+              13,
+              80,
+              25
+            ],
+            "selected": true,
+            "point": 168
+          },
+          {
+            "buffer": "*scratch*",
+            "edges": [
+              0,
+              1,
+              80,
+              13
+            ],
+            "selected": null,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "p",
+        "tree": "\n                                        x\n                                        | \n                                       / \\\n                                      o   o",
+        "tree_point": 42,
+        "source": "",
+        "source_point": 1,
+        "windows": [
+          {
+            "buffer": " *undo-tree*",
+            "edges": [
+              0,
+              13,
+              80,
+              25
+            ],
+            "selected": true,
+            "point": 42
+          },
+          {
+            "buffer": "*scratch*",
+            "edges": [
+              0,
+              1,
+              80,
+              7
+            ],
+            "selected": null,
+            "point": 1
+          },
+          {
+            "buffer": "visualizer-source",
+            "edges": [
+              0,
+              7,
+              80,
+              13
+            ],
+            "selected": null,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "b",
+        "tree": "\n                                        x\n                                        | \n                                       / \\\n                                      o   o",
+        "tree_point": 42,
+        "source": "",
+        "source_point": 1,
+        "windows": [
+          {
+            "buffer": " *undo-tree*",
+            "edges": [
+              0,
+              13,
+              80,
+              25
+            ],
+            "selected": true,
+            "point": 42
+          },
+          {
+            "buffer": "*scratch*",
+            "edges": [
+              0,
+              1,
+              80,
+              7
+            ],
+            "selected": null,
+            "point": 1
+          },
+          {
+            "buffer": "visualizer-source",
+            "edges": [
+              0,
+              7,
+              80,
+              13
+            ],
+            "selected": null,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "n",
+        "tree": "\n                                        o\n                                        | \n                                       / \\\n                                      x   o",
+        "tree_point": 168,
+        "source": "b",
+        "source_point": 1,
+        "windows": [
+          {
+            "buffer": " *undo-tree*",
+            "edges": [
+              0,
+              13,
+              80,
+              25
+            ],
+            "selected": true,
+            "point": 168
+          },
+          {
+            "buffer": "*scratch*",
+            "edges": [
+              0,
+              1,
+              80,
+              7
+            ],
+            "selected": null,
+            "point": 1
+          },
+          {
+            "buffer": "visualizer-source",
+            "edges": [
+              0,
+              7,
+              80,
+              13
+            ],
+            "selected": null,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "f",
+        "tree": "\n                                        x\n                                        | \n                                       / \\\n                                      o   o",
+        "tree_point": 42,
+        "source": "",
+        "source_point": 1,
+        "windows": [
+          {
+            "buffer": " *undo-tree*",
+            "edges": [
+              0,
+              13,
+              80,
+              25
+            ],
+            "selected": true,
+            "point": 42
+          },
+          {
+            "buffer": "*scratch*",
+            "edges": [
+              0,
+              1,
+              80,
+              7
+            ],
+            "selected": null,
+            "point": 1
+          },
+          {
+            "buffer": "visualizer-source",
+            "edges": [
+              0,
+              7,
+              80,
+              13
+            ],
+            "selected": null,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "redo-branch",
+        "tree": "\n                                        o\n                                        | \n                                       / \\\n                                      o   x",
+        "tree_point": 172,
+        "source": "a",
+        "source_point": 1,
+        "windows": [
+          {
+            "buffer": " *undo-tree*",
+            "edges": [
+              0,
+              13,
+              80,
+              25
+            ],
+            "selected": true,
+            "point": 172
+          },
+          {
+            "buffer": "*scratch*",
+            "edges": [
+              0,
+              1,
+              80,
+              7
+            ],
+            "selected": null,
+            "point": 1
+          },
+          {
+            "buffer": "visualizer-source",
+            "edges": [
+              0,
+              7,
+              80,
+              13
+            ],
+            "selected": null,
+            "point": 1
+          }
+        ]
+      }
+    ],
+    "after_quit": "a",
+    "after_quit_point": 1,
+    "tree_alive": null
+  },
+  {
+    "name": "abort restores opening state",
+    "snapshots": [
+      {
+        "label": "p",
+        "tree": "\n                                        x\n                                        | \n                                       / \\\n                                      o   o",
+        "tree_point": 42,
+        "source": "",
+        "source_point": 1,
+        "windows": [
+          {
+            "buffer": " *undo-tree*",
+            "edges": [
+              0,
+              1,
+              80,
+              13
+            ],
+            "selected": true,
+            "point": 42
+          },
+          {
+            "buffer": "visualizer-source",
+            "edges": [
+              0,
+              13,
+              80,
+              25
+            ],
+            "selected": null,
+            "point": 1
+          }
+        ]
+      }
+    ],
+    "after_abort": "a",
+    "after_abort_point": 1,
+    "tree_alive": null
+  }
+]
