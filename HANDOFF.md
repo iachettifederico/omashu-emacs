@@ -5,9 +5,10 @@ State of the project when work moved to another computer (2026-12-13), and what 
 
 ## Where things stand
 
-- `main` is up to date with `origin/main` and holds milestones 1–11 plus follow-ups.
-- Suite: 365 tests pass, 3 ignored on purpose (Wayland clipboard round trip, flat-file parse
-  benchmark, PRIMARY end-to-end). Clippy has no new warnings.
+- `main` holds milestones 1–13 plus follow-ups (M13 closed 2026-12-17).
+- Suite: 517 tests pass, 12 ignored on purpose: the real-window tests (`window_*`, run them with
+  `-- --ignored --test-threads=1` on Hyprland workspace 2), the Wayland clipboard round trip, the
+  flat-file parse benchmark and PRIMARY end-to-end. Clippy has no new warnings outside `tests/support/`.
 - Feature status lives in `features.org`; each milestone's plan, decisions and verbatim user requests
   live in `odd/tasks/<milestone>.md` (`## Log` entries L1, L2, …).
 
@@ -19,6 +20,8 @@ State of the project when work moved to another computer (2026-12-13), and what 
 | M9 | electric pairs, expand region (granular, syntax-tree based), multiple cursors | `odd/tasks/editing-essentials-m9.md` |
 | M10 | mouse: click/drag, wheel, C-wheel scale, middle/right click, dired/candidate clicks, resize; PRIMARY selection follow-ups | `odd/tasks/mouse-m10.md` |
 | M11 | Magit: status, staging, commit, push/pull/fetch, log/diff, branches, stash, rebase, revert, ignore, transients, faces; C-< / C-> | `odd/tasks/magit-m11.md` |
+| M12 | files and buffers: H-D file commands, parent dirs, backups, auto-revert, save place, Ruby `*scratch*`, indentation, server + `my-emacs-client`, real-window harness | `odd/tasks/files-buffers-m12.md` |
+| M13 | word wrap (bounded, 1 MB lines), file associations, Ruby path↔constant, Ruby host bridges, H-k, format/reindent, undo persistence + C-x u visualizer, dead keys, M-: and config reload, bookmarks, indent bars, show-paren, y/n everywhere, H-[ / H-] font size, sudo-edit, which-key, desktop launcher | `odd/tasks/editing-ui-m13.md` |
 
 ## Setting up a new machine
 
@@ -74,6 +77,13 @@ Run `scripts/install-desktop.sh` after updating the editor to build committed HE
   under `.claude/skills/`. Replacing them would let it run the suite (recommended, small).
 - Recorder limits: Emacs's xterm SGR decoder overflows on C-M mouse modifiers (H-click is covered by
   direct tests); terminal Emacs has no PRIMARY provider (middle click covered by direct tests).
-- Remaining `features.org` work: org highlighting (deferred; recommended route: port org-mode
-  font-lock from recordings), files and buffers group, Ruby LSP, which-key, consult, embark,
-  marginalia, corfu, snippets, font commands.
+- Remaining `features.org` work: M14 completion (rest of consult, vertico-ish/Ivy-compatible
+  minibuffer, orderless, marginalia, embark, wgrep, corfu); M15 IDE (direnv, Ruby LSP, hover popups,
+  RSpec, snippets, Seeing Is Believing); M16 Org (mode, block templates, eye candy, babel, shot macros,
+  htmlize). Engine entries still open: "Major/minor modes and hooks" (buffer-local Ruby state,
+  global minor modes, lifecycle hooks) and child-frame popups (M15 hover).
+- Known M13 gaps (see the M13 log): the buffer-local formatter hook is process-global until M15
+  (L13); which-key's layout oracle is 80 columns only (L23); `window_word_wrap` flaked once (L22);
+  sudo-edit's password protocol was reviewed by the parent because the verifier was blocked (L21).
+- Disk: `/home` is tight (other projects build there too). `cargo clean -p my-emacs` frees the test
+  binaries without losing dependencies; desktop installs build in `/tmp`.

@@ -169,3 +169,6 @@ Quotes are from `features.org` (the user's inventory) unless marked otherwise.
 - L26 (user launcher): a second instance while one already owns the server socket now opens without a server and
   echoes "Unable to start the my-emacs server: another my-emacs is already running it" (Emacs warns and continues
   too); verified by a unit test and two simultaneous no-file launches on workspace 2.
+- L27 (user, while closing): installing the launcher clobbered the binary through an old symlink (fixed, 14f6f06);
+  opening features.org crashed the renderer: the rectangle vertex buffer was fixed at 4096 vertices (now grows,
+  a1dc92b; window_harness regression RED on the old code). M13 closed: features.org c755b83, HANDOFF updated.
