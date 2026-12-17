@@ -70,7 +70,8 @@ impl Ruby {
 
     /// Loads the editor-owned Ruby commands after the host state exists and before init.rb.
     pub fn load_editing_runtime(&mut self) -> Result<(), String> {
-        self.eval(include_str!("runtime/editing.rb"), "<my-emacs runtime/editing.rb>").map(|_| ())
+        self.eval(include_str!("runtime/editing.rb"), "<my-emacs runtime/editing.rb>")?;
+        self.eval(include_str!("runtime/ruby_paths.rb"), "<my-emacs runtime/ruby_paths.rb>").map(|_| ())
     }
 
     pub fn eval(&mut self, code: &str, filename: &str) -> Result<String, String> {

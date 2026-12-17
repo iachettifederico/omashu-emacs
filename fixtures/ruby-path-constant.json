@@ -1,0 +1,74 @@
+[
+  {
+    "name": "region path to constant",
+    "before": "before ◆foo/bar_baz/qux▮ after",
+    "after": "before Foo::BarBaz::Qux▮ after",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "region constant to path",
+    "before": "before ◆Foo::BarBaz::Qux▮ after",
+    "after": "before foo/bar_baz/qux▮ after",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "symbol path segment to constant",
+    "before": "foo/bar_b▮az/qux",
+    "after": "foo/BarBaz▮/qux",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "symbol constant segment to path",
+    "before": "Foo::BarB▮az::Qux",
+    "after": "Foo::bar_baz▮::Qux",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "region digits and acronym path to constant",
+    "before": "◆foo2/html_parser/api_client▮",
+    "after": "Foo2::HtmlParser::ApiClient▮",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "region digits and acronym constant to path",
+    "before": "◆Foo2::HTMLParser::APIClient▮",
+    "after": "foo2/htmlparser/apiclient▮",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "already converted path command input",
+    "before": "◆Foo::BarBaz▮",
+    "after": "Foo::Barbaz▮",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "already converted constant command input",
+    "before": "◆foo/bar_baz▮",
+    "after": "foo/bar_baz▮",
+    "kill": null,
+    "messages": [],
+    "error": null
+  },
+  {
+    "name": "outside ruby mode key is unbound",
+    "before": "foo/bar_baz▮",
+    "after": "foo/bar_baz▮",
+    "kill": null,
+    "messages": [],
+    "error": "Key sequence H-o n is undefined"
+  }
+]

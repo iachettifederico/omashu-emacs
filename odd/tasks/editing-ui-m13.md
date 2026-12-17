@@ -71,3 +71,11 @@ Quotes are from `features.org` (the user's inventory) unless marked otherwise.
   implementing. Ignore the maybes and the dropped ones". Plan: M13 editing/interface/engine, M14 completion
   (ivy-compatible per the user's features.org note), M15 IDE, M16 Org. No questions to the user; the parent
   decides open points and logs them.
+- L2 (T6): H-k (S7) needs a Ruby host primitive that reads a key sequence (src/editor.rs read kinds are string,
+  completion, yes-or-no only); it moves after T2 together with which-key (T9), which needs key-level access too.
+- L3 (T2): lazy IncrementalRows render cut a 1 MB line from ~230 to ~95 ms/frame; the rest is Buffer::line_text
+  copying the whole logical line every frame. Next: a bounded line-slice API in src/buffer.rs (after T12 releases
+  buffer.rs); also fix the cursor-visibility regression and a cached (char offset, byte) row start for deep rows.
+- L4 (T6): H-o n / H-o p path <-> constant done in Ruby (src/ruby/runtime/ruby_paths.rb), 8 of 9 recorded cases
+  replayed. The "outside ruby mode" recording is a capture.el artifact (an undefined key aborts the keyboard macro, so
+  `n` never runs); interactively Emacs beeps at H-o and inserts `n`, as the editor does; that case is skipped.
