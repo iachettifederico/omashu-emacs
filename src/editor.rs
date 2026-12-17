@@ -43,6 +43,10 @@ struct State {
     /// Frame size in columns and window-area lines (same units as `window_layout`). Defaults to
     /// the 80x24 frame the window recordings were made in; the front end reports the real size.
     frame_size: (usize, usize),
+    /// Usable text cells of the selected window, excluding its line-number margin.
+    word_wrap_width: usize,
+    /// Desired display cell for successive visual C-n/C-p motions.
+    visual_goal_column: Option<usize>,
     keymap: Keymap,
     mode_keymaps: HashMap<String, Keymap>,
     dispatcher: Dispatcher,
@@ -537,6 +541,8 @@ impl Editor {
             buffers,
             windows,
             frame_size: (80, 24),
+            word_wrap_width: 80,
+            visual_goal_column: None,
             dispatcher: Dispatcher::new(keymap.clone()),
             keymap,
             mode_keymaps: HashMap::new(),
@@ -1371,6 +1377,65 @@ impl Editor {
     /// Moves point to a zero-based buffer character position.
     pub fn goto_char(&mut self, position: usize) -> Result<(), String> { self.state.borrow_mut().buffers.current_mut().set_point(position) }
 
+    /// Sets the selected window's usable text width in display cells.  The desktop
+    /// renderer supplies this after subtracting the line-number margin.
+    pub fn set_word_wrap_width(&mut self, width: usize) {
+        let mut state = self.state.borrow_mut();
+        state.word_wrap_width = width.max(1);
+        state.visual_goal_column = None;
+    }
+
+    /// Display cell `[column, row]` for an arbitrary buffer character boundary.
+    /// This inspection API is used by the Emacs fixture replay; hot key handling
+    /// lays out only the current logical line in `visual_move`.
+    pub fn visual_cell_at(&self, position: usize) -> [usize; 2] {
+        let state = self.state.borrow();
+        let layout = crate::wrap::WrapLayout::new(&state.buffers.current().contents(), state.word_wrap_width);
+        let cell = layout.position(position);
+        [cell.column, cell.row]
+    }
+
+    /// Display cell of point using the selected window's current text width.
+    pub fn visual_cursor_cell(&self) -> [usize; 2] {
+        self.visual_cell_at(self.state.borrow().buffers.current().point_char_index())
+    }
+
+    /// Logical (unwrapped) display column at a source-character boundary.
+    pub fn logical_column_at(&self, position: usize) -> usize {
+        let state = self.state.borrow();
+        let buffer = state.buffers.current();
+        let start = buffer.line_start(buffer.line_index_at(position).unwrap_or(0)).unwrap_or(0);
+        (start..position.min(buffer.size())).fold(0, |column, source| match buffer.char_at(source) {
+            Some('\t') => (column / 2 + 1) * 2,
+            _ => column + 1,
+        })
+    }
+
+    fn visual_move(&mut self, down: bool) {
+        let mut state = self.state.borrow_mut();
+        let width = state.word_wrap_width;
+        let previous_goal = state.visual_goal_column;
+        let (target, goal) = {
+            let buffer = state.buffers.current();
+            let point = buffer.point_char_index();
+            let line = buffer.line_index_at(point).unwrap_or(0);
+            let start = buffer.line_start(line).unwrap_or(0);
+            let text = buffer.line_text(line).unwrap_or_default();
+            let layout = crate::wrap::WrapLayout::new(&text, width);
+            let here = layout.position(point.saturating_sub(start));
+            let goal = previous_goal.unwrap_or(here.column);
+            let target_row = if down { here.row.saturating_add(1) } else { here.row.saturating_sub(1) };
+            (if target_row != here.row { layout.source_at(target_row, goal).map(|source| start + source) } else { None }, goal)
+        };
+        if let Some(target) = target {
+            let _ = state.buffers.current_mut().set_point(target);
+            state.visual_goal_column = Some(goal);
+        } else {
+            state.visual_goal_column = None;
+            if down { state.buffers.current_mut().next_line(); } else { state.buffers.current_mut().previous_line(); }
+        }
+    }
+
     /// Window edges for an arbitrary terminal frame in columns and lines.
     /// Split proportions are retained; new splits require 10 columns or 4 lines per child.
     pub fn window_layout(&self, columns: usize, lines: usize) -> Vec<WindowSnapshot> {
@@ -2016,6 +2081,8 @@ impl Editor {
             "magit-status" => { self.start_magit_status(); return; }
             "beginning-of-buffer" => { self.move_to_buffer_end(true); return; }
             "end-of-buffer" => { self.move_to_buffer_end(false); return; }
+            "next-line" => { self.visual_move(true); return; }
+            "previous-line" => { self.visual_move(false); return; }
             "magit-section-forward" => { self.magit_move_section(true); return; }
             "magit-section-backward" => { self.magit_move_section(false); return; }
             "magit-section-toggle" => { self.magit_toggle_section(); return; }
