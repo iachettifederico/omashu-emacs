@@ -62,7 +62,7 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
 | T6 | S6 | worker: save place | ecb4221, f020828 |
 | T7 | S7 | worker: Ruby scratch buffer | ef4433e |
 | T8 | S8 | worker: indentation defaults | 5024ffa (tab drawing in T9) |
-| T9 | S9 | worker: word wrap | |
+| T9 | S9 | worker: word wrap | reverted (L26); work on wip/word-wrap 2f3a790 |
 | T11 | S11 | worker: buffer position when switching back (C-x b, other window) | (this commit) |
 | T12 | S12 | worker: editor server + my-emacs-client (after T6, T11) | 35cb24a, a43f0b5 |
 | T13 | S13 | worker: test harness over the server (before T9) | bb75859 |
@@ -187,3 +187,12 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
 - L24 (T9): the real-window harness caught a crash the headless suite missed: drawing panicked on body rows below
   the end of the buffer ("every body row has a visible source map"); those rows now draw empty. Real-window
   mouse injection was declined as new harness scope; continuation-row clicks are proven headless.
+- L25 (T10 final verify, baseline 53ad5ce, candidate 33e3ae4): L20 data fixes FIXED (leading-! backups by
+  reproduction; confirmed overwrite, window name after rename, waiting client, C-x # capture, Dired place tests by
+  the parent on a clean 33e3ae4 checkout: 26 passed). Word wrap (6009e00) regressions: HIGH quadratic per-frame
+  wrapping of long unbroken lines (40k chars ~0.36 s/layout), wrap_row reset each frame, point invisible deep in a
+  long wrapped line; MEDIUM Dired header suffix lost, Magit faces shifted twice and line numbers dropped under hscroll.
+- L26 (parent decision, user AFK): the long-line fix needs a row-limited incremental layout (1 MB line still
+  ~230 ms/frame vs the 50 ms bound). So main must not freeze on minified files: word wrap (6563298, 6009e00) is
+  REVERTED on the branch and main (7a3cbff, 5bce0ae); all its work, the later fixes for the review findings and the
+  RED 1 MB performance tests are kept on branch `wip/word-wrap` (2f3a790) to resume. S9/T9 stays open.
