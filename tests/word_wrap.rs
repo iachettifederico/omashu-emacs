@@ -189,6 +189,20 @@ fn row_index_matches_wrap_layout_and_invalidates_after_same_length_edit() {
 }
 
 #[test]
+fn row_index_does_not_alias_distinct_same_named_buffers() {
+    let mut first = Buffer::new();
+    first.insert_str("abcdefgh");
+    let mut second = Buffer::new();
+    second.insert_str("ab cdefg");
+    assert_eq!(first.name(), second.name());
+    assert_eq!(first.revision(), second.revision());
+
+    let mut index = my_emacs::wrap::RowIndex::new();
+    assert_eq!(index.row_start(&first, 0, 4, 0), Some(my_emacs::wrap::Row { start: 0, end: 4, width: 4 }));
+    assert_eq!(index.row_start(&second, 0, 4, 0), Some(my_emacs::wrap::Row { start: 0, end: 3, width: 3 }));
+}
+
+#[test]
 fn row_index_matches_layout_beyond_8192_scalars_with_out_of_order_queries() {
     let mut state = 0x5eed_1234_u64;
     for target in [9_000, 16_384, 40_000, 70_000] {
@@ -269,6 +283,15 @@ fn incremental_rows_match_recorded_and_seeded_wrap_inputs() {
         }
     }
     for width in 1..=40 { assert_incremental_matches_layout("", width); }
+    for width in [8, 16, 76, 100] {
+        assert_incremental_matches_layout(&format!("{}{}tail", "x".repeat(9_000), " ".repeat(4_500)), width);
+    }
+}
+
+#[test]
+fn long_attached_space_run_preserves_incremental_parity() {
+    let text = format!("{}{}tail", "x".repeat(4_200), " ".repeat(20));
+    for width in [8, 16] { assert_incremental_matches_layout(&text, width); }
 }
 
 #[test]

@@ -185,6 +185,59 @@ fn hscroll_keeps_first_row_line_number() {
     assert!(frame.windows[0].line_numbers[0].is_some());
 }
 
+#[test]
+fn hscroll_inside_leading_tab_keeps_line_number() {
+    let mut editor = editor("\ta");
+    editor.set_frame_size(24, 7);
+    editor.handle_wheel(WheelEvent::new(WheelDirection::Down, MousePosition::cell(10, 1), Modifiers { shift: true, ..Modifiers::default() }, Duration::ZERO));
+    let bottom = bottom_area_layout(7, "", None);
+    let frame = layout_frame_windows(24, 7, &bottom, editor.render_window_inputs(24, bottom.buffer_rows));
+    assert!(frame.windows[0].line_numbers[0].is_some());
+}
+
+#[test]
+fn render_suffix_retains_overlong_token_state() {
+    let mut editor = editor(&format!("{}   tail", "x".repeat(17)));
+    editor.set_frame_size(12, 5);
+    let bottom = bottom_area_layout(5, "", None);
+    let render = |editor: &mut Editor| layout_frame_windows(12, 5, &bottom, editor.render_window_inputs(12, bottom.buffer_rows));
+    // Whole-line layout: 0..8, 8..16, 16..20 ("x" plus its three spaces), 20..24 ("tail").
+    // Scroll until the retained start is 16, inside the overlong token.
+    let mut frame = render(&mut editor);
+    for _ in 0..4 {
+        if frame.windows[0].visible_rows[0].source_start == 16 { break; }
+        editor.handle_wheel(WheelEvent::new(WheelDirection::Down, MousePosition::cell(5, 1), Modifiers::default(), Duration::ZERO));
+        editor.save_window_top_lines(&frame.windows);
+        frame = render(&mut editor);
+    }
+    assert_eq!(frame.windows[0].visible_rows[0].source_start, 16, "the wheel reaches the row inside the overlong token");
+    assert_eq!(frame.windows[0].visible_rows.iter().take(2).map(|row| (row.source_start, row.source_end)).collect::<Vec<_>>(), vec![(16, 20), (20, 24)]);
+}
+
+#[test]
+fn wheel_round_trip_from_last_wrapped_row_preserves_source() {
+    let mut editor = editor("abcdefghijkl");
+    editor.set_frame_size(8, 7);
+    let event = |direction| WheelEvent::new(direction, MousePosition::cell(5, 1), Modifiers::default(), Duration::ZERO);
+    editor.handle_wheel(event(WheelDirection::Down));
+    let before = editor.window_scroll_offsets(8, 7)[0].1;
+    editor.handle_wheel(event(WheelDirection::Down));
+    editor.handle_wheel(event(WheelDirection::Up));
+    assert_eq!(editor.window_scroll_offsets(8, 7)[0].1, before);
+}
+
+#[test]
+fn deep_goto_wheel_round_trip_preserves_source() {
+    let mut editor = editor(&"x".repeat(200));
+    editor.set_frame_size(24, 7);
+    editor.goto_char(173).unwrap();
+    let event = |direction| WheelEvent::new(direction, MousePosition::cell(10, 1), Modifiers::default(), Duration::ZERO);
+    let before = editor.window_scroll_offsets(24, 7)[0].1;
+    editor.handle_wheel(event(WheelDirection::Down));
+    editor.handle_wheel(event(WheelDirection::Up));
+    assert_eq!(editor.window_scroll_offsets(24, 7)[0].1, before);
+}
+
 
 #[test]
 #[ignore = "requires Wayland, GPU, and Hyprland workspace 2"]

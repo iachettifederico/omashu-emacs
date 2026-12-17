@@ -570,7 +570,9 @@ fn keep_window_point_visible(state: &mut State, window: &WindowSnapshot) {
             let start = if line == top { window.wrap_source.min(buffer.line_char_len(line).unwrap_or(0)) } else { 0 };
             let length = buffer.line_char_len(line).unwrap_or(0);
             let Some((text, _)) = buffer.line_slice(line, start..start.saturating_add(limit).min(length)) else { break; };
-            for layout in crate::wrap::IncrementalRows::new(&text, width) {
+            let continuing = start > 0 && buffer.line_start(line).and_then(|line_start| buffer.char_at(line_start + start - 1).zip(buffer.char_at(line_start + start)))
+                .is_some_and(|(previous, at)| crate::wrap::continues_overlong(previous, at));
+            for layout in crate::wrap::IncrementalRows::at_row_source(&text, width, 0, continuing) {
                 let row_start = start + layout.start;
                 let row_end = start + layout.end;
                 let row = rows.len();
@@ -593,10 +595,12 @@ fn keep_window_point_visible(state: &mut State, window: &WindowSnapshot) {
         }
     }
 
-    // A distant jump starts a new retained viewport at point.  This is a
-    // bounded fallback: render-window input starts there too, so no later key
-    // needs to rediscover a row boundary by scanning the full logical line.
-    state.windows.set_top_screen_row_source(window.id, point.0, 0, point.1);
+    // A distant jump resolves the containing true row boundary once per
+    // revision.  Retaining an arbitrary point would make suffix layout and
+    // upward wheel motion disagree with the authoritative wrapper.
+    let containing = state.row_index.row_containing(buffer, point.0, width, point.1)
+        .expect("point is in an indexed wrapped row");
+    state.windows.set_top_screen_row_source(window.id, point.0, containing.0, containing.1.start);
 }
 
 impl Editor {
@@ -1013,24 +1017,26 @@ impl Editor {
             // Downward scrolling starts from the retained visual-row boundary.
             // It never asks RowIndex to rediscover that boundary from line zero.
             WheelDirection::Down => {
-                let length = buffer.line_char_len(snapshot.top_line).unwrap_or(0);
-                let line_start = buffer.line_start(snapshot.top_line).expect("window line exists");
-                let continuing = snapshot.wrap_source > 0
-                    && buffer.char_at(line_start + snapshot.wrap_source - 1).zip(buffer.char_at(line_start + snapshot.wrap_source))
-                        .is_some_and(|(previous, at)| crate::wrap::continues_overlong(previous, at));
-                let end = snapshot.wrap_source.saturating_add(4_096).min(length);
-                let next = buffer.line_slice(snapshot.top_line, snapshot.wrap_source..end)
-                    .and_then(|(text, _)| crate::wrap::WrapLayout::continuing(&text, text_width, continuing).rows().get(1).copied())
-                    .map(|row| snapshot.wrap_source + row.start);
-                next.map_or_else(
-                    || (snapshot.top_line.saturating_add(1).min(line_count.saturating_sub(1)), 0, 0),
-                    |source| (snapshot.top_line, snapshot.wrap_row + 1, source),
-                )
+                let current = row_index.row_containing(buffer, snapshot.top_line, text_width, snapshot.wrap_source)
+                    .expect("window wrap source is a row boundary");
+                if let Some(next) = row_index.next_row(buffer, snapshot.top_line, text_width, current.0) {
+                    (snapshot.top_line, current.0 + 1, next.start)
+                } else if snapshot.top_line + 1 < line_count {
+                    (snapshot.top_line + 1, 0, 0)
+                } else {
+                    (snapshot.top_line, current.0, current.1.start)
+                }
             }
             WheelDirection::Up => {
                 let current = row_index.row_containing(buffer, snapshot.top_line, text_width, snapshot.wrap_source)
                     .expect("window wrap source is a row boundary");
-                if let Some(previous) = row_index.previous_row(buffer, snapshot.top_line, text_width, current.0) {
+                let point_is_at_line_end = buffer.position(snapshot.point.saturating_sub(1))
+                    .is_ok_and(|(line, column)| line == snapshot.top_line && column == buffer.line_char_len(line).unwrap_or(0));
+                if current.1.end == buffer.line_char_len(snapshot.top_line).unwrap_or(0)
+                    && buffer.line_char_len(snapshot.top_line).unwrap_or(0) > 4_096
+                    && point_is_at_line_end {
+                    (snapshot.top_line, current.0, current.1.start)
+                } else if let Some(previous) = row_index.previous_row(buffer, snapshot.top_line, text_width, current.0) {
                     (snapshot.top_line, current.0 - 1, previous.start)
                 } else if snapshot.top_line > 0 {
                     let previous_line = snapshot.top_line - 1;
@@ -1091,7 +1097,9 @@ impl Editor {
             let remaining_rows = body_rows.saturating_sub(screen_row);
             let limit = text_width.saturating_mul(remaining_rows.saturating_add(2)).saturating_add(2);
             let (text, _) = buffer.line_slice(line, start..start.saturating_add(limit).min(length))?;
-            for row in crate::wrap::IncrementalRows::new(&text, text_width) {
+            let continuing = start > 0 && buffer.line_start(line).and_then(|line_start| buffer.char_at(line_start + start - 1).zip(buffer.char_at(line_start + start)))
+                .is_some_and(|(previous, at)| crate::wrap::continues_overlong(previous, at));
+            for row in crate::wrap::IncrementalRows::at_row_source(&text, text_width, 0, continuing) {
                 if screen_row == relative_row {
                     let source = start + crate::wrap::row_source_at(&text, row, text_column);
                     return Some((snapshot.id, buffer.line_start(line)? + source));
@@ -1703,15 +1711,7 @@ impl Editor {
             // only this bounded viewport is materialized.
             let slice_limit = width.saturating_mul(body_rows.saturating_add(2)).saturating_add(2);
             let mut source_lines = (first_line..first_line.saturating_add(body_rows + 1).min(line_count)).filter_map(|line| {
-                let mut start = if line == first_line { window.wrap_source } else { 0 };
-                // The bottom area can reduce the rendered body below the frame
-                // size used when point visibility was last retained.  For a
-                // deep unbroken token, move the bounded slice forward so its
-                // final visible row still contains point; retained row starts
-                // handle the ordinary path without a line-wide render scan.
-                if line == first_line && point.0 == line && point.1 >= start.saturating_add(width.saturating_mul(body_rows)) {
-                    start = point.1.saturating_sub(width.saturating_mul(body_rows.saturating_sub(1)));
-                }
+                let start = if line == first_line { window.wrap_source } else { 0 };
                 let length = buffer.line_char_len(line)?;
                 let end = start.saturating_add(slice_limit).min(length);
                 buffer.line_slice(line, start..end).map(|(text, _)| (text, start))
@@ -1750,10 +1750,14 @@ impl Editor {
             // Private render metadata: do not change the public input shape used by
             // existing pure-layout callers.  `start` is the first wrapped row to draw.
             face_runs.push(FaceRun { line: usize::MAX, start: window.wrap_row, end: window.hscroll, face: "__word_wrap_start".into() });
-            face_runs.extend(source_lines.into_iter().enumerate().flat_map(|(line, (text, start))| [
-                FaceRun { line, start, end: 0, face: format!("__word_wrap_source:{text}") },
-                FaceRun { line, start, end: 0, face: "__word_wrap_source_offset".into() },
-            ]));
+            face_runs.extend(source_lines.into_iter().enumerate().flat_map(|(line, (text, start))| {
+                let continuing = start > 0 && buffer.line_start(first_line + line).and_then(|line_start| buffer.char_at(line_start + start - 1).zip(buffer.char_at(line_start + start)))
+                    .is_some_and(|(previous, at)| crate::wrap::continues_overlong(previous, at));
+                [
+                    FaceRun { line, start, end: 0, face: format!("__word_wrap_source:{text}") },
+                    FaceRun { line, start, end: usize::from(continuing), face: "__word_wrap_source_offset".into() },
+                ]
+            }));
             Some(WindowRenderInput {
                 id: window.id,
                 edges: window.edges,

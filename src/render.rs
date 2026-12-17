@@ -652,16 +652,17 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
                 .map(|run| run.face.trim_start_matches("__word_wrap_source:").to_owned())
                 .unwrap_or_else(|| input.lines[line].clone());
             let offset = input.face_runs.iter().find(|run| run.line == line && run.face == "__word_wrap_source_offset").map_or(0, |run| run.start);
-            (text, offset)
+            let continues_overlong = input.face_runs.iter().find(|run| run.line == line && run.face == "__word_wrap_source_offset").is_some_and(|run| run.end != 0);
+            (text, offset, continues_overlong)
         }).collect::<Vec<_>>();
         let mut visible_rows = Vec::<VisibleRow>::new();
         if text_columns > 0 {
-            for (offset, (line, source_offset)) in source_lines.iter().enumerate() {
+            for (offset, (line, source_offset, continues_overlong)) in source_lines.iter().enumerate() {
                 let logical_line = top_line + offset;
                 // Render only the body rows.  In particular, never construct a
                 // WrapLayout for an entire minified logical line just to draw a
                 // small viewport.
-                for (wrapped_row, row) in crate::wrap::IncrementalRows::new(line, wrap_columns).enumerate() {
+                for (wrapped_row, row) in crate::wrap::IncrementalRows::at_row_source(line, wrap_columns, 0, *continues_overlong).enumerate() {
                     if offset == 0 && *source_offset == 0 && wrapped_row < wrap_start { continue; }
                     // hscroll is a display-cell offset, not a UTF-8 or character
                     // index.  The incremental row retains scalar boundaries.
@@ -673,13 +674,13 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
             }
         }
         let mut rows = visible_rows.iter().map(|source| {
-            let (line, source_offset) = &source_lines[source.source_line - top_line];
+            let (line, source_offset, _) = &source_lines[source.source_line - top_line];
             line.chars().skip(source.source_start - source_offset).take(source.source_end - source.source_start).collect()
         }).collect::<Vec<_>>();
         let region = input.selected.then_some(input.region).flatten().map(|(start, end)| {
             visible_rows.iter().enumerate().filter_map(|(row, source)| {
                 if source.source_line < start.0 || source.source_line > end.0 { return None; }
-                let (line, source_offset) = &source_lines[source.source_line - top_line];
+                let (line, source_offset, _) = &source_lines[source.source_line - top_line];
                 let first = if source.source_line == start.0 { start.1.max(source.source_start) } else { source.source_start };
                 let last = if source.source_line == end.0 { end.1.min(source.source_end) } else { source.source_end };
                 (first < last).then_some(RegionSegment {
@@ -694,7 +695,8 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
             let source = visible_rows.get(offset)?;
             // Horizontal scrolling changes the visible source boundary, not
             // whether this is the first screen row of a logical line.
-            (crate::wrap::display_width(&source_lines[source.source_line - top_line].0, 0, source.source_start - source_lines[source.source_line - top_line].1) == hscroll).then(|| LineNumberLayout {
+            ((offset == 0 && source_lines[source.source_line - top_line].1 == 0)
+                || (offset > 0 && visible_rows[offset - 1].source_line != source.source_line)).then(|| LineNumberLayout {
                 text: format!(" {:>number_width$} ", source.source_line + 1),
                 face: if source.source_line == input.point.0 { "line-number-current-line" } else { "line-number" },
             })
@@ -708,7 +710,7 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
         } else {
             visible_rows.iter().enumerate().find_map(|(offset, source)| {
                 let continuation_follows = visible_rows.get(offset + 1).is_some_and(|next| next.source_line == source.source_line);
-                let (line, source_offset) = &source_lines[source.source_line - top_line];
+                let (line, source_offset, _) = &source_lines[source.source_line - top_line];
                 (source.source_line == input.point.0 && source.source_start <= input.point.1 && (input.point.1 < source.source_end || (input.point.1 == source.source_end && !continuation_follows)))
                     .then_some((top + offset, gutter_columns + crate::wrap::display_width(line, source.source_start - source_offset, input.point.1.saturating_sub(*source_offset)).min(text_columns.saturating_sub(1)), if input.selected { CursorStyle::Filled } else { CursorStyle::Hollow }))
             })

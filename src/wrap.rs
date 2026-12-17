@@ -88,7 +88,7 @@ pub fn display_width(text: &str, start: usize, end: usize) -> usize {
 /// invalidating as inserts and deletes.
 #[derive(Default)]
 pub struct RowIndex {
-    key: Option<(String, u64, usize, usize)>,
+    key: Option<(u64, u64, usize, usize)>,
     rows: Vec<Row>,
     length: usize,
 }
@@ -97,7 +97,7 @@ impl RowIndex {
     pub fn new() -> Self { Self::default() }
 
     fn prepare(&mut self, buffer: &crate::buffer::Buffer, line: usize, width: usize) -> bool {
-        let key = (buffer.name().to_owned(), buffer.revision(), line, width.max(1));
+        let key = (buffer.id(), buffer.revision(), line, width.max(1));
         let Some(length) = buffer.line_char_len(line) else { return false; };
         if self.key.as_ref() != Some(&key) {
             self.key = Some(key);
@@ -168,37 +168,23 @@ impl RowIndex {
     }
 }
 
-/// Lazily drives the one authoritative `WrapLayout` algorithm over bounded
-/// windows.  Every call starts at a known row boundary and materializes only
-/// enough Unicode scalars to decide the next row; source offsets stay scalar
-/// indices while `byte` is used solely for UTF-8 slicing.
+/// Lazily chains bounded `WrapLayout::continuing` slices.  It deliberately
+/// contains no wrapping rules of its own: a slice keeps its final two rows
+/// private until the next slice can prove their word boundaries.
 pub struct IncrementalRows<'a> {
     text: &'a str,
     width: usize,
     source: usize,
     byte: usize,
-    emitted_empty: bool,
-    /// True when the next boundary remains inside a token that WrapLayout has
-    /// already established as overlong.
-    overlong_token: bool,
-    /// Small logical lines retain their authoritative rows directly; this also
-    /// makes parity checking independent of window boundaries.
-    full_rows: Option<Vec<Row>>,
-    full_index: usize,
+    continues_overlong: bool,
+    pending: std::collections::VecDeque<Row>,
 }
 
 impl<'a> IncrementalRows<'a> {
-    pub fn new(text: &'a str, width: usize) -> Self {
-        let width = width.max(1);
-        // Rendering normally supplies a viewport-bounded slice.  Keeping that
-        // slice authoritative avoids a second continuation implementation;
-        // truly long inputs still take the bounded path below.
-        let full_rows = (text.chars().count() <= 4_096).then(|| WrapLayout::new(text, width).rows);
-        Self { text, width, source: 0, byte: 0, emitted_empty: false, overlong_token: false, full_rows, full_index: 0 }
-    }
+    pub fn new(text: &'a str, width: usize) -> Self { Self::at_row_source(text, width, 0, false) }
 
     /// `source` must be a row boundary returned by `WrapLayout` or an earlier
-    /// `IncrementalRows` row.  Resolving a cache miss is scalar-based only.
+    /// `IncrementalRows` row.
     pub fn at_source(text: &'a str, width: usize, source: usize) -> Self {
         Self::at_row_source(text, width, source, false)
     }
@@ -207,7 +193,37 @@ impl<'a> IncrementalRows<'a> {
     /// overlong token from its preceding checkpoint.
     pub fn at_row_source(text: &'a str, width: usize, source: usize, continues_overlong: bool) -> Self {
         let byte = text.char_indices().nth(source).map_or(text.len(), |(byte, _)| byte);
-        Self { text, width: width.max(1), source, byte, emitted_empty: false, overlong_token: continues_overlong, full_rows: None, full_index: 0 }
+        let mut pending = std::collections::VecDeque::new();
+        if text.is_empty() { pending.push_back(Row { start: 0, end: 0, width: 0 }); }
+        Self { text, width: width.max(1), source, byte, continues_overlong, pending }
+    }
+
+    fn refill(&mut self) {
+        if self.byte >= self.text.len() { return; }
+        let mut limit = 4_096usize;
+        loop {
+            let suffix = &self.text[self.byte..];
+            let end = suffix.char_indices().nth(limit).map_or(self.text.len(), |(offset, _)| self.byte + offset);
+            let local = WrapLayout::continuing(&self.text[self.byte..end], self.width, self.continues_overlong);
+            let reaches_end = end == self.text.len();
+            if reaches_end || local.rows().len() >= 3 {
+                let emitted = if reaches_end { local.rows().len() } else { local.rows().len() - 2 };
+                self.pending.extend(local.rows()[..emitted].iter().map(|row| Row { start: self.source + row.start, end: self.source + row.end, width: row.width }));
+                if reaches_end {
+                    self.source += local.rows().last().map_or(0, |row| row.end);
+                    self.byte = self.text.len();
+                } else {
+                    let next = local.rows()[emitted];
+                    self.source += next.start;
+                    self.byte += self.text[self.byte..end].char_indices().nth(next.start).map_or(end - self.byte, |(offset, _)| offset);
+                    self.continues_overlong = self.byte > 0
+                        && self.text[..self.byte].chars().next_back().zip(self.text[self.byte..].chars().next())
+                            .is_some_and(|(previous, at)| continues_overlong(previous, at));
+                }
+                return;
+            }
+            limit = limit.saturating_mul(2);
+        }
     }
 }
 
@@ -215,63 +231,8 @@ impl Iterator for IncrementalRows<'_> {
     type Item = Row;
 
     fn next(&mut self) -> Option<Row> {
-        if let Some(rows) = &self.full_rows {
-            let row = *rows.get(self.full_index)?;
-            self.full_index += 1;
-            return Some(row);
-        }
-        if self.text.is_empty() && !self.emitted_empty {
-            self.emitted_empty = true;
-            return Some(Row { start: 0, end: 0, width: 0 });
-        }
-        if self.byte >= self.text.len() { return None; }
-
-        if self.overlong_token {
-            let mut end = self.byte;
-            let mut chars = 0;
-            let mut column = 0;
-            let mut trailing_spaces = false;
-            while end < self.text.len() {
-                let character = self.text[end..].chars().next()?;
-                // WrapLayout attaches literal spaces to an overlong word's
-                // token, but not the word after them. Keep consuming precisely
-                // that run so the bounded path reaches the same boundary.
-                // Other whitespace (tabs, CR, and newlines) begins its own
-                // token.
-                if (character.is_whitespace() && character != ' ') || (trailing_spaces && character != ' ') { break; }
-                let next = advance(column, character);
-                if next > self.width && chars > 0 { break; }
-                column = next;
-                chars += 1;
-                trailing_spaces |= character == ' ';
-                end += character.len_utf8();
-                if character == '\t' { break; }
-            }
-            if chars > 0 {
-                self.source += chars;
-                self.byte = end;
-                self.overlong_token = !trailing_spaces && self.text[self.byte..].chars().next().is_some_and(|character| !character.is_whitespace() || character == ' ');
-                return Some(Row { start: self.source - chars, end: self.source, width: column });
-            }
-            self.overlong_token = false;
-        }
-
-        // Three rows plus two scalars provides a complete first row and enough
-        // look-ahead for the authoritative layout to recognize an overlong
-        // token.  The final row of this bounded layout is intentionally never
-        // used: its word break can depend on text outside the window.
-        let window_chars = self.width.saturating_mul(3).saturating_add(2);
-        let window = self.text[self.byte..].chars().take(window_chars).collect::<String>();
-        let local = WrapLayout::new(&window, self.width);
-        let row = *local.rows().first()?;
-        let row_byte = window.char_indices().nth(row.end).map_or(window.len(), |(byte, _)| byte);
-        self.source += row.end;
-        self.byte += row_byte;
-        let previous = self.text[..self.byte].chars().next_back();
-        self.overlong_token = row.width >= self.width
-            && previous.is_some_and(|character| !character.is_whitespace())
-            && self.text[self.byte..].chars().next().is_some_and(|character| !character.is_whitespace());
-        Some(Row { start: self.source - row.end, end: self.source, width: row.width })
+        if self.pending.is_empty() { self.refill(); }
+        self.pending.pop_front()
     }
 }
 

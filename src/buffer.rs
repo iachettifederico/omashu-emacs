@@ -4,7 +4,7 @@ use std::{
     fs::{self, OpenOptions},
     io::{self, Write},
     path::{Path, PathBuf},
-    sync::atomic::{AtomicUsize, Ordering},
+    sync::atomic::{AtomicU64, AtomicUsize, Ordering},
     time::SystemTime,
 };
 
@@ -16,6 +16,7 @@ use crate::{syntax::{language_for_mode_name, language_for_path, mode_name_for_pa
 pub const INITIAL_SCRATCH_MESSAGE: &str = "# This buffer is for text that is not saved, and for Ruby evaluation.\n# To create a file, visit it with `\\[find-file]' and enter text in its buffer.\n\n";
 
 static TEMPFILE_COUNTER: AtomicUsize = AtomicUsize::new(0);
+static BUFFER_ID: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct FileStamp { modified: SystemTime, size: u64 }
@@ -27,6 +28,8 @@ fn file_stamp(path: &Path) -> Option<FileStamp> {
 
 /// Editable text, its optional backing file, and point as a character offset.
 pub struct Buffer {
+    /// Process-local identity for caches; unlike a name it cannot alias another buffer.
+    id: u64,
     name: String,
     mode_name: String,
     read_only: bool,
@@ -74,6 +77,7 @@ impl Buffer {
     /// Creates an empty buffer that is not associated with a file.
     pub fn new() -> Self {
         Self {
+            id: BUFFER_ID.fetch_add(1, Ordering::Relaxed),
             name: "*scratch*".into(),
             mode_name: "fundamental-mode".into(),
             read_only: false,
@@ -107,6 +111,7 @@ impl Buffer {
     pub fn scratch() -> Self {
         let text = Rope::from_str(INITIAL_SCRATCH_MESSAGE);
         Self {
+            id: BUFFER_ID.fetch_add(1, Ordering::Relaxed),
             name: "*scratch*".into(), mode_name: "ruby-mode".into(), read_only: false, rejected_edit: false,
             text: text.clone(), revision: 0, path: None, file_stamp: None, backup_made: true, backup_directory: None, undo_directory: None,
             point: 0, mark: None, active_region: false, modified: false, goal_column: None,
@@ -132,6 +137,7 @@ impl Buffer {
             Ok(contents) => {
                 let text = Rope::from_str(&contents);
                 Ok(Self {
+                id: BUFFER_ID.fetch_add(1, Ordering::Relaxed),
                 name: file_name(&path),
                 mode_name: mode_name_for_path(&path).unwrap_or("fundamental-mode").into(),
                 read_only: false,
@@ -163,6 +169,7 @@ impl Buffer {
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
                 let text = Rope::new();
                 Ok(Self {
+                id: BUFFER_ID.fetch_add(1, Ordering::Relaxed),
                 name: file_name(&path),
                 mode_name: mode_name_for_path(&path).unwrap_or("fundamental-mode").into(),
                 read_only: false,
@@ -194,6 +201,9 @@ impl Buffer {
             Err(error) => Err(error),
         }
     }
+
+    /// Process-local identity used to key derived caches.
+    pub fn id(&self) -> u64 { self.id }
 
     /// Returns the display name assigned by the buffer list.
     pub fn name(&self) -> &str {
