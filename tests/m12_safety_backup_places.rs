@@ -12,6 +12,23 @@ fn contents(directory: &Path) -> Vec<(String, Vec<u8>)> {
 }
 
 #[test]
+fn backups_with_bangs_keep_their_own_numbered_history() {
+    let root = tempfile::tempdir().unwrap();
+    let backups = tempfile::tempdir().unwrap();
+    let paths = [root.path().join("!important"), root.path().join("dir/!x"), root.path().join("ends!")];
+    fs::create_dir_all(paths[1].parent().unwrap()).unwrap();
+
+    for path in paths {
+        fs::write(&path, "first").unwrap();
+        backup::create(&path, backups.path()).unwrap();
+        fs::write(&path, "second").unwrap();
+        backup::create(&path, backups.path()).unwrap();
+        let stem = path.display().to_string().replace('!', "!!").replace('/', "!");
+        assert_eq!(contents(backups.path()).into_iter().filter(|(name, _)| name.starts_with(&format!("{stem}.~"))).map(|(_, bytes)| String::from_utf8(bytes).unwrap()).collect::<Vec<_>>(), ["first", "second"], "{}", path.display());
+    }
+}
+
+#[test]
 fn backup_pruning_does_not_cross_escaped_path_stems() {
     let root = tempfile::tempdir().unwrap();
     let backups = tempfile::tempdir().unwrap();

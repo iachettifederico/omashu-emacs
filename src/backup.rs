@@ -16,7 +16,7 @@ pub fn create(source: &Path, directory: &Path) -> io::Result<()> {
     let source = fs::canonicalize(source)?;
     fs::create_dir_all(directory)?;
     let stem = backup_stem(&source);
-    let versions = versions(directory, &source)?;
+    let versions = versions(directory, &stem)?;
     let version = versions.last().map_or(1, |(version, _)| version + 1);
     copy_atomically(&source, &directory.join(format!("{stem}.~{version}~")))?;
     prune(directory, &stem, &versions)?;
@@ -36,32 +36,22 @@ pub fn create_or_fallback(source: &Path, directory: &Path) -> Result<bool, io::E
 }
 
 /// Mirrors Emacs 31: double literal `!` before replacing separators with `!`.
+/// This encoding itself maps `/x/!y` and `/x!/y` to the same name; as Emacs
+/// does, those paths share their backup history rather than trying to decode it.
 fn backup_stem(path: &Path) -> String { path.display().to_string().replace('!', "!!").replace('/', "!") }
 
-fn versions(directory: &Path, source: &Path) -> io::Result<Vec<(usize, PathBuf)>> {
-    let stem = backup_stem(source);
+fn versions(directory: &Path, stem: &str) -> io::Result<Vec<(usize, PathBuf)>> {
     let prefix = format!("{stem}.~");
     let mut result = Vec::new();
     for entry in fs::read_dir(directory)? {
         let entry = entry?; let name = entry.file_name(); let name = name.to_string_lossy();
+        // Emacs identifies this file's backups from its encoded name, never by
+        // decoding an ambiguous `!` sequence back into a source path.
         let Some(number) = name.strip_prefix(&prefix).and_then(|rest| rest.strip_suffix('~')).and_then(|number| number.parse().ok()) else { continue; };
-        // A stem is only a version of this source if decoding it reproduces the
-        // canonical path; never prune a different source's backups.
-        if decode_backup_stem(&stem).as_deref() != Some(source) { continue; }
         result.push((number, entry.path()));
     }
     result.sort_by_key(|(number, _)| *number);
     Ok(result)
-}
-
-fn decode_backup_stem(stem: &str) -> Option<PathBuf> {
-    let mut decoded = String::new();
-    let mut characters = stem.chars().peekable();
-    while let Some(character) = characters.next() {
-        if character != '!' { decoded.push(character); continue; }
-        if characters.peek() == Some(&'!') { characters.next(); decoded.push('!'); } else { decoded.push('/'); }
-    }
-    Some(PathBuf::from(decoded))
 }
 
 /// Write beside `destination` and rename over it, so an existing symlink is

@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 const MAX_REPLY_BYTES: u64 = 1024 * 1024;
 const SERVER_REPLY_TIMEOUT: Duration = Duration::from_secs(30);
+const TIMEOUT_ENV: &str = "MY_EMACS_CLIENT_TIMEOUT_MS";
 
 #[derive(Serialize)]
 #[serde(tag = "command", rename_all = "lowercase")]
@@ -43,14 +44,14 @@ fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     if let Some(code) = eval {
         if !files.is_empty() || position.is_some() { return Err("-e cannot be combined with file arguments or positions".into()); }
-        return print_result(send(&Request::Eval { code })?);
+        return print_result(send(&Request::Eval { code }, false)?);
     }
     if files.is_empty() { return Err("missing file path\nusage: my-emacs-client [-n] [+LINE[:COL]] FILE... | my-emacs-client -e EXPR".into()); }
     let cwd = env::current_dir().map_err(|error| format!("could not determine current directory: {error}"))?;
     for file in files {
         let file = if file.is_relative() { cwd.join(file) } else { file };
         if wait { println!("Waiting for Emacs..."); }
-        print_result(send(&Request::Open { file, line: position.map(|value| value.0), column: position.map(|value| value.1), wait })?)?;
+        print_result(send(&Request::Open { file, line: position.map(|value| value.0), column: position.map(|value| value.1), wait }, wait)?)?;
     }
     Ok(())
 }
@@ -63,14 +64,21 @@ fn parse_position(value: &str) -> Result<(usize, usize), String> {
     Ok((line, column))
 }
 
-fn send(request: &Request) -> Result<Reply, String> {
+fn reply_timeout() -> Duration {
+    env::var(TIMEOUT_ENV).ok().and_then(|value| value.parse::<u64>().ok()).filter(|milliseconds| *milliseconds > 0)
+        .map(Duration::from_millis).unwrap_or(SERVER_REPLY_TIMEOUT)
+}
+
+fn send(request: &Request, wait_for_server_edit: bool) -> Result<Reply, String> {
     let path = my_emacs::server::runtime_directory().join("server");
     let mut stream = UnixStream::connect(&path).map_err(|_| concat!(
         "my-emacs-client: can't find socket; have you started the server?\n",
         "my-emacs-client: To start the server in Emacs, type \"M-x server-start\".\n",
         "my-emacs-client: error executing alternate editor \"vim\"\n",
     ).to_owned())?;
-    stream.set_read_timeout(Some(SERVER_REPLY_TIMEOUT)).map_err(|error| format!("could not configure server reply timeout: {error}"))?;
+    // A waiting client has no reply deadline: server-edit is controlled by the
+    // user.  Eval and -n requests retain the bounded server-reply timeout.
+    if !wait_for_server_edit { stream.set_read_timeout(Some(reply_timeout())).map_err(|error| format!("could not configure server reply timeout: {error}"))?; }
     serde_json::to_writer(&mut stream, request).map_err(|error| format!("could not encode request: {error}"))?;
     stream.write_all(b"\n").map_err(|error| format!("could not send request: {error}"))?;
     let mut line = String::new();
