@@ -168,13 +168,10 @@ impl Minibuffer {
                 self.sync_completion();
             }
             Key { modifiers, base: KeyBase::Backspace } if modifiers == Modifiers::default() => {
-                if self.point > 0 {
-                    let end = char_byte_index(&self.input, self.point);
-                    let start = char_byte_index(&self.input, self.point - 1);
-                    self.input.replace_range(start..end, "");
-                    self.point -= 1;
-                    self.sync_completion();
-                }
+                self.delete_file_component_or_character();
+            }
+            Key { modifiers, base: KeyBase::Backspace } if modifiers == Modifiers { meta: true, ..Modifiers::default() } => {
+                self.delete_file_word();
             }
             Key { modifiers, base: KeyBase::Return } if modifiers == Modifiers::default() => {
                 let answer = match &self.kind {
@@ -205,6 +202,45 @@ impl Minibuffer {
             selection_changed: (selection_before != selection_after).then_some(selection_after).flatten(),
             input_changed: input_before != self.input,
         }
+    }
+
+    /// Implements Vertico directory's DEL binding for file completion, while
+    /// leaving ordinary minibuffer input as a one-character backspace.
+    fn delete_file_component_or_character(&mut self) {
+        if self.point == 0 { return; }
+        let before_point = &self.input[..char_byte_index(&self.input, self.point)];
+        let file_component = self.completion().is_some_and(|completion| completion.is_file_style())
+            && before_point.ends_with('/');
+        let start_char = if file_component {
+            before_point[..before_point.len() - 1].rfind('/').map_or(0, |index| before_point[..index].chars().count() + 1)
+        } else {
+            self.point - 1
+        };
+        let end = char_byte_index(&self.input, self.point);
+        let start = char_byte_index(&self.input, start_char);
+        self.input.replace_range(start..end, "");
+        self.point = start_char;
+        self.sync_completion();
+    }
+
+    /// Implements Vertico directory's M-DEL binding for file completion.
+    fn delete_file_word(&mut self) {
+        if self.point == 0 { return; }
+        if !self.completion().is_some_and(|completion| completion.is_file_style()) {
+            self.delete_file_component_or_character();
+            return;
+        }
+        let before_point = &self.input[..char_byte_index(&self.input, self.point)];
+        let start_char = if let Some(stripped) = before_point.strip_suffix('/') {
+            stripped.rfind('/').map_or(0, |index| before_point[..index].chars().count() + 1)
+        } else {
+            before_point.rfind('/').map_or(0, |index| before_point[..index].chars().count() + 1)
+        };
+        let end = char_byte_index(&self.input, self.point);
+        let start = char_byte_index(&self.input, start_char);
+        self.input.replace_range(start..end, "");
+        self.point = start_char;
+        self.sync_completion();
     }
 
     fn sync_completion(&mut self) {

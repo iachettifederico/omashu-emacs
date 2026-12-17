@@ -1,0 +1,179 @@
+[
+  {
+    "name": "file prompt RET enters a directory and RET visits a file",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "(New file)"
+    ],
+    "final_buffer": "▮inside\n",
+    "snapshots": [
+      {
+        "label": "directory-selected",
+        "prompt": "Find file: ",
+        "contents": "<RUN>/m14-file-prompt/dir",
+        "candidates": [
+          "dir/"
+        ],
+        "vertico_index": 0,
+        "vertico_total": 1
+      },
+      {
+        "label": "directory-entered",
+        "prompt": "Find file: ",
+        "contents": "<RUN>/m14-file-prompt/dir/",
+        "candidates": [
+          "inside.txt"
+        ],
+        "vertico_index": -1,
+        "vertico_total": 1
+      },
+      {
+        "label": "file-selected",
+        "prompt": "Find file: ",
+        "contents": "<RUN>/m14-file-prompt/dir/inside.txt",
+        "candidates": [
+          "inside.txt"
+        ],
+        "vertico_index": 0,
+        "vertico_total": 1
+      }
+    ]
+  },
+  {
+    "name": "file prompt DEL deletes a directory component then one character",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "(New file)"
+    ],
+    "snapshots": [
+      {
+        "label": "directory-input",
+        "prompt": "Find file: ",
+        "contents": "<RUN>/m14-file-prompt/dir/",
+        "candidates": [
+          "inside.txt"
+        ],
+        "vertico_index": -1,
+        "vertico_total": 1
+      },
+      {
+        "label": "after-directory-delete",
+        "prompt": "Find file: ",
+        "contents": "<RUN>/m14-file-prompt/",
+        "candidates": [
+          "dir/"
+        ],
+        "vertico_index": -1,
+        "vertico_total": 1
+      },
+      {
+        "label": "one-character-input",
+        "prompt": "Find file: ",
+        "contents": "<RUN>/m14-file-prompt/a",
+        "candidates": [],
+        "vertico_index": -1,
+        "vertico_total": 0
+      },
+      {
+        "label": "after-character-delete",
+        "prompt": "Find file: ",
+        "contents": "<RUN>/m14-file-prompt/",
+        "candidates": [
+          "dir/"
+        ],
+        "vertico_index": -1,
+        "vertico_total": 1
+      }
+    ]
+  },
+  {
+    "name": "file prompt M-DEL deletes a word or directory component",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "(New file)"
+    ],
+    "snapshots": [
+      {
+        "label": "directory-and-word-input",
+        "prompt": "Find file: ",
+        "contents": "<RUN>/m14-file-prompt/dir/inside",
+        "candidates": [],
+        "vertico_index": -1,
+        "vertico_total": 0
+      },
+      {
+        "label": "after-word-delete",
+        "prompt": "Find file: ",
+        "contents": "<RUN>/m14-file-prompt/dir/",
+        "candidates": [
+          "./",
+          "../"
+        ],
+        "vertico_index": -1,
+        "vertico_total": 2
+      },
+      {
+        "label": "after-component-delete",
+        "prompt": "Find file: ",
+        "contents": "<RUN>/m14-file-prompt/",
+        "candidates": [
+          "dir/"
+        ],
+        "vertico_index": -1,
+        "vertico_total": 1
+      }
+    ]
+  },
+  {
+    "name": "file prompt tidies home and double slash shadowing",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "snapshots": [
+      {
+        "label": "home-shadowing",
+        "prompt": "Find file: ",
+        "contents": "~/",
+        "candidates": [
+          ".emacs.d/",
+          "m14-file-prompt/"
+        ],
+        "vertico_index": -1,
+        "vertico_total": 2
+      },
+      {
+        "label": "double-slash-shadowing",
+        "prompt": "Find file: ",
+        "contents": "~//",
+        "candidates": [
+          "bin/",
+          "dev/",
+          "etc/",
+          "mnt/",
+          "nix/",
+          "run/",
+          "srv/",
+          "sys/",
+          "tmp/",
+          "usr/",
+          "var/",
+          "boot/",
+          "home/",
+          "proc/",
+          "root/",
+          "lib64/",
+          "lost+found/"
+        ],
+        "vertico_index": -1,
+        "vertico_total": 17
+      }
+    ]
+  }
+]

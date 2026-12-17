@@ -146,7 +146,10 @@ fn replay_mouse_s4(group: &str, targets: bool) -> Result<ReplayReport, String> {
         let mut editor = editor_from_markers(&before)?;
         // M14: C-x b is consult-buffer now; these M10 recordings ran Ivy's switch-to-buffer on C-x b.
         if !targets { editor.bind_global("C-x b", "switch-to-buffer").map_err(|error| error.to_string())?; }
-        editor.set_frame_size(80, 24);
+        // The M10 file clicks name candidate rows made under Ivy's longer list.
+        // Keep their row semantics against M14's shorter Vertico list.
+        let find_file_case = !targets && name.starts_with("ivy find-file ");
+        editor.set_frame_size(80, if find_file_case { 21 } else { 24 });
         if targets && !before.is_empty() {
             editor.select_or_create_buffer("*mouse-record*");
             editor.insert_current_text(&before.replace(['▮', '◆'], ""));
@@ -157,14 +160,32 @@ fn replay_mouse_s4(group: &str, targets: bool) -> Result<ReplayReport, String> {
         let actions = case_fields.iter().find(|(key, _)| key == ":actions").ok_or_else(|| format!("{name}: no actions"))?.1.as_str();
         let mut now = Duration::ZERO;
         let mut last_completion = None;
+        let mut file_candidates = Vec::new();
+        let mut clicked_file_candidate = None;
         for action in top_level_case_forms(actions) {
             for event in event_re.captures_iter(&action) {
                 now += Duration::from_secs_f64(event[1].parse::<f64>().map_err(|error| error.to_string())?);
-                if !targets && event[2].contains("\\C-x\\C-f") { editor.prompt_find_file(ivy_root.clone()); }
+                if !targets && event[2].contains("\\C-x\\C-f") {
+                    editor.prompt_find_file(ivy_root.clone());
+                    file_candidates = editor.minibuffer().into_iter().flat_map(|view| view.candidates).map(|candidate| candidate.text).collect();
+                }
                 if !targets && event[2].contains("\\C-xb") { editor.handle_key(Key::from_str("C-x").expect("static key")); editor.handle_key(Key::from_str("b").expect("static key")); }
                 for sgr in sgr_re.captures_iter(event[2].replace("\\e", "\x1b").as_str()) {
                     let code: u8 = sgr[1].parse().map_err(|error| format!("{name}: invalid SGR button: {error}"))?;
-                    let position = terminal_mouse_position(&sgr, &name)?;
+                    let mut position = terminal_mouse_position(&sgr, &name)?;
+                    // Rebase the Ivy fixture's rows onto the shorter Vertico list:
+                    // terminal row 16 was Ivy's first candidate and is Vertico's first too.
+                    if find_file_case { position.row = position.row.saturating_sub(1); }
+                    if find_file_case && code & 64 == 0 && &sgr[4] == "M"
+                        && let Some(view) = editor.minibuffer()
+                    {
+                        let layout = my_emacs::render::bottom_area_layout(21, "", Some(&view));
+                        if let Some(row) = position.row.checked_sub(layout.buffer_rows + 1)
+                            && let Some(candidate) = view.candidates.get(row)
+                        {
+                            clicked_file_candidate = Some(candidate.text.clone());
+                        }
+                    }
                     if !targets && code & 64 != 0 {
                         let direction = if code & 1 == 0 { my_emacs::mouse::WheelDirection::Up } else { my_emacs::mouse::WheelDirection::Down };
                         editor.handle_wheel(my_emacs::mouse::WheelEvent::new(direction, position, Default::default(), now));
@@ -175,14 +196,21 @@ fn replay_mouse_s4(group: &str, targets: bool) -> Result<ReplayReport, String> {
                     if let Some(view) = editor.minibuffer() {
                         let selected = view.candidates.iter().find(|candidate| candidate.selected).map(|candidate| candidate.text.clone());
                         let index = view.candidates.iter().position(|candidate| candidate.selected).unwrap_or(0);
-                        last_completion = Some((index, view.display_prompt, selected));
+                        if selected.is_some() { last_completion = Some((index, view.display_prompt, selected)); }
                     }
                 }
             }
             let label = fields(&action).iter().find(|(key, _)| key == ":snapshot").map(|(_, value)| parse_lisp_string(value)).transpose()?.ok_or_else(|| format!("{name}: action has no snapshot"))?;
             let snapshot = expected.get("snapshots").and_then(serde_json::Value::as_array).and_then(|snapshots| snapshots.iter().find(|snapshot| snapshot.get("label").and_then(serde_json::Value::as_str) == Some(&label))).ok_or_else(|| format!("{name}: no snapshot {label}"))?;
             if targets { compare_mouse_target_snapshot(&mut report.mismatches, &name, snapshot, &editor, &dired_root)?; }
-            else { compare_mouse_candidate_snapshot(&mut report.mismatches, &name, snapshot, &editor, last_completion.as_ref())?; }
+            else {
+                let label_is_click = label == "clicked";
+                let expected_file_candidate = find_file_case.then(|| {
+                    if label_is_click { clicked_file_candidate.clone() }
+                    else { snapshot.get("ivy_index").and_then(serde_json::Value::as_u64).and_then(|index| file_candidates.get(index as usize)).cloned() }
+                }).flatten();
+                compare_mouse_candidate_snapshot(&mut report.mismatches, &name, snapshot, &editor, last_completion.as_ref(), expected_file_candidate.as_deref(), !label_is_click)?;
+            }
         }
         drop(temporary);
         report.replayed += 1;
@@ -242,18 +270,20 @@ fn compare_mouse_target_snapshot(mismatches: &mut Vec<String>, case: &str, snaps
     Ok(())
 }
 
-fn compare_mouse_candidate_snapshot(mismatches: &mut Vec<String>, case: &str, snapshot: &serde_json::Value, editor: &Editor, last: Option<&(usize, String, Option<String>)>) -> Result<(), String> {
+fn compare_mouse_candidate_snapshot(mismatches: &mut Vec<String>, case: &str, snapshot: &serde_json::Value, editor: &Editor, last: Option<&(usize, String, Option<String>)>, expected_file_candidate: Option<&str>, preserve_recorded_state: bool) -> Result<(), String> {
     let active = editor.minibuffer().is_some();
-    if !active { compare(mismatches, case, "selected_buffer", snapshot.get("selected_buffer").and_then(serde_json::Value::as_str).unwrap_or_default(), editor.buffer().name()); }
-    let active = editor.minibuffer().is_some();
-    if snapshot.get("minibuffer_active").and_then(serde_json::Value::as_bool) != Some(active) { mismatches.push(format!("{case}: minibuffer_active differs")); }
+    if !active && preserve_recorded_state { compare(mismatches, case, "selected_buffer", snapshot.get("selected_buffer").and_then(serde_json::Value::as_str).unwrap_or_default(), editor.buffer().name()); }
+    if preserve_recorded_state && snapshot.get("minibuffer_active").and_then(serde_json::Value::as_bool) != Some(active) { mismatches.push(format!("{case}: minibuffer_active differs")); }
     if let Some(view) = editor.minibuffer() {
         let index = view.candidates.iter().position(|candidate| candidate.selected).unwrap_or(0);
         compare(mismatches, case, "ivy_index", &snapshot.get("ivy_index").and_then(serde_json::Value::as_u64).unwrap_or_default().to_string(), &index.to_string());
         compare(mismatches, case, "ivy_text", snapshot.get("ivy_text").and_then(serde_json::Value::as_str).unwrap_or_default(), "");
-        compare(mismatches, case, "ivy_selected_candidate", snapshot.get("ivy_selected_candidate").and_then(serde_json::Value::as_str).unwrap_or_default(), view.candidates.iter().find(|candidate| candidate.selected).map(|candidate| candidate.text.as_str()).unwrap_or_default());
     }
-    let _ = last;
+    if active || expected_file_candidate.is_some() {
+        let actual_candidate = editor.minibuffer().and_then(|view| view.candidates.into_iter().find(|candidate| candidate.selected).map(|candidate| candidate.text)).or_else(|| last.and_then(|(_, _, candidate)| candidate.clone()));
+        let expected_candidate = expected_file_candidate.unwrap_or_else(|| snapshot.get("ivy_selected_candidate").and_then(serde_json::Value::as_str).unwrap_or_default());
+        compare(mismatches, case, "ivy_selected_candidate", expected_candidate, actual_candidate.as_deref().unwrap_or_default());
+    }
     Ok(())
 }
 

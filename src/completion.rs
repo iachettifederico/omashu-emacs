@@ -175,6 +175,9 @@ impl Completion {
         &self.input
     }
 
+    /// Whether this session uses file-name completion semantics.
+    pub fn is_file_style(&self) -> bool { self.style == CompletionStyle::File }
+
     pub fn matches(&self) -> Vec<String> {
         self.matches.clone()
     }

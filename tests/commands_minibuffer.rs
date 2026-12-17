@@ -59,7 +59,7 @@ fn find_file_completes_navigates_and_reuses_buffers() {
     press(&mut editor, "C-x C-f");
     type_text(&mut editor, "dir");
     press(&mut editor, "RET");
-    assert_eq!(editor.minibuffer().unwrap().display_prompt, format!("3    Find file: {}/dir/", directory.path().display()));
+    assert_eq!(editor.minibuffer().unwrap().display_prompt, format!("1    Find file: {}/dir/", directory.path().display()));
     press(&mut editor, "DEL");
     assert_eq!(editor.minibuffer().unwrap().display_prompt, format!("5    Find file: {}/", directory.path().display()));
 
@@ -112,10 +112,10 @@ fn find_file_tab_enters_unique_directory() {
     press(&mut editor, "TAB");
 
     let view = editor.minibuffer().unwrap();
-    assert_eq!(view.display_prompt, format!("3    Find file: {}/dir/", directory.path().display()));
+    assert_eq!(view.display_prompt, format!("1    Find file: {}/dir/", directory.path().display()));
     assert_eq!(
         view.candidates.iter().map(|line| line.text.as_str()).collect::<Vec<_>>(),
-        vec!["./", "../", "inside.txt"]
+        vec!["inside.txt"]
     );
     assert!(view.candidates[0].selected);
     assert_eq!(fs::read_to_string(current).unwrap(), "current");

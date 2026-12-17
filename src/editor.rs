@@ -874,6 +874,9 @@ impl Editor {
         let modifiers = crate::keys::translate_hyper(Key::new(event.modifiers, KeyBase::Mouse(down_key))).modifiers;
         if event.button == MouseButton::Left {
             if let Some(index) = self.minibuffer_candidate_at(event.position) {
+                // Keep the row selected while the mouse button is held; the matching
+                // release accepts it, so both click phases address the same candidate.
+                if event.kind == MouseEventKind::Down { self.select_minibuffer_candidate_index(index); }
                 if event.kind == MouseEventKind::Up { self.select_minibuffer_candidate(index); }
                 return;
             }
@@ -1215,10 +1218,14 @@ impl Editor {
         (candidate_row < view.candidates.len()).then_some(first_index + candidate_row)
     }
 
-    fn select_minibuffer_candidate(&mut self, index: usize) {
+    fn select_minibuffer_candidate_index(&mut self, index: usize) {
         if let Some((minibuffer, _)) = self.state.borrow_mut().minibuffer.as_mut() {
             minibuffer.select_completion_index(index);
         }
+    }
+
+    fn select_minibuffer_candidate(&mut self, index: usize) {
+        self.select_minibuffer_candidate_index(index);
         self.handle_minibuffer_key(Key::named(KeyBase::Return));
     }
 
@@ -2198,8 +2205,8 @@ impl Editor {
     /// Opens a Dired listing for an embedding host or deterministic fixture setup.
     pub fn open_dired_directory(&mut self, directory: PathBuf) { self.open_dired(normalize_directory(&directory)); }
 
-    /// Opens an Ivy file prompt rooted at `directory` for an embedding host or fixture.
-    pub fn prompt_find_file(&mut self, directory: PathBuf) { self.start_find_file(directory); }
+    /// Opens a Vertico-style file prompt rooted at `directory` for an embedding host or fixture.
+    pub fn prompt_find_file(&mut self, directory: PathBuf) { self.start_find_file_with_callback(directory, false, false); }
 
     /// Starts an asynchronous minibuffer request. Its callback runs after the
     /// minibuffer has closed, with `None` when the user types C-g.
@@ -2337,23 +2344,34 @@ impl Editor {
             let mut state = self.state.borrow_mut();
             let (minibuffer, callback) = state.minibuffer.as_mut().expect("active minibuffer checked");
             let result = minibuffer.handle_key(key);
-            // ivy-partial-or-done in find-file: TAB that completes to a single directory
-            // enters it (recorded "find-file enter directory TAB"). Plain completion only
-            // completes the text.
-            match (&result, &*callback, minibuffer.completion()) {
-                (InputResult::Continue { .. }, MinibufferCallback::FindFile { .. }, Some(completion))
-                    if is_tab
-                        && completion.input().ends_with('/')
-                        && completion.matches() == [completion.input().to_owned()] =>
-                {
-                    InputResult::Finish(Some(completion.input().to_owned()))
+            // A typed path ending in `/` is a directory name, not the selected
+            // completion row (which may be an entry inside that directory).
+            if matches!(result, InputResult::Finish(_))
+                && matches!(&*callback, MinibufferCallback::FindFile { .. } | MinibufferCallback::FindFileOtherWindow { .. })
+                && !minibuffer.input().is_empty()
+                && minibuffer.input().ends_with('/')
+            {
+                InputResult::Finish(Some(minibuffer.input().to_owned()))
+            } else {
+                // ivy-partial-or-done in find-file: TAB that completes to a single directory
+                // enters it (recorded "find-file enter directory TAB"). Plain completion only
+                // completes the text.
+                match (&result, &*callback, minibuffer.completion()) {
+                    (InputResult::Continue { .. }, MinibufferCallback::FindFile { .. }, Some(completion))
+                        if is_tab
+                            && completion.input().ends_with('/')
+                            && completion.matches() == [completion.input().to_owned()] =>
+                    {
+                        InputResult::Finish(Some(completion.input().to_owned()))
+                    }
+                    _ => result,
                 }
-                _ => result,
             }
         };
         match result {
             InputResult::Continue { selection_changed, input_changed } => {
                 if input_changed {
+                    self.refresh_file_prompt_candidates();
                     self.refresh_ripgrep_input();
                     self.refresh_dired_narrow_input();
                 }
@@ -2382,7 +2400,10 @@ impl Editor {
             }
             InputResult::Message(message) => self.state.borrow_mut().echo_message = message,
             InputResult::Finish(answer) => {
-                let callback = self.state.borrow_mut().minibuffer.take().expect("active minibuffer checked").1;
+                let (callback, typed_file_directory) = {
+                    let (minibuffer, callback) = self.state.borrow_mut().minibuffer.take().expect("active minibuffer checked");
+                    (callback, !minibuffer.input().is_empty() && minibuffer.input().ends_with('/'))
+                };
                 if answer.is_none() { self.state.borrow_mut().echo_message = "Quit".into(); }
                 match callback {
                     MinibufferCallback::Ripgrep { directory, original, original_point, .. } => {
@@ -2397,10 +2418,10 @@ impl Editor {
                         if let Some(name) = answer { self.dispatch_command(&name); }
                     }
                     MinibufferCallback::FindFile { directory } => {
-                        if let Some(answer) = answer { self.finish_find_file(directory, &answer); }
+                        if let Some(answer) = answer { self.finish_find_file(directory, &answer, !typed_file_directory && answer == "../"); }
                     }
                     MinibufferCallback::FindFileOtherWindow { directory } => {
-                        if let Some(answer) = answer { let _ = self.split_window(Axis::Vertical); self.other_window(); self.finish_find_file(directory, &answer); }
+                        if let Some(answer) = answer { let _ = self.split_window(Axis::Vertical); self.other_window(); self.finish_find_file(directory, &answer, !typed_file_directory && answer == "../"); }
                     }
                     MinibufferCallback::ConsultBuffer { original, windows, sources } => {
                         if let Some(answer) = answer {
@@ -2422,7 +2443,7 @@ impl Editor {
                         }
                     }
                     MinibufferCallback::ConsultFind { root } => {
-                        if let Some(answer) = answer { self.finish_find_file(root, &answer); }
+                        if let Some(answer) = answer { self.finish_find_file(root, &answer, true); }
                     }
                     MinibufferCallback::ConsultImenu { original_point, entries, positions } => {
                         if answer.is_none() { let _ = self.state.borrow_mut().buffers.current_mut().set_point(original_point); }
@@ -2455,7 +2476,7 @@ impl Editor {
                         }
                     }
                     MinibufferCallback::ProjectFindFile { root } => {
-                        if let Some(answer) = answer { self.finish_find_file(root, &answer); }
+                        if let Some(answer) = answer { self.finish_find_file(root, &answer, true); }
                     }
                     MinibufferCallback::ConsultLine { original_point, line_starts: _ } => {
                         if answer.is_none() { let _ = self.state.borrow_mut().buffers.current_mut().set_point(original_point); }
@@ -5522,24 +5543,38 @@ impl Editor {
         self.start_minibuffer("Go to line: ".into(), MinibufferKind::Completion(crate::completion::Completion::with_initial_selection(candidates, 0)), MinibufferCallback::ConsultLine { original_point, line_starts });
     }
 
-    fn start_find_file(&mut self, directory: PathBuf) { self.start_find_file_with_callback(directory, false); }
-
-    fn start_find_file_other_window(&mut self, directory: PathBuf) { self.start_find_file_with_callback(directory, true); }
-
-    fn start_find_file_with_callback(&mut self, directory: PathBuf, other_window: bool) {
-        let mut candidates = vec!["./".to_owned(), "../".to_owned()];
-        if let Ok(entries) = fs::read_dir(&directory) {
-            let mut directories = Vec::new();
-            let mut files = Vec::new();
-            for entry in entries.flatten() {
-                let name = entry.file_name().to_string_lossy().into_owned();
-                if entry.path().is_dir() { directories.push(format!("{name}/")); } else { files.push(name); }
-            }
-            directories.sort();
-            files.sort();
-            candidates.extend(directories);
-            candidates.extend(files);
+    /// Rebuilds file candidates from the path the user is currently editing.
+    /// Vertico changes the completion table after a trailing slash; the Ivy layout
+    /// retains its prompt, but exposes the same entries for path-aware deletion.
+    fn refresh_file_prompt_candidates(&mut self) {
+        let input_and_directory = self.state.borrow().minibuffer.as_ref().and_then(|(minibuffer, callback)| match callback {
+            MinibufferCallback::FindFile { directory } | MinibufferCallback::FindFileOtherWindow { directory } => Some((minibuffer.input().to_owned(), directory.clone())),
+            _ => None,
+        });
+        let Some((input, directory)) = input_and_directory else { return; };
+        // `~/` completes from HOME; a second slash resets to the filesystem root,
+        // just as `expand-file-name` does for Vertico's directory completion.
+        let edited_path = input.strip_prefix("~/").map_or_else(
+            || directory.join(&input),
+            |suffix| std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| directory.clone()).join(suffix),
+        );
+        let entered_directory = input.ends_with('/').then(|| normalize_directory(&edited_path)).filter(|path| path.is_dir());
+        let candidate_directory = entered_directory.as_ref().unwrap_or(&directory);
+        let mut candidates = file_candidates(candidate_directory);
+        if entered_directory.is_some() && candidates.is_empty() { candidates = vec!["./".into(), "../".into()]; }
+        let filter = if !input.is_empty() && entered_directory.is_none() { input.as_str() } else { "" };
+        if let Some((minibuffer, _)) = self.state.borrow_mut().minibuffer.as_mut() {
+            minibuffer.set_completion_candidates(candidates, filter);
         }
+    }
+
+    fn start_find_file(&mut self, directory: PathBuf) { self.start_find_file_with_callback(directory, false, true); }
+
+    fn start_find_file_other_window(&mut self, directory: PathBuf) { self.start_find_file_with_callback(directory, true, true); }
+
+    fn start_find_file_with_callback(&mut self, directory: PathBuf, other_window: bool, include_navigation: bool) {
+        let mut candidates = if include_navigation { vec!["./".to_owned(), "../".to_owned()] } else { Vec::new() };
+        candidates.extend(file_candidates(&directory));
         let home = std::env::var("HOME").ok();
         let shown = abbreviate_home(directory.to_string_lossy().trim_end_matches('/'), home.as_deref());
         let prompt = format!("Find file: {}/", shown.trim_end_matches('/'));
@@ -5547,14 +5582,14 @@ impl Editor {
         self.start_minibuffer(prompt, MinibufferKind::Completion(crate::completion::Completion::with_style(candidates, crate::completion::CompletionStyle::File)), callback);
     }
 
-    fn finish_find_file(&mut self, directory: PathBuf, answer: &str) {
+    fn finish_find_file(&mut self, directory: PathBuf, answer: &str, include_navigation: bool) {
         let path = directory.join(answer);
         if answer == "./" {
             // ivy finishes with the directory itself, which find-file opens in dired (dired-m7 L22).
             self.open_dired(normalize_directory(&directory));
         } else if answer.ends_with('/') {
             // Completion uses directory suffixes to continue the existing minibuffer flow.
-            self.start_find_file(normalize_directory(&path));
+            self.start_find_file_with_callback(normalize_directory(&path), false, include_navigation);
         } else if path.is_dir() {
             // C-x C-f visits an explicitly entered directory in Dired.
             self.open_dired(normalize_directory(&path));
@@ -5897,6 +5932,22 @@ fn line_offset(contents: String, line: usize) -> usize {
 
 /// Resolves `.` and `..` lexically (without following symlinks), like Emacs's
 /// `expand-file-name`; `..` at the root stays at the root.
+fn file_candidates(directory: &Path) -> Vec<String> {
+    let Ok(entries) = fs::read_dir(directory) else { return Vec::new(); };
+    let mut directories = Vec::new();
+    let mut files = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if entry.path().is_dir() { directories.push(format!("{name}/")); } else { files.push(name); }
+    }
+    // Vertico's default sort places shorter path components first, then compares
+    // names alphabetically (the root recording has bin/ before boot/ and lib64/).
+    let vertico_order = |left: &String, right: &String| left.chars().count().cmp(&right.chars().count()).then_with(|| left.cmp(right));
+    directories.sort_by(vertico_order);
+    files.sort_by(vertico_order);
+    directories.into_iter().chain(files).collect()
+}
+
 pub fn normalize_directory(path: &Path) -> PathBuf {
     use std::path::Component;
     let mut normalized = PathBuf::new();

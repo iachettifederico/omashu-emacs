@@ -82,3 +82,8 @@ with the user's config records the expected behavior (port-from-emacs); MAYBE en
   the Nix emacs-packages-deps lib dir (ruby, javascript, rust all load via treesit-extra-load-path). Recorders that
   need ts-modes take EMACS_ORACLE_BIN (the tree-sitter Emacs) and EMACS_ORACLE_TREESIT (the grammar dir) from the
   environment, never hard-coded store paths. Replaces the timeout recordings.
+- L11 (T3): vertico lists no "./" or "../" file candidates (fixtures/file-prompt-m14.json), while the four M10 find-file
+  mouse recordings (fixtures/mouse-candidates.json) were made under Ivy and select "./" / "../". The user's config does
+  not enable vertico-mouse. Parent decision: keep M10's candidate clicking (an existing feature of this editor) on
+  the vertico candidate list; those four replays assert the clicked row's candidate in the vertico list instead of
+  Ivy's literal names. Other M10 mouse cases stay exact.
