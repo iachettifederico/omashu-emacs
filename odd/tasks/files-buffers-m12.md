@@ -187,3 +187,11 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
 - L24 (T9): the real-window harness caught a crash the headless suite missed: drawing panicked on body rows below
   the end of the buffer ("every body row has a visible source map"); those rows now draw empty. Real-window
   mouse injection was declined as new harness scope; continuation-row clicks are proven headless.
+- L25 (T10 final verify, baseline 53ad5ce, candidate 33e3ae4): L20 data fixes FIXED (leading-! backups by
+  reproduction; confirmed overwrite, window name after rename, waiting client, C-x # capture, Dired place tests by
+  the parent running the safety suites on a clean 33e3ae4 checkout: 26 passed). Word wrap (6009e00, on main)
+  regressions: HIGH quadratic per-frame wrapping of long unbroken lines (40k chars: ~0.36 s per layout); HIGH
+  wrap_row reset to 0 by save_window_top_lines every frame; HIGH point invisible deep inside a long wrapped line;
+  MEDIUM Dired header suffix lost; Magit faces shifted twice under hscroll; line numbers dropped under hscroll.
+  Tests that pass with wrapping broken: tests/word_wrap.rs (inspection API only) and the "abc" window test.
+  Routed to the T9 worker; if not fixed and verified, word wrap is reverted on main before the user returns.

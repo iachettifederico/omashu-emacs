@@ -684,7 +684,9 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
         let number_width = line_number_display_width(last_visible_line);
         let line_numbers = (0..body_rows).map(|offset| {
             let source = visible_rows.get(offset)?;
-            (source.source_start == 0).then(|| LineNumberLayout {
+            // Horizontal scrolling changes the visible source boundary, not
+            // whether this is the first screen row of a logical line.
+            (source.source_start == hscroll).then(|| LineNumberLayout {
                 text: format!(" {:>number_width$} ", source.source_line + 1),
                 face: if source.source_line == input.point.0 { "line-number-current-line" } else { "line-number" },
             })

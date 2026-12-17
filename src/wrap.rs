@@ -68,7 +68,31 @@ fn layout_line(characters: &[char], start: usize, end: usize, width: usize, firs
     }
     let mut segment_start = start;
     let mut row = first_row;
+    // Once an overlong word has been identified, later rows must not scan its
+    // entire remaining tail merely to rediscover that it is still overlong.
+    let mut overlong_token_end = None;
     while segment_start < end {
+        if let Some(token_end) = overlong_token_end.filter(|end| segment_start < *end) {
+            let mut segment_end = segment_start;
+            let mut display_column = 0;
+            while segment_end < token_end {
+                let next = advance(display_column, characters[segment_end]);
+                if next > width && segment_end > segment_start { break; }
+                display_column = next;
+                let tab = characters[segment_end] == '\t';
+                segment_end += 1;
+                if tab { break; }
+            }
+            for source in segment_start..segment_end {
+                positions[source] = Position { row, column: if source == segment_start { 0 } else { positions[source - 1].column + if characters[source - 1] == '\t' { 2 - positions[source - 1].column % 2 } else { 1 } } };
+            }
+            positions[segment_end] = Position { row: row + usize::from(segment_end < end), column: if segment_end < end { 0 } else { display_column } };
+            rows.push(Row { start: segment_start, end: segment_end, width: display_column });
+            segment_start = segment_end;
+            if segment_start >= token_end { overlong_token_end = None; }
+            row += 1;
+            continue;
+        }
         let mut segment_end = segment_start;
         let mut column = 0;
         while segment_end < end {
@@ -91,6 +115,8 @@ fn layout_line(characters: &[char], start: usize, end: usize, width: usize, firs
             }
             if token_column > width {
                 // An overlong word has no usable word boundary; break it at the
+                // Remember its end so following rows are linear in the line size.
+                overlong_token_end = Some(segment_end);
                 // edge, preserving the remaining source characters for the next row.
                 segment_end = token_start;
                 while segment_end < end {
