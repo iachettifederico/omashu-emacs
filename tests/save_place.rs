@@ -165,9 +165,14 @@ fn dired_at_point(editor: &Editor) -> String {
     editor.buffer().line_text(line).unwrap().trim().to_owned()
 }
 
-fn recorded_dired_filename(case: &Value, directory: &Path) -> std::path::PathBuf {
-    let filename = case["stored"]["dired-filename"].as_str().unwrap();
+fn recorded_dired_path(case: &Value, field: &str, directory: &Path) -> std::path::PathBuf {
+    let value = &case[field];
+    let filename = value["dired-filename"].as_str().or_else(|| value.as_str()).unwrap();
     std::path::PathBuf::from(filename.replacen("<RUN>/fixture", &directory.display().to_string(), 1))
+}
+
+fn recorded_dired_entry(case: &Value, directory: &Path) -> String {
+    recorded_dired_path(case, "restored", directory).file_name().unwrap().to_string_lossy().into_owned()
 }
 
 #[test]
@@ -182,9 +187,9 @@ fn replay_dired_save_place_recordings() {
     editor.dired(&directory);
     dired_select(&mut editor, "beta.txt");
     assert!(editor.kill_current_buffer());
-    assert!(places(data.path()).contains(&format!("dired-filename\t{}\t{}", directory.display(), recorded_dired_filename(&reopen, &directory).display())), "{}", reopen["name"]);
+    assert!(places(data.path()).contains(&format!("dired-filename\t{}\t{}", directory.display(), recorded_dired_path(&reopen, "stored", &directory).display())), "{}", reopen["name"]);
     editor.dired(&directory);
-    assert_eq!(dired_at_point(&editor), "beta.txt", "{}", reopen["name"]);
+    assert_eq!(dired_at_point(&editor), recorded_dired_entry(&reopen, &directory), "{}", reopen["name"]);
 
     let restart = recorded("dired selected file restores after restart");
     assert!(editor.kill_current_buffer());
@@ -192,7 +197,7 @@ fn replay_dired_save_place_recordings() {
     let mut restarted = Editor::new(Buffer::new()).unwrap();
     restarted.set_data_directory(data.path().to_path_buf());
     restarted.dired(&directory);
-    assert_eq!(dired_at_point(&restarted), "beta.txt", "{}", restart["name"]);
+    assert_eq!(dired_at_point(&restarted), recorded_dired_entry(&restart, &directory), "{}", restart["name"]);
 }
 
 #[test]
@@ -205,32 +210,33 @@ fn replay_dired_missing_omitted_and_structural_place_recordings() {
 
     let deleted = recorded("dired deleted selected file keeps initial point");
     editor.dired(&directory); dired_select(&mut editor, "beta.txt"); assert!(editor.kill_current_buffer());
-    assert!(places(data.path()).contains(&recorded_dired_filename(&deleted, &directory).display().to_string()), "{}", deleted["name"]);
+    assert!(places(data.path()).contains(&recorded_dired_path(&deleted, "stored", &directory).display().to_string()), "{}", deleted["name"]);
     fs::remove_file(directory.join("beta.txt")).unwrap();
     editor.dired(&directory);
-    assert_eq!(dired_at_point(&editor), "alpha-dir", "{}", deleted["name"]);
+    assert_eq!(dired_at_point(&editor), recorded_dired_entry(&deleted, &directory), "{}", deleted["name"]);
 
     let omitted = recorded("dired omitted selected file keeps initial point");
     assert!(editor.kill_current_buffer());
     fs::write(directory.join("beta.txt"), "x\n").unwrap();
     editor.set_dired_omit(false); editor.dired(&directory); dired_select(&mut editor, ".dotfile"); assert!(editor.kill_current_buffer());
-    assert!(places(data.path()).contains(&recorded_dired_filename(&omitted, &directory).display().to_string()), "{}", omitted["name"]);
+    assert!(places(data.path()).contains(&recorded_dired_path(&omitted, "stored", &directory).display().to_string()), "{}", omitted["name"]);
     editor.set_dired_omit(true); editor.dired(&directory);
-    assert_eq!(dired_at_point(&editor), "alpha-dir", "{}", omitted["name"]);
+    assert_eq!(dired_at_point(&editor), recorded_dired_entry(&omitted, &directory), "{}", omitted["name"]);
 
     let header = recorded("dired header is not stored");
     assert!(editor.kill_current_buffer());
     editor.dired(&directory); editor.goto_char(0).unwrap(); assert!(editor.kill_current_buffer());
     assert!(!places(data.path()).contains("dired-filename"), "{}", header["name"]);
 
-    for (case_name, selected, expected) in [
-        ("dired dotdot restores", "..", "alpha-dir"),
-        ("dired top stores dotdot", "..", "alpha-dir"),
-        ("dired bottom stores last entry", "run.sh", "run.sh"),
+    for (case_name, selected) in [
+        ("dired dotdot restores", ".."),
+        ("dired top stores dotdot", ".."),
+        ("dired bottom stores last entry", "run.sh"),
     ] {
+        let case = recorded(case_name);
         editor.dired(&directory); dired_select(&mut editor, selected); assert!(editor.kill_current_buffer());
         editor.dired(&directory);
-        assert_eq!(dired_at_point(&editor), expected, "{}", recorded(case_name)["name"]);
+        assert_eq!(dired_at_point(&editor), recorded_dired_entry(&case, &directory), "{}", case["name"]);
         assert!(editor.kill_current_buffer());
     }
 }
