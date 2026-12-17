@@ -385,6 +385,9 @@ pub fn default_global_keymap() -> Keymap {
         ("H-g", "fiachetti/consult-ripgrep-project"),
         ("H-G", "fiachetti/consult-ripgrep-dir"),
         ("C-s", "consult-line"),
+        ("C-c f", "consult-find"),
+        ("C-c r", "consult-ripgrep"),
+        ("C-c m", "consult-imenu"),
         ("C-/", "undo-tree-undo"),
         ("C-_", "undo-tree-undo"),
         ("C-?", "undo-tree-redo"),
@@ -400,7 +403,7 @@ pub fn default_global_keymap() -> Keymap {
         ("C-x d", "dired"),
         ("C-c g", "magit-status"),
         ("C-c C-g", "magit-status"),
-        ("C-x b", "switch-to-buffer"),
+        ("C-x b", "consult-buffer"),
         ("C-x 2", "split-window-below"),
         ("C-x 3", "split-window-right"),
         ("C-x 0", "delete-window"),
@@ -415,7 +418,7 @@ pub fn default_global_keymap() -> Keymap {
         ("C-c <right>", "winner-redo"),
         ("<mouse-2>", "mouse-yank-primary"),
         ("<mouse-3>", "mouse-save-then-kill"),
-        ("C-x 4 b", "switch-to-buffer-other-window"),
+        ("C-x 4 b", "consult-buffer-other-window"),
         ("C-x 4 f", "find-file-other-window"),
         ("<wheel-up>", "mwheel-scroll"),
         ("<wheel-down>", "mwheel-scroll"),
@@ -432,7 +435,7 @@ pub fn default_global_keymap() -> Keymap {
 /// Built-in and editor-level command names offered by `M-x`.
 pub fn command_names() -> Vec<String> {
     [
-        "backward-char", "consult-line", "consult-yank-pop", "delete-backward-char", "delete-char", "delete-forward-char",
+        "backward-char", "consult-buffer", "consult-buffer-other-window", "consult-find", "consult-imenu", "consult-line", "consult-ripgrep", "consult-yank-pop", "delete-backward-char", "delete-char", "delete-forward-char",
         "dired", "dired-find-alternate-file", "dired-find-file", "dired-narrow", "dired-next-line", "dired-omit-mode", "dired-previous-line", "dired-toggle-details", "dired-up-directory", "execute-extended-command", "fiachetti/consult-ripgrep-dir", "fiachetti/consult-ripgrep-project", "fiachetti/dired-bottom", "fiachetti/dired-top", "find-file", "forward-char", "keyboard-quit", "magit-status", "project-find-file", "revert-buffer",
         "beginning-of-buffer", "end-of-buffer", "move-beginning-of-line", "move-end-of-line", "newline", "indent-for-tab-command", "indent-region", "next-line", "forward-word", "backward-word",
         "previous-line", "save-buffer", "increase-font", "decrease-font", "server-edit", "save-buffers-kill-terminal", "switch-to-buffer", "switch-to-scratch", "undo-tree-visualize",

@@ -6,6 +6,8 @@ use tempfile::tempdir;
 fn key(notation: &str) -> Key { Key::from_str(notation).unwrap() }
 fn press(editor: &mut Editor, keys: &str) { for key_name in keys.split(' ') { editor.handle_key(key(key_name)); } }
 fn type_text(editor: &mut Editor, text: &str) { for ch in text.chars() { editor.handle_key(Key::named(KeyBase::Char(ch))); } }
+/// M14: C-x b is consult-buffer (tests/consult_m14.rs); these cases cover the switch-to-buffer command itself.
+fn switch_to_buffer_prompt(editor: &mut Editor) { press(editor, "M-x"); type_text(editor, "switch-to-buffer"); press(editor, "RET"); }
 fn file_editor(path: &std::path::Path) -> Editor { Editor::new(Buffer::open(path).unwrap()).unwrap() }
 
 #[test]
@@ -72,14 +74,14 @@ fn switch_to_buffer_uses_other_as_default_and_creates_named_buffers() {
     let mut editor = Editor::new(Buffer::new()).unwrap();
     editor.find_file("other.txt").unwrap();
     assert!(editor.switch_to_buffer("*scratch*"));
-    press(&mut editor, "C-x b");
+    switch_to_buffer_prompt(&mut editor);
     let view = editor.minibuffer().unwrap();
     assert_eq!(view.display_prompt, "3    Switch to buffer (default other.txt): ");
     assert_eq!(view.candidates.iter().map(|line| line.text.as_str()).collect::<Vec<_>>(), vec!["*scratch*", "other.txt", "*Messages*"]);
     assert!(view.candidates[1].selected);
     press(&mut editor, "RET");
     assert_eq!(editor.buffer().name(), "other.txt");
-    press(&mut editor, "C-x b");
+    switch_to_buffer_prompt(&mut editor);
     type_text(&mut editor, "new buffer");
     press(&mut editor, "RET");
     assert_eq!(editor.buffer().name(), "new buffer");
@@ -147,7 +149,7 @@ fn counter_format_is_configurable_from_ruby() {
     let mut editor = Editor::new(Buffer::new()).unwrap();
     editor.eval("Editor.counter_format = \"(%d/%d) \"", "init.rb");
     assert_eq!(editor.echo_message(), "", "setting the format raises no error");
-    press(&mut editor, "C-x b");
+    switch_to_buffer_prompt(&mut editor);
     let prompt = editor.minibuffer().unwrap().display_prompt;
     assert!(prompt.starts_with("(2/"), "C-x b starts on index 1, so the counter shows 2/N: {prompt}");
 }

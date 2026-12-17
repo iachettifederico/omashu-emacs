@@ -453,6 +453,9 @@ enum MinibufferCallback {
     FindFileOtherWindow { directory: PathBuf },
     SwitchBuffer,
     SwitchBufferOtherWindow,
+    ConsultBuffer { original: String, windows: Windows },
+    ConsultFind { root: PathBuf },
+    ConsultImenu { original_point: usize, entries: Vec<String>, positions: Vec<usize> },
     YankPop,
     ProjectFindFile { root: PathBuf },
     ConsultLine { original_point: usize, line_starts: Vec<usize> },
@@ -2346,6 +2349,15 @@ impl Editor {
                     self.state.borrow().minibuffer.as_ref().and_then(|(minibuffer, _)| minibuffer.selected_completion())
                 } else { None };
                 if let Some(text) = yank_preview { self.preview_yank_pop(&text); }
+                let consult_find = if input_changed { self.state.borrow().minibuffer.as_ref().and_then(|(minibuffer, callback)| match callback { MinibufferCallback::ConsultFind { root } => Some((root.clone(), minibuffer.input().trim_start_matches('#').to_owned())), _ => None }) } else { None };
+                if let Some((root, filter)) = consult_find { self.refresh_consult_find(root, &filter); }
+                let consult_preview = selection_changed.and_then(|_| self.state.borrow().minibuffer.as_ref().and_then(|(minibuffer, callback)| match callback { MinibufferCallback::ConsultBuffer { .. } => minibuffer.selected_completion(), MinibufferCallback::ConsultImenu { positions, .. } => minibuffer.selected_index().and_then(|index| positions.get(index)).map(|point| format!("\0{point}")), _ => None }));
+                if let Some(selection) = consult_preview {
+                    if let Some(point) = selection.strip_prefix('\0').and_then(|point| point.parse::<usize>().ok()) { let _ = self.state.borrow_mut().buffers.current_mut().set_point(point); }
+                    // Use the established switch primitive: it saves the leaving window's
+                    // point before changing buffers, which preview must not bypass.
+                    else { let _ = self.switch_to_buffer(&selection); }
+                }
             }
             InputResult::Message(message) => self.state.borrow_mut().echo_message = message,
             InputResult::Finish(answer) => {
@@ -2367,6 +2379,30 @@ impl Editor {
                     }
                     MinibufferCallback::FindFileOtherWindow { directory } => {
                         if let Some(answer) = answer { let _ = self.split_window(Axis::Vertical); self.other_window(); self.finish_find_file(directory, &answer); }
+                    }
+                    MinibufferCallback::ConsultBuffer { original, windows } => {
+                        if let Some(name) = answer {
+                            // The selected candidate has normally already been previewed; the
+                            // public primitive still preserves M12's per-window point invariant.
+                            if !self.switch_to_buffer(&name) { self.select_or_create_buffer(&name); }
+                        } else {
+                            let mut state = self.state.borrow_mut();
+                            state.windows = windows;
+                            let name = state.windows.selected_buffer().to_owned();
+                            let point = state.windows.selected_point();
+                            let _ = state.buffers.switch_to(&name);
+                            let _ = state.buffers.current_mut().set_point(point);
+                            // `original` is retained as the command's source buffer; restoring
+                            // the saved layout must select it for the ordinary one-window case.
+                            debug_assert_eq!(name, original);
+                        }
+                    }
+                    MinibufferCallback::ConsultFind { root } => {
+                        if let Some(answer) = answer { self.finish_find_file(root, &answer); }
+                    }
+                    MinibufferCallback::ConsultImenu { original_point, entries, positions } => {
+                        if answer.is_none() { let _ = self.state.borrow_mut().buffers.current_mut().set_point(original_point); }
+                        else if let Some(point) = answer.as_ref().and_then(|answer| entries.iter().position(|entry| entry == answer)).and_then(|index| positions.get(index)).copied() { let _ = self.state.borrow_mut().buffers.current_mut().set_point(point); }
                     }
                     MinibufferCallback::SwitchBuffer | MinibufferCallback::SwitchBufferOtherWindow => {
                         if let Some(name) = answer {
@@ -2636,6 +2672,11 @@ impl Editor {
             "fiachetti/consult-ripgrep-project" => { self.start_consult_ripgrep_project(); return; }
             "fiachetti/consult-ripgrep-dir" => { self.start_consult_ripgrep_dir(); return; }
             "consult-line" => { self.start_consult_line(); return; }
+            "consult-buffer" => { self.start_consult_buffer(false); return; }
+            "consult-buffer-other-window" => { self.start_consult_buffer(true); return; }
+            "consult-find" => { self.start_consult_find(); return; }
+            "consult-ripgrep" => { self.start_consult_ripgrep_project(); return; }
+            "consult-imenu" => { self.start_consult_imenu(); return; }
             "find-file-other-window" => { self.start_find_file_other_window(self.current_directory()); return; }
             "switch-to-buffer" => { self.start_switch_buffer(); return; }
             "switch-to-scratch" => { self.switch_to_scratch(); return; }
@@ -5374,6 +5415,48 @@ impl Editor {
         }
     }
 
+    fn start_consult_buffer(&mut self, other_window: bool) {
+        let (original, names, windows) = {
+            let state = self.state.borrow();
+            (state.buffers.current().name().to_owned(), state.buffers.names(), state.windows.clone())
+        };
+        // consult-buffer-other-window creates its target window before previewing.
+        if other_window && self.split_window(Axis::Vertical).is_ok() { self.other_window(); }
+        self.start_minibuffer("Switch to: ".into(), MinibufferKind::Completion(crate::completion::Completion::with_initial_selection(names, 0)), MinibufferCallback::ConsultBuffer { original, windows });
+    }
+
+    fn start_consult_find(&mut self) {
+        let directory = self.current_directory();
+        let Some(root) = crate::project::root_from_directory(&directory) else { self.command_error("No project found".into()); return; };
+        let name = root.file_name().and_then(|name| name.to_str()).unwrap_or_default();
+        let candidates = crate::project::consult_files(&root).unwrap_or_default();
+        self.start_minibuffer(format!("Find (Project {name}): "), MinibufferKind::Completion(crate::completion::Completion::new(candidates.clone())), MinibufferCallback::ConsultFind { root: root.clone() });
+        if let Some((minibuffer, _)) = self.state.borrow_mut().minibuffer.as_mut() { minibuffer.set_input("#".into()); minibuffer.set_completion_candidates(candidates, ""); }
+    }
+
+    fn refresh_consult_find(&mut self, root: PathBuf, filter: &str) {
+        if let Ok(candidates) = crate::project::consult_files(&root)
+            && let Some((minibuffer, MinibufferCallback::ConsultFind { .. })) = self.state.borrow_mut().minibuffer.as_mut()
+        { minibuffer.set_completion_candidates(candidates, filter); }
+    }
+
+    fn start_consult_imenu(&mut self) {
+        let (entries, positions, original_point) = {
+            let buffer = self.buffer();
+            let mut class = String::new(); let mut entries = Vec::new(); let mut positions = Vec::new();
+            let mut offset = 0;
+            for line in buffer.contents().split_inclusive('\n') {
+                let trimmed = line.trim_start();
+                let label = if let Some(name) = trimmed.strip_prefix("class ").and_then(|text| text.split_whitespace().next()) { class = name.to_owned(); Some(class.clone()) }
+                    else { trimmed.strip_prefix("def ").and_then(|text| text.split(|c: char| c == '(' || c.is_whitespace()).next()).map(|name| if class.is_empty() { name.to_owned() } else { format!("{class}#{name}") }) };
+                if let Some(label) = label { entries.push(label); positions.push(offset); }
+                offset += line.chars().count();
+            }
+            (entries, positions, buffer.point_char_index())
+        };
+        self.start_minibuffer("Go to item: ".into(), MinibufferKind::Completion(crate::completion::Completion::with_initial_selection(entries.clone(), 0)), MinibufferCallback::ConsultImenu { original_point, entries, positions });
+    }
+
     fn start_consult_line(&mut self) {
         let (candidates, line_starts, original_point) = {
             let buffer = self.buffer();
@@ -5421,7 +5504,7 @@ impl Editor {
         let shown = abbreviate_home(directory.to_string_lossy().trim_end_matches('/'), home.as_deref());
         let prompt = format!("Find file: {}/", shown.trim_end_matches('/'));
         let callback = if other_window { MinibufferCallback::FindFileOtherWindow { directory } } else { MinibufferCallback::FindFile { directory } };
-        self.start_minibuffer(prompt, MinibufferKind::Completion(crate::completion::Completion::new(candidates)), callback);
+        self.start_minibuffer(prompt, MinibufferKind::Completion(crate::completion::Completion::with_style(candidates, crate::completion::CompletionStyle::File)), callback);
     }
 
     fn finish_find_file(&mut self, directory: PathBuf, answer: &str) {

@@ -59,3 +59,8 @@ with the user's config records the expected behavior (port-from-emacs); MAYBE en
   now checks orderless's results. That caught an engine bug: a bare "!" excludes everything (orderless-without-literal "").
   Flake: word_wrap visual_moves_on_a_megabyte (50 ms bound) took 102 ms at load average 8.6, passed alone and on
   a full rerun.
+- L6 (T1 checkpoint): C-x b / C-x 4 b are consult-buffer, C-c f consult-find (fd, else find), C-c r consult-ripgrep
+  entry, C-c m consult-imenu (RET fixed), C-x C-f uses CompletionStyle::File. Old tests that opened switch-to-buffer
+  through C-x b now call the command through M-x (commands_minibuffer) or rebind C-x b for the M10 Ivy mouse
+  recordings (oracle.rs). Remaining, split into small runs: consult-buffer recent-file/bookmark sources and
+  narrowing with a recording replay; ripgrep #filter syntax, preview and RET; tree-sitter imenu for Ruby/JS/Rust.

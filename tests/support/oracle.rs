@@ -144,6 +144,8 @@ fn replay_mouse_s4(group: &str, targets: bool) -> Result<ReplayReport, String> {
         let setup = case_fields.iter().find(|(key, _)| key == ":setup").map(|(_, value)| value.as_str()).unwrap_or("");
         let (temporary, dired_root, ivy_root) = mouse_s4_fixture()?;
         let mut editor = editor_from_markers(&before)?;
+        // M14: C-x b is consult-buffer now; these M10 recordings ran Ivy's switch-to-buffer on C-x b.
+        if !targets { editor.bind_global("C-x b", "switch-to-buffer").map_err(|error| error.to_string())?; }
         editor.set_frame_size(80, 24);
         if targets && !before.is_empty() {
             editor.select_or_create_buffer("*mouse-record*");

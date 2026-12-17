@@ -1,0 +1,365 @@
+[
+  {
+    "name": "consult-buffer lists buffers recent files and bookmarks with preview and quit",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Cleaning up the recentf list...",
+      "Cleaning up the recentf list...done (0 removed)"
+    ],
+    "final_buffer": "alpha buffer\n▮",
+    "snapshots": [
+      {
+        "label": "initial",
+        "prompt": "Switch to: ",
+        "contents": "",
+        "candidates": [
+          "m14 beta",
+          "*scratch*",
+          "*Messages*",
+          "m14 alpha",
+          "<RUN>/.cache/consult-m14/recent.txt",
+          "M14 mark"
+        ],
+        "vertico_index": 0,
+        "vertico_total": 6,
+        "buffer": "alpha buffer\n▮",
+        "windows": [
+          {
+            "buffer": "m14 beta",
+            "edges": [
+              0,
+              1,
+              80,
+              15
+            ],
+            "selected": false,
+            "point": 13
+          }
+        ]
+      },
+      {
+        "label": "after-next-preview",
+        "prompt": "Switch to: ",
+        "contents": "",
+        "candidates": [
+          "m14 beta",
+          "*scratch*",
+          "*Messages*",
+          "m14 alpha",
+          "<RUN>/.cache/consult-m14/recent.txt",
+          "M14 mark"
+        ],
+        "vertico_index": 1,
+        "vertico_total": 6,
+        "buffer": "alpha buffer\n▮",
+        "windows": [
+          {
+            "buffer": "*scratch*",
+            "edges": [
+              0,
+              1,
+              80,
+              15
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "consult-buffer accepts selected buffer",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "final_buffer": "▮",
+    "snapshots": [
+      {
+        "label": "after-next-preview",
+        "prompt": "Switch to: ",
+        "contents": "",
+        "candidates": [
+          "m14 beta",
+          "*scratch*",
+          "*Messages*",
+          "m14 alpha"
+        ],
+        "vertico_index": 1,
+        "vertico_total": 4,
+        "windows": [
+          {
+            "buffer": "*scratch*",
+            "edges": [
+              0,
+              1,
+              80,
+              19
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "consult-buffer-other-window previews accepts and quits",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "final_buffer": "▮",
+    "snapshots": [
+      {
+        "label": "initial",
+        "prompt": "Switch to: ",
+        "contents": "",
+        "candidates": [
+          "m14 beta",
+          "*scratch*",
+          "*Messages*",
+          "m14 alpha"
+        ],
+        "vertico_index": 0,
+        "vertico_total": 4,
+        "windows": [
+          {
+            "buffer": "m14 alpha",
+            "edges": [
+              0,
+              1,
+              80,
+              10
+            ],
+            "selected": false,
+            "point": 14
+          },
+          {
+            "buffer": "m14 beta",
+            "edges": [
+              0,
+              10,
+              80,
+              19
+            ],
+            "selected": false,
+            "point": 13
+          }
+        ]
+      },
+      {
+        "label": "after-next-preview",
+        "prompt": "Switch to: ",
+        "contents": "",
+        "candidates": [
+          "m14 beta",
+          "*scratch*",
+          "*Messages*",
+          "m14 alpha"
+        ],
+        "vertico_index": 1,
+        "vertico_total": 4,
+        "windows": [
+          {
+            "buffer": "m14 alpha",
+            "edges": [
+              0,
+              1,
+              80,
+              10
+            ],
+            "selected": false,
+            "point": 14
+          },
+          {
+            "buffer": "*scratch*",
+            "edges": [
+              0,
+              10,
+              80,
+              19
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "consult-find recursively lists project files previews accepts and quits",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "final_buffer": "▮def needle\nend\n",
+    "snapshots": [
+      {
+        "label": "initial",
+        "prompt": "Find (Project consult-m14-project): ",
+        "contents": "#",
+        "candidates": [],
+        "vertico_index": -1,
+        "vertico_total": 0,
+        "buffer": "▮readme\n",
+        "windows": [
+          {
+            "buffer": "README.md",
+            "edges": [
+              0,
+              1,
+              80,
+              22
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "after-needle",
+        "prompt": "Find (Project consult-m14-project): ",
+        "contents": "#needle",
+        "candidates": [
+          "nested/needle.rb"
+        ],
+        "vertico_index": 0,
+        "vertico_total": 1,
+        "buffer": "▮readme\n",
+        "windows": [
+          {
+            "buffer": "README.md",
+            "edges": [
+              0,
+              1,
+              80,
+              22
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "consult-ripgrep uses split filter and quit restores",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "final_buffer": "▮alpha needle\nbeta needle\n",
+    "snapshots": [
+      {
+        "label": "initial",
+        "prompt": "Ripgrep (Project consult-m14-project): ",
+        "contents": "#",
+        "candidates": [],
+        "vertico_index": -1,
+        "vertico_total": 0,
+        "buffer": "▮alpha needle\nbeta needle\n",
+        "windows": [
+          {
+            "buffer": "search.txt",
+            "edges": [
+              0,
+              1,
+              80,
+              22
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "after-search",
+        "prompt": "Ripgrep (Project consult-m14-project): ",
+        "contents": "#needle#beta",
+        "candidates": [],
+        "vertico_index": -1,
+        "vertico_total": 0,
+        "buffer": "▮alpha needle\nbeta needle\n",
+        "windows": [
+          {
+            "buffer": "search.txt",
+            "edges": [
+              0,
+              1,
+              80,
+              22
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "consult-imenu groups Ruby definitions previews accepts and quits",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "final_buffer": "▮class M14Thing\n  def alpha\n  end\n\n  def beta\n  end\nend\n",
+    "snapshots": [
+      {
+        "label": "initial",
+        "prompt": "Go to item: ",
+        "contents": "",
+        "candidates": [
+          "M14Thing",
+          "M14Thing#alpha",
+          "M14Thing#beta"
+        ],
+        "vertico_index": 0,
+        "vertico_total": 3,
+        "buffer": "▮class M14Thing\n  def alpha\n  end\n\n  def beta\n  end\nend\n",
+        "windows": [
+          {
+            "buffer": "consult-m14-symbols.rb",
+            "edges": [
+              0,
+              1,
+              80,
+              21
+            ],
+            "selected": false,
+            "point": 1
+          }
+        ]
+      },
+      {
+        "label": "after-beta",
+        "prompt": "Go to item: ",
+        "contents": "",
+        "candidates": [
+          "M14Thing",
+          "M14Thing#alpha",
+          "M14Thing#beta"
+        ],
+        "vertico_index": 2,
+        "vertico_total": 3,
+        "buffer": "class M14Thing\n  def alpha\n  end\n\n▮  def beta\n  end\nend\n",
+        "windows": [
+          {
+            "buffer": "consult-m14-symbols.rb",
+            "edges": [
+              0,
+              1,
+              80,
+              21
+            ],
+            "selected": false,
+            "point": 35
+          }
+        ]
+      }
+    ]
+  }
+]

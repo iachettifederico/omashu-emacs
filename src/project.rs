@@ -14,6 +14,25 @@ pub fn root_from_directory(directory: &Path) -> Option<PathBuf> {
 /// Lists tracked plus untracked, non-ignored paths in Git's recorded order.
 /// The process is started only by an explicit project command and is killed
 /// after a bounded wait, so constructing an editor never starts a process.
+/// Lists files for `consult-find`: fd is Consult's fast recursive source, while
+/// a portable `find` fallback keeps the command usable on systems without fd.
+/// Both commands return project-root-relative paths and omit Git metadata.
+pub fn consult_files(root: &Path) -> Result<Vec<String>, String> {
+    let fd = Command::new("fd").args(["--type", "f", "--strip-cwd-prefix"])
+        .current_dir(root).stdout(Stdio::piped()).stderr(Stdio::null()).output();
+    let output = match fd {
+        Ok(output) if output.status.success() => output,
+        Ok(_) | Err(_) => Command::new("find").args([".", "-type", "f", "-not", "-path", "./.git/*"])
+            .current_dir(root).stdout(Stdio::piped()).stderr(Stdio::null()).output()
+            .map_err(|error| format!("could not list project files: {error}"))?,
+    };
+    if !output.status.success() { return Err("could not list project files".into()); }
+    let mut files: Vec<String> = String::from_utf8_lossy(&output.stdout).lines()
+        .map(|path| path.strip_prefix("./").unwrap_or(path).to_owned()).collect();
+    files.sort();
+    Ok(files)
+}
+
 pub fn files(root: &Path) -> Result<Vec<String>, String> {
     let mut child = Command::new("git").args(["ls-files", "-co", "--exclude-standard"])
         .current_dir(root).stdout(Stdio::piped()).stderr(Stdio::null())
