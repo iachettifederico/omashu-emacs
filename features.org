@@ -132,7 +132,9 @@ Core capabilities the features below implicitly depend on. Build these first.
      no cursor blink, no bell, show matching parens, global line numbers,
      highlight current line.
 
-** IN-PROGRESS Indentation defaults
+** DONE Indentation defaults
+   - Done in milestone 12: TAB, RET and indent-region (C-M-\) indent with 2 spaces per block (18 Emacs cases).
+     Not yet: drawing a literal tab 2 cells wide (part of word wrap, on branch wip/word-wrap).
    - Source: § Indentation
    - Does: spaces instead of tabs; 2-column indent for every language
 
@@ -144,6 +146,8 @@ Core capabilities the features below implicitly depend on. Build these first.
    - Keys: =<f5>= revert current buffer.
 
 ** IN-PROGRESS Word wrap
+   - Milestone 12 work is on branch wip/word-wrap (reverted from main, L26): long unbroken lines still take
+     ~230 ms per frame; needs a row-limited layout before it can ship.
    - Source: § Configurations / Word and line wrap
    - Does: no line truncation; wrap at word boundaries.
 
