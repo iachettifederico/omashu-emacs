@@ -1,0 +1,103 @@
+[
+  {
+    "name": "C-x pages at 80 columns",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set",
+      "Truncate long lines enabled",
+      "C-x- Control-X-prefix (1 of 8) [C-h paging/help]",
+      "C-x- Control-X-prefix (2 of 8) [C-h paging/help]",
+      "C-x- Control-X-prefix (3 of 8) [C-h paging/help]",
+      "C-x- Control-X-prefix (2 of 8) [C-h paging/help]",
+      "C-x is undefined"
+    ],
+    "snapshots": [
+      {
+        "label": "page-1",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "width": 80,
+        "header": "C-x- Control-X-prefix (1 of 8) [C-h paging/help]",
+        "which_key": "DEL : backward-kill-sentence ' : expand-abbrev                      \nESC : repeat-complex-command ( : kmacro-start-macro                 \nRET : +prefix                ) : kmacro-end-macro                   \nSPC : rectangle-mark-mode    * : calc-dispatch                      \nTAB : indent-rigidly         + : balance-windows                    \n  $ : set-selective-display  - : shrink-window-if-larger-than-buffer"
+      },
+      {
+        "label": "page-2",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "width": 80,
+        "header": "C-x- Control-X-prefix (2 of 8) [C-h paging/help]",
+        "which_key": ". : set-fill-prefix      5 : +ctl-x-5-prefix     \n0 : delete-window        6 : +2C-command         \n1 : delete-other-windows 8 : +prefix             \n2 : split-window-below   ; : comment-set-column  \n3 : split-window-right   < : scroll-left         \n4 : +ctl-x-4-prefix      = : what-cursor-position"
+      },
+      {
+        "label": "page-3",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "width": 80,
+        "header": "C-x- Control-X-prefix (3 of 8) [C-h paging/help]",
+        "which_key": "> : scroll-right                    a : +prefix                  \n[ : backward-page                   b : switch-to-buffer         \n\\ : activate-transient-input-method d : dired                    \n] : forward-page                    e : kmacro-end-and-call-macro\n^ : enlarge-window                  f : set-fill-column          \n` : next-error                      h : mark-whole-buffer        "
+      },
+      {
+        "label": "page-2-again",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "width": 80,
+        "header": "C-x- Control-X-prefix (2 of 8) [C-h paging/help]",
+        "which_key": ". : set-fill-prefix      5 : +ctl-x-5-prefix     \n0 : delete-window        6 : +2C-command         \n1 : delete-other-windows 8 : +prefix             \n2 : split-window-below   ; : comment-set-column  \n3 : split-window-right   < : scroll-left         \n4 : +ctl-x-4-prefix      = : what-cursor-position"
+      }
+    ]
+  },
+  {
+    "name": "C-c page at 80 columns",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [
+      "Mark set",
+      "Truncate long lines enabled",
+      "C-c-  [C-h paging/help]",
+      "C-c is undefined"
+    ],
+    "snapshots": [
+      {
+        "label": "page",
+        "prompt": null,
+        "display_prompt": "",
+        "contents": "",
+        "minibuffer_text": "",
+        "candidate_lines": [],
+        "selected_index": null,
+        "selected": null,
+        "ivy_height": null,
+        "width": 80,
+        "header": "C-c-  [C-h paging/help]",
+        "which_key": "  ^ : +prefix                   C-e : elisp-eval-region-or-buffer\nC-b : elisp-byte-compile-buffer "
+      }
+    ]
+  }
+]

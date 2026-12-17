@@ -153,3 +153,7 @@ Quotes are from `features.org` (the user's inventory) unless marked otherwise.
 - L22 (T4): C-x u visualizer replays the undo-tree recording (drawing, p/n/b/f live, q, C-q). Flake observed once:
   window_word_wrap actual_window_wraps_continuations_and_draws_two_cell_tabs "right padding strip has no overflowing
   text pixels" failed once, then passed on 2 reruns of the same build; watch it at T15.
+- L23 (T9): which-key oracle via the interactive recorder at 80 columns: rows are "key : description" (not an arrow),
+  header "C-x- Control-X-prefix (1 of 8) [C-h paging/help]". Parent decision: paging is recorded on C-x itself (8
+  pages) with C-h n / C-h p instead of a generated prefix; only 80 columns are recorded (the recorder fixes 80x24);
+  layout rules are generalised from it.

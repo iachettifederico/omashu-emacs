@@ -79,6 +79,8 @@ struct State {
     /// A prefix becomes visible after the user's recorded 0.4 second idle delay.
     which_key_due: Option<Instant>,
     which_key: Option<crate::which_key::Popup>,
+    /// C-h opens which-key's one-key paging dispatcher.
+    which_key_paging: bool,
     /// Echo text visible before the current dispatched key cleared the area.
     /// Commands with no message can retain it, as Emacs's command loop does.
     previous_echo_message: String,
@@ -674,6 +676,7 @@ impl Editor {
             echo_message: String::new(),
             which_key_due: None,
             which_key: None,
+            which_key_paging: false,
             previous_echo_message: String::new(),
             last_command_error: None,
             ruby_commands: Vec::new(),
@@ -761,6 +764,9 @@ impl Editor {
             return;
         }
         if self.handle_transient_key(&key) {
+            return;
+        }
+        if self.handle_which_key_key(&key) {
             return;
         }
         if self.state.borrow().minibuffer.is_some() {
@@ -1278,6 +1284,26 @@ impl Editor {
         which_key || started || publish_primary || !due.is_empty() || reverted || editor_opened
     }
 
+    fn handle_which_key_key(&mut self, key: &Key) -> bool {
+        let notation = key.to_string();
+        let mut state = self.state.borrow_mut();
+        if state.which_key.is_none() { return false; }
+        if notation == "C-h" {
+            state.which_key_paging = true;
+            return true;
+        }
+        if !state.which_key_paging { return false; }
+        let popup = state.which_key.as_mut().expect("popup checked above");
+        match notation.as_str() {
+            "n" => popup.next_page(),
+            "p" => popup.previous_page(),
+            _ => return false,
+        }
+        state.echo_message = popup.header();
+        state.which_key_paging = false;
+        true
+    }
+
     fn show_due_which_key(&mut self, now: Instant) -> bool {
         let mut state = self.state.borrow_mut();
         if !state.which_key_due.is_some_and(|due| now >= due) { return false; }
@@ -1288,8 +1314,11 @@ impl Editor {
         bindings.sort_by(|left, right| left.key.cmp(&right.key));
         bindings.dedup_by(|left, right| left.key == right.key);
         let columns = state.frame_size.0;
-        let rows = state.frame_size.1.saturating_sub(2).clamp(1, 10);
-        state.which_key = Some(crate::which_key::Popup::new(prefix.to_string(), bindings, columns, rows));
+        let rows = (state.frame_size.1 / 4).max(1);
+        let popup = crate::which_key::Popup::new(prefix.to_string(), bindings, columns, rows);
+        state.echo_message = popup.header();
+        state.which_key = Some(popup);
+        state.which_key_paging = false;
         state.which_key_due = None;
         true
     }
