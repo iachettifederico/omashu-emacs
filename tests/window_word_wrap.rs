@@ -1,12 +1,24 @@
-use std::time::Duration;
+mod support;
 
+use std::{fs, time::{Duration, Instant}};
+
+use serde_json::Value;
+use support::window_harness::Harness;
 use my_emacs::{
     buffer::Buffer,
     editor::Editor,
     keys::Modifiers,
     mouse::{MousePosition, WheelDirection, WheelEvent},
     render::{bottom_area_layout, layout_frame_windows},
+    wrap::WrapLayout,
 };
+
+fn theme_background(face: &str) -> [u8; 4] {
+    let theme: Value = serde_json::from_str(include_str!("../fixtures/theme.json")).unwrap();
+    let color = theme["faces"][face]["background"].as_str().unwrap();
+    let hex = color.strip_prefix('#').unwrap();
+    [u8::from_str_radix(&hex[0..2], 16).unwrap(), u8::from_str_radix(&hex[2..4], 16).unwrap(), u8::from_str_radix(&hex[4..6], 16).unwrap(), 0xff]
+}
 
 fn editor(text: &str) -> Editor {
     let mut buffer = Buffer::new();
@@ -35,4 +47,104 @@ fn mouse_and_wheel_use_wrapped_screen_rows() {
 
     editor.handle_wheel(WheelEvent::new(WheelDirection::Down, MousePosition::cell(10, 1), Modifiers::default(), Duration::ZERO));
     assert_eq!(editor.window_scroll_offsets(20, 8)[0].1, 16, "one wheel notch advances one screen row");
+}
+
+#[test]
+fn cursor_visibility_and_window_start_follow_wrapped_screen_rows_after_resize() {
+    let mut editor = editor("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen");
+    editor.set_frame_size(20, 8);
+    for _ in 0..6 { editor.handle_key("C-n".parse().unwrap()); }
+    assert_eq!(editor.window_layout(20, 8)[0].wrap_row, 1, "moving below the last body row scrolls one wrapped row");
+
+    editor.set_frame_size(12, 8);
+    let bottom = bottom_area_layout(8, "", None);
+    let frame = layout_frame_windows(12, 8, &bottom, editor.render_window_inputs(12, bottom.buffer_rows));
+    let window = &frame.windows[0];
+    let (cursor_row, _, _) = window.cursor.expect("resized viewport retains point");
+    assert!(cursor_row < window.mode_line_row, "cursor remains in the resized body");
+    let start = editor.window_layout(12, 8)[0].clone();
+    assert!(start.wrap_row < WrapLayout::new("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen", 8).rows().len(), "retained wrapped-row offset is clamped to the new line layout");
+}
+
+#[test]
+fn one_megabyte_unbroken_line_renders_in_visible_row_time() {
+    let mut editor = editor(&"x".repeat(1_000_000));
+    editor.set_frame_size(80, 30);
+    let bottom = bottom_area_layout(30, "", None);
+    let started = Instant::now();
+    let frame = layout_frame_windows(80, 30, &bottom, editor.render_window_inputs(80, bottom.buffer_rows));
+    assert!(frame.windows[0].rows.len() > 1);
+    assert!(started.elapsed().as_secs_f64() < 0.05, "visible-row render took {:?}", started.elapsed());
+}
+
+#[test]
+fn deep_point_in_one_megabyte_unbroken_line_renders_in_visible_row_time() {
+    let mut editor = editor(&"x".repeat(1_000_000));
+    editor.set_frame_size(80, 30);
+    editor.goto_char(1_000_000).unwrap();
+    let bottom = bottom_area_layout(30, "", None);
+    let started = Instant::now();
+    let frame = layout_frame_windows(80, 30, &bottom, editor.render_window_inputs(80, bottom.buffer_rows));
+    assert!(frame.windows[0].cursor.is_some());
+    assert!(started.elapsed().as_secs_f64() < 0.05, "deep-point visible-row render took {:?}", started.elapsed());
+}
+
+#[test]
+fn redraw_preserves_wrapped_window_start() {
+    let mut editor = editor("abcdefghijklmnopqrst\nsecond");
+    editor.set_frame_size(20, 8);
+    editor.handle_wheel(WheelEvent::new(WheelDirection::Down, MousePosition::cell(10, 1), Modifiers::default(), Duration::ZERO));
+    let before = editor.window_scroll_offsets(20, 8);
+    let bottom = bottom_area_layout(8, "", None);
+    let frame = layout_frame_windows(20, 8, &bottom, editor.render_window_inputs(20, bottom.buffer_rows));
+    editor.save_window_top_lines(&frame.windows);
+    assert_eq!(editor.window_scroll_offsets(20, 8), before);
+}
+
+#[test]
+fn long_wrapped_line_keeps_point_visible() {
+    let mut editor = editor(&"x".repeat(200));
+    editor.set_frame_size(24, 7);
+    editor.goto_char(200).unwrap();
+    let bottom = bottom_area_layout(7, "", None);
+    let frame = layout_frame_windows(24, 7, &bottom, editor.render_window_inputs(24, bottom.buffer_rows));
+    assert!(frame.windows[0].cursor.is_some(), "deep wrapped point is drawn in the body");
+}
+
+#[test]
+fn hscroll_keeps_first_row_line_number() {
+    let mut editor = editor("abcdef");
+    editor.set_frame_size(24, 7);
+    editor.handle_wheel(WheelEvent::new(WheelDirection::Down, MousePosition::cell(10, 1), Modifiers { shift: true, ..Modifiers::default() }, Duration::ZERO));
+    let bottom = bottom_area_layout(7, "", None);
+    let frame = layout_frame_windows(24, 7, &bottom, editor.render_window_inputs(24, bottom.buffer_rows));
+    assert!(frame.windows[0].line_numbers[0].is_some());
+}
+
+#[test]
+#[ignore = "requires Wayland, GPU, and Hyprland workspace 2"]
+fn actual_window_wraps_continuations_and_draws_two_cell_tabs() {
+    let directory = tempfile::tempdir().unwrap();
+    let file = directory.path().join("word-wrap.txt");
+    fs::write(&file, format!("ab\t{}", "continuation ".repeat(20))).unwrap();
+    let screenshot = directory.path().join("word-wrap.png");
+    let mut harness = Harness::launch(&file).unwrap();
+
+    harness.press("C-n").unwrap();
+    harness.wait_idle().unwrap();
+    let continuation = harness.state().unwrap();
+    let continuation_row = ((continuation.cursor.y.saturating_sub(13) as f32) / continuation.cell_height).floor() as u32;
+    assert_eq!(continuation_row, 2, "C-n places point on body screen row 1");
+    harness.screenshot(&screenshot).unwrap();
+    let background = theme_background("default");
+    let row_top = continuation.cursor.y.saturating_sub(continuation.cell_height as u32);
+    let row_bottom = (row_top + continuation.cell_height as u32).min(continuation.window_height);
+    assert!(harness.rectangle_has_non_background(&screenshot, 12, row_top, continuation.window_width.saturating_sub(12), row_bottom, background).unwrap(), "continuation row contains drawn text pixels");
+    assert!(!harness.rectangle_has_non_background(&screenshot, continuation.window_width.saturating_sub(12), row_top, continuation.window_width, row_bottom, background).unwrap(), "right padding strip has no overflowing text pixels");
+
+    harness.press("C-p C-f C-f C-f").unwrap();
+    harness.wait_idle().unwrap();
+    let tab = harness.state().unwrap();
+    let cursor_column = ((tab.cursor.x.saturating_sub(13) as f32) / tab.cell_width).floor() as u32;
+    assert_eq!(cursor_column, 8, "tab advances from logical column 2 to display column 4");
 }
