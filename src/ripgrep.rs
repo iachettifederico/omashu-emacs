@@ -1,6 +1,6 @@
 //! Consult-compatible ripgrep input parsing and command construction.
 
-use std::path::Path;
+use std::{cmp::Ordering, path::Path};
 
 /// The recorded `consult-ripgrep-args`, excluding the executable and dynamic pattern/path.
 pub const BASE_ARGUMENTS: &[&str] = &[
@@ -79,4 +79,18 @@ pub fn selection(candidate: &str) -> Option<(&str, usize)> {
     let (path, rest) = candidate.split_once(':')?;
     let (line, _) = rest.split_once(':')?;
     Some((path, line.parse().ok()?))
+}
+
+fn candidate_parts(candidate: &str) -> Option<(&str, usize, &str)> {
+    let (path, rest) = candidate.split_once(':')?;
+    let (line, text) = rest.split_once(':')?;
+    Some((path, line.parse().ok()?, text))
+}
+
+/// Orders ripgrep candidates by path, numeric line number, then matched text.
+pub fn compare_candidates(left: &str, right: &str) -> Ordering {
+    match (candidate_parts(left), candidate_parts(right)) {
+        (Some(left), Some(right)) => left.0.cmp(right.0).then_with(|| left.1.cmp(&right.1)).then_with(|| left.2.cmp(right.2)),
+        _ => left.cmp(right),
+    }
 }

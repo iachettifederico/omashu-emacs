@@ -12,10 +12,11 @@ HOME="$home" env -u GIT_EDITOR EMACS_ORACLE_ELPA="$EMACS_ORACLE_ELPA" \
   fixtures/consult-m14.cases.el fixtures/consult-m14.json
 # `capture-interactive--root` includes recorder-private mktemp components.  Keep
 # the oracle portable while retaining the recorded relative fixture path.
-ruby -rjson -e '
+RECORDER_HOME="$home" ruby -rjson -e '
   path = "fixtures/consult-m14.json"
   value = JSON.parse(File.read(path))
-  walk = ->(x) { case x; when Hash then x.each { |_k, v| walk[v] }; when Array then x.each { |v| walk[v] }; when String then x.gsub!(%r{/tmp/.*/\d+/}, "<RUN>/"); end }
+  home = ENV.fetch("RECORDER_HOME")
+  walk = ->(x) { case x; when Hash then x.each { |_k, v| walk[v] }; when Array then x.each { |v| walk[v] }; when String then x.gsub!(home, "<HOME>"); x.gsub!(%r{/tmp/.*/\d+/}, "<RUN>/"); end }
   walk[value]
   File.write(path, JSON.pretty_generate(value) + "\n")
 '

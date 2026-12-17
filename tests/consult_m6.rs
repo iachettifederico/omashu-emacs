@@ -42,3 +42,23 @@ fn consult_yank_pop_picker_previews_cancels_and_accepts_selection() {
     assert_eq!(editor.buffer().contents(), "older", "return keeps selected preview");
     editor.handle_key(Key::named(KeyBase::Char('x')));
 }
+
+#[test]
+fn history_length_alpha_sort_uses_length_then_alphabetical_without_history() {
+    use my_emacs::completion::{Completion, DisplaySort};
+    let completion = Completion::with_display_sort(
+        vec!["zebra".into(), "beta".into(), "ant".into(), "able".into()],
+        DisplaySort::HistoryLengthAlpha(Vec::new()),
+    );
+    assert_eq!(completion.matches(), ["ant", "able", "beta", "zebra"]);
+}
+
+#[test]
+fn history_length_alpha_sort_keeps_recent_history_first() {
+    use my_emacs::completion::{Completion, DisplaySort};
+    let completion = Completion::with_display_sort(
+        vec!["ant".into(), "beta".into(), "zebra".into(), "able".into()],
+        DisplaySort::HistoryLengthAlpha(vec!["zebra".into(), "beta".into()]),
+    );
+    assert_eq!(completion.matches(), ["zebra", "beta", "ant", "able"]);
+}

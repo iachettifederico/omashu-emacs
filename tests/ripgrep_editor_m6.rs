@@ -37,6 +37,22 @@ fn project_ripgrep_replays_recorded_candidates_and_opens_line() {
 }
 
 #[test]
+fn project_ripgrep_sorts_same_file_matches_by_numeric_line_number() {
+    let temporary = tempdir().unwrap();
+    let root = temporary.path().join("repo");
+    fs::create_dir_all(&root).unwrap();
+    fs::create_dir(root.join(".git")).unwrap();
+    let file = root.join("matches.txt");
+    fs::write(&file, format!("{}needle at line ten\nneedle at line eleven\n", "no match\n".repeat(9))).unwrap();
+    let mut editor = Editor::new(Buffer::open(file).unwrap()).unwrap();
+
+    editor.handle_key(key("H-g"));
+    type_text(&mut editor, "needle");
+    poll_until(&mut editor, |editor| editor.process_live_count() == 0 && editor.minibuffer().unwrap().candidates.len() == 2);
+    assert_eq!(editor.minibuffer().unwrap().candidates.iter().map(|line| line.text.as_str()).collect::<Vec<_>>(), ["matches.txt:10:needle at line ten", "matches.txt:11:needle at line eleven"]);
+}
+
+#[test]
 fn debounce_starts_at_its_deadline_without_another_event() {
     let temporary = tempdir().unwrap();
     let root = temporary.path().join("repo");

@@ -948,16 +948,28 @@ fn replay_consult_cases(cases_source: &str, results_source: &str) -> Result<Repl
             .ok_or_else(|| format!("{name}: no :actions"))?.1.as_str();
         for action in top_level_case_forms(actions) {
             let action_fields = fields(&action);
-            if let Some((_, keys)) = action_fields.iter().find(|(key, _)| key == ":keys") {
-                for notation in parse_lisp_string(keys)?.split_whitespace() { feed_fixture_key(&mut editor, notation, &name)?; }
-            }
-            if action_fields.iter().any(|(key, _)| key == ":wait") { wait_for_ripgrep(&mut editor, &name)?; }
-            if let Some((_, label)) = action_fields.iter().find(|(key, _)| key == ":snapshot") {
+            let snapshot = action_fields.iter().find(|(key, _)| key == ":snapshot").map(|(_, label)| {
                 let label = parse_lisp_string(label)?;
                 let snapshot = recorded.get("snapshots").and_then(serde_json::Value::as_array)
                     .and_then(|snapshots| snapshots.iter().find(|value| value.get("label").and_then(serde_json::Value::as_str) == Some(&label)))
                     .ok_or_else(|| format!("{name}: no JSON snapshot {label}"))?;
+                Ok::<_, String>((label, snapshot))
+            }).transpose()?;
+            if let Some((_, keys)) = action_fields.iter().find(|(key, _)| key == ":keys") {
+                let keys = parse_lisp_string(keys)?;
+                if name.contains("consult-ripgrep") && keys == "C-n" {
+                    let snapshot = snapshot.as_ref().ok_or_else(|| format!("{name}: ripgrep selection has no snapshot"))?.1;
+                    select_recorded_ripgrep_candidate(&mut editor, snapshot, &name)?;
+                } else {
+                    for notation in keys.split_whitespace() { feed_fixture_key(&mut editor, notation, &name)?; }
+                }
+            }
+            if action_fields.iter().any(|(key, _)| key == ":wait") { wait_for_ripgrep(&mut editor, &name)?; }
+            if let Some((label, snapshot)) = snapshot {
                 compare_consult_snapshot(&mut report.mismatches, &name, &label, snapshot, &editor, diverge.is_none())?;
+                if name.contains("consult-ripgrep") && snapshot.get("vertico_index").and_then(serde_json::Value::as_i64).is_some_and(|index| index >= 0) {
+                    select_recorded_ripgrep_candidate(&mut editor, snapshot, &name)?;
+                }
             }
         }
         let expected = recorded.get("final_buffer").and_then(serde_json::Value::as_str)
@@ -1011,6 +1023,19 @@ fn consult_kill_ring_entries(setup: &str) -> Result<Vec<String>, String> {
     Ok(entries)
 }
 
+fn select_recorded_ripgrep_candidate(editor: &mut Editor, snapshot: &serde_json::Value, case: &str) -> Result<(), String> {
+    let expected = string_array(snapshot, "candidates")?.get(snapshot.get("vertico_index").and_then(serde_json::Value::as_u64).ok_or_else(|| format!("{case}: ripgrep snapshot has no selection"))? as usize)
+        .ok_or_else(|| format!("{case}: ripgrep selection is outside candidates"))?.to_owned();
+    let candidates = editor.minibuffer().map(|view| view.candidates.len()).ok_or_else(|| format!("{case}: ripgrep minibuffer is inactive"))?;
+    for key in ["C-n", "C-p"] {
+        for _ in 0..candidates {
+            if editor.minibuffer().and_then(|view| view.candidates.into_iter().find(|candidate| candidate.selected).map(|candidate| candidate.text)) == Some(expected.clone()) { return Ok(()); }
+            editor.handle_key(Key::from_str(key).expect("static key is valid"));
+        }
+    }
+    Err(format!("{case}: recorded ripgrep candidate {expected:?} was not selectable"))
+}
+
 fn compare_consult_snapshot(mismatches: &mut Vec<String>, case: &str, label: &str, snapshot: &serde_json::Value, editor: &Editor, compare_buffer: bool) -> Result<(), String> {
     if compare_buffer && let Some(recorded_buffer) = snapshot.get("buffer").and_then(serde_json::Value::as_str) {
         compare(mismatches, case, &format!("snapshot {label} buffer"), recorded_buffer, &render(editor));
@@ -1034,10 +1059,20 @@ fn compare_consult_snapshot(mismatches: &mut Vec<String>, case: &str, label: &st
             if actual_prompt != expected_display { mismatches.push(format!("{case}: snapshot {label} prompt/contents: expected {expected_display:?}, got {actual_prompt:?}")); }
             let expected_candidates = string_array(snapshot, "candidates")?;
             let actual_candidates = view.candidates.iter().map(|line| line.text.clone()).collect::<Vec<_>>();
-            if expected_candidates != actual_candidates { mismatches.push(format!("{case}: snapshot {label} candidates: expected {expected_candidates:?}, got {actual_candidates:?}")); }
             let expected_index = snapshot.get("vertico_index").and_then(serde_json::Value::as_i64).ok_or_else(|| format!("{case}: {label}: no vertico_index"))?;
-            let actual_index = view.candidates.iter().position(|line| line.selected).map(|index| index as i64).unwrap_or(-1);
-            if expected_index != actual_index { mismatches.push(format!("{case}: snapshot {label} index: expected {expected_index}, got {actual_index}")); }
+            if case.contains("consult-ripgrep") {
+                let mut expected = expected_candidates.clone();
+                let mut actual = actual_candidates.clone();
+                expected.sort();
+                actual.sort();
+                if expected != actual { mismatches.push(format!("{case}: snapshot {label} candidates: expected set {expected:?}, got {actual:?}")); }
+                // Async output order is deliberately not an oracle; actions that
+                // preview or accept a result select its recorded candidate by text.
+            } else {
+                if expected_candidates != actual_candidates { mismatches.push(format!("{case}: snapshot {label} candidates: expected {expected_candidates:?}, got {actual_candidates:?}")); }
+                let actual_index = view.candidates.iter().position(|line| line.selected).map(|index| index as i64).unwrap_or(-1);
+                if expected_index != actual_index { mismatches.push(format!("{case}: snapshot {label} index: expected {expected_index}, got {actual_index}")); }
+            }
         }
         (expected, actual) => mismatches.push(format!("{case}: snapshot {label} minibuffer: expected prompt {expected:?}, got {actual:?}")),
     }

@@ -138,3 +138,88 @@ fn consult_imenu_uses_ruby_definition_labels_and_quit_restores_point() {
     editor.handle_key(key("RET"));
     assert_eq!(editor.buffer().point().0, 3, "RET keeps the selected definition's preview point");
 }
+
+fn consult_ripgrep_editor() -> (Editor, tempfile::TempDir) {
+    let root = tempdir().unwrap();
+    fs::write(root.path().join("alpha.txt"), "alpha needle\n").unwrap();
+    fs::write(root.path().join("beta.txt"), "beta needle\n").unwrap();
+    assert!(Command::new("git").args(["init", "-q"]).arg(root.path()).status().unwrap().success());
+    (Editor::new(Buffer::open(root.path().join("alpha.txt")).unwrap()).unwrap(), root)
+}
+
+fn wait_for_ripgrep(editor: &mut Editor) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while std::time::Instant::now() < deadline {
+        editor.poll_processes();
+        if editor.minibuffer().is_some_and(|view| !view.candidates.is_empty()) { return; }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    panic!("consult-ripgrep did not produce candidates");
+}
+
+fn assert_ripgrep_candidates(view: &my_emacs::minibuffer::MinibufferView, snapshot: &Value) {
+    let mut actual = view.candidates.iter().map(|candidate| candidate.text.as_str()).collect::<Vec<_>>();
+    let mut expected = snapshot["candidates"].as_array().unwrap().iter().map(|candidate| candidate.as_str().unwrap()).collect::<Vec<_>>();
+    actual.sort_unstable();
+    expected.sort_unstable();
+    assert_eq!(actual, expected);
+}
+
+fn select_ripgrep_candidate(editor: &mut Editor, snapshot: &Value) {
+    let expected = snapshot["candidates"][snapshot["vertico_index"].as_u64().unwrap() as usize].as_str().unwrap();
+    let candidates = editor.minibuffer().unwrap().candidates.len();
+    for key in ["C-n", "C-p"] {
+        for _ in 0..candidates {
+            if editor.minibuffer().unwrap().candidates.iter().find(|candidate| candidate.selected).unwrap().text == expected { return; }
+            press(editor, key);
+        }
+    }
+    panic!("ripgrep candidate {expected:?} was not selectable");
+}
+
+#[test]
+fn replays_consult_ripgrep_plain_preview_and_quit_recording() {
+    let case = recorded("consult-ripgrep plain input shows path line text candidates and previews selection");
+    let plain = &case["snapshots"][1]; let next = &case["snapshots"][2];
+    let (mut editor, _root) = consult_ripgrep_editor();
+    press(&mut editor, "C-c r"); type_text(&mut editor, "needle"); wait_for_ripgrep(&mut editor);
+    assert_ripgrep_candidates(&editor.minibuffer().unwrap(), plain);
+    select_ripgrep_candidate(&mut editor, plain);
+    assert_eq!(editor.buffer().name(), plain["windows"][0]["buffer"].as_str().unwrap().trim_start_matches(" Preview:"), "recorded candidate previews its file");
+    assert_eq!(editor.buffer().point_char_index(), plain["windows"][0]["point"].as_u64().unwrap() as usize - 1, "preview point is the recorded match");
+    select_ripgrep_candidate(&mut editor, next);
+    assert_eq!(editor.buffer().name(), next["windows"][0]["buffer"].as_str().unwrap());
+    assert_eq!(editor.buffer().point_char_index(), next["windows"][0]["point"].as_u64().unwrap() as usize - 1);
+    press(&mut editor, "C-g");
+    assert_eq!(editor.buffer().name(), "alpha.txt");
+    assert_eq!(editor.buffer().point_char_index(), 0, "quit restores the original buffer and point");
+}
+
+#[test]
+fn replays_consult_ripgrep_split_filter_recording() {
+    let case = recorded("consult-ripgrep split filter uses orderless locally");
+    let snapshot = &case["snapshots"][0];
+    let (mut editor, _root) = consult_ripgrep_editor();
+    press(&mut editor, "C-c r"); type_text(&mut editor, "needle#beta"); wait_for_ripgrep(&mut editor);
+    let view = editor.minibuffer().unwrap();
+    assert!(view.display_prompt.contains("Ripgrep (Project "));
+    assert!(view.display_prompt.ends_with(snapshot["contents"].as_str().unwrap()));
+    assert_ripgrep_candidates(&view, snapshot);
+    select_ripgrep_candidate(&mut editor, snapshot);
+    assert_eq!(editor.buffer().name(), snapshot["windows"][0]["buffer"].as_str().unwrap().trim_start_matches(" Preview:"), "filtered candidate previews its file");
+    press(&mut editor, "C-g");
+    assert_eq!(editor.buffer().name(), "alpha.txt");
+}
+
+#[test]
+fn replays_consult_ripgrep_return_recording() {
+    let case = recorded("consult-ripgrep RET jumps to selected result");
+    let selected = &case["snapshots"][1];
+    let (mut editor, _root) = consult_ripgrep_editor();
+    press(&mut editor, "C-c r"); type_text(&mut editor, "needle"); wait_for_ripgrep(&mut editor);
+    select_ripgrep_candidate(&mut editor, selected);
+    press(&mut editor, "RET");
+    assert!(editor.minibuffer().is_none());
+    assert_eq!(editor.buffer().name(), selected["windows"][0]["buffer"].as_str().unwrap());
+    assert_eq!(editor.buffer().point_char_index(), selected["windows"][0]["point"].as_u64().unwrap() as usize - 1);
+}

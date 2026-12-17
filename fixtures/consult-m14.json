@@ -247,12 +247,12 @@
     ]
   },
   {
-    "name": "consult-ripgrep uses split filter and quit restores",
+    "name": "consult-ripgrep plain input shows path line text candidates and previews selection",
     "outcome": "quit",
     "result": null,
     "error": null,
     "messages": [],
-    "final_buffer": "▮alpha needle\nbeta needle\n",
+    "final_buffer": "▮alpha needle\n",
     "snapshots": [
       {
         "label": "initial",
@@ -261,10 +261,10 @@
         "candidates": [],
         "vertico_index": -1,
         "vertico_total": 0,
-        "buffer": "▮alpha needle\nbeta needle\n",
+        "buffer": "▮alpha needle\n",
         "windows": [
           {
-            "buffer": "search.txt",
+            "buffer": "alpha.txt",
             "edges": [
               0,
               1,
@@ -277,16 +277,78 @@
         ]
       },
       {
-        "label": "after-search",
+        "label": "after-plain",
         "prompt": "Ripgrep (Project consult-m14-project): ",
-        "contents": "#needle#beta",
-        "candidates": [],
-        "vertico_index": -1,
-        "vertico_total": 0,
-        "buffer": "▮alpha needle\nbeta needle\n",
+        "contents": "#needle",
+        "candidates": [
+          "beta.txt:1:beta needle",
+          "alpha.txt:1:alpha needle"
+        ],
+        "vertico_index": 0,
+        "vertico_total": 2,
+        "buffer": "▮alpha needle\n",
         "windows": [
           {
-            "buffer": "search.txt",
+            "buffer": " Preview:beta.txt",
+            "edges": [
+              0,
+              1,
+              80,
+              20
+            ],
+            "selected": false,
+            "point": 6
+          }
+        ]
+      },
+      {
+        "label": "after-next-preview",
+        "prompt": "Ripgrep (Project consult-m14-project): ",
+        "contents": "#needle",
+        "candidates": [
+          "beta.txt:1:beta needle",
+          "alpha.txt:1:alpha needle"
+        ],
+        "vertico_index": 1,
+        "vertico_total": 2,
+        "buffer": "alpha ▮needle\n",
+        "windows": [
+          {
+            "buffer": "alpha.txt",
+            "edges": [
+              0,
+              1,
+              80,
+              20
+            ],
+            "selected": false,
+            "point": 7
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "consult-ripgrep split filter uses orderless locally",
+    "outcome": "quit",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "final_buffer": "▮alpha needle\n",
+    "snapshots": [
+      {
+        "label": "after-split-filter",
+        "prompt": "Ripgrep (Project consult-m14-project): ",
+        "contents": "#needle#beta",
+        "candidates": [
+          "beta.txt:1:beta needle"
+        ],
+        "vertico_index": 0,
+        "vertico_total": 1,
+        "buffer": "▮alpha needle\n",
+        "windows": [
+          {
+            "buffer": " Preview:beta.txt",
             "edges": [
               0,
               1,
@@ -294,7 +356,67 @@
               22
             ],
             "selected": false,
-            "point": 1
+            "point": 6
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "consult-ripgrep RET jumps to selected result",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "final_buffer": "alpha ▮needle\n",
+    "snapshots": [
+      {
+        "label": "after-plain",
+        "prompt": "Ripgrep (Project consult-m14-project): ",
+        "contents": "#needle",
+        "candidates": [
+          "beta.txt:1:beta needle",
+          "alpha.txt:1:alpha needle"
+        ],
+        "vertico_index": 0,
+        "vertico_total": 2,
+        "buffer": "▮alpha needle\n",
+        "windows": [
+          {
+            "buffer": " Preview:beta.txt",
+            "edges": [
+              0,
+              1,
+              80,
+              20
+            ],
+            "selected": false,
+            "point": 6
+          }
+        ]
+      },
+      {
+        "label": "after-next-preview",
+        "prompt": "Ripgrep (Project consult-m14-project): ",
+        "contents": "#needle",
+        "candidates": [
+          "beta.txt:1:beta needle",
+          "alpha.txt:1:alpha needle"
+        ],
+        "vertico_index": 1,
+        "vertico_total": 2,
+        "buffer": "alpha ▮needle\n",
+        "windows": [
+          {
+            "buffer": "alpha.txt",
+            "edges": [
+              0,
+              1,
+              80,
+              20
+            ],
+            "selected": false,
+            "point": 7
           }
         ]
       }
@@ -368,8 +490,8 @@
     "result": null,
     "error": null,
     "messages": [
-      "Loading /tmp/gpvKtTh1/ga6GFgle/tmp.Js8Ouekx35/.emacs.d/recentf.eld...",
-      "Loading /tmp/gpvKtTh1/ga6GFgle/tmp.Js8Ouekx35/.emacs.d/recentf.eld...done",
+      "Loading <HOME>/.emacs.d/recentf.eld...",
+      "Loading <HOME>/.emacs.d/recentf.eld...done",
       "Cleaning up the recentf list...",
       "Cleaning up the recentf list...done (0 removed)"
     ],
@@ -399,8 +521,8 @@
     "result": null,
     "error": null,
     "messages": [
-      "Loading /tmp/gpvKtTh1/ga6GFgle/tmp.Js8Ouekx35/.emacs.d/recentf.eld...",
-      "Loading /tmp/gpvKtTh1/ga6GFgle/tmp.Js8Ouekx35/.emacs.d/recentf.eld...done",
+      "Loading <HOME>/.emacs.d/recentf.eld...",
+      "Loading <HOME>/.emacs.d/recentf.eld...done",
       "Cleaning up the recentf list...",
       "Cleaning up the recentf list...done (0 removed)"
     ],

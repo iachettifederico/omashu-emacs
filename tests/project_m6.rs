@@ -36,7 +36,7 @@ fn project_find_file_replays_recorded_listing_and_opens_selection() {
     editor.handle_key(key("H-f"));
     let view = editor.minibuffer().expect("project completion");
     assert!(view.display_prompt.ends_with(&format!("Find file in {}/: ", root.display())));
-    assert_eq!(view.candidates.iter().map(|line| line.text.as_str()).collect::<Vec<_>>(), ["untracked.txt", ".gitignore", "README.md", "nested/deep/gamma.txt", "src/alpha.txt", "src/beta.txt"]);
+    assert_eq!(view.candidates.iter().map(|line| line.text.as_str()).collect::<Vec<_>>(), ["README.md", ".gitignore", "src/beta.txt", "src/alpha.txt", "untracked.txt", "nested/deep/gamma.txt"]); // M14 L8: vertico-sort-history-length-alpha (fixtures/consult.json)
     assert!(view.candidates[0].selected);
 
     for character in "src/alpha".chars() { editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char(character))); }

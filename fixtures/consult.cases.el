@@ -2,14 +2,14 @@
   :capture-vertico t
   :capture-buffer t
   :capture-final-buffer t
-  :setup ((dolist (dir '("~/.emacs.d/elpa/consult-20260118.744"
-                         "~/.emacs.d/elpa/vertico-20260118.743"
-                         "~/.emacs.d/elpa/orderless-20260117.1749"))
-            (add-to-list 'load-path (expand-file-name dir)))
+  :setup ((require 'package)
+          (setq package-user-dir (getenv "EMACS_ORACLE_ELPA"))
+          (package-initialize)
           (require 'consult)
           (require 'vertico)
           (require 'orderless)
           (vertico-mode 1)
+          (setq completion-styles '(orderless basic))
           (global-set-key (kbd "M-y") #'consult-yank-pop)
           (setq kill-ring '("third kill" "second kill" "first kill")
                 kill-ring-yank-pointer kill-ring))
@@ -22,14 +22,14 @@
   :capture-vertico t
   :capture-buffer t
   :capture-final-buffer t
-  :setup ((dolist (dir '("~/.emacs.d/elpa/consult-20260118.744"
-                         "~/.emacs.d/elpa/vertico-20260118.743"
-                         "~/.emacs.d/elpa/orderless-20260117.1749"))
-            (add-to-list 'load-path (expand-file-name dir)))
+  :setup ((require 'package)
+          (setq package-user-dir (getenv "EMACS_ORACLE_ELPA"))
+          (package-initialize)
           (require 'consult)
           (require 'vertico)
           (require 'orderless)
           (vertico-mode 1)
+          (setq completion-styles '(orderless basic))
           (global-set-key (kbd "M-y") #'consult-yank-pop)
           (setq kill-ring '("third kill" "second kill" "first kill")
                 kill-ring-yank-pointer kill-ring))
@@ -40,14 +40,14 @@
  (:name "project-find-file lists tracked and untracked files"
   :capture-vertico t
   :capture-final-buffer t
-  :setup ((dolist (dir '("~/.emacs.d/elpa/consult-20260118.744"
-                         "~/.emacs.d/elpa/vertico-20260118.743"
-                         "~/.emacs.d/elpa/orderless-20260117.1749"))
-            (add-to-list 'load-path (expand-file-name dir)))
+  :setup ((require 'package)
+          (setq package-user-dir (getenv "EMACS_ORACLE_ELPA"))
+          (package-initialize)
           (require 'consult)
           (require 'vertico)
           (require 'orderless)
           (vertico-mode 1)
+          (setq completion-styles '(orderless basic))
           (let ((root (expand-file-name ".cache/consult-project/" capture-interactive--root)))
             (make-directory (expand-file-name "src" root) t)
             (make-directory (expand-file-name "nested/deep" root) t)
@@ -70,14 +70,14 @@
   :capture-vertico t
   :capture-buffer t
   :capture-final-buffer t
-  :setup ((dolist (dir '("~/.emacs.d/elpa/consult-20260118.744"
-                         "~/.emacs.d/elpa/vertico-20260118.743"
-                         "~/.emacs.d/elpa/orderless-20260117.1749"))
-            (add-to-list 'load-path (expand-file-name dir)))
+  :setup ((require 'package)
+          (setq package-user-dir (getenv "EMACS_ORACLE_ELPA"))
+          (package-initialize)
           (require 'consult)
           (require 'vertico)
           (require 'orderless)
           (vertico-mode 1)
+          (setq completion-styles '(orderless basic))
           (setq consult-async-min-input 3 consult-async-refresh-delay 0.2)
           (let ((root (expand-file-name ".cache/consult-project/" capture-interactive--root)))
             (make-directory (expand-file-name "src" root) t)
@@ -101,14 +101,14 @@
   :capture-vertico t
   :capture-buffer t
   :capture-final-buffer t
-  :setup ((dolist (dir '("~/.emacs.d/elpa/consult-20260118.744"
-                         "~/.emacs.d/elpa/vertico-20260118.743"
-                         "~/.emacs.d/elpa/orderless-20260117.1749"))
-            (add-to-list 'load-path (expand-file-name dir)))
+  :setup ((require 'package)
+          (setq package-user-dir (getenv "EMACS_ORACLE_ELPA"))
+          (package-initialize)
           (require 'consult)
           (require 'vertico)
           (require 'orderless)
           (vertico-mode 1)
+          (setq completion-styles '(orderless basic))
           (setq consult-async-min-input 3 consult-async-refresh-delay 0.2)
           (let ((root (expand-file-name ".cache/consult-project/" capture-interactive--root)))
             (make-directory (expand-file-name "src" root) t)
@@ -132,14 +132,14 @@
   :capture-vertico t
   :capture-buffer t
   :capture-final-buffer t
-  :setup ((dolist (dir '("~/.emacs.d/elpa/consult-20260118.744"
-                         "~/.emacs.d/elpa/vertico-20260118.743"
-                         "~/.emacs.d/elpa/orderless-20260117.1749"))
-            (add-to-list 'load-path (expand-file-name dir)))
+  :setup ((require 'package)
+          (setq package-user-dir (getenv "EMACS_ORACLE_ELPA"))
+          (package-initialize)
           (require 'consult)
           (require 'vertico)
           (require 'orderless)
           (vertico-mode 1)
+          (setq completion-styles '(orderless basic))
           (global-set-key (kbd "C-s") #'consult-line)
           (switch-to-buffer (get-buffer-create "consult-line-record"))
           (erase-buffer)
@@ -154,14 +154,14 @@
   :capture-vertico t
   :capture-buffer t
   :capture-final-buffer t
-  :setup ((dolist (dir '("~/.emacs.d/elpa/consult-20260118.744"
-                         "~/.emacs.d/elpa/vertico-20260118.743"
-                         "~/.emacs.d/elpa/orderless-20260117.1749"))
-            (add-to-list 'load-path (expand-file-name dir)))
+  :setup ((require 'package)
+          (setq package-user-dir (getenv "EMACS_ORACLE_ELPA"))
+          (package-initialize)
           (require 'consult)
           (require 'vertico)
           (require 'orderless)
           (vertico-mode 1)
+          (setq completion-styles '(orderless basic))
           (global-set-key (kbd "C-s") #'consult-line)
           (switch-to-buffer (get-buffer-create "consult-line-record"))
           (erase-buffer)

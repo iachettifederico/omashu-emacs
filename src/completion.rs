@@ -9,6 +9,15 @@ pub enum CompletionStyle {
     File,
 }
 
+/// The presentation order applied after completion filtering.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DisplaySort {
+    /// Keep the completion source's own order, as Consult does for async sources.
+    InputOrder,
+    /// Vertico's history-first, then candidate-length, then alphabetical ordering.
+    HistoryLengthAlpha(Vec<String>),
+}
+
 /// A Unicode-scalar range highlighted by a completion style.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MatchRange {
@@ -29,6 +38,7 @@ pub struct Completion {
     matches: Vec<String>,
     highlights: Vec<(String, Vec<MatchRange>)>,
     style: CompletionStyle,
+    display_sort: DisplaySort,
     selected_index: usize,
     counter_format: String,
 }
@@ -51,6 +61,14 @@ impl Completion {
         Self::with_style_and_initial_selection(candidates, CompletionStyle::Orderless, initial_selection)
     }
 
+    /// Create an Orderless completion session with a caller-selected display sort.
+    pub fn with_display_sort(candidates: Vec<String>, display_sort: DisplaySort) -> Self {
+        let mut completion = Self::with_style_and_initial_selection(candidates, CompletionStyle::Orderless, 0);
+        completion.display_sort = display_sort;
+        completion.refilter();
+        completion
+    }
+
     fn with_style_and_initial_selection(candidates: Vec<String>, style: CompletionStyle, initial_selection: usize) -> Self {
         let mut completion = Self {
             candidates,
@@ -59,6 +77,7 @@ impl Completion {
             matches: Vec::new(),
             highlights: Vec::new(),
             style,
+            display_sort: DisplaySort::InputOrder,
             selected_index: 0,
             counter_format: "%-4d ".to_owned(),
         };
@@ -175,10 +194,11 @@ impl Completion {
     }
 
     fn refilter(&mut self) {
-        let results = match self.style {
+        let mut results = match self.style {
             CompletionStyle::Orderless => orderless_matches(&self.candidates, &self.matcher_input),
             CompletionStyle::File => partial_completion_matches(&self.candidates, &self.matcher_input),
         };
+        sort_display_matches(&mut results, &self.display_sort);
         self.matches = results.iter().map(|(candidate, _)| candidate.clone()).collect();
         self.highlights = results;
     }
@@ -218,6 +238,20 @@ impl Completion {
         result.push_str(remaining);
         result
     }
+}
+
+fn sort_display_matches(matches: &mut [(String, Vec<MatchRange>)], display_sort: &DisplaySort) {
+    let DisplaySort::HistoryLengthAlpha(history) = display_sort else { return; };
+    matches.sort_by(|(left, _), (right, _)| {
+        let left_history = history.iter().position(|candidate| candidate == left);
+        let right_history = history.iter().position(|candidate| candidate == right);
+        match (left_history, right_history) {
+            (Some(left), Some(right)) => left.cmp(&right),
+            (Some(_), None) => std::cmp::Ordering::Less,
+            (None, Some(_)) => std::cmp::Ordering::Greater,
+            (None, None) => left.chars().count().cmp(&right.chars().count()).then_with(|| left.cmp(right)),
+        }
+    });
 }
 
 fn orderless_matches(candidates: &[String], input: &str) -> Vec<(String, Vec<MatchRange>)> {

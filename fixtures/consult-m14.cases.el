@@ -49,15 +49,45 @@
             (find-file (expand-file-name "README.md" root))))
   :start (call-interactively #'consult-find)
   :actions ((:snapshot "initial") (:keys "needle" :wait 1 :snapshot "after-needle") (:keys "RET")))
- (:name "consult-ripgrep uses split filter and quit restores"
+ (:name "consult-ripgrep plain input shows path line text candidates and previews selection"
   :capture-vertico t :capture-windows t :capture-buffer t :capture-final-buffer t
   :setup ((require 'package) (setq package-user-dir (getenv "EMACS_ORACLE_ELPA")) (package-initialize)
-          (require 'consult) (require 'vertico) (vertico-mode 1)
+          (require 'consult) (require 'vertico) (require 'orderless)
+          (vertico-mode 1) (setq completion-styles '(orderless basic))
           (let ((root (expand-file-name ".cache/consult-m14-project/" capture-interactive--root)))
-            (make-directory root t) (with-temp-file (expand-file-name "search.txt" root) (insert "alpha needle\nbeta needle\n"))
-            (call-process "git" nil nil nil "init" "-q" root) (find-file (expand-file-name "search.txt" root))))
+            (make-directory root t)
+            (with-temp-file (expand-file-name "alpha.txt" root) (insert "alpha needle\n"))
+            (with-temp-file (expand-file-name "beta.txt" root) (insert "beta needle\n"))
+            (call-process "git" nil nil nil "init" "-q" root)
+            (find-file (expand-file-name "alpha.txt" root))))
   :start (call-interactively #'consult-ripgrep)
-  :actions ((:snapshot "initial") (:keys "needle#beta" :wait 2 :snapshot "after-search") (:keys "C-g")))
+  :actions ((:snapshot "initial") (:keys "needle" :wait 2 :snapshot "after-plain") (:keys "C-n" :snapshot "after-next-preview") (:keys "C-g")))
+ (:name "consult-ripgrep split filter uses orderless locally"
+  :capture-vertico t :capture-windows t :capture-buffer t :capture-final-buffer t
+  :setup ((require 'package) (setq package-user-dir (getenv "EMACS_ORACLE_ELPA")) (package-initialize)
+          (require 'consult) (require 'vertico) (require 'orderless)
+          (vertico-mode 1) (setq completion-styles '(orderless basic))
+          (let ((root (expand-file-name ".cache/consult-m14-project/" capture-interactive--root)))
+            (make-directory root t)
+            (with-temp-file (expand-file-name "alpha.txt" root) (insert "alpha needle\n"))
+            (with-temp-file (expand-file-name "beta.txt" root) (insert "beta needle\n"))
+            (call-process "git" nil nil nil "init" "-q" root)
+            (find-file (expand-file-name "alpha.txt" root))))
+  :start (call-interactively #'consult-ripgrep)
+  :actions ((:keys "needle#beta" :wait 2 :snapshot "after-split-filter") (:keys "C-g")))
+ (:name "consult-ripgrep RET jumps to selected result"
+  :capture-vertico t :capture-windows t :capture-buffer t :capture-final-buffer t
+  :setup ((require 'package) (setq package-user-dir (getenv "EMACS_ORACLE_ELPA")) (package-initialize)
+          (require 'consult) (require 'vertico) (require 'orderless)
+          (vertico-mode 1) (setq completion-styles '(orderless basic))
+          (let ((root (expand-file-name ".cache/consult-m14-project/" capture-interactive--root)))
+            (make-directory root t)
+            (with-temp-file (expand-file-name "alpha.txt" root) (insert "alpha needle\n"))
+            (with-temp-file (expand-file-name "beta.txt" root) (insert "beta needle\n"))
+            (call-process "git" nil nil nil "init" "-q" root)
+            (find-file (expand-file-name "alpha.txt" root))))
+  :start (call-interactively #'consult-ripgrep)
+  :actions ((:keys "needle" :wait 2 :snapshot "after-plain") (:keys "C-n" :snapshot "after-next-preview") (:keys "RET")))
  (:name "consult-imenu groups Ruby definitions previews accepts and quits"
   :capture-vertico t :capture-windows t :capture-buffer t :capture-final-buffer t
   :setup ((require 'package) (setq package-user-dir (getenv "EMACS_ORACLE_ELPA")) (package-initialize)

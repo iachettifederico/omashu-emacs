@@ -64,3 +64,17 @@ with the user's config records the expected behavior (port-from-emacs); MAYBE en
   through C-x b now call the command through M-x (commands_minibuffer) or rebind C-x b for the M10 Ivy mouse
   recordings (oracle.rs). Remaining, split into small runs: consult-buffer recent-file/bookmark sources and
   narrowing with a recording replay; ripgrep #filter syntax, preview and RET; tree-sitter imenu for Ruby/JS/Rust.
+- L7 (T1b): the M6 consult recordings (fixtures/consult.json) ran consult under Ivy, which has no consult preview
+  and orders ripgrep results differently; the new C-c r recording uses the user's real config (vertico, orderless).
+  Parent decision (L2): re-record the M6 consult cases under the real config and make every consult replay agree;
+  never keep two contradicting oracles.
+- L8 (T1b): the re-recorded project-find-file order (README.md, .gitignore, src/beta.txt, src/alpha.txt,
+  untracked.txt, nested/deep/gamma.txt) is vertico's vertico-sort-history-length-alpha (minibuffer history, then
+  length, then alpha), not project enumeration: project.rs stays. The sort lives in the completion engine and applies
+  to prompts recorded under the real config (project-find-file now; others as T3 re-records them). Consult async
+  sources (ripgrep) keep arrival order, as consult disables sorting for them.
+- L9 (T1b): ripgrep runs without --sort in Emacs (consult) and here, so its result order is arrival order and not
+  deterministic; two recordings showing beta before alpha were luck, and the code had been sorting to mimic each
+  recording (M6 a custom path sort, then a reverse sort). Parent decision: the editor sorts ripgrep results by path,
+  then line (deterministic, readable); replays compare ripgrep candidate lists as sets where the recorded order is
+  only arrival order, and drive preview/RET by candidate text.

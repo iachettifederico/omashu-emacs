@@ -79,22 +79,22 @@
     "snapshots": [
       {
         "label": "initial",
-        "prompt": "Find file in ~/code/my-emacs/.cache/run/consult/2/.cache/consult-project/: ",
+        "prompt": "Find file in <RUN>/.cache/consult-project/: ",
         "contents": "",
         "candidates": [
-          "untracked.txt",
-          ".gitignore",
           "README.md",
-          "nested/deep/gamma.txt",
+          ".gitignore",
+          "src/beta.txt",
           "src/alpha.txt",
-          "src/beta.txt"
+          "untracked.txt",
+          "nested/deep/gamma.txt"
         ],
         "vertico_index": 0,
         "vertico_total": 6
       },
       {
         "label": "after-src-alpha",
-        "prompt": "Find file in ~/code/my-emacs/.cache/run/consult/2/.cache/consult-project/: ",
+        "prompt": "Find file in <RUN>/.cache/consult-project/: ",
         "contents": "src/alpha",
         "candidates": [
           "src/alpha.txt"
@@ -110,7 +110,7 @@
     "result": null,
     "error": null,
     "messages": [],
-    "final_buffer": "alpha ▮needle\n",
+    "final_buffer": "beta ▮needle\n",
     "snapshots": [
       {
         "label": "initial",
@@ -126,8 +126,8 @@
         "prompt": "Ripgrep (Project consult-project): ",
         "contents": "#needle",
         "candidates": [
-          "src/alpha.txt:1:alpha needle",
           "src/beta.txt:1:beta needle",
+          "src/alpha.txt:1:alpha needle",
           "nested/deep/gamma.txt:1:gamma needle"
         ],
         "vertico_index": 0,
@@ -142,7 +142,7 @@
     "result": null,
     "error": null,
     "messages": [],
-    "final_buffer": "alpha ▮needle\n",
+    "final_buffer": "beta ▮needle\n",
     "snapshots": [
       {
         "label": "initial",
@@ -158,12 +158,12 @@
         "prompt": "Ripgrep (…/consult-project/src): ",
         "contents": "#needle",
         "candidates": [
-          "alpha.txt:1:alpha needle",
-          "beta.txt:1:beta needle"
+          "beta.txt:1:beta needle",
+          "alpha.txt:1:alpha needle"
         ],
         "vertico_index": 0,
         "vertico_total": 2,
-        "buffer": "alpha ▮needle\n"
+        "buffer": "▮alpha needle\n"
       }
     ]
   },
