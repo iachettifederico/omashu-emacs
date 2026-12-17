@@ -221,6 +221,14 @@ impl Keymap {
             Lookup::Unbound
         }
     }
+
+    /// Immediate continuations of a pending prefix, retaining their command names.
+    pub fn continuations(&self, prefix: &KeySequence) -> Vec<(Key, String)> {
+        self.bindings.iter()
+            .filter(|(binding, _)| binding.keys().starts_with(prefix.keys()) && binding.keys().len() == prefix.keys().len() + 1)
+            .map(|(binding, command)| (binding.keys()[prefix.keys().len()].clone(), command.clone()))
+            .collect()
+    }
 }
 
 /// Result of feeding one key to a [`Dispatcher`].
@@ -247,6 +255,9 @@ impl Dispatcher {
         let keymap = self.keymap.clone();
         self.feed_keymaps(&[&keymap], key)
     }
+
+    /// The pending prefix, if dispatch is currently awaiting one more key.
+    pub fn pending_sequence(&self) -> Option<KeySequence> { (!self.pending.is_empty()).then(|| KeySequence(self.pending.clone())) }
 
     /// Feeds a key using keymaps ordered from most to least specific. An exact binding
     /// in an earlier map wins, while prefixes from every map remain available. GUI

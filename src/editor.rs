@@ -76,6 +76,9 @@ struct State {
     mode_keymaps: HashMap<String, Keymap>,
     dispatcher: Dispatcher,
     echo_message: String,
+    /// A prefix becomes visible after the user's recorded 0.4 second idle delay.
+    which_key_due: Option<Instant>,
+    which_key: Option<crate::which_key::Popup>,
     /// Echo text visible before the current dispatched key cleared the area.
     /// Commands with no message can retain it, as Emacs's command loop does.
     previous_echo_message: String,
@@ -669,6 +672,8 @@ impl Editor {
             keymap,
             mode_keymaps: HashMap::new(),
             echo_message: String::new(),
+            which_key_due: None,
+            which_key: None,
             previous_echo_message: String::new(),
             last_command_error: None,
             ruby_commands: Vec::new(),
@@ -785,11 +790,13 @@ impl Editor {
         };
         match outcome {
             DispatchOutcome::Run(name) => {
+                { let mut state = self.state.borrow_mut(); state.which_key_due = None; state.which_key = None; }
                 self.dispatch_command(&name);
                 self.state.borrow_mut().last_command_was_self_insert = false;
             }
             DispatchOutcome::SelfInsert(character) => {
-                self.state.borrow_mut().expand_region_history.clear();
+                { let mut state = self.state.borrow_mut(); state.which_key_due = None; state.which_key = None; state.expand_region_history.clear(); }
+
                 let amalgamate = self.state.borrow().last_command_was_self_insert;
                 if self.current_multiple_cursor_count() == 0 {
                     self.record_edit(amalgamate, |editor| {
@@ -809,9 +816,18 @@ impl Editor {
                 state.windows.save_selected_point(point);
                 state.last_command_was_self_insert = true;
             }
-            DispatchOutcome::Pending(message) | DispatchOutcome::Undefined(message) => {
+            DispatchOutcome::Pending(message) => {
                 let mut state = self.state.borrow_mut();
                 state.echo_message = message;
+                state.which_key_due = Some(Instant::now() + Duration::from_millis(400));
+                state.which_key = None;
+                state.last_command_was_self_insert = false;
+            }
+            DispatchOutcome::Undefined(message) => {
+                let mut state = self.state.borrow_mut();
+                state.echo_message = message;
+                state.which_key_due = None;
+                state.which_key = None;
                 state.last_command_was_self_insert = false;
             }
         }
@@ -1243,6 +1259,7 @@ impl Editor {
 
     /// Runs pending deadline work once. Front ends call this when their timer expires.
     pub fn tick(&mut self, now: Instant) -> bool {
+        let which_key = self.show_due_which_key(now);
         let started = self.start_due_ripgrep(now);
         let publish_primary = {
             let mut state = self.state.borrow_mut();
@@ -1258,7 +1275,23 @@ impl Editor {
         for name in &due { self.refresh_dired_listing(name, false); }
         let reverted = self.auto_revert_file_buffers(now);
         let editor_opened = self.open_ready_magit_editor();
-        started || publish_primary || !due.is_empty() || reverted || editor_opened
+        which_key || started || publish_primary || !due.is_empty() || reverted || editor_opened
+    }
+
+    fn show_due_which_key(&mut self, now: Instant) -> bool {
+        let mut state = self.state.borrow_mut();
+        if !state.which_key_due.is_some_and(|due| now >= due) { return false; }
+        let Some(prefix) = state.dispatcher.pending_sequence() else { state.which_key_due = None; return false; };
+        let mode = state.mode_keymaps.get(state.buffers.current().mode_name());
+        let mut bindings = mode.into_iter().chain(std::iter::once(&state.keymap)).flat_map(|map| map.continuations(&prefix))
+            .map(|(key, description)| crate::which_key::Binding { key: key.to_string(), description }).collect::<Vec<_>>();
+        bindings.sort_by(|left, right| left.key.cmp(&right.key));
+        bindings.dedup_by(|left, right| left.key == right.key);
+        let columns = state.frame_size.0;
+        let rows = state.frame_size.1.saturating_sub(2).clamp(1, 10);
+        state.which_key = Some(crate::which_key::Popup::new(prefix.to_string(), bindings, columns, rows));
+        state.which_key_due = None;
+        true
     }
 
     /// Sweeps file buffers after Emacs's five-second `auto-revert-interval`.
@@ -1386,6 +1419,7 @@ impl Editor {
         state.ripgrep.as_ref().filter(|search| !search.started).map(|search| search.due)
             .into_iter()
             .chain(state.primary_selection_due)
+            .chain(state.which_key_due)
             .chain(state.dired_listings.values().map(crate::dired::Listing::next_auto_revert_deadline))
             .chain(state.buffers.has_file_buffer().then(|| state.last_auto_revert_check + Duration::from_secs(5)))
             // Waiting for Git to hand over COMMIT_EDITMSG.
@@ -1517,6 +1551,9 @@ impl Editor {
             .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
             .map(|directory| directory.join("my-emacs/init.rb"))
     }
+
+    /// Which-key popup rows, rendered above the echo area after its idle delay.
+    pub fn which_key_rows(&self) -> Vec<String> { self.state.borrow().which_key.as_ref().map(crate::which_key::Popup::rows).unwrap_or_default() }
 
     /// Borrows the current buffer for drawing or inspection.
     pub fn buffer(&self) -> Ref<'_, Buffer> {

@@ -1,0 +1,67 @@
+{
+  "idle_delay": 0.4,
+  "max_description_length": 60,
+  "sort_order": "which-key-key-order-alpha",
+  "pages": [
+    {
+      "prefix": "C-x",
+      "width": 120,
+      "separator": " → ",
+      "bindings": null,
+      "pages": [
+        ""
+      ],
+      "page_count": 1
+    },
+    {
+      "prefix": "C-x",
+      "width": 80,
+      "separator": " → ",
+      "bindings": null,
+      "pages": [
+        ""
+      ],
+      "page_count": 1
+    },
+    {
+      "prefix": "C-c",
+      "width": 120,
+      "separator": " → ",
+      "bindings": null,
+      "pages": [
+        ""
+      ],
+      "page_count": 1
+    },
+    {
+      "prefix": "C-c",
+      "width": 80,
+      "separator": " → ",
+      "bindings": null,
+      "pages": [
+        ""
+      ],
+      "page_count": 1
+    },
+    {
+      "prefix": "H-o",
+      "width": 120,
+      "separator": " → ",
+      "bindings": null,
+      "pages": [
+        ""
+      ],
+      "page_count": 1
+    },
+    {
+      "prefix": "H-o",
+      "width": 80,
+      "separator": " → ",
+      "bindings": null,
+      "pages": [
+        ""
+      ],
+      "page_count": 1
+    }
+  ]
+}

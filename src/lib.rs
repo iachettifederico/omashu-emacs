@@ -37,4 +37,5 @@ pub mod undo; // M3 T6: per-buffer branching undo
 pub(crate) mod undo_visualizer; // M13 S4: undo-tree text diagram
 pub mod undo_persist; // M13 S4: versioned undo history persistence
 pub mod windows; // M4 T3: frame-level window tree
+pub mod which_key; // M13 S10: delayed key-continuation popup
 pub mod wrap; // M12 S9: visual word-wrap layout

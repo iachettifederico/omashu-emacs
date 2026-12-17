@@ -840,17 +840,25 @@ pub fn echo_area_height(columns: usize, frame_rows: usize, echo: &str) -> usize 
 /// Lays out a width-aware echo area for the desktop renderer.  The existing
 /// width-independent helper remains the API for terminal-oriented pure-layout tests.
 pub fn bottom_area_layout_with_width(columns: usize, window_rows: usize, echo: &str, minibuffer: Option<&MinibufferView>) -> BottomAreaLayout {
+    bottom_area_layout_with_popup(columns, window_rows, echo, minibuffer, &[])
+}
+
+/// Lays out the delayed which-key popup immediately above the ordinary echo area.
+pub fn bottom_area_layout_with_popup(columns: usize, window_rows: usize, echo: &str, minibuffer: Option<&MinibufferView>, popup: &[String]) -> BottomAreaLayout {
     if minibuffer.is_some() { return bottom_area_layout(window_rows, echo, minibuffer); }
     let height = echo_area_height(columns, window_rows, echo);
     let columns = columns.max(1);
     let characters = echo.chars().collect::<Vec<_>>();
-    let rows = if characters.is_empty() {
+    let mut rows = if characters.is_empty() {
         vec![BottomRow { text: String::new(), selected: false }]
     } else {
         characters.chunks(columns).take(height).map(|chunk| BottomRow { text: chunk.iter().collect(), selected: false }).collect()
     };
-    let buffer_rows = window_rows.saturating_sub(rows.len()).max(1);
-    BottomAreaLayout { buffer_rows, rows, cursor: None }
+    let maximum_popup = window_rows.saturating_sub(rows.len()).saturating_sub(1);
+    let mut popup_rows = popup.iter().take(maximum_popup).map(|text| BottomRow { text: text.clone(), selected: false }).collect::<Vec<_>>();
+    popup_rows.append(&mut rows);
+    let buffer_rows = window_rows.saturating_sub(popup_rows.len()).max(1);
+    BottomAreaLayout { buffer_rows, rows: popup_rows, cursor: None }
 }
 
 pub fn bottom_area_layout(window_rows: usize, echo: &str, minibuffer: Option<&MinibufferView>) -> BottomAreaLayout {
@@ -1057,8 +1065,9 @@ impl ApplicationHandler<ProcessWake> for EditorApplication {
                 self.drain_server();
                 let echo = self.editor.echo_message();
                 let minibuffer = self.editor.minibuffer();
+                let which_key = self.editor.which_key_rows();
                 if let Some(state) = &mut self.state
-                    && let Err(error) = state.redraw(&mut self.editor, &echo, minibuffer.as_ref())
+                    && let Err(error) = state.redraw(&mut self.editor, &echo, minibuffer.as_ref(), &which_key)
                 {
                     self.failure = Some(error);
                     event_loop.exit();
@@ -1270,7 +1279,7 @@ impl WindowState {
 
     fn state_json(&self) -> &str { &self.last_state }
 
-    fn redraw(&mut self, editor: &mut Editor, echo: &str, minibuffer: Option<&MinibufferView>) -> Result<(), String> {
+    fn redraw(&mut self, editor: &mut Editor, echo: &str, minibuffer: Option<&MinibufferView>, which_key: &[String]) -> Result<(), String> {
         let mut stats = frame_stats::begin();
         // wgpu surface dimensions are physical pixels; glyph layout remains in logical pixels.
         let scale = self.window.scale_factor() as f32;
@@ -1289,7 +1298,7 @@ impl WindowState {
         }
         let (columns, frame_rows) = frame_cell_counts(logical_width, logical_height, self.metrics);
         let (bottom, frame_layout) = frame_stats::measure(&mut stats, frame_stats::Phase::LayoutInputs, || {
-            let bottom = bottom_area_layout_with_width(columns, frame_rows, echo, minibuffer);
+            let bottom = bottom_area_layout_with_popup(columns, frame_rows, echo, minibuffer, which_key);
             // Splits, balance and windmove must use the total real frame size; echo-area
             // height is applied when the editor derives ordinary window snapshots.
             editor.set_frame_size(columns, frame_rows);
