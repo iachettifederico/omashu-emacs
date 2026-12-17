@@ -136,3 +136,6 @@ Quotes are from `features.org` (the user's inventory) unless marked otherwise.
   start. Parent decision: IncrementalRows becomes a slice chain over WrapLayout::continuing (one wrap rule); every
   retained wrap_source is snapped to a true row start (RowIndex, O(line) once per revision per L15); RowIndex keys on
   a per-Buffer unique id.
+- L18 (T2 re-check of b984ece): all five L17 items fixed. Advisory (pre-existing, not blocking): IncrementalRows over
+  multi-line text can omit the empty row WrapLayout emits after a newline (x*4088 + "\r\ntail words", width 8);
+  editor callers pass single logical lines (no LF), so no user path hits it. Word wrap pushed to main.
