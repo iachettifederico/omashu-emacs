@@ -1,0 +1,52 @@
+# Completion (M14)
+
+Branch `feat/completion-m14`. Ports the completion entries of `features.org`: the rest of consult,
+the vertico-ish minibuffer (Ivy-compatible), orderless, marginalia, embark, wgrep, corfu. Real Emacs
+with the user's config records the expected behavior (port-from-emacs); MAYBE entries stay out.
+
+## Specs
+
+- S1 Consult commands: "=C-s= search lines in buffer; =C-x b= switch buffer; =C-x 4 b= switch buffer in
+  other window; =M-y= yank from kill ring; =C-c f= find file recursively; =C-c r= ripgrep; =C-c m= imenu
+  (jump to symbol)." Done before M14: C-s, M-y. Remaining: C-x b consult-buffer, C-x 4 b, C-c f
+  consult-find, C-c r consult-ripgrep, C-c m consult-imenu, with consult's live preview.
+- S2 Vertico minibuffer: "vertical candidate list; path-aware editing when completing files." Keys (file
+  prompts): "=RET= enter dir; =DEL= delete char or dir; =M-DEL= delete word."
+- S3 Orderless matching: "space-separated terms in any order; styles literal + initialism; files use
+  partial completion. Prefixes: =~= flex, === literal, =!= exclude."
+- S4 Marginalia annotations: "extra info next to candidates (docstrings, file sizes, modes...)."
+- S5 Embark actions: "context actions on the thing at point or the current candidate; export consult
+  results to a buffer." Keys: "=C-.= act; =C-;= do-what-I-mean; =C-h B= show bindings."
+- S6 Project-wide search & replace: "ripgrep -> =C-.= export to grep buffer -> =C-c C-e= edit results ->
+  save applies edits to all files (auto-save on)."
+- S7 Corfu in-buffer completion: "auto popup after 0.05 s and 1 char; cycling; =RET= inserts." Note:
+  "TAB is not bound in the popup — TAB always indents."
+- S8 Completion section note (user): "I used to use ivy and it worked nicely for me. I think I want to
+  re-think this entire section as we go to be more compatible with ivy". features.org: "decide feature
+  by feature while implementing ... keep whichever is easier to understand."
+
+## Tasks
+
+| ID | Specs | Route | Commit |
+|---|---|---|---|
+| T1 | S1 | worker: consult-buffer (C-x b, C-x 4 b), consult-find, consult-ripgrep, consult-imenu, live preview | |
+| T2 | S3, S8 | worker: orderless matching in the completion engine | |
+| T3 | S2, S8 | worker: file-prompt path editing (RET/DEL/M-DEL) on the Ivy-style minibuffer | |
+| T4 | S4 | worker: marginalia annotations | |
+| T5 | S5 | worker: embark act / dwim / C-h B, export to a buffer | |
+| T6 | S6 | worker: grep buffer + wgrep edit/save across files | |
+| T7 | S7 | worker: corfu popup with an in-buffer completion source | |
+| T8 | S1-S8 | verify: suite, real-window tests, independent verify, features.org, HANDOFF, cmp | |
+
+## Log
+
+- L1 (user, 2026-12-17, verbatim): "finish everything! don't ask me, just finish every single feature
+  marked for implementing. Ignore the maybes and the dropped ones"
+- L2 (parent decision, S8): keep the existing Ivy-style minibuffer (M2: compact candidate lines with an
+  N/M counter) as the presentation, and port each package's behavior onto it: vertico-directory's path
+  editing (Ivy has the same DEL-goes-up), orderless matching (any order, plus Ivy's `!` exclusion),
+  marginalia annotations (ivy-rich equivalent), embark (covers Ivy's M-o actions and ivy-occur export).
+  Recordings use the user's real config (vertico/orderless/consult/embark/marginalia/corfu), so the
+  behavior matches what the user runs today; only the layout stays Ivy's.
+- L3 (parent decision, S7): until the M15 LSP exists, corfu's source is the buffer-word completion
+  (dabbrev-style capf) recorded from Emacs; the M15 LSP plugs in as another source.
