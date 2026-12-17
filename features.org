@@ -481,6 +481,15 @@ scratch buffer should be ruby so we can add on-the-fly configurations/tests
    - Does: starts the LiveTyping standalone LSP for Ruby buffers at project root
      (=LIVETYPING_HOME= overrides the checkout path); runtime-aware completion/hover.
 
+** TODO Seeing Is Believing
+
+something we need to add for ruby buffers is the ability to use seeing is believing. C-c C-c should run seeing is believing on the current buffer and H-; should add the `# =>` mark at the end of the line
+
+   - Tool: the =seeing_is_believing= gem (not in the Emacs config: new behavior).
+   - Keys (Ruby buffers): =C-c C-c= run it on the current buffer (xmpfilter style: update the =# =>=
+     marks); =H-;= add a =# => = mark at the end of the current line.
+   - Runs in the buffer's project environment (direnv/devenv), like RSpec and the LSP.
+
 ** TODO Ruby hover popups
    - Package: =eldoc-box=, =fiachetti/enable-eldoc-box-for-ruby= — § Ruby LSP / Ruby hover popups
    - Does: LSP hover docs in a popup at point (max 800x600 px, 0.6 s delay).
