@@ -489,7 +489,10 @@ something we need to add for ruby buffers is the ability to use seeing is believ
    - Keys (Ruby buffers): =C-c C-c= run it on the current buffer (xmpfilter style: update the =# =>=
      marks); =H-;= add a =# => = mark at the end of the current line.
    - Runs in the buffer's project environment (direnv/devenv), like RSpec and the LSP.
-
+   - User (2026-12-17): "`# =>` should be properly aligned and leave at least 1 space at the end of the
+     original line". Marks in a chunk of consecutive code lines share one column: one space past the longest
+     line of the chunk; H-; realigns the chunk's marks; C-c C-c uses the same alignment (the gem's
+     =--alignment-strategy chunk=).
 ** TODO Ruby hover popups
    - Package: =eldoc-box=, =fiachetti/enable-eldoc-box-for-ruby= — § Ruby LSP / Ruby hover popups
    - Does: LSP hover docs in a popup at point (max 800x600 px, 0.6 s delay).
