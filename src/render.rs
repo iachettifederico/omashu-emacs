@@ -31,7 +31,7 @@ use crate::{
     editor::Editor,
     keys::{Key, KeyBase, Modifiers},
     mouse::{MouseButton, MouseEvent, MouseEventKind, MousePosition, WheelDirection, WheelEvent},
-    minibuffer::MinibufferView,
+    minibuffer::{compose_candidate_line, MinibufferView},
     theme::{capture_face, Face, Rgb, Theme},
 };
 
@@ -887,7 +887,7 @@ pub fn bottom_area_layout(window_rows: usize, echo: &str, minibuffer: Option<&Mi
         let selected = minibuffer.candidates.iter().position(|candidate| candidate.selected).unwrap_or(0);
         let first = (selected + 1).saturating_sub(10);
         rows.extend(minibuffer.candidates.iter().skip(first).take(10).map(|candidate| BottomRow {
-            text: candidate.text.clone(),
+            text: compose_candidate_line(candidate),
             selected: candidate.selected,
         }));
         rows.truncate(maximum_bottom_rows);
@@ -1340,6 +1340,12 @@ impl WindowState {
         let mut screen_underlines = vec![vec![None::<String>; columns]; frame_rows];
         let mut screen_icons = vec![vec![false; columns]; frame_rows];
         let visible_highlights = frame_stats::measure(&mut stats, frame_stats::Phase::Highlights, || editor.visible_highlights(&frame_layout.windows));
+        let minibuffer_annotations = minibuffer.map(|view| view.candidates.iter().map(|candidate| {
+            candidate.annotation.as_ref().map(|annotation| (
+                annotation.column.unwrap_or_else(|| candidate.text.chars().count()),
+                annotation.spans.clone(),
+            ))
+        }).collect::<Vec<_>>()).unwrap_or_default();
         let rich_text_started = frame_stats::mark(&stats);
         for window in &frame_layout.windows {
             let highlights = visible_highlights.iter().find(|(id, _)| *id == window.id).map(|(_, highlights)| highlights.as_slice()).unwrap_or(&[]);
@@ -1414,6 +1420,13 @@ impl WindowState {
                 for (column, character) in row.text.chars().enumerate().take(columns) { screen[target][column] = character; }
                 if minibuffer.is_some() && offset == 0 {
                     for face in screen_faces[target].iter_mut().take(row.text.chars().count().min(columns)) { *face = "minibuffer-prompt".into(); }
+                } else if minibuffer.is_some() && offset > 0
+                    && let Some(Some((column, spans))) = minibuffer_annotations.get(offset - 1) {
+                    for span in spans {
+                        for face in screen_faces[target].iter_mut().skip(column + span.start).take(span.end.saturating_sub(span.start)).take(columns.saturating_sub(column + span.start)) {
+                            *face = crate::theme::marginalia_face(&span.face).into();
+                        }
+                    }
                 }
                 if row.selected {
                     // Text on the selection bar uses the bar's face so it keeps its contrast.

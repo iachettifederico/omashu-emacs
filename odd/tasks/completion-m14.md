@@ -87,3 +87,6 @@ with the user's config records the expected behavior (port-from-emacs); MAYBE en
   not enable vertico-mouse. Parent decision: keep M10's candidate clicking (an existing feature of this editor) on
   the vertico candidate list; those four replays assert the clicked row's candidate in the vertico list instead of
   Ivy's literal names. Other M10 mouse cases stay exact.
+- L12 (T4): marginalia annotations are a separate display-only field on candidate lines (text stays the candidate);
+  the renderer composes them at the recorded column. Merging them into `text` broke file-completion tests and would
+  make candidate text depend on file mtimes.

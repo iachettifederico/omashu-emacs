@@ -9,6 +9,7 @@ pub mod electric; // M9 S1: recorded electric pairs
 pub mod expand_region; // M9 S2: semantic region expansion history
 pub mod git; // M11 T3: asynchronous Git process queue and Magit-style logs
 pub mod magit; // M11 T4: asynchronous status sections
+pub mod marginalia; // M14 T4: display-only completion annotations
 pub mod buffers; // M2 T3: buffer list
 pub mod completion; // M2 T5: ivy-style completion engine
 pub mod editor; // T6

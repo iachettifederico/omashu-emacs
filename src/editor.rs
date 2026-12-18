@@ -2202,6 +2202,21 @@ impl Editor {
         self.state.borrow().minibuffer.as_ref().map(|(minibuffer, _)| minibuffer.view())
     }
 
+    /// Marginalia face spans for a raw completion candidate in the active minibuffer.
+    pub fn minibuffer_candidate_face_spans(&self, candidate: &str) -> Vec<crate::marginalia::FaceSpan> {
+        self.state.borrow().minibuffer.as_ref().map(|(minibuffer, _)| minibuffer.candidate_face_spans(candidate)).unwrap_or_default()
+    }
+
+    /// Display-only marginalia spans for the visible candidates, used by the desktop renderer.
+    pub fn minibuffer_render_spans(&self) -> Vec<(usize, Vec<crate::marginalia::FaceSpan>)> {
+        let state = self.state.borrow();
+        let Some((minibuffer, _)) = state.minibuffer.as_ref() else { return Vec::new(); };
+        minibuffer.view().candidates.into_iter().filter_map(|line| {
+            let candidate = minibuffer.completion()?.matches().into_iter().find(|candidate| line.text.starts_with(candidate))?;
+            minibuffer.candidate_annotation_column(&candidate).map(|column| (column, minibuffer.candidate_face_spans(&candidate)))
+        }).collect()
+    }
+
     /// Opens a Dired listing for an embedding host or deterministic fixture setup.
     pub fn open_dired_directory(&mut self, directory: PathBuf) { self.open_dired(normalize_directory(&directory)); }
 
@@ -3179,7 +3194,9 @@ impl Editor {
         names.extend(self.state.borrow().ruby_commands.iter().cloned());
         names.sort();
         names.dedup();
-        self.start_minibuffer("M-x ".into(), MinibufferKind::Completion(crate::completion::Completion::new(names)), MinibufferCallback::Command);
+        let mut completion = crate::completion::Completion::new(names.clone());
+        completion.set_annotations(names.into_iter().filter_map(|name| crate::marginalia::command(&name).map(|annotation| (name, annotation))).collect());
+        self.start_minibuffer("M-x ".into(), MinibufferKind::Completion(completion), MinibufferCallback::Command);
     }
 
     /// The current buffer's `default-directory` (buffer-local, set when the buffer was created:
@@ -5476,10 +5493,16 @@ impl Editor {
         if let Some(directory) = data_directory {
             sources.extend(read_bookmarks(&directory.join("bookmarks")).into_iter().map(|(name, path, position)| ConsultBufferSource::Bookmark { name, path, position }));
         }
-        let labels = sources.iter().map(ConsultBufferSource::label).collect();
+        let labels = sources.iter().map(ConsultBufferSource::label).collect::<Vec<_>>();
+        let annotations = sources.iter().filter_map(|source| match source {
+            ConsultBufferSource::Buffer(name) => self.state.borrow().buffers.get(name).map(|buffer| (name.clone(), crate::marginalia::buffer(buffer))),
+            _ => None,
+        }).collect::<Vec<_>>();
         // consult-buffer-other-window creates its target window before previewing.
         if other_window && self.split_window(Axis::Vertical).is_ok() { self.other_window(); }
-        self.start_minibuffer("Switch to: ".into(), MinibufferKind::Completion(crate::completion::Completion::with_initial_selection(labels, 0)), MinibufferCallback::ConsultBuffer { original, windows, sources });
+        let mut completion = crate::completion::Completion::with_initial_selection(labels, 0);
+        completion.set_annotations(annotations);
+        self.start_minibuffer("Switch to: ".into(), MinibufferKind::Completion(completion), MinibufferCallback::ConsultBuffer { original, windows, sources });
     }
 
     fn activate_consult_buffer_source(&mut self, source: &ConsultBufferSource) {
@@ -5578,8 +5601,14 @@ impl Editor {
         let home = std::env::var("HOME").ok();
         let shown = abbreviate_home(directory.to_string_lossy().trim_end_matches('/'), home.as_deref());
         let prompt = format!("Find file: {}/", shown.trim_end_matches('/'));
+        let annotations = candidates.iter().filter_map(|candidate| {
+            let path = directory.join(candidate.trim_end_matches('/'));
+            fs::metadata(&path).ok().map(|metadata| (candidate.clone(), crate::marginalia::file(&path, &metadata)))
+        }).collect();
         let callback = if other_window { MinibufferCallback::FindFileOtherWindow { directory } } else { MinibufferCallback::FindFile { directory } };
-        self.start_minibuffer(prompt, MinibufferKind::Completion(crate::completion::Completion::with_style(candidates, crate::completion::CompletionStyle::File)), callback);
+        let mut completion = crate::completion::Completion::with_style(candidates, crate::completion::CompletionStyle::File);
+        completion.set_annotations(annotations);
+        self.start_minibuffer(prompt, MinibufferKind::Completion(completion), callback);
     }
 
     fn finish_find_file(&mut self, directory: PathBuf, answer: &str, include_navigation: bool) {

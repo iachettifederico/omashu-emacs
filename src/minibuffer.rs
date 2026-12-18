@@ -1,7 +1,10 @@
 //! Modal minibuffer input, independent of any particular front end.
 
-use crate::{completion::Completion, keys::{Key, KeyBase, Modifiers}};
+use crate::{completion::Completion, keys::{Key, KeyBase, Modifiers}, marginalia::Annotation};
 
+// One value per open prompt, never stored in bulk or moved in loops: boxing Completion would add
+// indirection at every construction site for no measurable gain (M14 L12 annotations grew it).
+#[allow(clippy::large_enum_variant)]
 /// The kind of input requested from the minibuffer.
 pub enum MinibufferKind {
     /// An unrestricted one-line string.
@@ -22,8 +25,20 @@ pub enum MinibufferKind {
 /// One visible completion row for front ends.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CandidateLine {
+    /// Raw completion value used for matching, selection, and acceptance.
     pub text: String,
+    /// Marginalia data rendered beside `text`; never part of the completion value.
+    pub annotation: Option<Annotation>,
     pub selected: bool,
+}
+
+/// Composes a candidate's display-only marginalia at its recorded character column.
+/// The returned string is for front-end presentation only; `CandidateLine::text` is
+/// always the raw candidate accepted by the completion engine.
+pub fn compose_candidate_line(candidate: &CandidateLine) -> String {
+    let Some(annotation) = &candidate.annotation else { return candidate.text.clone(); };
+    let column = annotation.column.unwrap_or_else(|| candidate.text.chars().count());
+    format!("{}{}{}", candidate.text, " ".repeat(column.saturating_sub(candidate.text.chars().count())), annotation.text)
 }
 
 /// A snapshot of the active minibuffer for front-end rendering.
@@ -62,7 +77,7 @@ impl Minibuffer {
     pub fn view(&self) -> MinibufferView {
         match &self.kind {
             MinibufferKind::Completion(completion) => {
-                let lines = completion.display_lines(10);
+                let lines = completion.display_candidates(10);
                 let start = completion.selected_index().saturating_add(1).saturating_sub(10);
                 let display_prompt = completion.display_prompt(&self.prompt);
                 let input_start_column =
@@ -71,8 +86,9 @@ impl Minibuffer {
                     display_prompt,
                     input_start_column,
                     point_column: self.point,
-                    candidates: lines.into_iter().enumerate().map(|(index, text)| CandidateLine {
+                    candidates: lines.into_iter().enumerate().map(|(index, (text, annotation))| CandidateLine {
                         text,
+                        annotation,
                         selected: start + index == completion.selected_index(),
                     }).collect(),
                 }
@@ -262,6 +278,16 @@ impl Minibuffer {
 
     pub fn completion(&self) -> Option<&Completion> {
         match &self.kind { MinibufferKind::Completion(completion) => Some(completion), _ => None }
+    }
+
+    /// Returns display-only marginalia spans for a raw completion candidate.
+    pub fn candidate_face_spans(&self, candidate: &str) -> Vec<crate::marginalia::FaceSpan> {
+        self.completion().and_then(|completion| completion.annotation(candidate)).map(|annotation| annotation.spans.clone()).unwrap_or_default()
+    }
+
+    /// Returns the annotation's starting column in its rendered completion row.
+    pub fn candidate_annotation_column(&self, candidate: &str) -> Option<usize> {
+        self.completion().and_then(|completion| completion.annotation(candidate).map(|annotation| annotation.column.unwrap_or_else(|| candidate.chars().count())))
     }
 
     fn completion_mut(&mut self) -> Option<&mut Completion> {

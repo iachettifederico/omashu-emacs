@@ -10,6 +10,7 @@ fn minibuffer(prompt: &str, input_start_column: usize, point_column: usize, cand
         point_column,
         candidates: candidates.iter().map(|(text, selected)| CandidateLine {
             text: (*text).into(),
+            annotation: None,
             selected: *selected,
         }).collect(),
     }
@@ -56,7 +57,7 @@ fn layout_limits_completion_to_ten_rows_around_the_selection() {
         display_prompt: "12   Pick: ".into(),
         input_start_column: 11,
         point_column: 0,
-        candidates: candidates.into_iter().map(|(text, selected)| CandidateLine { text, selected }).collect(),
+        candidates: candidates.into_iter().map(|(text, selected)| CandidateLine { text, annotation: None, selected }).collect(),
     };
     let layout = bottom_area_layout(20, "", Some(&view));
 
@@ -91,7 +92,7 @@ fn layout_never_allocates_fewer_than_one_buffer_row() {
         display_prompt: "10   Pick: ".into(),
         input_start_column: 11,
         point_column: 0,
-        candidates: candidates.into_iter().map(|(text, selected)| CandidateLine { text, selected }).collect(),
+        candidates: candidates.into_iter().map(|(text, selected)| CandidateLine { text, annotation: None, selected }).collect(),
     };
     let layout = bottom_area_layout(3, "", Some(&view));
 

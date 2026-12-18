@@ -159,6 +159,23 @@ fn parse_color(object: &str, field: &str) -> Option<Rgb> {
 
 /// Maps a syntax capture to the recorded Emacs face.  Injection layers prefix
 /// captures as `language:capture`; unprefixed captures retain the M5 mapping.
+/// Maps Marginalia's semantic faces onto the recorded theme palette.
+pub fn marginalia_face(face: &str) -> &'static str {
+    match face {
+        "marginalia-key" => "font-lock-keyword-face",
+        "marginalia-documentation" => "font-lock-doc-face",
+        "marginalia-file-priv-read" => "diredfl-read-priv",
+        "marginalia-file-priv-write" => "diredfl-write-priv",
+        "marginalia-file-priv-no" => "diredfl-no-priv",
+        "marginalia-size" => "diredfl-number",
+        "marginalia-date" => "diredfl-date-time",
+        "marginalia-modified" => "font-lock-keyword-face",
+        "marginalia-mode" => "font-lock-type-face",
+        "marginalia-file-name" => "diredfl-file-name",
+        _ => "default",
+    }
+}
+
 pub fn capture_face(capture: &str) -> &'static str {
     match capture.split_once(':') {
         Some((language, capture)) => capture_face_for_language(language, capture),

@@ -68,7 +68,7 @@ fn top_and_bottom_windows_each_end_with_a_mode_line() {
 fn minibuffer_candidates_take_the_last_rows_and_shrink_window_bodies() {
     let minibuffer = MinibufferView {
         display_prompt: "2    Pick: ".into(), input_start_column: 11, point_column: 0,
-        candidates: vec![CandidateLine { text: "one".into(), selected: true }, CandidateLine { text: "two".into(), selected: false }],
+        candidates: vec![CandidateLine { text: "one".into(), annotation: None, selected: true }, CandidateLine { text: "two".into(), annotation: None, selected: false }],
     };
     let bottom = bottom_area_layout(10, "", Some(&minibuffer));
     let frame = layout_frame_windows(20, 10, &bottom, vec![window([0, 1, 20, 7], "x", &["line"], (0, 0), 0, true, false)]);

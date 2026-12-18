@@ -30,6 +30,7 @@ pub struct MatchRange {
 #[derive(Debug, Clone)]
 pub struct Completion {
     candidates: Vec<String>,
+    annotations: Vec<(String, crate::marginalia::Annotation)>,
     input: String,
     /// Input used to match candidates; normally identical to `input`, but Consult
     /// ripgrep keeps its `#async#filter` syntax visible while locally filtering by
@@ -72,6 +73,7 @@ impl Completion {
     fn with_style_and_initial_selection(candidates: Vec<String>, style: CompletionStyle, initial_selection: usize) -> Self {
         let mut completion = Self {
             candidates,
+            annotations: Vec::new(),
             input: String::new(),
             matcher_input: String::new(),
             matches: Vec::new(),
@@ -154,21 +156,32 @@ impl Completion {
         format!("{}{}{}", self.counter_prefix(), prompt, self.input)
     }
 
-    /// Return at most `height` matches, shifting the window to show the selection.
+    /// Adds display-only marginalia by raw candidate. Matching and acceptance retain the raw value.
+    pub fn set_annotations(&mut self, annotations: Vec<(String, crate::marginalia::Annotation)>) { self.annotations = annotations; }
+
+    /// Returns a display-only annotation for a raw candidate.
+    pub fn annotation(&self, candidate: &str) -> Option<&crate::marginalia::Annotation> { self.annotations.iter().find(|(name, _)| name == candidate).map(|(_, annotation)| annotation) }
+
+    /// Return at most `height` raw matching candidates, shifting the window to show
+    /// the selection.  Display-only annotations deliberately never enter this value.
     pub fn display_lines(&self, height: usize) -> Vec<String> {
+        self.display_candidates(height).into_iter().map(|(candidate, _)| candidate).collect()
+    }
+
+    /// Return the visible raw candidates with their display-only annotations.  The
+    /// annotation column is resolved here because it depends on the candidate width.
+    pub fn display_candidates(&self, height: usize) -> Vec<(String, Option<crate::marginalia::Annotation>)> {
         if height == 0 || self.matches.is_empty() {
             return Vec::new();
         }
-        let start = self
-            .selected_index
-            .saturating_add(1)
-            .saturating_sub(height);
-        self.matches
-            .iter()
-            .skip(start)
-            .take(height)
-            .cloned()
-            .collect()
+        let start = self.selected_index.saturating_add(1).saturating_sub(height);
+        self.matches.iter().skip(start).take(height).map(|candidate| {
+            let annotation = self.annotation(candidate).cloned().map(|mut annotation| {
+                annotation.column = Some(annotation.column.unwrap_or_else(|| candidate.chars().count()));
+                annotation
+            });
+            (candidate.clone(), annotation)
+        }).collect()
     }
 
     pub fn input(&self) -> &str {
