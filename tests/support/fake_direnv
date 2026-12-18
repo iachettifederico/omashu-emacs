@@ -1,0 +1,20 @@
+#!/bin/sh
+# Controlled by tests/direnv_m15.rs. Never evaluates an .envrc.
+printf '%s\n' "$*" >> "$FAKE_DIRENV_LOG"
+case "$1 ${2:-}" in
+  'export json')
+    [ -n "${FAKE_DIRENV_SLEEP:-}" ] && sleep "$FAKE_DIRENV_SLEEP"
+    if [ "${FAKE_DIRENV_BLOCKED:-}" = 1 ]; then
+      printf 'direnv: error .envrc is blocked\n' >&2
+      exit 1
+    fi
+    cat "$FAKE_DIRENV_JSON"
+    ;;
+  allow*)
+    exit 0
+    ;;
+  'status ')
+    printf '{"state":{"foundRC":{"allowed":true}}}\n'
+    ;;
+  *) exit 2 ;;
+esac

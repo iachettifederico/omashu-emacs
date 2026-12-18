@@ -5,7 +5,8 @@ pub mod backup; // M12 S4: Emacs-style versioned backups
 pub mod buffer; // M1 T3
 pub mod clipboard; // M6 T3: system clipboard integration
 pub mod corfu; // M14 T7: bounded in-buffer completion popup
-pub mod dired; // M7 T3: directory listing
+pub mod dired; // M7 T3
+pub mod direnv; // M15 T1: directory listing
 pub mod electric; // M9 S1: recorded electric pairs
 pub mod expand_region; // M9 S2: semantic region expansion history
 pub mod git; // M11 T3: asynchronous Git process queue and Magit-style logs

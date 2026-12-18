@@ -27,6 +27,7 @@ use crate::{
     render::{FaceRun, FakeCursorRenderInput, WindowRenderInput, WindowRenderLayout},
     git::{GitCommand, GitManager},
     process::{run_with_stdin, ProcessManager},
+    direnv::Manager as DirenvManager,
     windows::{Axis, WindowSnapshot, Windows},
 };
 
@@ -598,6 +599,7 @@ pub struct Editor {
     ruby: Ruby,
     processes: ProcessManager,
     git: GitManager,
+    direnv: DirenvManager,
     mouse: Tracker,
 }
 
@@ -780,7 +782,8 @@ impl Editor {
         let host_state = Rc::clone(&state);
         let mut ruby = Ruby::new(Box::new(move |name, args| host_action(&host_state, name, args)))?;
         ruby.load_editing_runtime()?;
-        let mut editor = Self { state, ruby, processes: ProcessManager::new(), git: GitManager::new(), mouse: Tracker::default() };
+        let mut editor = Self { state, ruby, processes: ProcessManager::new(), git: GitManager::new(), direnv: DirenvManager::new(), mouse: Tracker::default() };
+        editor.refresh_current_direnv();
         for (keys, command) in [
             ("C-x C-e", "scratch-eval-line-or-region"),
             ("C-j", "scratch-eval-print-line-or-region"),
@@ -1486,6 +1489,8 @@ impl Editor {
     /// Drains completed process output without blocking.
     pub fn poll_processes(&mut self) -> bool {
         let started = self.tick(Instant::now());
+        let direnv_changed = self.direnv.poll();
+        if direnv_changed { self.refresh_current_direnv(); }
         let (generation, process_id, directory, preview_initial) = {
             let state = self.state.borrow();
             let preview_initial = matches!(state.minibuffer.as_ref().map(|(_, callback)| callback), Some(MinibufferCallback::Ripgrep { preview_initial: true, .. }));
@@ -1557,7 +1562,39 @@ impl Editor {
                 if let Some(notice) = notice { self.state.borrow_mut().echo_message = notice; }
             }
         }
-        started || changed || git_changed
+        started || changed || git_changed || direnv_changed
+    }
+
+    /// Begins loading the selected buffer's nearest `.envrc` without waiting for it.
+    pub fn refresh_current_direnv(&mut self) {
+        let (path, directory) = { let state = self.state.borrow(); let buffer = state.buffers.current(); (buffer.file_path().map(Path::to_path_buf), buffer.default_directory().map(Path::to_path_buf)) };
+        let status = self.direnv.request(path.as_deref(), directory.as_deref());
+        let environment = self.direnv.environment(path.as_deref(), directory.as_deref());
+        let mut state = self.state.borrow_mut();
+        state.process_environment = environment;
+        match status {
+            crate::direnv::Status::Denied => state.echo_message = "direnv: denied".into(),
+            crate::direnv::Status::None if crate::direnv::Manager::directory(path.as_deref(), directory.as_deref()).is_some() => state.echo_message = "direnv: direnv executable not found".into(),
+            _ => {}
+        }
+    }
+
+    /// Requests a fresh async `direnv export json` after an `.envrc` edit or allow.
+    pub fn reload_direnv(&mut self) { let (path, directory) = { let state = self.state.borrow(); let buffer = state.buffers.current(); (buffer.file_path().map(Path::to_path_buf), buffer.default_directory().map(Path::to_path_buf)) }; self.direnv.invalidate(path.as_deref(), directory.as_deref()); self.refresh_current_direnv(); }
+
+    /// Runs `direnv allow <directory>` and reloads without blocking the editor.
+    pub fn allow_direnv(&mut self) {
+        let (path, directory) = { let state = self.state.borrow(); let buffer = state.buffers.current(); (buffer.file_path().map(Path::to_path_buf), buffer.default_directory().map(Path::to_path_buf)) };
+        let status = self.direnv.allow(path.as_deref(), directory.as_deref());
+        if status == crate::direnv::Status::None { self.state.borrow_mut().echo_message = "direnv: direnv executable not found".into(); }
+    }
+
+    /// The selected buffer's recorded envrc mode-line state.
+    pub fn direnv_lighter(&self) -> &'static str { let state = self.state.borrow(); let buffer = state.buffers.current(); self.direnv.status(buffer.file_path(), buffer.default_directory()).lighter() }
+
+    /// Testable view of the effective environment a selected-buffer process inherits.
+    pub fn process_environment_value(&self, name: &str) -> Option<String> {
+        self.state.borrow().process_environment.as_ref()?.iter().find_map(|(key, value)| (key == name).then(|| value.to_string_lossy().into_owned()))
     }
 
     pub fn process_live_count(&self) -> usize { self.processes.live_count() }
@@ -2093,6 +2130,8 @@ impl Editor {
         let name = state.buffers.current().name().to_owned();
         let point = state.buffers.current().point_char_index();
         state.windows.set_selected_buffer(name, point);
+        drop(state);
+        self.refresh_current_direnv();
         true
     }
 
@@ -2134,7 +2173,9 @@ impl Editor {
 
     /// Opens `path`, or selects its existing buffer when it is already open.
     pub fn find_file(&mut self, path: impl AsRef<Path>) -> io::Result<()> {
-        find_file_in_state(&mut self.state.borrow_mut(), path.as_ref())
+        find_file_in_state(&mut self.state.borrow_mut(), path.as_ref())?;
+        self.refresh_current_direnv();
+        Ok(())
     }
 
     /// Kills the selected buffer and selects the next most-recent buffer.
@@ -2690,6 +2731,8 @@ impl Editor {
     }
 
     fn run_command(&mut self, name: &str) {
+        if name == "envrc-reload" { self.reload_direnv(); return; }
+        if name == "envrc-allow" { self.allow_direnv(); return; }
         if name == "exit-multiple-cursors" {
             let mut state = self.state.borrow_mut();
             let buffer_name = state.buffers.current().name().to_owned();
