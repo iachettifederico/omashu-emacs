@@ -16,6 +16,22 @@ use regex::Regex;
 
 /// Parses a yasnippet body into recursive nodes. Invalid `$` syntax remains text.
 pub fn parse(body:&str)->Template { Template { nodes:BodyParser::new(body).nodes(None) } }
+/// Embedded expressions in source order, including nested field defaults.
+pub fn expressions(template: &Template) -> Vec<&str> {
+    fn collect<'a>(nodes: &'a [Node], expressions: &mut Vec<&'a str>) {
+        for node in nodes {
+            match node {
+                Node::Backtick(expression) | Node::TransformMirror { elisp: expression, .. } => expressions.push(expression),
+                Node::Field { default, .. } | Node::Exit(default) => collect(default, expressions),
+                Node::FieldTransform { default, elisp, .. } => { collect(default, expressions); expressions.push(elisp); }
+                Node::Text(_) | Node::Mirror(_) | Node::SlashTransform { .. } => {}
+            }
+        }
+    }
+    let mut result = Vec::new();
+    collect(&template.nodes, &mut result);
+    result
+}
 /// Expands a template. The callback receives `(elisp, yas_text)` and backticks run once.
 pub fn instantiate<E>(template:&Template, eval:E)->Result<(String,Vec<FieldSpan>,Vec<MirrorSpan>,State),String> where E:FnMut(&str,&str)->Result<String,String> { let (expansion,state)=instantiate_expansion(template,eval)?; Ok((expansion.text,expansion.fields,expansion.mirrors,state)) }
 /// Instantiates a template while retaining the rendered `$0` position.

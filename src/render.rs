@@ -1395,14 +1395,25 @@ impl WindowState {
                     let line_highlights = highlights.iter().filter_map(|(line, start, end, capture)| (*line == source.source_line).then(|| {
                         ((*start).max(source.source_start) - source.source_start, (*end).min(source.source_end).saturating_sub(source.source_start), capture.clone())
                     }).filter(|(start, end, _)| start < end)).collect::<Vec<_>>();
-                    let magit_faces = window.face_runs.iter().filter_map(|run| (run.line == source.source_line.saturating_sub(window.top_line)).then(|| {
+                    // Explicit presentation spans (Magit, RSpec, and yasnippet's
+                    // active field) take precedence over syntax captures.
+                    let mut face_spans = window.face_runs.iter().filter_map(|run| (run.line == source.source_line.saturating_sub(window.top_line)).then(|| {
                         (run.start.max(source.source_start) - source.source_start, run.end.min(source.source_end).saturating_sub(source.source_start), run.face.clone())
                     }).filter(|(start, end, _)| start < end)).collect::<Vec<_>>();
                     let rows_columns = 0..text.chars().count();
-                    let runs = if magit_faces.is_empty() {
+                    let runs = if face_spans.is_empty() {
                         build_line_spans(text, &line_highlights, rows_columns)
                     } else {
-                        magit_line_spans(text, &magit_faces, rows_columns)
+                        // Retain syntax outside explicit spans; the latter stay first
+                        // and therefore win for their active-field cells.
+                        let mut start = 0;
+                        face_spans.extend(build_line_spans(text, &line_highlights, rows_columns.clone()).into_iter().map(|run| {
+                            let end = start + run.text.chars().count();
+                            let span = (start, end, run.face);
+                            start = end;
+                            span
+                        }));
+                        magit_line_spans(text, &face_spans, rows_columns)
                     };
                     let mut column = 0;
                     for run in runs {

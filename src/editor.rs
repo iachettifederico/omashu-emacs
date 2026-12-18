@@ -2421,6 +2421,18 @@ impl Editor {
                 let contents = buffer.contents(); let faces = rspec_faces(&contents);
                 visible_magit_face_runs(&contents, &faces, first_line, window.hscroll, &lines)
             } else { Vec::new() };
+            if buffer.name() == state.buffers.current().name()
+                && let Some(session) = state.snippet_session.as_ref()
+                && let Some(number) = session.active.get(session.index)
+                && let Some(field) = session.fields.iter().find(|field| field.number == *number)
+                && let (Ok((start_line, start_column)), Ok((end_line, end_column))) = (buffer.position(session.start + field.start), buffer.position(session.start + field.end))
+            {
+                for line in start_line..=end_line {
+                    let start = if line == start_line { start_column } else { 0 };
+                    let end = if line == end_line { end_column } else { buffer.line_char_len(line).unwrap_or(0) };
+                    if start < end { face_runs.push(FaceRun { line: line.saturating_sub(first_line), start, end, face: "yas-field-highlight-face".into() }); }
+                }
+            }
             // Private render metadata: do not change the public input shape used by
             // existing pure-layout callers.  `start` is the first wrapped row to draw.
             face_runs.push(FaceRun { line: usize::MAX, start: window.wrap_row, end: window.hscroll, face: "__word_wrap_start".into() });
@@ -2750,10 +2762,32 @@ impl Editor {
         let context=crate::elisp_subset::Context { file_name:buffer.file_path().and_then(|path|path.to_str()), buffer_name:buffer.name(), yas_text };
         match crate::elisp_subset::evaluate_value(expression,&context) { Ok(crate::elisp_subset::Value::Text(text))=>Ok(text), Ok(crate::elisp_subset::Value::Choice(choices))=>Ok(choices.into_iter().next().unwrap_or_default()), Err(error)=>Ok(error.to_string()) }
     }
+    fn snippet_choice(&self, template: &crate::snippets::Template, selected: &[(String, String)]) -> Option<(String, Vec<String>)> {
+        crate::snippets::expressions(template).into_iter().find_map(|expression| {
+            if selected.iter().any(|(chosen, _)| chosen == expression) { return None; }
+            let state = self.state.borrow(); let buffer = state.buffers.current();
+            let context = crate::elisp_subset::Context { file_name: buffer.file_path().and_then(|path| path.to_str()), buffer_name: buffer.name(), yas_text: "" };
+            match crate::elisp_subset::evaluate_value(expression, &context) {
+                Ok(crate::elisp_subset::Value::Choice(choices)) => Some((expression.to_owned(), choices)),
+                Ok(crate::elisp_subset::Value::Text(_)) | Err(_) => None,
+            }
+        })
+    }
     fn expand_snippet_key(&mut self) { let point=self.buffer().point_char_index(); let before=self.buffer().substring(0,point).unwrap_or_default(); let key=before.rsplit(|c:char|c.is_whitespace()).next().unwrap_or_default(); if let Some(snippet)=self.snippet_candidates().into_iter().find(|snippet|snippet.key==key) { self.expand_snippet(snippet,point.saturating_sub(key.chars().count())); } }
     fn set_snippet_field(&mut self, session:&crate::snippets::Session, number:usize, point_at_end:bool) { let Some(field)=session.fields.iter().find(|field|field.number==number) else{return}; let mut state=self.state.borrow_mut(); let buffer=state.buffers.current_mut(); if point_at_end { let _=buffer.set_mark_at(session.start+field.end); let _=buffer.set_point(session.start+field.start); } else { let _=buffer.set_mark_at(session.start+field.start); let _=buffer.set_point(session.start+field.start); } }
-    fn expand_snippet(&mut self, snippet:crate::snippets::Snippet,start:usize) {
-        let template=crate::snippets::parse(&snippet.body); let result=crate::snippets::instantiate_expansion(&template,|expression,yas_text|self.snippet_eval(expression,yas_text)); let Ok((expansion,snippet_state))=result else{return}; let crate::snippets::Expansion { text,fields,exit_offset,.. }=expansion;
+    fn expand_snippet(&mut self, snippet:crate::snippets::Snippet,start:usize) { self.expand_snippet_with_choices(snippet, start, Vec::new()); }
+    fn expand_snippet_with_choices(&mut self, snippet: crate::snippets::Snippet, start: usize, selected: Vec<(String, String)>) {
+        let template = crate::snippets::parse(&snippet.body);
+        if let Some((expression, choices)) = self.snippet_choice(&template, &selected) {
+            let default = choices.first().cloned().unwrap_or_default();
+            self.start_minibuffer("Choose: ".into(), MinibufferKind::Completion(crate::completion::Completion::new(choices)), MinibufferCallback::Rust(Box::new(move |editor, answer| {
+                let mut selected = selected;
+                selected.push((expression, answer.unwrap_or(default)));
+                editor.expand_snippet_with_choices(snippet, start, selected);
+            })));
+            return;
+        }
+        let result=crate::snippets::instantiate_expansion(&template,|expression,yas_text| selected.iter().find(|(chosen, _)| chosen == expression).map_or_else(||self.snippet_eval(expression,yas_text), |(_, value)|Ok(value.clone()))); let Ok((expansion,snippet_state))=result else{return}; let crate::snippets::Expansion { text,fields,exit_offset,.. }=expansion;
         let mut active=fields.iter().map(|field|field.number).filter(|number|*number>0).collect::<Vec<_>>(); active.sort_unstable(); active.dedup();
         let session=crate::snippets::Session { start,end:start+text.chars().count(),state:snippet_state,fields,active,index:0,final_offset:exit_offset.unwrap_or_else(||text.chars().count()) };
         { let mut state=self.state.borrow_mut(); let end=state.buffers.current().point_char_index(); let buffer=state.buffers.current_mut(); let _=buffer.delete_range(start,end); buffer.insert_str(&text); state.snippet_session=(!session.active.is_empty()).then_some(session.clone()); }

@@ -58,6 +58,10 @@ impl Theme {
             let recorded_name = if name == "show-paren-match" { "show_paren_face" } else { name };
             (name.to_owned(), parse_face(fixture, recorded_name, Some(default.foreground)).expect("theme fixture has listed face"))
         }).collect::<Vec<_>>();
+        // doom-one has no yas-field-highlight-face override; yasnippet's default
+        // inherits region, so preserve the recorded region colors for active fields.
+        let yas_field_highlight = faces.iter().find(|(name, _)| name == "region").expect("theme fixture has region").1.clone();
+        faces.push(("yas-field-highlight-face".into(), yas_field_highlight));
         // `hover-m15.json` records eldoc-box-body as unspecified (therefore
         // inherited from default) and eldoc-box-border as a white background.
         faces.push(("eldoc-box-body".into(), default.clone()));

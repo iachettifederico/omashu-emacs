@@ -1,6 +1,6 @@
 //! S5 replay: snippets are loaded only from fixture directories, never the user's home.
 use std::{fs, path::Path};
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use my_emacs::{buffer::Buffer, editor::Editor, keys::Key, theme::Theme};
 use tempfile::tempdir;
 
 fn press(editor: &mut Editor, keys: &str) { for key in keys.split_whitespace() { editor.handle_key(key.parse::<Key>().unwrap()); } }
@@ -43,6 +43,20 @@ fn setup() -> (tempfile::TempDir, Editor) {
     assert_eq!(view.candidates.into_iter().map(|candidate| candidate.text).collect::<Vec<_>>(), ["do", "def", "class test", "Lorem ipsum", "Shebang Line", "Camel Case File Name"]);
 }
 
+#[test]
+fn active_field_face_covers_the_active_field_and_moves_on_tab() {
+    let (temp, mut editor) = setup();
+    assert_eq!(Theme::load().face("yas-field-highlight-face"), Theme::load().face("region"));
+    write(&temp.path().join("snippets/ruby-ts-mode/04-pair.yasnippet"), "# key: pair\n# name: pair\n# --\n${1:left} ${2:right} $0");
+    editor.insert_current_text("pair");
+    press(&mut editor, "<backtab>");
+    let inputs = editor.render_window_inputs(80, 10);
+    assert_eq!(inputs[0].face_runs.iter().filter(|face| face.face == "yas-field-highlight-face").map(|face| (face.line, face.start, face.end)).collect::<Vec<_>>(), [(0, 0, 4)]);
+    press(&mut editor, "TAB");
+    let inputs = editor.render_window_inputs(80, 10);
+    assert_eq!(inputs[0].face_runs.iter().filter(|face| face.face == "yas-field-highlight-face").map(|face| (face.line, face.start, face.end)).collect::<Vec<_>>(), [(0, 5, 10)]);
+}
+
 #[test] fn replay_no_snippet_message() { let (_temp, mut editor) = setup(); editor.insert_current_text("none"); press(&mut editor, "<backtab>"); assert_eq!(editor.buffer().contents(), "none"); assert_eq!(editor.echo_message(), ""); }
 
 #[test] fn replay_parent_modes() {
@@ -57,5 +71,22 @@ fn setup() -> (tempfile::TempDir, Editor) {
 #[test] fn replay_jeg2_camelize_void_text() { let (_temp, mut editor) = setup(); editor.insert_current_text("ct"); press(&mut editor, "<backtab>"); assert_eq!(editor.buffer().contents(), "class Symbol’s function definition is void: jeg2/camelize < MiniTest::Unit::TestCase\n  \nend"); }
 
 #[test]
-#[ignore = "choose-value interaction is a separate later run"]
-fn replay_yas_choose_value() {}
+fn replay_yas_choose_value() {
+    let (_temp, mut editor) = setup();
+    editor.set_current_mode_name("fundamental-mode");
+    editor.insert_current_text("shebang");
+    press(&mut editor, "<backtab>");
+    let view = editor.minibuffer().expect("choose-value opens completion");
+    assert!(view.display_prompt.ends_with("Choose: "));
+    assert_eq!(view.candidates.into_iter().map(|candidate| candidate.text).collect::<Vec<_>>(), ["/usr/bin/env ruby", "/bin/bash", "/bin/sh"]);
+    press(&mut editor, "C-n RET");
+    assert_eq!(editor.buffer().contents(), "#!/bin/bash\n");
+    assert_eq!(editor.snippet_active_field(), Some(1));
+
+    let (_temp, mut cancelled) = setup();
+    cancelled.set_current_mode_name("fundamental-mode");
+    cancelled.insert_current_text("shebang");
+    press(&mut cancelled, "<backtab> C-g");
+    assert_eq!(cancelled.buffer().contents(), "#!/usr/bin/env ruby\n");
+    assert_eq!(cancelled.snippet_active_field(), Some(1));
+}
