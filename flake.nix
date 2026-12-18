@@ -4,8 +4,8 @@
   # Offered to `nix run`/`nix build` users of this flake (Nix asks before trusting it).
   # NixOS installs configure the cache in nix.settings instead (see the README).
   nixConfig = {
-    extra-substituters = [ "https://my-emacs.cachix.org" ];
-    extra-trusted-public-keys = [ "my-emacs.cachix.org-1:CACHIX_PUBLIC_KEY_PENDING" ];
+    extra-substituters = [ "https://omashu-emacs.cachix.org" ];
+    extra-trusted-public-keys = [ "omashu-emacs.cachix.org-1:bZfWYS12NMKeGeOY0kVpzydOy3skF2ocj8oPiRKJjfc=" ];
   };
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";

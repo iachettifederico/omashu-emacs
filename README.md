@@ -26,9 +26,9 @@ The following recipe is self-contained for a NixOS flake configuration.
 
    ```nix
    nix.settings = {
-     substituters = [ "https://my-emacs.cachix.org" ];
+     substituters = [ "https://omashu-emacs.cachix.org" ];
      trusted-public-keys = [
-       "my-emacs.cachix.org-1:CACHIX_PUBLIC_KEY_PENDING"
+       "omashu-emacs.cachix.org-1:bZfWYS12NMKeGeOY0kVpzydOy3skF2ocj8oPiRKJjfc="
      ];
    };
    ```

@@ -37,7 +37,7 @@ jobs:
       - uses: cachix/cachix-action@v18
         if: env.CACHIX_AUTH_TOKEN != ''
         with:
-          name: my-emacs
+          name: omashu-emacs
           authToken: ${{ env.CACHIX_AUTH_TOKEN }}
       # Evaluates the NixOS module check and the flake outputs.
       - run: nix flake check -L
