@@ -113,3 +113,10 @@ with the user's config records the expected behavior (port-from-emacs); MAYBE en
   named; changed counted after the save). window_word_wrap actual_window_wraps_continuations_and_draws_two_cell_tabs
   ("right padding strip has no overflowing text pixels") flaked a second time (L22), passed 3/3 on rerun: tracked as
   its own item to diagnose before M14 closes.
+- L18 (flake diagnosis): reproduced at fixed width 656 (10 px cells, 63 columns). The pixel in the right padding strip
+  is hl-line #121212, not text: full-row fills (hl-line, region, highlights) paint the internal padding, as Emacs never
+  does. Fix: clip fills to the text area at the source.
+- L19 (flake fixed): the test-server screenshot now returns the state of the same redraw, and wait_idle waits until the
+  presented size equals the surface config; tests take geometry from the paired state and assert PNG size = state
+  size. Fills are clipped to the text area as Emacs does. Verified: window_word_wrap 10/10, all 8 window test files,
+  suite 0, clippy clean.

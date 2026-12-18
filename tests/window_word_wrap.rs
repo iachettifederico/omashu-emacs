@@ -279,6 +279,49 @@ fn actual_window_registers_ruby_commands_and_translates_hyper_keys() {
 
 #[test]
 #[ignore = "requires Wayland, GPU, and Hyprland workspace 2"]
+fn actual_window_clips_wrapped_text_at_fractional_widths() {
+    let directory = tempfile::tempdir().unwrap();
+    let file = directory.path().join("fractional-wrap.txt");
+    fs::write(&file, format!("ab\t{}", "continuation ".repeat(20))).unwrap();
+    let background = theme_background("default");
+
+    // 656 places the final cell on a fractional physical boundary; 664 is an
+    // integral-cell control width.  Neither may paint the fixed right margin.
+    for width in [656, 664] {
+        let screenshot = directory.path().join(format!("fractional-wrap-{width}.png"));
+        let mut harness = Harness::launch_sized(&file, width, 650).unwrap();
+        harness.press("C-n").unwrap();
+        harness.wait_idle().unwrap();
+        let state = harness.screenshot_with_state(&screenshot).unwrap();
+        let image = harness.screenshot_image(&screenshot).unwrap();
+        assert_eq!(
+            (image.width(), image.height()),
+            (state.window_width, state.window_height),
+            "screenshot size differs from reported state at requested width {width}",
+        );
+        let cursor_row_top = state.cursor.y.saturating_sub(state.cell_height as u32);
+        let non_cursor_row_top = cursor_row_top.saturating_sub(state.cell_height as u32);
+        let right = state.window_width.saturating_sub(12);
+        for (label, top) in [("cursor", cursor_row_top), ("non-cursor", non_cursor_row_top)] {
+            let bottom = (top + state.cell_height as u32).min(state.window_height);
+            for x in right..state.window_width {
+                for y in top..bottom {
+                    assert_eq!(
+                        harness.pixel(&screenshot, x, y).unwrap(),
+                        background,
+                        "{label} row padding pixel ({x}, {y}) differs at requested width {width}; actual width {}, cell width {}, columns {}",
+                        state.window_width,
+                        state.cell_width,
+                        ((state.window_width.saturating_sub(24)) as f32 / state.cell_width).floor(),
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires Wayland, GPU, and Hyprland workspace 2"]
 fn actual_window_wraps_continuations_and_draws_two_cell_tabs() {
     let directory = tempfile::tempdir().unwrap();
     let file = directory.path().join("word-wrap.txt");
@@ -288,11 +331,16 @@ fn actual_window_wraps_continuations_and_draws_two_cell_tabs() {
 
     harness.press("C-n").unwrap();
     harness.wait_idle().unwrap();
-    let continuation = harness.state().unwrap();
+    let continuation = harness.screenshot_with_state(&screenshot).unwrap();
     assert!(continuation.point > 0, "C-n moves to the wrapped continuation");
     let continuation_row = ((continuation.cursor.y.saturating_sub(13) as f32) / continuation.cell_height).floor() as u32;
     assert_eq!(continuation_row, 1, "C-n places point on body screen row 1");
-    harness.screenshot(&screenshot).unwrap();
+    let image = harness.screenshot_image(&screenshot).unwrap();
+    assert_eq!(
+        (image.width(), image.height()),
+        (continuation.window_width, continuation.window_height),
+        "screenshot size differs from reported state",
+    );
     let background = theme_background("default");
     let row_top = continuation.cursor.y.saturating_sub(continuation.cell_height as u32);
     let row_bottom = (row_top + continuation.cell_height as u32).min(continuation.window_height);

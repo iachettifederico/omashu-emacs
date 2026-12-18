@@ -235,8 +235,13 @@ pub fn run_window(editor: Editor, title: String) -> Result<(), String> {
 
 /// Starts the desktop front end with the application-owned server, when enabled by main.rs.
 pub fn run_window_with_server(editor: Editor, title: String, server: Option<crate::server::Server>) -> Result<(), String> {
+    run_window_with_server_size(editor, title, server, None)
+}
+
+/// Starts the desktop front end at a fixed logical size for an opt-in desktop test.
+pub fn run_window_with_server_size(editor: Editor, title: String, server: Option<crate::server::Server>, window_size: Option<(u32, u32)>) -> Result<(), String> {
     let event_loop = EventLoop::<ProcessWake>::with_user_event().build().map_err(|error| format!("could not create event loop: {error}"))?;
-    let mut app = EditorApplication::new(editor, title, event_loop.create_proxy(), server);
+    let mut app = EditorApplication::new(editor, title, event_loop.create_proxy(), server, window_size);
     event_loop
         .run_app(&mut app)
         .map_err(|error| format!("window event loop failed: {error}"))?;
@@ -918,13 +923,15 @@ struct EditorApplication {
     idle_waiters: Vec<mpsc::Sender<crate::server::Reply>>,
     input_frame: u64,
     presented_frames: u64,
+    last_presented_size: Option<(u32, u32)>,
+    window_size: Option<(u32, u32)>,
 }
 
 impl EditorApplication {
-    fn new(mut editor: Editor, title: String, process_proxy: EventLoopProxy<ProcessWake>, server: Option<crate::server::Server>) -> Self {
+    fn new(mut editor: Editor, title: String, process_proxy: EventLoopProxy<ProcessWake>, server: Option<crate::server::Server>, window_size: Option<(u32, u32)>) -> Self {
         let wake_proxy = process_proxy.clone();
         editor.set_process_wake(Arc::new(move || { let _ = wake_proxy.send_event(ProcessWake::Output); }));
-        Self { editor, modifiers: ModifiersState::default(), title, state: None, failure: None, cursor_position: (0.0, 0.0), mouse_down: None, started: std::time::Instant::now(), server, idle_waiters: Vec::new(), input_frame: 0, presented_frames: 0 }
+        Self { editor, modifiers: ModifiersState::default(), title, state: None, failure: None, cursor_position: (0.0, 0.0), mouse_down: None, started: std::time::Instant::now(), server, idle_waiters: Vec::new(), input_frame: 0, presented_frames: 0, last_presented_size: None, window_size }
     }
 
     fn drain_server(&mut self) -> bool {
@@ -947,7 +954,8 @@ impl EditorApplication {
     }
 
     fn reply_if_idle(&mut self) {
-        if self.presented_frames >= self.input_frame && self.editor.next_deadline().is_none_or(|deadline| deadline > std::time::Instant::now()) {
+        let size_is_current = self.state.as_ref().is_some_and(|state| self.last_presented_size == Some((state.config.width, state.config.height)));
+        if size_is_current && self.presented_frames >= self.input_frame && self.editor.next_deadline().is_none_or(|deadline| deadline > std::time::Instant::now()) {
             for reply in self.idle_waiters.drain(..) { let _ = reply.send(crate::server::Reply::ok("")); }
         }
     }
@@ -992,8 +1000,9 @@ impl ApplicationHandler<ProcessWake> for EditorApplication {
         if self.state.is_some() || self.failure.is_some() {
             return;
         }
+        let (width, height) = self.window_size.unwrap_or((900, 650));
         let attributes = Window::default_attributes()
-            .with_inner_size(LogicalSize::new(900.0, 650.0))
+            .with_inner_size(LogicalSize::new(width as f64, height as f64))
             // A monospace cell is about 0.6 em; the exact minimum is set again once metrics are measured.
             .with_min_inner_size({ let (width, height) = minimum_window_size(RenderMetrics { cell_width: FONT_SIZE * 0.6, ..RenderMetrics::scaled(1.0) }); LogicalSize::new(width, height) })
             .with_title(&self.title);
@@ -1084,6 +1093,7 @@ impl ApplicationHandler<ProcessWake> for EditorApplication {
                     event_loop.exit();
                 } else {
                     self.presented_frames += 1;
+                    self.last_presented_size = self.state.as_ref().map(|state| (state.config.width, state.config.height));
                     self.reply_if_idle();
                 }
             }
@@ -1479,7 +1489,15 @@ impl WindowState {
         let y = |value: f32| 1.0 - value / logical_height * 2.0;
         let surface_is_srgb = self.config.format.is_srgb();
         let mut vertices = Vec::new();
+        // Every fill shares the same text-area bounds as glyph rendering.  In
+        // particular this clips full-row hl-line, regions, Magit faces, completion
+        // rows, and Corfu cells before they become GPU geometry.
         let mut rectangle = |left: f32, top: f32, right: f32, bottom: f32, color: [f32; 4]| {
+            let left = left.max(PADDING);
+            let top = top.max(PADDING);
+            let right = right.min(logical_width - PADDING);
+            let bottom = bottom.min(logical_height - PADDING);
+            if left >= right || top >= bottom { return; }
             vertices.extend([RectVertex { position: [x(left), y(top)], color }, RectVertex { position: [x(right), y(top)], color }, RectVertex { position: [x(right), y(bottom)], color }, RectVertex { position: [x(left), y(top)], color }, RectVertex { position: [x(right), y(bottom)], color }, RectVertex { position: [x(left), y(bottom)], color }]);
         };
         for (row, backgrounds) in screen_backgrounds.iter().enumerate() {
@@ -1521,9 +1539,18 @@ impl WindowState {
                 }
             }
         }
+        drop(rectangle);
         self.region_renderer.update(&self.device, &self.queue, &vertices);
         self.viewport.update(&self.queue, Resolution { width: self.config.width, height: self.config.height });
-        let bounds = TextBounds { left: 0, top: 0, right: self.config.width as i32, bottom: self.config.height as i32 };
+        // Grid cells may end at a fractional physical pixel.  Clip both shaped glyphs
+        // and cell rectangles to the usable text area so antialiasing and fills cannot
+        // leak into the fixed frame padding.
+        let padding = (PADDING * scale).ceil() as u32;
+        let clip_right = self.config.width.saturating_sub(padding);
+        let clip_bottom = self.config.height.saturating_sub(padding);
+        // Glyphon applies `TextArea::scale` to `TextBounds`, so its bounds stay in
+        // logical coordinates while the wgpu scissor above is physical.
+        let bounds = TextBounds { left: PADDING as i32, top: PADDING as i32, right: (logical_width - PADDING).floor() as i32, bottom: (logical_height - PADDING).floor() as i32 };
         frame_stats::measure(&mut stats, frame_stats::Phase::Prepare, || self.text_renderer.prepare(&self.device, &self.queue, &mut self.font_system, &mut self.atlas, &self.viewport,
             [TextArea { buffer: &self.text, left: PADDING * scale, top: PADDING * scale, scale, bounds, default_color: glyph_color(self.theme.face("default").foreground), custom_glyphs: &[] }],
             &mut self.swash_cache)).map_err(|error| format!("could not prepare text rendering: {error}"))?;
@@ -1539,10 +1566,14 @@ impl WindowState {
         let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("my-emacs render") });
         {
             let mut pass = encoder.begin_render_pass(&RenderPassDescriptor { label: Some("my-emacs text"), color_attachments: &[Some(RenderPassColorAttachment { view: &view, depth_slice: None, resolve_target: None, ops: Operations { load: LoadOp::Clear(clear_color(self.theme.face("default").background.expect("default has background"), surface_is_srgb)), store: wgpu::StoreOp::Store } })], depth_stencil_attachment: None, timestamp_writes: None, occlusion_query_set: None, multiview_mask: None });
+            pass.set_scissor_rect(padding, padding, clip_right.saturating_sub(padding), clip_bottom.saturating_sub(padding));
             self.region_renderer.render(&mut pass);
             self.text_renderer.render(&self.atlas, &self.viewport, &mut pass).map_err(|error| format!("could not render text: {error}"))?;
         }
         let screenshot = self.screenshot.take();
+        // The reply carries this exact redraw's state, so test geometry cannot be
+        // paired with an earlier frame when Hyprland configures a new surface size.
+        let screenshot_state = self.last_state.clone();
         let readback = screenshot.as_ref().map(|_| {
             let bytes_per_pixel = 4;
             let unpadded = self.config.width * bytes_per_pixel;
@@ -1572,7 +1603,7 @@ impl WindowState {
                 writer.finish().map_err(|error| format!("could not finish screenshot {}: {error}", path.display()))?;
                 Ok(())
             });
-            let _ = reply.send(match result { Ok(()) => crate::server::Reply::ok(""), Err(error) => crate::server::Reply::error(error) });
+            let _ = reply.send(match result { Ok(()) => crate::server::Reply::ok(screenshot_state), Err(error) => crate::server::Reply::error(error) });
         }
         self.queue.present(frame);
         frame_stats::record(&mut stats, frame_stats::Phase::SubmitPresent, submit_started, 0);

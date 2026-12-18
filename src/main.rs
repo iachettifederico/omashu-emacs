@@ -1,6 +1,6 @@
 use std::{env, fs, path::PathBuf, process::ExitCode, sync::Arc};
 
-use my_emacs::{buffer::Buffer, editor::Editor, render::run_window_with_server, server::Server};
+use my_emacs::{buffer::Buffer, editor::Editor, render::run_window_with_server_size, server::Server};
 
 fn main() -> ExitCode {
     match run() {
@@ -13,7 +13,7 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<(), String> {
-    let (path, init, test_socket) = parse_args(env::args().skip(1))?;
+    let (path, init, test_socket, test_window_size) = parse_args(env::args().skip(1))?;
     let mut editor = open_startup_editor(path.as_deref())?;
     // The editor's own data (backups, files-buffers-m12 L2) lives in ~/.my-emacs.
     if let Some(directory) = my_emacs::backup::default_data_directory() { editor.set_data_directory(directory); }
@@ -37,7 +37,7 @@ fn run() -> Result<(), String> {
     };
     let pid_file = test_socket.as_ref().and(server.as_ref()).map(|server| server.socket_path().parent().expect("socket always has parent").join("my-emacs.pid"));
     if let Some(pid_file) = &pid_file { fs::write(pid_file, std::process::id().to_string()).map_err(|error| format!("could not write test server PID: {error}"))?; }
-    let result = run_window_with_server(editor, format!("my-emacs — {file_name}"), server);
+    let result = run_window_with_server_size(editor, format!("my-emacs — {file_name}"), server, test_window_size);
     if let Some(pid_file) = pid_file { let _ = fs::remove_file(pid_file); }
     result
 }
@@ -73,13 +73,14 @@ fn open_startup_editor(path: Option<&std::path::Path>) -> Result<Editor, String>
     Ok(editor)
 }
 
-/// The optional file, `--init` path and `--test-server` socket.
-type StartupArgs = (Option<PathBuf>, Option<PathBuf>, Option<PathBuf>);
+/// The optional file, `--init` path, `--test-server` socket, and test-only logical window size.
+type StartupArgs = (Option<PathBuf>, Option<PathBuf>, Option<PathBuf>, Option<(u32, u32)>);
 
 fn parse_args(args: impl Iterator<Item = String>) -> Result<StartupArgs, String> {
     let mut path = None;
     let mut init = None;
     let mut test_socket = None;
+    let mut test_window_size = None;
     let mut args = args.peekable();
     while let Some(argument) = args.next() {
         if argument == "--init" {
@@ -88,17 +89,28 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<StartupArgs, String>
                 return Err("--init may only be given once\nusage: my-emacs [--init <path>] [--test-server <socket-path>] [<file>]".to_owned());
             }
         } else if argument == "--test-server" {
-            let value = args.next().ok_or_else(|| "--test-server requires a socket path\nusage: my-emacs [--init <path>] [--test-server <socket-path>] [<file>]".to_owned())?;
+            let value = args.next().ok_or_else(|| "--test-server requires a socket path\nusage: my-emacs [--init <path>] [--test-server <socket-path>] [--test-window-size <width>x<height>] [<file>]".to_owned())?;
             if test_socket.replace(PathBuf::from(value)).is_some() {
-                return Err("--test-server may only be given once\nusage: my-emacs [--init <path>] [--test-server <socket-path>] [<file>]".to_owned());
+                return Err("--test-server may only be given once\nusage: my-emacs [--init <path>] [--test-server <socket-path>] [--test-window-size <width>x<height>] [<file>]".to_owned());
             }
+        } else if argument == "--test-window-size" {
+            let value = args.next().ok_or_else(|| "--test-window-size requires <width>x<height>\nusage: my-emacs [--init <path>] [--test-server <socket-path>] [--test-window-size <width>x<height>] [<file>]".to_owned())?;
+            if test_window_size.replace(parse_window_size(&value)?).is_some() { return Err("--test-window-size may only be given once".to_owned()); }
         } else if argument.starts_with('-') {
             return Err(format!("unknown option: {argument}\nusage: my-emacs [--init <path>] [--test-server <socket-path>] [<file>]"));
         } else if path.replace(PathBuf::from(argument)).is_some() {
             return Err("expected exactly one file path\nusage: my-emacs [--init <path>] [<file>]".to_owned());
         }
     }
-    Ok((path, init, test_socket))
+    Ok((path, init, test_socket, test_window_size))
+}
+
+fn parse_window_size(value: &str) -> Result<(u32, u32), String> {
+    let (width, height) = value.split_once('x').ok_or_else(|| "--test-window-size must be <width>x<height>".to_owned())?;
+    let width = width.parse().map_err(|_| "--test-window-size width must be a positive integer".to_owned())?;
+    let height = height.parse().map_err(|_| "--test-window-size height must be a positive integer".to_owned())?;
+    if width == 0 || height == 0 { return Err("--test-window-size dimensions must be positive".to_owned()); }
+    Ok((width, height))
 }
 
 #[cfg(test)]
@@ -115,8 +127,8 @@ mod tests {
 
     #[test]
     fn no_file_argument_starts_in_the_scratch_buffer() {
-        let (path, init, test_socket) = parse_args(std::iter::empty()).unwrap();
-        assert_eq!((path, init, test_socket), (None, None, None));
+        let (path, init, test_socket, test_window_size) = parse_args(std::iter::empty()).unwrap();
+        assert_eq!((path, init, test_socket, test_window_size), (None, None, None, None));
         let editor = open_startup_editor(None).unwrap();
         assert_eq!(editor.buffer().name(), "*scratch*");
         assert_eq!(editor.buffer().file_path(), None);
@@ -137,7 +149,7 @@ mod tests {
 
     #[test]
     fn options_without_a_file_still_parse() {
-        let (path, init, _) = parse_args(["--init".to_owned(), "/tmp/init.rb".to_owned()].into_iter()).unwrap();
+        let (path, init, _, _) = parse_args(["--init".to_owned(), "/tmp/init.rb".to_owned()].into_iter()).unwrap();
         assert_eq!((path, init), (None, Some(PathBuf::from("/tmp/init.rb"))));
     }
 }
