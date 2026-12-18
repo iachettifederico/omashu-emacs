@@ -80,7 +80,7 @@ user's elpa are the oracle. Clocking and export to other file types are MAYBE: o
   (org-shifttab) and a major-mode map beats the user's global yas <backtab>, exactly as in their Emacs; snippets
   expand there via C-<tab>. An ACTIVE snippet field still wins TAB (yas-keymap is an overlay map), and org-cycle off
   headings dispatches the ordinary indent-for-tab-command so the snippet/corfu chain keeps working.
-- L14 (T2b): C-u was unbound; it is now Emacs's universal-argument (C-u multiplies by 4, digits after it set the
+- L14 (T2b, corrected by L17/L18): C-u is now Emacs's universal-argument (C-u multiplies by 4, digits after it set the
   number), read by Ruby commands through Editor.prefix_argument (the shot macros' numeric ARG). Commands that ignore
   the prefix are unchanged. The user's config does not rebind C-u.
 - L15 (T4): org-modern-mode is a buffer-local minor mode (M-x org-modern-mode), enabled by an :org_mode hook in
@@ -93,3 +93,12 @@ user's elpa are the oracle. Clocking and export to other file types are MAYBE: o
   "Recorded Author" placeholder in fixture/test/export constant, recorder sets user-full-name, the scan is now
   case-insensitive and strips only the fiachetti/ token. History rewrite of main needs a force-push: offered to the
   user, not done. Also: production export no longer embeds the 420 KB fixture (const head/CSS).
+- L17 (T7 closing verify): not ready to push. P1 advice double-mirrors multiple cursors; P2 early-return commands
+  bypass advice; removing the last advice breaks native commands; electric-pair gate ignored with multiple cursors;
+  Org face mapping overwrote SHARED theme faces (builtin/constant/string) so plain Ruby buffers changed color; L14 was
+  wrong (C-u C-h B already existed) and C-u interception swallowed user C-u sequences and left a stale prefix after
+  self-insert. All sent to one fix run. Init loading before the startup file matches Emacs and stays.
+- L18 (closing fixes): shared theme faces restored to fixtures/theme.json (Org replays compare face names);
+  advised native commands mirror multiple cursors once; removing the last advice unregisters it; electric-pair gate
+  covers multiple cursors; C-u is the keymap command universal-argument (user C-u bindings and C-u C-h B work, the
+  prefix clears after every command); early-return commands honor advice.

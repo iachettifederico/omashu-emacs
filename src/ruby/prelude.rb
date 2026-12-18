@@ -127,7 +127,11 @@ module Editor
 
   def self.remove_advice(name, handle)
     name = name.to_s
-    @advice[name]&.reject! { |entry| entry[0] == handle }
+    @advice[name].reject! { |entry| entry[0] == handle } if @advice[name]
+    if @advice[name] && @advice[name].empty?
+      @advice.delete(name)
+      __host("unadvice", name)
+    end
   end
 
   def self.__call_advised(name)

@@ -193,10 +193,17 @@ impl Keymap {
 
     /// Binds a sequence, replacing any command above or below that sequence.
     pub fn bind(&mut self, sequence: KeySequence, command: impl Into<String>) {
-        self.bindings.retain(|(existing, _)| {
+        self.bindings.retain(|(existing, existing_command)| {
+            if existing == &sequence { return false; }
+            // universal-argument is both a command and the root of user prefix bindings.
+            if existing_command == "universal-argument" && starts_with(sequence.keys(), existing.keys()) { return true; }
             !starts_with(existing.keys(), sequence.keys()) && !starts_with(sequence.keys(), existing.keys())
         });
         self.bindings.push((sequence, command.into()));
+    }
+
+    fn has_continuation(&self, sequence: &KeySequence) -> bool {
+        self.bindings.iter().any(|(binding, _)| binding.keys().starts_with(sequence.keys()) && binding.keys().len() > sequence.keys().len())
     }
 
     /// Remaps a command inherited from a less-specific map.  This models
@@ -255,11 +262,12 @@ pub enum DispatchOutcome {
 pub struct Dispatcher {
     keymap: Keymap,
     pending: Vec<Key>,
+    dispatched_prefix: bool,
 }
 
 impl Dispatcher {
     pub fn new(keymap: Keymap) -> Self {
-        Self { keymap, pending: Vec::new() }
+        Self { keymap, pending: Vec::new(), dispatched_prefix: false }
     }
 
     pub fn feed(&mut self, key: Key) -> DispatchOutcome {
@@ -277,6 +285,7 @@ impl Dispatcher {
     pub fn feed_keymaps(&mut self, keymaps: &[&Keymap], key: Key) -> DispatchOutcome {
         if key.is_keyboard_quit() {
             self.pending.clear();
+            self.dispatched_prefix = false;
             return DispatchOutcome::Run("keyboard-quit".into());
         }
 
@@ -290,11 +299,21 @@ impl Dispatcher {
             lookup = lookup_keymaps(keymaps, &sequence);
         }
         match lookup {
+            Lookup::Command(command) if keymaps.iter().any(|keymap| keymap.has_continuation(&sequence)) => {
+                self.dispatched_prefix = true;
+                DispatchOutcome::Run(command)
+            }
             Lookup::Command(command) => {
                 self.pending.clear();
+                self.dispatched_prefix = false;
                 DispatchOutcome::Run(command)
             }
             Lookup::Prefix => DispatchOutcome::Pending(format!("{sequence}-")),
+            Lookup::Unbound if self.dispatched_prefix => {
+                self.pending.clear();
+                self.dispatched_prefix = false;
+                self.feed_keymaps(keymaps, key)
+            }
             Lookup::Unbound => {
                 self.pending.clear();
                 if sequence.keys().len() == 1 && let Some(character) = key.is_self_insert() {
@@ -392,6 +411,7 @@ pub fn default_global_keymap() -> Keymap {
         ("C-.", "embark-act"),
         ("C-;", "embark-dwim"),
         ("C-h B", "embark-bindings"),
+        ("C-u", "universal-argument"),
         ("C-u C-h B", "embark-bindings"),
         ("C-c f", "consult-find"),
         ("C-c r", "consult-ripgrep"),

@@ -74,8 +74,8 @@ Core capabilities the features below implicitly depend on. Build these first.
    - Needs: global and mode-local keymaps, multi-key prefixes (=H-D=, =H-o=, =H-r=),
      key translation (Menu+mods -> Hyper), mouse events, remapping commands.
 
-** IN-PROGRESS Major/minor modes and hooks
-   - M15: buffer-local state (=setq_local=) and buffer-local hooks (=add_hook=) now isolate Ruby formatter/LSP state and run find-file and major-mode hooks. Global minor modes and advice/overrides remain absent work.
+** DONE Major/minor modes and hooks
+   - Done: M15 buffer-local state (=setq_local=) and buffer-local hooks (=add_hook=) isolate Ruby formatter/LSP state and run find-file and major-mode hooks. M16 adds global minor modes, =:after_init= and command advice/overrides; org-modern uses the org-mode hook (L15).
    - Evidence: whole config (tree-sitter remaps, mode hooks, file associations)
    - Needs: file-type -> mode selection, buffer-local state, global minor modes,
      lifecycle hooks (after-init, find-file, mode hooks), advice/overrides.
@@ -440,29 +440,34 @@ scratch buffer should be ruby so we can add on-the-fly configurations/tests
 
 * Org-mode
 
-** TODO Block templates
+** DONE Block templates
+   - Done: M16 implements =C-c C-,= templates from the user's alist (src, quote, verse, comment, example, export and center) and shot-compatible numeric prefixes. In Org buffers =<backtab>= is =org-shifttab=, as in Emacs (L13).
    - Source: § org-mode / Blocks / Custom block templates
    - Does: shortcuts for src, quote, verse, comment, example, export and center blocks.
 
-** TODO Org eye candy
+** DONE Org eye candy
+   - Done: M16 enables buffer-local =org-modern-mode= from the org-mode hook; box borders and =:align-to= stretches are approximated (L15).
    - Package: =org-modern= — § org-mode / Eye candy
 
 ** MAYBE Clocking
    - Source: § org-mode / Clocking
    - Does: clock entries go into a =CLOCKING= drawer; durations shown as h:mm.
 
-** TODO Org Babel
+** DONE Org Babel
+   - Done: M16 provides native fontification; Ruby, the closed Emacs Lisp subset, Org raw-silent execution (L5), and Mermaid via =mmdc= without confirmation. Install mermaid-cli for real diagrams (L3).
    - Package: =org=, =ob-mermaid=, =fiachetti/org-confirm-babel-evaluate=
      — § org-mode / Org Babel, § org-mode / Mermaid
    - Does: native fontification in src blocks; execute Ruby, Emacs Lisp, Org and
      Mermaid (via =mmdc=). Mermaid runs without confirmation; others ask.
 
-** TODO Shot macros
+** DONE Shot macros
+   - Done: M16 renumbers ={{{shot(N)}}}= macros in order and inserts then renumbers a new macro; =C-u= supplies the numeric prefix.
    - Source: =fiachetti/populate-org-shots=, =fiachetti/insert-and-populate-org-shots=
      — § org-mode / Populate org-mode shots
    - Does: renumber ={{{shot(N)}}}= macros in order; insert a new one and renumber.
 
-** TODO HTML export highlighting
+** DONE HTML export highlighting
+   - Done: M16 exports body and full HTML through =C-c C-e h h= / =h H= with doom-one htmlize colors (L6).
    - Package: =htmlize= — § org-mode / Org Export Support
 
 ** MAYBE Org export to different types of files

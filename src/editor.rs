@@ -591,7 +591,7 @@ fn multiple_cursor_run_once(name: &str) -> bool {
         | "mc/skip-to-next-like-this" | "mc/edit-lines" | "undo-tree-undo" | "undo-tree-redo"
         | "keyboard-quit" | "save-buffer" | "other-window" | "split-window-below"
         | "split-window-right" | "delete-other-windows" | "windmove-left" | "windmove-right"
-        | "windmove-up" | "windmove-down" | "execute-extended-command")
+        | "windmove-up" | "windmove-down" | "execute-extended-command" | "electric-pair-mode")
 }
 
 fn record_current_place(state: &mut State) {
@@ -1051,7 +1051,10 @@ impl Editor {
             DispatchOutcome::SelfInsert(character) => {
                 { let mut state = self.state.borrow_mut(); state.which_key_due = None; state.which_key = None; state.expand_region_history.clear(); }
                 if self.wgrep_rejects_edit() {
-                    self.state.borrow_mut().echo_message = "Text is read-only".into();
+                    let mut state = self.state.borrow_mut();
+                    state.echo_message = "Text is read-only".into();
+                    state.prefix_argument = None;
+                    state.prefix_argument_has_digits = false;
                     return;
                 }
 
@@ -1076,6 +1079,8 @@ impl Editor {
                 let point = state.buffers.current().point_char_index();
                 state.windows.save_selected_point(point);
                 state.last_command_was_self_insert = true;
+                state.prefix_argument = None;
+                state.prefix_argument_has_digits = false;
                 drop(state);
                 self.schedule_corfu_popup();
                 self.refresh_snippet_after_edit();
@@ -3265,16 +3270,17 @@ impl Editor {
     /// move through history and must not become new history nodes.
     fn dispatch_command(&mut self, name: &str) {
         let point_before = self.state.borrow().buffers.current().point_char_index();
-        if name == "server-edit" { self.server_edit(); self.normalize_current_point_after_command(point_before); return; }
-        if name == "hover-help-at-point" { self.hide_hover(false); self.request_hover(); self.normalize_current_point_after_command(point_before); return; }
-        if name == "yas-expand" { self.expand_snippet_key(); self.normalize_current_point_after_command(point_before); return; }
-        if name == "yas-insert-snippet" { self.insert_snippet_prompt(); self.normalize_current_point_after_command(point_before); return; }
-        if name == "yas-recompile-all" { self.state.borrow_mut().echo_message = "Snippets reloaded".into(); self.normalize_current_point_after_command(point_before); return; }
-        if name == "seeing-is-believing-run" { self.start_sib(); self.normalize_current_point_after_command(point_before); return; }
-        if name == "seeing-is-believing-mark" { self.mark_sib_line(); self.normalize_current_point_after_command(point_before); return; }
-        if matches!(name, "indent-for-tab-command") && self.next_snippet_field() { self.normalize_current_point_after_command(point_before); return; }
+        let advised = self.state.borrow().advised_commands.contains(name);
+        if !advised && name == "server-edit" { self.server_edit(); self.finish_dispatched_command(name, point_before); return; }
+        if !advised && name == "hover-help-at-point" { self.hide_hover(false); self.request_hover(); self.finish_dispatched_command(name, point_before); return; }
+        if !advised && name == "yas-expand" { self.expand_snippet_key(); self.finish_dispatched_command(name, point_before); return; }
+        if !advised && name == "yas-insert-snippet" { self.insert_snippet_prompt(); self.finish_dispatched_command(name, point_before); return; }
+        if !advised && name == "yas-recompile-all" { self.state.borrow_mut().echo_message = "Snippets reloaded".into(); self.finish_dispatched_command(name, point_before); return; }
+        if !advised && name == "seeing-is-believing-run" { self.start_sib(); self.finish_dispatched_command(name, point_before); return; }
+        if !advised && name == "seeing-is-believing-mark" { self.mark_sib_line(); self.finish_dispatched_command(name, point_before); return; }
+        if !advised && matches!(name, "indent-for-tab-command") && self.next_snippet_field() { self.finish_dispatched_command(name, point_before); return; }
         if !matches!(name, "expand-region" | "contract-region") { self.state.borrow_mut().expand_region_history.clear(); }
-        let mirror = self.current_multiple_cursor_count() > 0 && !multiple_cursor_run_once(name);
+        let mirror = self.current_multiple_cursor_count() > 0 && !multiple_cursor_run_once(name) && (!advised || self.state.borrow().ruby_command_dispatch);
         if matches!(name, "undo-tree-undo" | "undo-tree-redo" | "undo-tree-visualize" | "undo-tree-visualize-parent" | "undo-tree-visualize-child" | "undo-tree-visualize-branch-left" | "undo-tree-visualize-branch-right" | "undo-tree-visualize-quit" | "undo-tree-visualize-abort") {
             self.run_command(name);
         } else {
@@ -3283,9 +3289,13 @@ impl Editor {
                 if mirror { editor.run_command_for_fake_cursors(name); }
             });
         }
+        self.finish_dispatched_command(name, point_before);
+    }
+
+    fn finish_dispatched_command(&mut self, name: &str, point_before: usize) {
         self.normalize_current_point_after_command(point_before);
         let mut state = self.state.borrow_mut();
-        if name != "execute-extended-command" {
+        if name != "execute-extended-command" && name != "universal-argument" {
             state.prefix_argument = None;
             state.prefix_argument_has_digits = false;
         }
@@ -3297,12 +3307,6 @@ impl Editor {
     }
 
     fn handle_prefix_argument(&mut self, key: &Key) -> bool {
-        if *key == Key::from_str("C-u").expect("static universal argument key is valid") {
-            let mut state = self.state.borrow_mut();
-            state.prefix_argument = Some(state.prefix_argument.unwrap_or(1) * 4);
-            state.prefix_argument_has_digits = false;
-            return true;
-        }
         let Key { modifiers, base: KeyBase::Char(digit) } = key else { return false; };
         if *modifiers != Modifiers::default() || !digit.is_ascii_digit() { return false; }
         let mut state = self.state.borrow_mut();
@@ -3644,6 +3648,12 @@ impl Editor {
                 Ok(()) => self.process_ruby_request(),
                 Err(error) => self.command_error(error),
             }
+            return;
+        }
+        if name == "universal-argument" {
+            let mut state = self.state.borrow_mut();
+            state.prefix_argument = Some(state.prefix_argument.unwrap_or(1) * 4);
+            state.prefix_argument_has_digits = false;
             return;
         }
         if name == "envrc-reload" { self.reload_direnv(); return; }
@@ -3989,16 +3999,14 @@ impl Editor {
 
     /// Inserts at every cursor through the same electric self-insert path.
     fn insert_at_all_cursors(&mut self, character: char) {
-        {
-            let mut state = self.state.borrow_mut();
+        let electric_pair = self.state.borrow().global_minor_modes.get("electric-pair-mode").copied().unwrap_or(true);
+        let insert = |state: &mut State| {
             state.buffers.current_mut().deactivate_mark();
-            crate::electric::self_insert(state.buffers.current_mut(), character);
-        }
-        self.with_fake_cursors(|editor| {
-            let mut state = editor.state.borrow_mut();
-            state.buffers.current_mut().deactivate_mark();
-            crate::electric::self_insert(state.buffers.current_mut(), character);
-        });
+            if electric_pair { crate::electric::self_insert(state.buffers.current_mut(), character); }
+            else { state.buffers.current_mut().insert_str(&character.to_string()); }
+        };
+        insert(&mut self.state.borrow_mut());
+        self.with_fake_cursors(|editor| insert(&mut editor.state.borrow_mut()));
     }
 
     /// Finds exact character matches without converting Rope character offsets into bytes.
@@ -7747,6 +7755,7 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
             Ok(None)
         }
         ("advice", [command]) => { state.borrow_mut().advised_commands.insert(command.clone()); Ok(None) }
+        ("unadvice", [command]) => { state.borrow_mut().advised_commands.remove(command); Ok(None) }
         ("global_minor_mode", [name]) => Ok(Some(state.borrow().global_minor_modes.get(name).copied().unwrap_or(false).to_string())),
         ("global_minor_mode", [name, enabled]) => {
             state.borrow_mut().global_minor_modes.insert(name.clone(), enabled == "true");

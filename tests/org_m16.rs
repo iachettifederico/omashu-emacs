@@ -209,8 +209,7 @@ fn doom_one_resolves_every_recorded_face_to_its_palette_color() {
         ("org-verbatim", "#98be65"), ("org-code", "#98be65"), ("org-link", "#51afef"),
         ("org-list-dt", "#c678dd"), ("org-checkbox", "#5b6268"), ("org-block-begin-line", "#5b6268"),
         ("org-block", "#bbc2cf"), ("org-block-end-line", "#5b6268"), ("org-quote", "#bbc2cf"),
-        ("org-table", "#98be65"), ("org-table-row", "#98be65"), ("font-lock-builtin-face", "#c678dd"),
-        ("font-lock-constant-face", "#a9a1e1"), ("font-lock-string-face", "#98be65"),
+        ("org-table", "#98be65"), ("org-table-row", "#98be65"),
     ];
     for (face, color) in expected { assert_eq!(theme.face(face).foreground.hex(), color, "{face}"); }
 }

@@ -81,3 +81,76 @@ fn advice_wraps_ruby_and_native_commands_for_key_and_m_x_dispatch() {
     editor.run_command_by_name("m16_ruby_command").unwrap();
     assert_eq!(editor.eval_result("EVENTS.inspect", "m16.rb"), Ok("\"[:ruby_around_pre, :ruby_original, :ruby_around_post, :ruby_after]\"".into()));
 }
+
+#[test]
+fn native_around_advice_does_not_double_move_fake_cursors() {
+    fn prepared() -> Editor {
+        let mut buffer = Buffer::new();
+        buffer.insert_str("foo foo foo");
+        buffer.set_point(0).unwrap();
+        buffer.set_mark_at(3).unwrap();
+        let mut editor = Editor::new(buffer).unwrap();
+        editor.run_command_by_name("mc/mark-all-like-this").unwrap();
+        assert_eq!(editor.multiple_cursor_positions().len(), 2);
+        editor
+    }
+    let mut control = prepared();
+    let mut advised = prepared();
+    advised.eval(r#"Editor.advise(:"forward-char", :around) { |original| original.call }"#, "advice_mc_regression.rb");
+    control.run_command_by_name("forward-char").unwrap();
+    advised.run_command_by_name("forward-char").unwrap();
+    assert_eq!(advised.buffer().point_char_index(), control.buffer().point_char_index());
+    assert_eq!(advised.multiple_cursor_positions(), control.multiple_cursor_positions(), "transparent advice must not mirror a native command twice");
+}
+
+#[test]
+fn removing_last_native_advice_restores_direct_dispatch() {
+    let mut buffer = Buffer::new();
+    buffer.insert_str("xy");
+    buffer.set_point(0).unwrap();
+    let mut editor = Editor::new(buffer).unwrap();
+    editor.eval("$handle = Editor.advise(:\"forward-char\", :before) {}", "m16.rb");
+    editor.eval("Editor.remove_advice(:\"forward-char\", $handle)", "m16.rb");
+    editor.run_command_by_name("forward-char").unwrap();
+    assert_eq!(editor.buffer().point_char_index(), 1);
+}
+
+#[test]
+fn electric_pair_gate_applies_at_all_cursors() {
+    let mut buffer = Buffer::new();
+    buffer.insert_str("foo foo");
+    buffer.set_point(0).unwrap();
+    buffer.set_mark_at(3).unwrap();
+    let mut editor = Editor::new(buffer).unwrap();
+    editor.run_command_by_name("mc/mark-all-like-this").unwrap();
+    editor.run_command_by_name("electric-pair-mode").unwrap();
+    editor.handle_key(key("("));
+    assert_eq!(editor.buffer().contents(), "(foo (foo");
+}
+
+#[test]
+fn universal_argument_is_a_keymap_command_and_clears_after_insert() {
+    let mut editor = Editor::new(Buffer::new()).unwrap();
+    editor.handle_key(key("C-u"));
+    editor.handle_key(key("x"));
+    editor.handle_key(key("2"));
+    assert_eq!(editor.buffer().contents(), "x2");
+
+    editor.eval("Editor.bind(\"C-u C-t\", :forward_char)", "m16.rb");
+    editor.handle_key(key("C-u"));
+    editor.handle_key(key("C-t"));
+    assert_eq!(editor.buffer().point_char_index(), 2);
+
+    editor.handle_key(key("C-u"));
+    editor.handle_key(key("C-h"));
+    editor.handle_key(key("B"));
+    assert!(editor.minibuffer().is_some(), "C-u C-h B remains available");
+}
+
+#[test]
+fn advice_runs_for_early_return_yas_commands() {
+    let mut editor = Editor::new(Buffer::new()).unwrap();
+    editor.eval("EVENTS = []; Editor.advise(:\"yas-recompile-all\", :before) { EVENTS << :before }", "m16.rb");
+    editor.run_command_by_name("yas-recompile-all").unwrap();
+    assert_eq!(editor.eval_result("EVENTS.inspect", "m16.rb"), Ok("\"[:before]\"".into()));
+}

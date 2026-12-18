@@ -104,17 +104,6 @@ impl Theme {
             ("bold", Rgb(0xbb, 0xc2, 0xcf), true, false, false), ("italic", Rgb(0xbb, 0xc2, 0xcf), false, true, false),
             ("underline", Rgb(0xbb, 0xc2, 0xcf), false, false, true),
         ] { faces.push((name.into(), Face { foreground, background: None, bold, italic, underline })); }
-        // Org's source-body faces inherit Doom One's semantic palette as well.
-        // Keep their names stable for the S4 injection layer while resolving the
-        // recorded S1 combinations against the same palette as their outer block.
-        for (name, foreground) in [
-            ("font-lock-builtin-face", Rgb(0xc6, 0x78, 0xdd)),
-            ("font-lock-constant-face", Rgb(0xa9, 0xa1, 0xe1)),
-            ("font-lock-string-face", Rgb(0x98, 0xbe, 0x65)),
-        ] {
-            let (_, face) = faces.iter_mut().find(|(face_name, _)| face_name == name).expect("theme fixture has Org source face");
-            face.foreground = foreground;
-        }
         Self { faces }
     }
 
