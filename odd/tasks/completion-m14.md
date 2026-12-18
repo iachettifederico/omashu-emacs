@@ -94,3 +94,6 @@ with the user's config records the expected behavior (port-from-emacs); MAYBE en
   keymap (Emacs's global map differs), like which-key L23. Buffer export needs a minimal Ibuffer-style listing in
   the recorded format. Implementation split: T5b act/dwim/bindings, T5c export (grep-mode buffer for T6 wgrep, buffer
   list).
+- L14 (T7): corfu oracle recorded in batch (fixtures/corfu-m14.json). The user's own capfs are tags (prog) and ispell
+  (text), which would offer little here, so per L3 the source is buffer words until the M15 LSP. Timer-driven popup
+  display was not replayable in batch; corfu's own eligibility (1 char, 0.05 s, no empty prefix) was recorded instead.

@@ -1,0 +1,119 @@
+{
+  "recording": "corfu-m14",
+  "frame": {
+    "width": 80,
+    "height": 24
+  },
+  "config": {
+    "auto": true,
+    "auto_delay": 0.05,
+    "auto_prefix": 1,
+    "cycle": true,
+    "ret": "corfu-insert",
+    "tab": "nil in corfu-map",
+    "text_mode_capfs": [
+      "t",
+      "ispell-completion-at-point"
+    ],
+    "prog_mode_capfs": [
+      "tags-completion-at-point-function"
+    ]
+  },
+  "cases": [
+    {
+      "mode": "prog-mode",
+      "candidate_source": "buffer-word dabbrev-style CAPF (M14 L3)",
+      "input": "alp",
+      "candidates": [
+        "alpha",
+        "alpine",
+        "alphabet"
+      ],
+      "sort_function": "corfu-sort-length-alpha",
+      "formatted": {
+        "width": 15,
+        "lines": [
+          "alpha",
+          "alpine",
+          "alphabet"
+        ]
+      },
+      "selection": {
+        "initial": 0,
+        "next": 1,
+        "next_2": 2,
+        "wrapped": 0,
+        "previous_wrap": 2
+      },
+      "ret": {
+        "binding": "corfu-insert",
+        "after": "alpha alphabet alpine\nalpha▮"
+      }
+    },
+    {
+      "mode": "text-mode",
+      "candidate_source": "buffer-word dabbrev-style CAPF (M14 L3)",
+      "input": "alp",
+      "candidates": [
+        "alpha",
+        "alpine",
+        "alphabet"
+      ],
+      "sort_function": "corfu-sort-length-alpha",
+      "formatted": {
+        "width": 15,
+        "lines": [
+          "alpha",
+          "alpine",
+          "alphabet"
+        ]
+      },
+      "selection": {
+        "initial": 0,
+        "next": 1,
+        "next_2": 2,
+        "wrapped": 0,
+        "previous_wrap": 2
+      },
+      "ret": {
+        "binding": "corfu-insert",
+        "after": "alpha alphabet alpine\nalpha▮"
+      }
+    },
+    {
+      "mode": "prog-mode",
+      "popup_keymap_active": true,
+      "corfu_map_binding": "nil",
+      "dispatched_command": "indent-for-tab-command",
+      "after": "  alp\t▮"
+    },
+    {
+      "mode": "text-mode",
+      "popup_keymap_active": true,
+      "corfu_map_binding": "nil",
+      "dispatched_command": "indent-for-tab-command",
+      "after": "  alp\t▮"
+    },
+    {
+      "mode": "prog-mode",
+      "before": "alpha alphabet alpine\nalp▮",
+      "after": "alpha alphabet alpine\nalp▮",
+      "command": "corfu-quit"
+    },
+    {
+      "mode": "text-mode",
+      "before": "alpha alphabet alpine\nalp▮",
+      "after": "alpha alphabet alpine\nalp▮",
+      "command": "corfu-quit"
+    },
+    {
+      "enabled": true,
+      "delay_seconds": 0.05,
+      "prefix_chars": 1,
+      "one_character_has_candidates": true,
+      "empty_prefix_has_candidates": false,
+      "timer_popup_captured": false,
+      "timer_note": "Batch recording uses corfu--capf-wrapper; timer-driven popup display was not replayed because interactive key/timer replay hangs."
+    }
+  ]
+}
