@@ -27,15 +27,23 @@ pub fn root_from_directory(directory: &Path) -> Option<PathBuf> {
 /// Lists files for `consult-find`: fd is Consult's fast recursive source, while
 /// a portable `find` fallback keeps the command usable on systems without fd.
 /// Both commands return project-root-relative paths and omit Git metadata.
-pub fn consult_files(root: &Path) -> Result<Vec<String>, String> {
+pub fn consult_files(root: &Path) -> Result<Vec<String>, String> { consult_files_with_environment(root, None) }
+
+/// Lists Consult files with the explicit environment resolved for `root`.
+pub fn consult_files_with_environment(root: &Path, environment: Option<&[(std::ffi::OsString, std::ffi::OsString)]>) -> Result<Vec<String>, String> {
     CONSULT_FILE_ENUMERATIONS.fetch_add(1, Ordering::Relaxed);
-    let fd = Command::new("fd").args(["--type", "f", "--strip-cwd-prefix"])
-        .current_dir(root).stdout(Stdio::piped()).stderr(Stdio::null()).output();
+    let mut fd_command = Command::new("fd");
+    fd_command.args(["--type", "f", "--strip-cwd-prefix"]).current_dir(root).stdout(Stdio::piped()).stderr(Stdio::null());
+    if let Some(environment) = environment { fd_command.env_clear().envs(environment.iter().cloned()); }
+    let fd = fd_command.output();
     let output = match fd {
         Ok(output) if output.status.success() => output,
-        Ok(_) | Err(_) => Command::new("find").args([".", "-type", "f", "-not", "-path", "./.git/*"])
-            .current_dir(root).stdout(Stdio::piped()).stderr(Stdio::null()).output()
-            .map_err(|error| format!("could not list project files: {error}"))?,
+        Ok(_) | Err(_) => {
+            let mut find_command = Command::new("find");
+            find_command.args([".", "-type", "f", "-not", "-path", "./.git/*"]).current_dir(root).stdout(Stdio::piped()).stderr(Stdio::null());
+            if let Some(environment) = environment { find_command.env_clear().envs(environment.iter().cloned()); }
+            find_command.output().map_err(|error| format!("could not list project files: {error}"))?
+        },
     };
     if !output.status.success() { return Err("could not list project files".into()); }
     let mut files: Vec<String> = String::from_utf8_lossy(&output.stdout).lines()
@@ -44,10 +52,14 @@ pub fn consult_files(root: &Path) -> Result<Vec<String>, String> {
     Ok(files)
 }
 
-pub fn files(root: &Path) -> Result<Vec<String>, String> {
-    let mut child = Command::new("git").args(["ls-files", "-co", "--exclude-standard"])
-        .current_dir(root).stdout(Stdio::piped()).stderr(Stdio::null())
-        .spawn().map_err(|error| format!("could not list project files: {error}"))?;
+pub fn files(root: &Path) -> Result<Vec<String>, String> { files_with_environment(root, None) }
+
+/// Lists project files with the explicit environment resolved for `root`.
+pub fn files_with_environment(root: &Path, environment: Option<&[(std::ffi::OsString, std::ffi::OsString)]>) -> Result<Vec<String>, String> {
+    let mut command = Command::new("git");
+    command.args(["ls-files", "-co", "--exclude-standard"]).current_dir(root).stdout(Stdio::piped()).stderr(Stdio::null());
+    if let Some(environment) = environment { command.env_clear().envs(environment.iter().cloned()); }
+    let mut child = command.spawn().map_err(|error| format!("could not list project files: {error}"))?;
     // Read stdout on its own thread while waiting: git blocks once the pipe buffer
     // (~64 KB) is full, so waiting for exit before reading deadlocks on big projects.
     let mut stdout = child.stdout.take().expect("stdout is piped");

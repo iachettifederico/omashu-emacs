@@ -43,6 +43,11 @@ impl GitCommand {
     pub fn with_operation_id(mut self, operation_id: u64) -> Self { self.operation_id = Some(operation_id); self }
     /// Replaces the inherited environment.  Tests use this to isolate Git configuration.
     pub fn with_environment(mut self, environment: Vec<(OsString, OsString)>) -> Self { self.environment = Some(environment); self }
+    /// Supplies an environment only when the command has no explicit override.
+    pub fn with_default_environment(mut self, environment: Vec<(OsString, OsString)>) -> Self {
+        if self.environment.is_none() { self.environment = Some(environment); }
+        self
+    }
 }
 
 #[derive(Debug, Clone)]

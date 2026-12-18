@@ -1327,7 +1327,15 @@ impl Editor {
     }
 
     /// Starts Git work without blocking the GUI; [`Self::poll_processes`] installs its result.
-    pub fn run_git(&mut self, command: GitCommand) -> Result<(), String> { self.git.run(command) }
+    pub fn run_git(&mut self, command: GitCommand) -> Result<(), String> {
+        let environment = self.process_environment_for(&command.repository);
+        self.git.run(command.with_default_environment(environment))
+    }
+
+    fn begin_git_workflow(&mut self, command: GitCommand, operation_id: u64) -> Result<(), String> {
+        let environment = self.process_environment_for(&command.repository);
+        self.git.begin_workflow(command.with_default_environment(environment), operation_id)
+    }
 
     fn next_magit_operation_id(&mut self) -> u64 {
         let mut state = self.state.borrow_mut();
@@ -1569,9 +1577,7 @@ impl Editor {
     pub fn refresh_current_direnv(&mut self) {
         let (path, directory) = { let state = self.state.borrow(); let buffer = state.buffers.current(); (buffer.file_path().map(Path::to_path_buf), buffer.default_directory().map(Path::to_path_buf)) };
         let status = self.direnv.request(path.as_deref(), directory.as_deref());
-        let environment = self.direnv.environment(path.as_deref(), directory.as_deref());
         let mut state = self.state.borrow_mut();
-        state.process_environment = environment;
         match status {
             crate::direnv::Status::Denied => state.echo_message = "direnv: denied".into(),
             crate::direnv::Status::None if crate::direnv::Manager::directory(path.as_deref(), directory.as_deref()).is_some() => state.echo_message = "direnv: direnv executable not found".into(),
@@ -1592,9 +1598,25 @@ impl Editor {
     /// The selected buffer's recorded envrc mode-line state.
     pub fn direnv_lighter(&self) -> &'static str { let state = self.state.borrow(); let buffer = state.buffers.current(); self.direnv.status(buffer.file_path(), buffer.default_directory()).lighter() }
 
+    /// Resolves the cached direnv environment for a process working in `directory`.
+    ///
+    /// An export that is still loading deliberately uses the base environment: like
+    /// Emacs envrc, the next process sees the loaded environment without blocking UI.
+    pub fn process_environment_for(&self, directory: &Path) -> Vec<(std::ffi::OsString, std::ffi::OsString)> {
+        let mut environment = self.state.borrow().process_environment.clone().unwrap_or_else(|| std::env::vars_os().collect());
+        if let Some(export) = self.direnv.environment(None, Some(directory)) {
+            for (name, value) in export {
+                if let Some((_, existing)) = environment.iter_mut().find(|(existing, _)| existing == &name) { *existing = value; }
+                else { environment.push((name, value)); }
+            }
+        }
+        environment
+    }
+
     /// Testable view of the effective environment a selected-buffer process inherits.
     pub fn process_environment_value(&self, name: &str) -> Option<String> {
-        self.state.borrow().process_environment.as_ref()?.iter().find_map(|(key, value)| (key == name).then(|| value.to_string_lossy().into_owned()))
+        let directory = self.current_directory();
+        self.process_environment_for(&directory).iter().find_map(|(key, value)| (key == name).then(|| value.to_string_lossy().into_owned()))
     }
 
     pub fn process_live_count(&self) -> usize { self.processes.live_count() }
@@ -2025,6 +2047,7 @@ impl Editor {
             // Private render metadata: do not change the public input shape used by
             // existing pure-layout callers.  `start` is the first wrapped row to draw.
             face_runs.push(FaceRun { line: usize::MAX, start: window.wrap_row, end: window.hscroll, face: "__word_wrap_start".into() });
+            face_runs.push(FaceRun { line: usize::MAX, start: 0, end: 0, face: format!("__direnv_lighter:{}", self.direnv.status(buffer.file_path(), buffer.default_directory()).lighter()) });
             // Syntax is queried only for source lines that can contribute rows to this
             // viewport.  The metadata stays private, like the wrap source above, so
             // pure WindowRenderInput constructors retain their stable shape.
@@ -3912,8 +3935,7 @@ impl Editor {
         let editor = String::from("sh -c 'rm -f \"$MY_EMACS_EDITOR_CHANNEL/done\" \"$MY_EMACS_EDITOR_CHANNEL/ready\"; printf %s \"$1\" > \"$MY_EMACS_EDITOR_CHANNEL/ready\"; \
             while [ ! -e \"$MY_EMACS_EDITOR_CHANNEL/done\" ]; do sleep 0.02; kill -0 \"$MY_EMACS_PID\" 2>/dev/null || exit 1; done; \
             exit \"$(cat \"$MY_EMACS_EDITOR_CHANNEL/done\")\"' my-emacs-editor");
-        let base = self.state.borrow().process_environment.clone().unwrap_or_else(|| std::env::vars_os().collect());
-        let mut environment: Vec<(std::ffi::OsString, std::ffi::OsString)> = base.into_iter()
+        let mut environment: Vec<(std::ffi::OsString, std::ffi::OsString)> = self.process_environment_for(&repository).into_iter()
             .filter(|(name, _)| name != "GIT_EDITOR" && name != "GIT_SEQUENCE_EDITOR" && name != "MY_EMACS_EDITOR_CHANNEL" && name != "MY_EMACS_PID").collect();
         environment.push(("GIT_EDITOR".into(), editor.clone().into()));
         environment.push(("GIT_SEQUENCE_EDITOR".into(), editor.into()));
@@ -3921,7 +3943,7 @@ impl Editor {
         environment.push(("MY_EMACS_PID".into(), std::process::id().to_string().into()));
         let saved_windows = self.state.borrow().windows.clone();
         let waiting_editor = MagitWaitingEditorSession { repository: repository.clone(), saved_windows, channel: channel.clone(), tag: tag.into(), operation_id, file: None, outcome: None };
-        if let Err(error) = self.git.begin_workflow(GitCommand::new(repository.clone(), command, crate::git::GitCommandKind::Mutation).with_environment(environment).with_tag(tag), operation_id) {
+        if let Err(error) = self.begin_git_workflow(GitCommand::new(repository.clone(), command, crate::git::GitCommandKind::Mutation).with_environment(environment).with_tag(tag), operation_id) {
             let _ = fs::remove_dir_all(channel);
             self.command_error(error);
             return;
@@ -4401,7 +4423,7 @@ impl Editor {
             let session = MagitSpinSession { repository: repository.clone(), current, branch: branch.clone(), checkout, notice: None, upstream, base: None, phase: MagitSpinPhase::CheckExisting, operation_id };
             let mut command = GitCommand::new(repository.clone(), vec!["show-ref".into(), "--verify".into(), "--quiet".into(), format!("refs/heads/{branch}")], crate::git::GitCommandKind::Mutation).with_tag("magit-spin");
             if let Some(environment) = editor.state.borrow().process_environment.clone() { command = command.with_environment(environment); }
-            if let Err(error) = editor.git.begin_workflow(command, operation_id) { editor.state.borrow_mut().echo_message = error; return; }
+            if let Err(error) = editor.begin_git_workflow(command, operation_id) { editor.state.borrow_mut().echo_message = error; return; }
             editor.state.borrow_mut().magit_spin = Some(session);
         })));
     }
@@ -4510,7 +4532,7 @@ impl Editor {
             let session = MagitStashSession { repository: repository.clone(), message, object: None, push_with_untracked, operation_id };
             let mut git = GitCommand::new(repository.clone(), command, crate::git::GitCommandKind::Mutation).with_tag(if push_with_untracked { "magit-stash-push" } else { "magit-stash-create" });
             if let Some(environment) = editor.state.borrow().process_environment.clone() { git = git.with_environment(environment); }
-            if let Err(error) = editor.git.begin_workflow(git, operation_id) { editor.state.borrow_mut().echo_message = error; return; }
+            if let Err(error) = editor.begin_git_workflow(git, operation_id) { editor.state.borrow_mut().echo_message = error; return; }
             editor.state.borrow_mut().magit_stash = Some(session);
         })));
     }
@@ -4734,8 +4756,7 @@ impl Editor {
             self.start_magit_waiting_editor(repository, command, "magit-rebase-interactive");
             return;
         }
-        let base = self.state.borrow().process_environment.clone().unwrap_or_else(|| std::env::vars_os().collect());
-        let mut environment: Vec<(std::ffi::OsString, std::ffi::OsString)> = base.into_iter()
+        let mut environment: Vec<(std::ffi::OsString, std::ffi::OsString)> = self.process_environment_for(&repository).into_iter()
             .filter(|(name, _)| name != "GIT_EDITOR" && name != "GIT_SEQUENCE_EDITOR").collect();
         environment.push(("GIT_EDITOR".into(), "true".into()));
         environment.push(("GIT_SEQUENCE_EDITOR".into(), "true".into()));
@@ -4761,8 +4782,7 @@ impl Editor {
         self.state.borrow_mut().echo_message = format!("Running git {}", command.join(" "));
         if action == "--continue" { self.start_magit_waiting_editor(repository, command, "magit-rebase"); }
         else {
-            let base = self.state.borrow().process_environment.clone().unwrap_or_else(|| std::env::vars_os().collect());
-            let mut environment: Vec<(std::ffi::OsString, std::ffi::OsString)> = base.into_iter().filter(|(name, _)| name != "GIT_EDITOR").collect();
+            let mut environment: Vec<(std::ffi::OsString, std::ffi::OsString)> = self.process_environment_for(&repository).into_iter().filter(|(name, _)| name != "GIT_EDITOR").collect();
             environment.push(("GIT_EDITOR".into(), "true".into()));
             if let Err(error) = self.run_git(GitCommand::new(repository, command, crate::git::GitCommandKind::Mutation).with_environment(environment).with_tag("magit-rebase")) { self.command_error(error); }
         }
@@ -4779,14 +4799,13 @@ impl Editor {
             return;
         }
         let operation_id = self.next_magit_operation_id();
-        let base = self.state.borrow().process_environment.clone().unwrap_or_else(|| std::env::vars_os().collect());
-        let mut environment: Vec<(std::ffi::OsString, std::ffi::OsString)> = base.into_iter()
+        let mut environment: Vec<(std::ffi::OsString, std::ffi::OsString)> = self.process_environment_for(&repository).into_iter()
             .filter(|(name, _)| name != "GIT_EDITOR" && name != "GIT_SEQUENCE_EDITOR").collect();
         environment.push(("GIT_EDITOR".into(), "true".into()));
         environment.push(("GIT_SEQUENCE_EDITOR".into(), "true".into()));
         let command = GitCommand::new(repository, command, crate::git::GitCommandKind::Mutation)
             .with_environment(environment).with_tag("magit-revert");
-        if let Err(error) = self.git.begin_workflow(command, operation_id) { self.command_error(error); }
+        if let Err(error) = self.begin_git_workflow(command, operation_id) { self.command_error(error); }
     }
 
     /// Uses the commit at point to obtain Magit's branch-or-commit completion candidates.
@@ -4910,7 +4929,7 @@ impl Editor {
                     if target == "t" {
                         // The write and subsequent add are one workflow, so no mutation can observe
                         // the file half-updated.
-                        if let Err(error) = editor.git.begin_workflow(GitCommand::new(repository.clone(), vec!["rev-parse".into(), "--git-dir".into()], crate::git::GitCommandKind::Read).with_tag("magit-ignore-ready"), operation_id) { editor.state.borrow_mut().echo_message = error; return; }
+                        if let Err(error) = editor.begin_git_workflow(GitCommand::new(repository.clone(), vec!["rev-parse".into(), "--git-dir".into()], crate::git::GitCommandKind::Read).with_tag("magit-ignore-ready"), operation_id) { editor.state.borrow_mut().echo_message = error; return; }
                         editor.write_magit_ignore(repository.clone(), repository.join(".gitignore"), rule, true, operation_id);
                         return;
                     }
@@ -4919,7 +4938,7 @@ impl Editor {
                     let pending = MagitIgnoreSession { repository: repository.clone(), target, rule: Some(rule), operation_id };
                     let mut command = GitCommand::new(&repository, vec!["rev-parse".into(), "--git-path".into(), "info/exclude".into()], crate::git::GitCommandKind::Read).with_tag("magit-ignore-path");
                     if let Some(environment) = editor.state.borrow().process_environment.clone() { command = command.with_environment(environment); }
-                    if let Err(error) = editor.git.begin_workflow(command, operation_id) { editor.command_error(error); return; }
+                    if let Err(error) = editor.begin_git_workflow(command, operation_id) { editor.command_error(error); return; }
                     editor.state.borrow_mut().magit_ignore = Some(pending);
                 })));
             }
@@ -5885,7 +5904,8 @@ impl Editor {
             self.state.borrow_mut().echo_message = "No project found".into();
             return;
         };
-        match crate::project::files(&root) {
+        let environment = self.process_environment_for(&root);
+        match crate::project::files_with_environment(&root, Some(&environment)) {
             Ok(candidates) => {
                 let home = std::env::var("HOME").ok();
                 let shown = abbreviate_home(root.to_string_lossy().trim_end_matches('/'), home.as_deref());
@@ -5945,7 +5965,11 @@ impl Editor {
             crate::ripgrep::split_input(&search.input).and_then(|(pattern, options, _)| (pattern.chars().count() >= 3).then_some((search.generation, search.directory.clone(), pattern, options)))
         };
         let Some((generation, directory, pattern, options)) = to_start else { return true; };
-        match crate::ripgrep::command(&pattern, &options, &directory).and_then(|mut command| self.processes.spawn(&mut command, generation)) {
+        match crate::ripgrep::command(&pattern, &options, &directory).and_then(|mut command| {
+            // Do not wait for an async direnv export; future searches use its cache.
+            command.env_clear().envs(self.process_environment_for(&directory));
+            self.processes.spawn(&mut command, generation)
+        }) {
             Ok(id) => { if let Some(search) = self.state.borrow_mut().ripgrep.as_mut() && search.generation == generation { search.process_id = Some(id); } }
             Err(error) => self.command_error(error),
         }
@@ -6031,7 +6055,8 @@ impl Editor {
         let directory = self.current_directory();
         let Some(root) = crate::project::root_from_directory(&directory) else { self.command_error("No project found".into()); return; };
         let name = root.file_name().and_then(|name| name.to_str()).unwrap_or_default();
-        let candidates = crate::project::consult_files(&root).unwrap_or_default();
+        let environment = self.process_environment_for(&root);
+        let candidates = crate::project::consult_files_with_environment(&root, Some(&environment)).unwrap_or_default();
         self.start_minibuffer(format!("Find (Project {name}): "), MinibufferKind::Completion(crate::completion::Completion::new(candidates.clone())), MinibufferCallback::ConsultFind { root: root.clone(), candidates: candidates.clone() });
         if let Some((minibuffer, _)) = self.state.borrow_mut().minibuffer.as_mut() { minibuffer.set_input("#".into()); minibuffer.set_completion_candidates(candidates, ""); }
     }
