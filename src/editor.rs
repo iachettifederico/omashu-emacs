@@ -26,7 +26,7 @@ use crate::{
     scratch::{self, Evaluation},
     render::{FaceRun, FakeCursorRenderInput, WindowRenderInput, WindowRenderLayout},
     git::{GitCommand, GitManager},
-    process::{run_with_stdin, ProcessManager},
+    process::{run_with_stdin, ProcessCompletion, ProcessManager},
     direnv::Manager as DirenvManager,
     lsp::{Manager as LspManager, ServerKey},
     windows::{Axis, WindowSnapshot, Windows},
@@ -68,6 +68,17 @@ struct RspecSession {
     directory: PathBuf,
     errors: Vec<(PathBuf, usize)>,
     error_index: usize,
+}
+
+struct SibSession {
+    process_id: u64,
+    generation: u64,
+    buffer_id: u64,
+    buffer_name: String,
+    line: usize,
+    column: usize,
+    revision: u64,
+    stdout: String,
 }
 
 struct State {
@@ -206,6 +217,9 @@ struct State {
     snippets_config_dir: Option<PathBuf>,
     snippets_fallback_dir: Option<PathBuf>,
     snippet_session: Option<crate::snippets::Session>,
+    /// One current-buffer Seeing Is Believing invocation (M15 S6).
+    sib: Option<SibSession>,
+    next_sib_generation: u64,
 }
 
 #[derive(Clone)]
@@ -853,6 +867,8 @@ impl Editor {
             snippets_config_dir: None,
             snippets_fallback_dir: None,
             snippet_session: None,
+            sib: None,
+            next_sib_generation: 1,
         }));
         let host_state = Rc::clone(&state);
         let mut ruby = Ruby::new(Box::new(move |name, args| host_action(&host_state, name, args)))?;
@@ -862,6 +878,11 @@ impl Editor {
         editor.bind_global("H-o h", "hover-help-at-point").expect("static hover binding is valid");
         for (keys, command) in [("S-<tab>", "yas-expand"), ("C-<tab>", "yas-insert-snippet"), ("S-<f7>", "yas-recompile-all")] { editor.bind_global(keys, command).expect("static snippet binding is valid"); }
         for (keys, command) in [("RET", "rspec-goto-error"), ("n", "rspec-next-error"), ("p", "rspec-previous-error")] { editor.bind_in_mode("rspec-compilation-mode", keys, command).expect("static rspec binding is valid"); }
+        for mode in ["ruby-mode", "ruby-ts-mode"] {
+            for (keys, command) in [("C-c C-c", "seeing-is-believing-run"), ("H-;", "seeing-is-believing-mark")] {
+                editor.bind_in_mode(mode, keys, command).expect("static SiB binding is valid");
+            }
+        }
         for (keys, command) in [
             ("C-x C-e", "scratch-eval-line-or-region"),
             ("C-j", "scratch-eval-print-line-or-region"),
@@ -1630,6 +1651,53 @@ impl Editor {
         })));
     }
 
+    fn start_sib(&mut self) {
+        let (buffer_id, buffer_name, input, line, column, revision, directory) = {
+            let state = self.state.borrow(); let buffer = state.buffers.current();
+            let (line, column) = buffer.point(); (buffer.id(), buffer.name().to_owned(), buffer.contents(), line, column, buffer.revision(), buffer.default_directory().map(Path::to_path_buf).unwrap_or_else(|| buffer.file_path().and_then(Path::parent).unwrap_or(Path::new("/")).to_path_buf()))
+        };
+        let root = crate::project::root_from_directory(&directory).unwrap_or(directory);
+        let mut command = Command::new("seeing_is_believing");
+        command.args(["--xmpfilter-style", "--alignment-strategy", "chunk"]).current_dir(&root).env_clear().envs(self.process_environment_for(&root));
+        let generation = { let mut state = self.state.borrow_mut(); let generation = state.next_sib_generation; state.next_sib_generation += 1; generation };
+        match self.processes.spawn_with_input(&mut command, generation, input.into_bytes()) {
+            Ok(process_id) => self.state.borrow_mut().sib = Some(SibSession { process_id, generation, buffer_id, buffer_name, line, column, revision, stdout: String::new() }),
+            Err(error) if error.starts_with("Searching for program:") => self.command_error("seeing_is_believing not found".into()),
+            Err(error) => self.command_error(error),
+        }
+    }
+
+    fn finish_sib(&mut self, completion: ProcessCompletion) {
+        let Some(session) = self.state.borrow().sib.as_ref().filter(|session| session.process_id == completion.id && session.generation == completion.generation).map(|session| (session.buffer_id, session.buffer_name.clone(), session.line, session.column, session.revision, session.stdout.clone())) else { return; };
+        self.state.borrow_mut().sib = None;
+        if !(completion.status.success() || completion.status.code() == Some(1)) {
+            let message = if completion.stderr.is_empty() { session.5 } else { completion.stderr };
+            self.command_error(message); return;
+        }
+        if self.state.borrow().buffers.get(&session.1).is_none_or(|buffer| buffer.id() != session.0 || buffer.revision() != session.4) {
+            self.state.borrow_mut().echo_message = "Buffer changed while seeing_is_believing ran; result discarded".into(); return;
+        }
+        let replacement = crate::sib::merge_output(&session.5);
+        self.record_edit(false, |editor| {
+            let mut state = editor.state.borrow_mut();
+            let Some(buffer) = state.buffers.get_mut(&session.1).filter(|buffer| buffer.id() == session.0) else { return; };
+            let size = buffer.size(); let _ = buffer.delete_range(0, size); buffer.insert_str(&replacement);
+            let point = buffer.line_start(session.2).map(|start| start + session.3.min(buffer.line_char_len(session.2).unwrap_or(0))).unwrap_or_else(|| buffer.size()); let _ = buffer.set_point(point);
+        });
+    }
+
+    fn mark_sib_line(&mut self) {
+        let (line, column, text) = { let buffer = self.buffer(); let (line, column) = buffer.point(); (line, column, buffer.contents()) };
+        let mut lines = text.lines().map(str::to_owned).collect::<Vec<_>>();
+        if lines.get(line).is_none_or(|current| !current.contains("# =>")) && let Some(current) = lines.get_mut(line) { current.push_str(" # =>"); }
+        let mut replacement = lines.join("\n"); if text.ends_with('\n') { replacement.push('\n'); }
+        replacement = crate::sib::align_chunk_at(&replacement, line);
+        self.record_edit(false, |editor| {
+            let mut state = editor.state.borrow_mut(); let buffer = state.buffers.current_mut(); let size = buffer.size(); let _ = buffer.delete_range(0, size); buffer.insert_str(&replacement);
+            let point = buffer.line_start(line).map(|start| start + column.min(buffer.line_char_len(line).unwrap_or(0))).unwrap_or_else(|| buffer.size()); let _ = buffer.set_point(point);
+        });
+    }
+
     fn start_rspec(&mut self, action: crate::rspec::Action) {
         let previous = self.state.borrow().last_rspec_command.clone();
         let (root, argv) = match (action, previous) {
@@ -1700,8 +1768,11 @@ impl Editor {
         };
         let mut received = Vec::new();
         let mut rspec_received = Vec::new();
+        let mut sib_received = Vec::new();
+        let mut sib_completed = Vec::new();
         let rspec_identity = self.state.borrow().rspec.as_ref().map(|session| (session.generation, session.process_id));
-        let changed = self.processes.drain(|output| {
+        let sib_identity = self.state.borrow().sib.as_ref().map(|session| (session.generation, session.process_id));
+        let changed = self.processes.drain_with_completion(|output| {
             if Some(output.generation) == generation && Some(output.id) == process_id
                 && let Some(candidate) = crate::ripgrep::candidate(&output.line)
             {
@@ -1710,7 +1781,12 @@ impl Editor {
                 received.push(candidate);
             }
             if Some((output.generation, output.id)) == rspec_identity { rspec_received.push(output.line); }
-        });
+            else if Some((output.generation, output.id)) == sib_identity { sib_received.push(output.line); }
+        }, |completion| sib_completed.push(completion));
+        if !sib_received.is_empty() && let Some(session) = self.state.borrow_mut().sib.as_mut() {
+            for line in &sib_received { session.stdout.push_str(line); session.stdout.push('\n'); }
+        }
+        for completion in sib_completed { self.finish_sib(completion); }
         if !rspec_received.is_empty() {
             let mut state = self.state.borrow_mut();
             let directory = state.rspec.as_ref().map(|session| session.directory.clone());
@@ -1874,6 +1950,9 @@ impl Editor {
             // Waiting for Git to hand over COMMIT_EDITMSG.
             .chain(state.magit_editor.as_ref().filter(|session| session.file.is_none())
                 .map(|_| Instant::now() + std::time::Duration::from_millis(20)))
+            // stdin processes can exit after closing stdout; no reader event then
+            // remains to wake the GUI, so retain a bounded idle poll until reaped.
+            .chain(self.processes.has_input_processes().then(|| Instant::now() + Duration::from_millis(20)))
             .min()
     }
 
@@ -2897,6 +2976,8 @@ impl Editor {
         if name == "yas-expand" { self.expand_snippet_key(); return; }
         if name == "yas-insert-snippet" { self.insert_snippet_prompt(); return; }
         if name == "yas-recompile-all" { self.state.borrow_mut().echo_message = "Snippets reloaded".into(); return; }
+        if name == "seeing-is-believing-run" { self.start_sib(); return; }
+        if name == "seeing-is-believing-mark" { self.mark_sib_line(); return; }
         if matches!(name, "indent-for-tab-command") && self.next_snippet_field() { return; }
         if !matches!(name, "expand-region" | "contract-region") { self.state.borrow_mut().expand_region_history.clear(); }
         let mirror = self.current_multiple_cursor_count() > 0 && !multiple_cursor_run_once(name);

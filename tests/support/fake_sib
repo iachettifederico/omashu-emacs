@@ -1,0 +1,19 @@
+#!/usr/bin/env ruby
+# Deterministic Seeing Is Believing stand-in. The fixture remains the oracle;
+# this program only selects its recorded xmpfilter response by stdin.
+require "json"
+Encoding.default_external = Encoding::UTF_8
+input = STDIN.read
+fixture = JSON.parse(File.read(ENV.fetch("FAKE_SIB_FIXTURE")))
+case_data = fixture.fetch("cases").find { |entry| entry.fetch("xmpfilter_style").fetch("stdin") == input }
+response = case_data && case_data.fetch("xmpfilter_style")
+unless response
+  warn "fake_sib: no recorded response for stdin"
+  exit 2
+end
+if (log = ENV["FAKE_SIB_LOG"])
+  File.write(log, JSON.generate({ "cwd" => Dir.pwd, "FOO" => ENV["FOO"], "arguments" => ARGV }) + "\n")
+end
+STDOUT.write(response.fetch("stdout"))
+STDERR.write(response.fetch("stderr"))
+exit response.fetch("exit_status")
