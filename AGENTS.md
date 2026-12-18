@@ -11,7 +11,6 @@ See `HANDOFF.md` for the current state and new-machine setup.
 | Skill | Use for | Path |
 |---|---|---|
 | `port-from-emacs` | Porting any `features.org` entry, with real Emacs as test oracle | `.agents/skills/port-from-emacs/SKILL.md` |
-| `reverse-engineer-anything` | Shipped binaries only; not for open-source Emacs code | `.agents/skills/reverse-engineer-anything/SKILL.md` |
 
 ## Completion rule
 
