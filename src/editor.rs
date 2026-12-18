@@ -2426,7 +2426,8 @@ impl Editor {
             }, |projected| {
                 let display = projected.source_offsets.partition_point(|source| *source < point).min(projected.cell_columns.len().saturating_sub(1));
                 let row_display = projected.source_offsets.partition_point(|source| *source < start + row.start).min(projected.cell_columns.len().saturating_sub(1));
-                projected.cell_columns[display].saturating_sub(projected.cell_columns[row_display])
+                // Tabs expand from each wrapped row's own column zero, so measure from the row start.
+                crate::wrap::display_width(&projected.text, row_display, display)
             }));
             let target_row = if down { row_number.saturating_add(1) } else { row_number.saturating_sub(1) };
             let target = if target_row != row_number { row_index.source_at(buffer, line, width, target_row, goal).map(|source| start + source) } else { None };

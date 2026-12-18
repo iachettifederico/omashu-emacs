@@ -312,3 +312,26 @@ fn org_link_ranges_update_locally_and_self_inserts_scale() {
     for _ in 0..200 { editor.handle_key("x".parse().unwrap()); }
     assert!(started.elapsed() < Duration::from_secs(1), "200 middle self-inserts took {:?}", started.elapsed());
 }
+
+/// C-n keeps the screen column from every wrapped row of a projected line with tabs: the goal is measured from the
+/// wrapped row's own start (tabs expand from that row's column zero), never from the logical line.
+#[test]
+fn projected_visual_goal_keeps_screen_column_across_tabbed_rows() {
+    let description = "ab\tc de\tfg hi\tjk lm\tno pq\trs tu\tvw";
+    for width in [5, 6, 7] {
+        let text = format!("[[t][{description}]]");
+        let first = 5;
+        for offset in 0..description.chars().count() {
+            let mut editor = Editor::new(org_buffer(&text)).unwrap();
+            editor.set_word_wrap_width(width);
+            editor.goto_char(first + offset).unwrap();
+            let [column, row] = editor.visual_cursor_cell();
+            editor.handle_key("C-n".parse::<Key>().unwrap());
+            let [new_column, new_row] = editor.visual_cursor_cell();
+            if new_row != row + 1 { continue; }
+            let last_row = { let mut end = Editor::new(org_buffer(&text)).unwrap(); end.set_word_wrap_width(width); end.goto_char(first + description.chars().count()).unwrap(); end.visual_cursor_cell()[1] };
+            if new_row == last_row { continue; }
+            assert!(new_column.abs_diff(column) <= 1, "width {width}, offset {offset}: column {column} on row {row} became {new_column}");
+        }
+    }
+}
