@@ -75,7 +75,7 @@ Core capabilities the features below implicitly depend on. Build these first.
      key translation (Menu+mods -> Hyper), mouse events, remapping commands.
 
 ** IN-PROGRESS Major/minor modes and hooks
-   - M13 closing: file selection and mode-local maps exist (src/syntax.rs:47-68; tests/modes_t3a.rs), but buffer-local Ruby state, global minor modes, lifecycle hooks, and advice/overrides remain. M15 IDE covers the buffer-local formatter/LSP need (M13 L13); the rest is absent work.
+   - M15: buffer-local state (=setq_local=) and buffer-local hooks (=add_hook=) now isolate Ruby formatter/LSP state and run find-file and major-mode hooks. Global minor modes and advice/overrides remain absent work.
    - Evidence: whole config (tree-sitter remaps, mode hooks, file associations)
    - Needs: file-type -> mode selection, buffer-local state, global minor modes,
      lifecycle hooks (after-init, find-file, mode hooks), advice/overrides.
@@ -86,14 +86,16 @@ Core capabilities the features below implicitly depend on. Build these first.
    - Needs: read/write files, auto-revert on external change, saved cursor
      positions, versioned backups, persisted undo history, bookmarks.
 
-** IN-PROGRESS Faces, fonts, icons and rendering
-   - M13 closing: theming, runtime fonts, line numbers, current line, paren matching, icons and word wrap exist (tests/interface_tweaks.rs, tests/font_size.rs, tests/word_wrap.rs). Child-frame popups remain for M15 Ruby hover.
+** DONE Faces, fonts, icons and rendering
+   - M13 closing: theming, runtime fonts, line numbers, current line, paren matching, icons and word wrap exist (tests/interface_tweaks.rs, tests/font_size.rs, tests/word_wrap.rs).
+   - Done in milestone 15: child-frame-style floating hover popups, including the active snippet field face.
    - Evidence: § Appearance, § Interface tweaks, nerd-icons, org-modern, diredfl
    - Needs: theming, font family/size changes at runtime, line numbers,
      current-line highlight, paren matching, icons, word wrap, child-frame popups.
 
-** IN-PROGRESS Async processes and external tools
-   - Milestone 6: async process engine (ripgrep), git listing, Wayland clipboard. Not yet: LSP, direnv, rspec.
+** DONE Async processes and external tools
+   - Milestone 6: async process engine (ripgrep), git listing, Wayland clipboard.
+   - Done in milestone 15: cached per-project direnv environments; LSP JSON-RPC; and process stdin, stderr and exit-status support through additive =spawn_with_input=.
    - Evidence: consult (ripgrep), magit (git), eglot (LSP), envrc (direnv),
      rspec-mode (compilation), ob-mermaid (=mmdc=)
    - Needs: spawn processes, stream output into buffers, JSON-RPC for LSP,
@@ -253,7 +255,8 @@ Core capabilities the features below implicitly depend on. Build these first.
      alignment, else reindent. Reindent = strip trailing whitespace + indent + untabify.
    - Keys: =H-== format; =H-+= reindent.
 
-** TODO Snippets
+** DONE Snippets
+   - Done in milestone 15: config snippets load before the read-only user fallback; fields, mirrors, transforms, nested fields, choose-value and the field face work with =<backtab>=, =C-<tab>= and =S-<f7>=. Embedded elisp is the closed user-expression subset, not a general interpreter (M15 L8); =jeg2/camelize= remains unsupported because it is void in the user's config too (M15 L9).
    - Package: =yasnippet=, =fiachetti/recompile-snippets= — § Snippets
    - Does: snippets in prog/text/conf modes; recompile + reload on demand.
    - Keys: =<backtab>= expand; =C-<tab>= insert snippet; =S-<f7>= recompile.
@@ -487,7 +490,8 @@ scratch buffer should be ruby so we can add on-the-fly configurations/tests
    - Does: ripgrep -> =C-.= export to grep buffer -> =C-c C-e= edit results ->
      save applies edits to all files (auto-save on).
 
-** TODO RSpec
+** DONE RSpec
+   - Done in milestone 15: verify, file/all/single, last-failed, toggle and screencasts runner support; rerun repeats the last command and replaces a live run without a prompt (M15 L7).
    - Package: =rspec-mode=, =fiachetti/screencasts-rspec-runner-advice= — § Rspec
    - Does: run/rerun/toggle spec <-> source, verify file/all/single, rerun failed.
      Inside the screencasts project, uses the LiveTyping runner without Bundler;
@@ -502,12 +506,14 @@ scratch buffer should be ruby so we can add on-the-fly configurations/tests
    - Does: Ruby, JSON, JavaScript, CSS, HTML, Nix, YAML (and Rust, added 2026-12-11) use tree-sitter modes
      when grammars exist; font-lock level 4.
 
-** TODO Ruby LSP (LiveTyping)
+** DONE Ruby LSP (LiveTyping)
+   - Done in milestone 15: project-scoped LiveTyping LSP, server completion as the Corfu source, and =H-== formatting through the buffer-local formatter.
    - Package: =eglot=, =fiachetti/eglot-live-typing-contact= — § Ruby LSP
    - Does: starts the LiveTyping standalone LSP for Ruby buffers at project root
      (=LIVETYPING_HOME= overrides the checkout path); runtime-aware completion/hover.
 
-** TODO Seeing Is Believing
+** DONE Seeing Is Believing
+   - Done in milestone 15: =C-c C-c= runs Seeing Is Believing and =H-;= adds/re-aligns marks. Chunks use one column exactly one space past their longest code line; output and exception lines remain verbatim (M15 L10).
 
 something we need to add for ruby buffers is the ability to use seeing is believing. C-c C-c should run seeing is believing on the current buffer and H-; should add the `# =>` mark at the end of the line
 
@@ -519,12 +525,14 @@ something we need to add for ruby buffers is the ability to use seeing is believ
      original line". Marks in a chunk of consecutive code lines share one column: one space past the longest
      line of the chunk; H-; realigns the chunk's marks; C-c C-c uses the same alignment (the gem's
      =--alignment-strategy chunk=).
-** TODO Ruby hover popups
+** DONE Ruby hover popups
+   - Done in milestone 15: LSP hover is shown in an eldoc-box-style floating popup at point (0.6 s delay, maximum 800x600 px); =H-o h= requests help at point.
    - Package: =eldoc-box=, =fiachetti/enable-eldoc-box-for-ruby= — § Ruby LSP / Ruby hover popups
    - Does: LSP hover docs in a popup at point (max 800x600 px, 0.6 s delay).
    - Keys: =H-o h= help at point.
 
-** TODO direnv environment
+** DONE direnv environment
+   - Done in milestone 15: asynchronously cached per-project =.envrc= environments apply per buffer and are inherited by project processes; the mode line shows the envrc lighter.
 
 I'm using direnv and devenv, so we must take both into configuration
 

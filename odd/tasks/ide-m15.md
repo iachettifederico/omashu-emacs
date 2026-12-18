@@ -90,3 +90,10 @@ behavior where it exists (port-from-emacs); external tools are replaced by stand
   the editor realigns every chunk of consecutive code lines carrying `# =>`: one column, exactly one space past the
   longest code text in the chunk. H-; adds `# =>` to the current line if absent and realigns its chunk without running
   the gem. A syntax error (exit 2) leaves the buffer unchanged and shows the gem's message.
+- L11 (T7): the process engine had no stdin, stderr or exit status, which SiB needs. Extended ADDITIVELY:
+  spawn() is unchanged; a new spawn_with_input adds them, so existing callers (rspec, lsp, direnv, compile) cannot
+  change. Shared code => Risk item 3: an independent verify checks the preserve claim before the commit.
+- L12 (T7, independent verify): plain spawn() is preserved (rspec is its only caller; lsp and direnv own their own
+  processes). Two fixes before the commit: completion must not wait for an unrelated event (wake on stderr EOF plus
+  short polling while input processes are live), and a buffer edited during the run keeps its text: the result is
+  discarded with "Buffer changed while seeing_is_believing ran; result discarded".

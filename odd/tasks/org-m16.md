@@ -29,7 +29,11 @@ user's elpa are the oracle. Clocking and export to other file types are MAYBE: o
 - T4 S3 org-modern rendering. Worker.
 - T5 S4 Babel. Worker.
 - T6 S6 HTML export + htmlize. Worker.
-- T7 Verify, features.org, HANDOFF, push.
+- T8 Engine entry "Major/minor modes and hooks" (IN-PROGRESS in features.org): finish it. File-type -> mode selection
+  for .org; a Ruby API to toggle global minor modes over the existing native ones (electric-pair, show-paren,
+  indent-bars, which-key, auto-revert, ...); an after_init hook; :around advice on commands (Editor.advise),
+  the mechanism the user's config uses (e.g. the rspec-runner advice). Worker, after T2.
+- T7 Verify, features.org, HANDOFF, push (after T8).
 
 ## Log
 
@@ -54,3 +58,5 @@ user's elpa are the oracle. Clocking and export to other file types are MAYBE: o
 - L8 (T1 oracle): faces recorded (93 runs). Frameless batch resolves inherited org faces as unspecified-fg, so the
   recording keeps the face NAMES per run plus the doom-one palette; the editor maps names to doom-one colors through
   src/theme.rs (same approach as L6).
+- L9 (parent): "Major/minor modes and hooks" is IN-PROGRESS in features.org (remaining: global minor modes and
+  advice/overrides), so it is in scope (L1). Added as T8 here because Org needs the same mode/hook machinery.
