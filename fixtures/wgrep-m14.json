@@ -1,0 +1,501 @@
+[
+  {
+    "name": "editability",
+    "outcome": "recorded",
+    "error": null,
+    "prefix_insert_error": null,
+    "snapshots": [
+      {
+        "label": "initial-grep-buffer",
+        "message": null,
+        "messages": [],
+        "buffer": {
+          "name": "*Embark Export: nil - #needle*",
+          "mode": "grep-mode",
+          "point": 1,
+          "text": "Exported grep results:\n\nbeta.txt:1:beta needle\nalpha.txt:1:alpha needle\n"
+        },
+        "files": [
+          {
+            "name": "alpha.txt",
+            "contents": "alpha needle\nalpha spare\n"
+          },
+          {
+            "name": "beta.txt",
+            "contents": "beta needle\nbeta spare\n"
+          }
+        ],
+        "file_buffers": [
+          {
+            "name": "alpha.txt",
+            "visited": false,
+            "modified": false,
+            "saved": false,
+            "saved_to_disk": false
+          },
+          {
+            "name": "beta.txt",
+            "visited": false,
+            "modified": false,
+            "saved": false,
+            "saved_to_disk": false
+          }
+        ]
+      },
+      {
+        "label": "after-wgrep-change-to-wgrep-mode",
+        "message": null,
+        "messages": [
+          "Press C-x C-s when finished or C-c C-k to abort changes."
+        ],
+        "buffer": {
+          "name": "*Embark Export: nil - #needle*",
+          "mode": "grep-mode",
+          "point": 1,
+          "text": "Exported grep results:\n\nbeta.txt:1:beta needle\nalpha.txt:1:alpha needle\n"
+        },
+        "files": [
+          {
+            "name": "alpha.txt",
+            "contents": "alpha needle\nalpha spare\n"
+          },
+          {
+            "name": "beta.txt",
+            "contents": "beta needle\nbeta spare\n"
+          }
+        ],
+        "file_buffers": [
+          {
+            "name": "alpha.txt",
+            "visited": false,
+            "modified": false,
+            "saved": false,
+            "saved_to_disk": false
+          },
+          {
+            "name": "beta.txt",
+            "visited": false,
+            "modified": false,
+            "saved": false,
+            "saved_to_disk": false
+          }
+        ],
+        "editability": {
+          "prefix": {
+            "position": 48,
+            "character": "a",
+            "read_only": true,
+            "insert_error": "Text is read-only"
+          },
+          "match_text": {
+            "position": 60,
+            "character": "a",
+            "read_only": null,
+            "insert_error": null
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "finish",
+    "outcome": "recorded",
+    "error": null,
+    "prefix_insert_error": null,
+    "snapshots": [
+      {
+        "label": "after-two-edits",
+        "message": null,
+        "messages": [
+          "Press C-x C-s when finished or C-c C-k to abort changes."
+        ],
+        "buffer": {
+          "name": "*Embark Export: nil - #needle*",
+          "mode": "grep-mode",
+          "point": 48,
+          "text": "Exported grep results:\n\nbeta.txt:1:beta changed\nalpha.txt:1:alpha changed\n"
+        },
+        "files": [
+          {
+            "name": "alpha.txt",
+            "contents": "alpha needle\nalpha spare\n"
+          },
+          {
+            "name": "beta.txt",
+            "contents": "beta needle\nbeta spare\n"
+          }
+        ],
+        "file_buffers": [
+          {
+            "name": "alpha.txt",
+            "visited": false,
+            "modified": false,
+            "saved": false,
+            "saved_to_disk": false
+          },
+          {
+            "name": "beta.txt",
+            "visited": false,
+            "modified": false,
+            "saved": false,
+            "saved_to_disk": false
+          }
+        ],
+        "editability": {
+          "prefix": {
+            "position": 49,
+            "character": "a",
+            "read_only": true,
+            "insert_error": "Text is read-only"
+          },
+          "match_text": {
+            "position": 61,
+            "character": "a",
+            "read_only": null,
+            "insert_error": null
+          }
+        }
+      },
+      {
+        "label": "after-wgrep-finish-edit",
+        "message": null,
+        "messages": [
+          "Writing 2 files, 1 files are left...",
+          "Writing 2 files, 0 files are left...",
+          "Successfully finished. (2 changed)"
+        ],
+        "buffer": {
+          "name": "*Embark Export: nil - #needle*",
+          "mode": "grep-mode",
+          "point": 49,
+          "text": "Exported grep results:\n\nbeta.txt:1:beta changed\nalpha.txt:1:alpha changed\n"
+        },
+        "files": [
+          {
+            "name": "alpha.txt",
+            "contents": "alpha changed\nalpha spare\n"
+          },
+          {
+            "name": "beta.txt",
+            "contents": "beta changed\nbeta spare\n"
+          }
+        ],
+        "file_buffers": [
+          {
+            "name": "alpha.txt",
+            "visited": false,
+            "modified": false,
+            "saved": false,
+            "saved_to_disk": true
+          },
+          {
+            "name": "beta.txt",
+            "visited": false,
+            "modified": false,
+            "saved": false,
+            "saved_to_disk": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "abort",
+    "outcome": "recorded",
+    "error": null,
+    "prefix_insert_error": null,
+    "snapshots": [
+      {
+        "label": "after-edit-before-abort",
+        "message": null,
+        "messages": [
+          "Press C-x C-s when finished or C-c C-k to abort changes."
+        ],
+        "buffer": {
+          "name": "*Embark Export: nil - #needle*",
+          "mode": "grep-mode",
+          "point": 73,
+          "text": "Exported grep results:\n\nbeta.txt:1:beta needle\nalpha.txt:1:alpha changed\n"
+        },
+        "files": [
+          {
+            "name": "alpha.txt",
+            "contents": "alpha needle\nalpha spare\n"
+          },
+          {
+            "name": "beta.txt",
+            "contents": "beta needle\nbeta spare\n"
+          }
+        ],
+        "file_buffers": [
+          {
+            "name": "alpha.txt",
+            "visited": false,
+            "modified": false,
+            "saved": false,
+            "saved_to_disk": false
+          },
+          {
+            "name": "beta.txt",
+            "visited": false,
+            "modified": false,
+            "saved": false,
+            "saved_to_disk": false
+          }
+        ],
+        "editability": {
+          "prefix": {
+            "position": 48,
+            "character": "a",
+            "read_only": true,
+            "insert_error": "Text is read-only"
+          },
+          "match_text": {
+            "position": 60,
+            "character": "a",
+            "read_only": null,
+            "insert_error": null
+          }
+        }
+      },
+      {
+        "label": "after-wgrep-abort-changes",
+        "message": null,
+        "messages": [
+          "Changes discarded"
+        ],
+        "buffer": {
+          "name": "*Embark Export: nil - #needle*",
+          "mode": "grep-mode",
+          "point": 72,
+          "text": "Exported grep results:\n\nbeta.txt:1:beta needle\nalpha.txt:1:alpha needle\n"
+        },
+        "files": [
+          {
+            "name": "alpha.txt",
+            "contents": "alpha needle\nalpha spare\n"
+          },
+          {
+            "name": "beta.txt",
+            "contents": "beta needle\nbeta spare\n"
+          }
+        ],
+        "file_buffers": [
+          {
+            "name": "alpha.txt",
+            "visited": false,
+            "modified": false,
+            "saved": false,
+            "saved_to_disk": false
+          },
+          {
+            "name": "beta.txt",
+            "visited": false,
+            "modified": false,
+            "saved": false,
+            "saved_to_disk": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "deletion",
+    "outcome": "recorded",
+    "error": null,
+    "prefix_insert_error": null,
+    "snapshots": [
+      {
+        "label": "after-wgrep-change-to-wgrep-mode",
+        "message": null,
+        "messages": [
+          "Press C-x C-s when finished or C-c C-k to abort changes."
+        ],
+        "buffer": {
+          "name": "*Embark Export: nil - #needle*",
+          "mode": "grep-mode",
+          "point": 1,
+          "text": "Exported grep results:\n\nbeta.txt:1:beta needle\nalpha.txt:1:alpha needle\n"
+        },
+        "files": [
+          {
+            "name": "alpha.txt",
+            "contents": "alpha needle\nalpha spare\n"
+          },
+          {
+            "name": "beta.txt",
+            "contents": "beta needle\nbeta spare\n"
+          }
+        ],
+        "file_buffers": [
+          {
+            "name": "alpha.txt",
+            "visited": false,
+            "modified": false,
+            "saved": false,
+            "saved_to_disk": false
+          },
+          {
+            "name": "beta.txt",
+            "visited": false,
+            "modified": false,
+            "saved": false,
+            "saved_to_disk": false
+          }
+        ]
+      },
+      {
+        "label": "after-wgrep-mark-deletion",
+        "message": null,
+        "messages": [],
+        "buffer": {
+          "name": "*Embark Export: nil - #needle*",
+          "mode": "grep-mode",
+          "point": 25,
+          "text": "Exported grep results:\n\nbeta.txt:1:\nalpha.txt:1:alpha needle\n"
+        },
+        "files": [
+          {
+            "name": "alpha.txt",
+            "contents": "alpha needle\nalpha spare\n"
+          },
+          {
+            "name": "beta.txt",
+            "contents": "beta needle\nbeta spare\n"
+          }
+        ],
+        "file_buffers": [
+          {
+            "name": "alpha.txt",
+            "visited": false,
+            "modified": false,
+            "saved": false,
+            "saved_to_disk": false
+          },
+          {
+            "name": "beta.txt",
+            "visited": false,
+            "modified": false,
+            "saved": false,
+            "saved_to_disk": false
+          }
+        ],
+        "editability": {
+          "prefix": {
+            "position": 37,
+            "character": "a",
+            "read_only": true,
+            "insert_error": "Text is read-only"
+          },
+          "match_text": {
+            "position": 49,
+            "character": "a",
+            "read_only": null,
+            "insert_error": null
+          }
+        }
+      },
+      {
+        "label": "after-finish-deletion",
+        "message": null,
+        "messages": [
+          "Writing 1 files, 0 files are left...",
+          "Successfully finished. (1 changed)"
+        ],
+        "buffer": {
+          "name": "*Embark Export: nil - #needle*",
+          "mode": "grep-mode",
+          "point": 25,
+          "text": "Exported grep results:\n\nbeta.txt:1:\nalpha.txt:1:alpha needle\n"
+        },
+        "files": [
+          {
+            "name": "alpha.txt",
+            "contents": "alpha needle\nalpha spare\n"
+          },
+          {
+            "name": "beta.txt",
+            "contents": "beta spare\n"
+          }
+        ],
+        "file_buffers": [
+          {
+            "name": "alpha.txt",
+            "visited": false,
+            "modified": false,
+            "saved": false,
+            "saved_to_disk": false
+          },
+          {
+            "name": "beta.txt",
+            "visited": false,
+            "modified": false,
+            "saved": false,
+            "saved_to_disk": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "prefix-read-only",
+    "outcome": "recorded",
+    "error": null,
+    "prefix_insert_error": "Text is read-only",
+    "snapshots": [
+      {
+        "label": "after-prefix-edit-attempt",
+        "message": null,
+        "messages": [
+          "Press C-x C-s when finished or C-c C-k to abort changes."
+        ],
+        "buffer": {
+          "name": "*Embark Export: nil - #needle*",
+          "mode": "grep-mode",
+          "point": 48,
+          "text": "Exported grep results:\n\nbeta.txt:1:beta needle\nalpha.txt:1:alpha needle\n"
+        },
+        "files": [
+          {
+            "name": "alpha.txt",
+            "contents": "alpha needle\nalpha spare\n"
+          },
+          {
+            "name": "beta.txt",
+            "contents": "beta needle\nbeta spare\n"
+          }
+        ],
+        "file_buffers": [
+          {
+            "name": "alpha.txt",
+            "visited": false,
+            "modified": false,
+            "saved": false,
+            "saved_to_disk": false
+          },
+          {
+            "name": "beta.txt",
+            "visited": false,
+            "modified": false,
+            "saved": false,
+            "saved_to_disk": false
+          }
+        ],
+        "editability": {
+          "prefix": {
+            "position": 48,
+            "character": "a",
+            "read_only": true,
+            "insert_error": "Text is read-only"
+          },
+          "match_text": {
+            "position": 60,
+            "character": "a",
+            "read_only": null,
+            "insert_error": null
+          }
+        }
+      }
+    ]
+  }
+]
