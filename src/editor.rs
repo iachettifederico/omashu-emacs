@@ -488,7 +488,7 @@ enum MinibufferCallback {
     SwitchBuffer,
     SwitchBufferOtherWindow,
     ConsultBuffer { original: String, windows: Windows, sources: Vec<ConsultBufferSource> },
-    ConsultFind { root: PathBuf },
+    ConsultFind { root: PathBuf, candidates: Vec<String> },
     ConsultImenu { original_point: usize, entries: Vec<String>, positions: Vec<usize> },
     YankPop,
     ProjectFindFile { root: PathBuf },
@@ -2498,14 +2498,17 @@ impl Editor {
                     self.state.borrow().minibuffer.as_ref().and_then(|(minibuffer, _)| minibuffer.selected_completion())
                 } else { None };
                 if let Some(text) = yank_preview { self.preview_yank_pop(&text); }
-                let consult_find = if input_changed { self.state.borrow().minibuffer.as_ref().and_then(|(minibuffer, callback)| match callback { MinibufferCallback::ConsultFind { root } => Some((root.clone(), minibuffer.input().trim_start_matches('#').to_owned())), _ => None }) } else { None };
-                if let Some((root, filter)) = consult_find { self.refresh_consult_find(root, &filter); }
-                let consult_preview = (!input_changed).then(|| selection_changed.as_ref().and_then(|_| self.state.borrow().minibuffer.as_ref().and_then(|(minibuffer, callback)| match callback {
-                    MinibufferCallback::ConsultBuffer { sources, .. } => minibuffer.selected_index().and_then(|index| sources.get(index)).cloned(),
+                let consult_find = if input_changed { self.state.borrow().minibuffer.as_ref().and_then(|(minibuffer, callback)| match callback { MinibufferCallback::ConsultFind { root, candidates } => Some((root.clone(), candidates.clone(), minibuffer.input().trim_start_matches('#').to_owned())), _ => None }) } else { None };
+                if let Some((root, candidates, filter)) = consult_find { self.refresh_consult_find(root, candidates, &filter); }
+                let consult_preview = (input_changed || selection_changed.is_some()).then(|| self.state.borrow().minibuffer.as_ref().and_then(|(minibuffer, callback)| match callback {
+                    MinibufferCallback::ConsultBuffer { sources, .. } => minibuffer.selected_completion().and_then(|selected| sources.iter().find(|source| source.label() == selected).cloned()),
                     _ => None,
-                }))).flatten();
+                })).flatten();
                 if let Some(ConsultBufferSource::Buffer(name)) = consult_preview { let _ = self.switch_to_buffer(&name); }
-                let imenu_preview = selection_changed.as_ref().and_then(|_| self.state.borrow().minibuffer.as_ref().and_then(|(minibuffer, callback)| match callback { MinibufferCallback::ConsultImenu { positions, .. } => minibuffer.selected_index().and_then(|index| positions.get(index)).copied(), _ => None }));
+                let imenu_preview = (input_changed || selection_changed.is_some()).then(|| self.state.borrow().minibuffer.as_ref().and_then(|(minibuffer, callback)| match callback {
+                    MinibufferCallback::ConsultImenu { entries, positions, .. } => minibuffer.selected_completion().and_then(|selected| entries.iter().position(|entry| entry == &selected)).and_then(|index| positions.get(index)).copied(),
+                    _ => None,
+                })).flatten();
                 if let Some(point) = imenu_preview { let _ = self.state.borrow_mut().buffers.current_mut().set_point(point); }
                 let ripgrep_preview = selection_changed.is_some() && matches!(self.state.borrow().minibuffer.as_ref().map(|(_, callback)| callback), Some(MinibufferCallback::Ripgrep { .. }));
                 if ripgrep_preview { self.preview_ripgrep_current_file(); }
@@ -2554,7 +2557,7 @@ impl Editor {
                             debug_assert_eq!(name, original);
                         }
                     }
-                    MinibufferCallback::ConsultFind { root } => {
+                    MinibufferCallback::ConsultFind { root, .. } => {
                         if let Some(answer) = answer { self.finish_find_file(root, &answer, true); }
                     }
                     MinibufferCallback::ConsultImenu { original_point, entries, positions } => {
@@ -5986,13 +5989,12 @@ impl Editor {
         let Some(root) = crate::project::root_from_directory(&directory) else { self.command_error("No project found".into()); return; };
         let name = root.file_name().and_then(|name| name.to_str()).unwrap_or_default();
         let candidates = crate::project::consult_files(&root).unwrap_or_default();
-        self.start_minibuffer(format!("Find (Project {name}): "), MinibufferKind::Completion(crate::completion::Completion::new(candidates.clone())), MinibufferCallback::ConsultFind { root: root.clone() });
+        self.start_minibuffer(format!("Find (Project {name}): "), MinibufferKind::Completion(crate::completion::Completion::new(candidates.clone())), MinibufferCallback::ConsultFind { root: root.clone(), candidates: candidates.clone() });
         if let Some((minibuffer, _)) = self.state.borrow_mut().minibuffer.as_mut() { minibuffer.set_input("#".into()); minibuffer.set_completion_candidates(candidates, ""); }
     }
 
-    fn refresh_consult_find(&mut self, root: PathBuf, filter: &str) {
-        if let Ok(candidates) = crate::project::consult_files(&root)
-            && let Some((minibuffer, MinibufferCallback::ConsultFind { .. })) = self.state.borrow_mut().minibuffer.as_mut()
+    fn refresh_consult_find(&mut self, _root: PathBuf, candidates: Vec<String>, filter: &str) {
+        if let Some((minibuffer, MinibufferCallback::ConsultFind { .. })) = self.state.borrow_mut().minibuffer.as_mut()
         { minibuffer.set_completion_candidates(candidates, filter); }
     }
 
@@ -6057,9 +6059,9 @@ impl Editor {
         }
     }
 
-    fn start_find_file(&mut self, directory: PathBuf) { self.start_find_file_with_callback(directory, false, true); }
+    fn start_find_file(&mut self, directory: PathBuf) { self.start_find_file_with_callback(directory, false, false); }
 
-    fn start_find_file_other_window(&mut self, directory: PathBuf) { self.start_find_file_with_callback(directory, true, true); }
+    fn start_find_file_other_window(&mut self, directory: PathBuf) { self.start_find_file_with_callback(directory, true, false); }
 
     fn start_find_file_with_callback(&mut self, directory: PathBuf, other_window: bool, include_navigation: bool) {
         let mut candidates = if include_navigation { vec!["./".to_owned(), "../".to_owned()] } else { Vec::new() };

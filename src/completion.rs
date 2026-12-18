@@ -331,8 +331,58 @@ fn initialism_ranges(candidate: &str, term: &str, insensitive: bool) -> Option<V
 
 fn partial_completion_matches(candidates: &[String], input: &str) -> Vec<(String, Vec<MatchRange>)> {
     candidates.iter().filter_map(|candidate| {
-        subsequence_ranges(candidate, input, true).map(|ranges| (candidate.clone(), ranges.into_iter().map(|(start, end)| MatchRange { start, end, face: "completions-common-part".to_owned() }).collect()))
+        partial_completion_ranges(candidate, input).map(|ranges| (candidate.clone(), ranges))
     }).collect()
+}
+
+/// `partial-completion` matches each path component as a prefix, expanding an
+/// input component across `-`, `.`, and `_` word boundaries.  It deliberately
+/// is not a whole-path subsequence match: `~/c/m-e` means `~/code/my-emacs`,
+/// not arbitrary characters scattered through a file name.
+fn partial_completion_ranges(candidate: &str, input: &str) -> Option<Vec<MatchRange>> {
+    let candidate_components: Vec<_> = candidate.split('/').collect();
+    let input_components: Vec<_> = input.split('/').collect();
+    if input_components.len() > candidate_components.len() { return None; }
+    let mut component_start = 0;
+    let mut ranges: Vec<MatchRange> = Vec::new();
+    for (component_index, (input_component, candidate_component)) in input_components.iter().zip(&candidate_components).enumerate() {
+        let chars: Vec<_> = candidate_component.chars().collect();
+        let expands_words = input_component.contains(['-', '.', '_']);
+        let mut offset = 0;
+        for (word_index, word_prefix) in input_component.split(['-', '.', '_']).enumerate() {
+            if word_prefix.is_empty() { continue; }
+            let word_end = chars[offset..].iter().position(|character| matches!(character, '-' | '.' | '_')).map(|end| offset + end).unwrap_or(chars.len());
+            let prefix: Vec<_> = word_prefix.chars().collect();
+            if prefix.len() > word_end.saturating_sub(offset) || !equal_chars(&chars[offset..offset + prefix.len()], &prefix, true) { return None; }
+            // Emacs displays the matched word stem (two characters when
+            // available) rather than only the dispatch letter in `m-e`.
+            let highlight_len = if expands_words { prefix.len().max(2) } else { prefix.len() };
+            let highlight_end = offset + highlight_len.min(word_end - offset);
+            let start = component_start + offset;
+            if let Some(previous) = ranges.last_mut()
+                && word_index == 0 && previous.face == "completions-common-part" && previous.end + 1 == start
+            {
+                // Adjacent path components retain their slash in the common
+                // part, e.g. `~/c` highlights as one `0..3` range.
+                previous.end = component_start + highlight_end;
+            } else {
+                ranges.push(MatchRange { start, end: component_start + highlight_end, face: "completions-common-part".to_owned() });
+            }
+            offset = word_end;
+            if offset < chars.len() { offset += 1; }
+        }
+        // The recorded completion positions include the leading `~/` slash in
+        // its common run, while later path separators do not advance their
+        // component offsets.
+        component_start += chars.len() + usize::from(component_index == 0);
+    }
+    if let Some(last) = ranges.last() {
+        let candidate_len = candidate.chars().count();
+        if last.end < candidate_len && candidate.chars().nth(last.end).is_some_and(|character| character != '/') {
+            ranges.push(MatchRange { start: last.end, end: last.end + 1, face: "completions-first-difference".to_owned() });
+        }
+    }
+    Some(ranges)
 }
 
 fn subsequence_ranges(candidate: &str, term: &str, insensitive: bool) -> Option<Vec<(usize, usize)>> {

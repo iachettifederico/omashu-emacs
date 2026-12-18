@@ -46,8 +46,8 @@ fn find_file_completes_navigates_and_reuses_buffers() {
 
     press(&mut editor, "C-x C-f");
     let view = editor.minibuffer().unwrap();
-    assert_eq!(view.display_prompt, format!("5    Find file: {}/", directory.path().display()));
-    assert_eq!(view.candidates.iter().map(|line| line.text.as_str()).collect::<Vec<_>>(), vec!["./", "../", "dir/", "alpha.txt", "current.txt"]);
+    assert_eq!(view.display_prompt, format!("3    Find file: {}/", directory.path().display()));
+    assert_eq!(view.candidates.iter().map(|line| line.text.as_str()).collect::<Vec<_>>(), vec!["dir/", "alpha.txt", "current.txt"]);
     type_text(&mut editor, "alpha");
     press(&mut editor, "RET");
     assert_eq!(editor.buffer().line_text(0).as_deref(), Some("alpha"));
@@ -61,7 +61,7 @@ fn find_file_completes_navigates_and_reuses_buffers() {
     press(&mut editor, "RET");
     assert_eq!(editor.minibuffer().unwrap().display_prompt, format!("1    Find file: {}/dir/", directory.path().display()));
     press(&mut editor, "DEL");
-    assert_eq!(editor.minibuffer().unwrap().display_prompt, format!("5    Find file: {}/", directory.path().display()));
+    assert_eq!(editor.minibuffer().unwrap().display_prompt, format!("3    Find file: {}/", directory.path().display()));
 
     type_text(&mut editor, "new.txt");
     press(&mut editor, "RET");
@@ -189,7 +189,8 @@ fn find_file_dot_is_the_initial_selection_and_opens_dired() {
     fs::write(&file, "x").unwrap();
     let mut editor = file_editor(&file);
     press(&mut editor, "C-x C-f");
-    press(&mut editor, "RET"); // "./" is the first candidate, selected initially
+    type_text(&mut editor, "./");
+    press(&mut editor, "RET"); // Explicit ./ retains the existing dired behavior.
     assert_eq!(editor.buffer().mode_name(), "dired-mode");
     assert!(editor.buffer().contents().contains("file.txt"));
 }

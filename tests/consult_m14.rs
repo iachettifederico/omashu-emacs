@@ -118,12 +118,34 @@ fn consult_find_and_ripgrep_use_the_project_root() {
     fs::write(root.join("nested/needle.rs"), "fn needle() {}\n").unwrap();
     assert!(Command::new("git").args(["init", "-q"]).arg(&root).status().unwrap().success());
     let mut editor = Editor::new(Buffer::open(root.join("README.md")).unwrap()).unwrap();
+    my_emacs::project::reset_consult_file_enumeration_count();
     editor.handle_key(key("C-c")); editor.handle_key(key("f"));
     type_text(&mut editor, "needle");
     assert_eq!(editor.minibuffer().unwrap().candidates.iter().map(|c| c.text.as_str()).collect::<Vec<_>>(), ["nested/needle.rs"]);
+    assert_eq!(my_emacs::project::consult_file_enumeration_count(), 1, "opening consult-find enumerates once; filtering is in-memory");
     editor.handle_key(key("C-g"));
     editor.handle_key(key("C-c")); editor.handle_key(key("r"));
     assert!(editor.minibuffer().unwrap().display_prompt.contains("Ripgrep (Project project): #"));
+}
+
+#[test]
+fn filtered_consult_previews_follow_the_selected_candidate() {
+    let (mut editor, _root) = consult_buffer_editor(false);
+    press(&mut editor, "C-x b");
+    type_text(&mut editor, "m14");
+    press(&mut editor, "C-n");
+    let selected = editor.minibuffer().unwrap().candidates.into_iter().find(|candidate| candidate.selected).unwrap().text;
+    assert_eq!(editor.buffer().name(), selected, "consult-buffer previews the filtered selection");
+
+    let temp = tempdir().unwrap();
+    let path = temp.path().join("symbols.rs");
+    fs::write(&path, "struct M14Thing;\n\nimpl M14Thing {\n    fn alpha() {}\n\n    fn beta() {}\n}\n").unwrap();
+    let mut editor = Editor::new(Buffer::open(path).unwrap()).unwrap();
+    press(&mut editor, "C-c m");
+    type_text(&mut editor, "beta");
+    let selected = editor.minibuffer().unwrap().candidates.into_iter().find(|candidate| candidate.selected).unwrap().text;
+    assert!(selected.contains("beta"));
+    assert!(editor.buffer().line_text(editor.buffer().point().0).unwrap().contains("beta"), "consult-imenu previews the filtered selection");
 }
 
 #[test]

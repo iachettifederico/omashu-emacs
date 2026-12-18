@@ -50,4 +50,8 @@ fn replays_partial_completion_for_file_candidates() {
     completion.set_input(file["input"].as_str().unwrap());
 
     assert_eq!(completion.matches(), strings(&file["completion_all_completions"]));
+    let expected = file["matches"].as_array().unwrap().iter().map(|entry| {
+        (entry["candidate"].as_str().unwrap().to_owned(), ranges(&entry["ranges"]))
+    }).collect::<Vec<_>>();
+    assert_eq!(completion.match_highlights(), expected, "replays ~/c/m-e partial-completion components and faces exactly");
 }

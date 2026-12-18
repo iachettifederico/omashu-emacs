@@ -209,7 +209,7 @@ fn replay_mouse_s4(group: &str, targets: bool) -> Result<ReplayReport, String> {
                     if label_is_click { clicked_file_candidate.clone() }
                     else { snapshot.get("ivy_index").and_then(serde_json::Value::as_u64).and_then(|index| file_candidates.get(index as usize)).cloned() }
                 }).flatten();
-                compare_mouse_candidate_snapshot(&mut report.mismatches, &name, snapshot, &editor, last_completion.as_ref(), expected_file_candidate.as_deref(), !label_is_click)?;
+                compare_mouse_candidate_snapshot(&mut report.mismatches, &name, snapshot, &editor, last_completion.as_ref(), expected_file_candidate.as_deref(), !label_is_click || !find_file_case)?;
             }
         }
         drop(temporary);

@@ -19,7 +19,10 @@ fn file_editor(root: &Path) -> Editor {
     fs::write(root.join("dir/inside.txt"), "inside\n").unwrap();
     Editor::new(Buffer::new()).unwrap()
 }
-fn start_file_prompt(editor: &mut Editor, root: &Path) { editor.prompt_find_file(root.to_path_buf()); }
+fn start_file_prompt(editor: &mut Editor, root: &Path) {
+    editor.set_current_default_directory(root.to_path_buf());
+    press(editor, "C-x C-f");
+}
 
 #[test]
 fn replays_file_prompt_return_recording() {

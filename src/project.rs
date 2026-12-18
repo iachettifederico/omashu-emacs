@@ -1,6 +1,16 @@
 //! Git-backed project discovery and file enumeration for `project-find-file`.
 
-use std::{path::{Path, PathBuf}, process::{Command, Stdio}, thread, time::Duration};
+use std::{path::{Path, PathBuf}, process::{Command, Stdio}, sync::atomic::{AtomicUsize, Ordering}, thread, time::Duration};
+
+static CONSULT_FILE_ENUMERATIONS: AtomicUsize = AtomicUsize::new(0);
+
+/// Reset the consult-find enumeration counter used by integration regressions.
+#[doc(hidden)]
+pub fn reset_consult_file_enumeration_count() { CONSULT_FILE_ENUMERATIONS.store(0, Ordering::Relaxed); }
+
+/// Number of times this process has enumerated a consult-find project.
+#[doc(hidden)]
+pub fn consult_file_enumeration_count() -> usize { CONSULT_FILE_ENUMERATIONS.load(Ordering::Relaxed) }
 
 /// Generous: big repositories list thousands of files; this only guards against a hung git.
 const GIT_TIMEOUT: Duration = Duration::from_secs(5);
@@ -18,6 +28,7 @@ pub fn root_from_directory(directory: &Path) -> Option<PathBuf> {
 /// a portable `find` fallback keeps the command usable on systems without fd.
 /// Both commands return project-root-relative paths and omit Git metadata.
 pub fn consult_files(root: &Path) -> Result<Vec<String>, String> {
+    CONSULT_FILE_ENUMERATIONS.fetch_add(1, Ordering::Relaxed);
     let fd = Command::new("fd").args(["--type", "f", "--strip-cwd-prefix"])
         .current_dir(root).stdout(Stdio::piped()).stderr(Stdio::null()).output();
     let output = match fd {

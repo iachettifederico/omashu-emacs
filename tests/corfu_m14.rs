@@ -115,3 +115,14 @@ fn completion_scan_is_bounded_to_100_000_characters() {
     editor.tick(deadline);
     assert!(editor.corfu_popup().is_none(), "words beyond the documented 100_000-character scan cap are not visited");
 }
+
+#[test]
+fn megabyte_identifier_at_point_is_bounded_before_corfu_materializes_it() {
+    let mut editor = editor_with(&("alpha\n".to_owned() + &"z".repeat(1_000_000) + "▮"), "text-mode");
+    editor.handle_key(key("p"));
+    let deadline = editor.next_deadline().expect("typed identifier arms timer");
+    let started = Instant::now();
+    editor.tick(deadline);
+    assert!(started.elapsed() < std::time::Duration::from_millis(250), "Corfu examined a megabyte identifier in {:?}", started.elapsed());
+    assert!(editor.corfu_popup().is_none(), "a truncated current word does not become a completion candidate");
+}

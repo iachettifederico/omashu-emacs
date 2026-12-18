@@ -67,6 +67,8 @@ fn gui_return_falls_back_to_ret_outside_multiple_cursors() {
     editor.handle_key(Key::from_str("C-x").unwrap());
     editor.handle_key(Key::from_str("C-f").unwrap());
     assert!(editor.minibuffer().is_some());
+    editor.handle_key(Key::named(KeyBase::Char('.')));
+    editor.handle_key(Key::named(KeyBase::Char('/')));
     editor.handle_key(Key::named(KeyBase::GuiReturn));
     assert!(editor.minibuffer().is_none());
 

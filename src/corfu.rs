@@ -7,6 +7,9 @@ pub const POPUP_WIDTH: usize = 15;
 /// A popup update examines at most this many buffer characters.  Large generated
 /// buffers therefore cannot turn an idle timer into an unbounded UI stall.
 pub const SCAN_CAP: usize = 100_000;
+/// Current-word discovery is stricter than source scanning because Rope random
+/// access per scalar is not constant-time across a giant line.
+const CURRENT_WORD_CAP: usize = 4_096;
 
 /// Display state for the in-buffer completion popup.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,12 +32,20 @@ impl Popup {
     pub fn from_buffer(buffer: &Buffer) -> Option<Self> {
         let prefix_end = buffer.point_char_index();
         let mut prefix_start = prefix_end;
-        while prefix_start > 0 && buffer.char_at(prefix_start - 1).is_some_and(word_char) { prefix_start -= 1; }
-        if prefix_start == prefix_end { return None; }
+        let mut current_word_walked = 0;
+        while prefix_start > 0 && current_word_walked < CURRENT_WORD_CAP && buffer.char_at(prefix_start - 1).is_some_and(word_char) {
+            prefix_start -= 1;
+            current_word_walked += 1;
+        }
+        if prefix_start == prefix_end || (current_word_walked == CURRENT_WORD_CAP && prefix_start > 0 && buffer.char_at(prefix_start - 1).is_some_and(word_char)) { return None; }
         let prefix = (prefix_start..prefix_end).filter_map(|index| buffer.char_at(index)).collect::<String>();
         let mut at_word_end = prefix_end;
-        while buffer.char_at(at_word_end).is_some_and(word_char) { at_word_end += 1; }
-        let at_word = (prefix_start..at_word_end).filter_map(|index| buffer.char_at(index)).collect::<String>();
+        while current_word_walked < CURRENT_WORD_CAP && buffer.char_at(at_word_end).is_some_and(word_char) {
+            at_word_end += 1;
+            current_word_walked += 1;
+        }
+        if current_word_walked == CURRENT_WORD_CAP && buffer.char_at(at_word_end).is_some_and(word_char) { return None; }
+        let at_word = Some((prefix_start..at_word_end).filter_map(|index| buffer.char_at(index)).collect::<String>());
 
         let mut words = Vec::<String>::new();
         let mut start = None;
@@ -45,7 +56,7 @@ impl Popup {
                 start.get_or_insert(index);
             } else if let Some(word_start) = start.take() {
                 let word = (word_start..index).filter_map(|offset| buffer.char_at(offset)).collect::<String>();
-                if word != at_word && word.starts_with(&prefix) && !words.contains(&word) { words.push(word); }
+                if at_word.as_deref() != Some(&word) && word.starts_with(&prefix) && !words.contains(&word) { words.push(word); }
             }
         }
         words.sort_by(|left, right| left.chars().count().cmp(&right.chars().count()).then_with(|| left.cmp(right)));
