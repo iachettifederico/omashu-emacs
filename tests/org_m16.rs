@@ -10,6 +10,8 @@ fn org(source: &str) -> Buffer {
 
 fn folding_source() -> &'static str { "* One\n** Two\n*** Three\nbody\n** Four\nbody four\n* Five\nbody five\n\n- item\n| x | y |\n|---+---|\n| 1 | 2 |\nplain\n" }
 fn press(editor: &mut Editor, key: &str) { editor.handle_key(key.parse::<Key>().unwrap()); }
+// S1 recordings were captured without org-modern, so their replay buffers disable the S3 hook.
+fn disable_org_modern(editor: &mut Editor) { if editor.buffer().org_modern() { editor.run_command_by_name("org-modern-mode").unwrap(); } }
 fn visible(buffer: &Buffer) -> String {
     (0..buffer.line_count()).filter_map(|line| {
         let text = buffer.visible_line_text(line)?;
@@ -21,6 +23,7 @@ fn visible(buffer: &Buffer) -> String {
 #[test]
 fn org_recorded_folding_cycles_and_startup_replay() {
     let mut editor = Editor::new(org(folding_source())).unwrap();
+    disable_org_modern(&mut editor);
     assert_eq!(visible(&editor.buffer()), folding_source());
     let recording = recorded();
     editor.goto_char(0).unwrap();
@@ -39,6 +42,7 @@ fn org_recorded_folding_cycles_and_startup_replay() {
 #[test]
 fn folded_org_subtree_projects_ellipsis_and_preserves_link_ranges() {
     let mut editor = Editor::new(org("* One\n[[target][shown]]\n* Two\n")).unwrap();
+    disable_org_modern(&mut editor);
     editor.goto_char(0).unwrap();
     press(&mut editor, "TAB");
     let bottom = bottom_area_layout(8, "", None);
@@ -61,6 +65,7 @@ fn folded_org_subtree_projects_ellipsis_and_preserves_link_ranges() {
 #[test]
 fn newline_at_a_folded_heading_stays_after_its_hidden_body() {
     let mut editor = Editor::new(org("* One\nbody\n* Two\n")).unwrap();
+    disable_org_modern(&mut editor);
     editor.goto_char(0).unwrap();
     press(&mut editor, "TAB");
     editor.goto_char(5).unwrap();
@@ -179,7 +184,8 @@ fn excluded_native_src_face(face: &str) -> bool {
 fn org_recorded_face_runs_replay_exactly() {
     let recording = recorded();
     let corpus = recording["faces"]["corpus"].as_str().unwrap();
-    let buffer = org(corpus);
+    let mut buffer = org(corpus);
+    buffer.set_org_modern(false);
     let mut expected = Vec::new();
     for run in recording["faces"]["font-lock"]["runs"].as_array().unwrap() {
         let Some(face) = merged_face(run) else { continue; };

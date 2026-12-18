@@ -94,6 +94,13 @@ impl Theme {
             ("org-code", Rgb(0x98, 0xbe, 0x65), false, false, false), ("org-verbatim", Rgb(0x98, 0xbe, 0x65), false, false, false),
             ("org-quote", Rgb(0xbb, 0xc2, 0xcf), false, true, false), ("org-headline-done", Rgb(0x98, 0xbe, 0x65), false, false, false),
             ("org-table-row", Rgb(0x98, 0xbe, 0x65), false, false, false),
+            // org-modern's boxed labels use these colors and backgrounds; the text
+            // renderer has no border primitive, so boxes deliberately omit borders.
+            ("org-modern-label", Rgb(0xbb, 0xc2, 0xcf), false, false, false), ("org-modern-tag", Rgb(0x5b, 0x62, 0x68), false, false, false),
+            ("org-modern-todo", Rgb(0xff, 0x6c, 0x6b), true, false, false), ("org-modern-done", Rgb(0x98, 0xbe, 0x65), true, false, false),
+            ("org-modern-priority", Rgb(0xff, 0x6c, 0x6b), true, false, false), ("org-modern-date-active", Rgb(0x51, 0xaf, 0xef), false, false, false),
+            ("org-modern-block-name", Rgb(0x5b, 0x62, 0x68), false, false, false), ("org-modern-horizontal-rule", Rgb(0x5b, 0x62, 0x68), false, false, false),
+            ("org-modern-table", Rgb(0x98, 0xbe, 0x65), false, false, false),
             ("bold", Rgb(0xbb, 0xc2, 0xcf), true, false, false), ("italic", Rgb(0xbb, 0xc2, 0xcf), false, true, false),
             ("underline", Rgb(0xbb, 0xc2, 0xcf), false, false, true),
         ] { faces.push((name.into(), Face { foreground, background: None, bold, italic, underline })); }
@@ -221,6 +228,9 @@ pub fn capture_face(capture: &str) -> &'static str {
         "org-block" => Some("org-block"), "org-block-begin-line" => Some("org-block-begin-line"), "org-block-end-line" => Some("org-block-end-line"),
         "org-document-title" => Some("org-document-title"), "org-document-info" => Some("org-document-info"), "org-document-info-keyword" => Some("org-document-info-keyword"),
         "org-link" => Some("org-link"), "org-table" => Some("org-table"), "org-quote" => Some("org-quote"),
+        "org-modern-label" => Some("org-modern-label"), "org-modern-tag" => Some("org-modern-tag"), "org-modern-todo" => Some("org-modern-todo"), "org-modern-done" => Some("org-modern-done"),
+        "org-modern-priority" => Some("org-modern-priority"), "org-modern-date-active" => Some("org-modern-date-active"), "org-modern-block-name" => Some("org-modern-block-name"),
+        "org-modern-horizontal-rule" => Some("org-modern-horizontal-rule"), "org-modern-table" => Some("org-modern-table"),
         "(org-list-dt)" => Some("org-list-dt"), "(org-checkbox)" => Some("org-checkbox"), "(org-code)" => Some("org-code"), "(org-verbatim)" => Some("org-verbatim"), _ => None,
     } { return face; }
     match capture.split_once(':') {

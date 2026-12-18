@@ -7420,6 +7420,12 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
             Ok(None)
         }
         ("buffer_id", []) => Ok(Some(state.borrow().buffers.current().id().to_string())),
+        ("org_modern_mode", []) => {
+            let mut state = state.borrow_mut();
+            let buffer = state.buffers.current_mut();
+            buffer.set_org_modern(!buffer.org_modern());
+            Ok(Some(buffer.org_modern().to_string()))
+        },
         ("buffer_local_get", [name]) => Ok(state.borrow().buffers.current().local_variable(name).map(str::to_owned)),
         ("buffer_local_set", [name, value]) => {
             state.borrow_mut().buffers.current_mut().set_local_variable(name.clone(), value.clone());

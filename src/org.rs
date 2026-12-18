@@ -29,7 +29,7 @@ pub(crate) fn heading_at(text: &Rope, point: usize) -> Option<(usize, Vec<Headin
 }
 
 pub(crate) fn fold(start: usize, end: usize) -> Option<InvisibleRange> {
-    (start < end).then(|| InvisibleRange { start, end, ellipsis: Some("...".into()) })
+    (start < end).then(|| InvisibleRange { start, end, ellipsis: Some("...".into()), display: None })
 }
 
 /// Org's `org-link-descriptive` presentation: link syntax is source text,
@@ -95,6 +95,10 @@ pub fn highlights(text: &Rope, start_line: usize, end_line: usize) -> Vec<(usize
             let kind = words.next().unwrap_or("");
             block = Some(if kind == "src" { words.next().unwrap_or("") } else { kind }.to_owned());
             add(&mut spans, 0, line.chars().count(), "org-block-begin-line");
+            continue;
+        }
+        if lower.starts_with("#+property:") {
+            add(&mut spans, 0, line.chars().count(), "org-meta-line");
             continue;
         }
         if lower.starts_with("#+") {
@@ -177,7 +181,7 @@ fn block_highlights(line_no: usize, line: &str, kind: &str, spans: &mut Vec<(usi
             let builtin_end = line.find(' ').unwrap_or(line.len());
             add(0, builtin_end, "(font-lock-builtin-face org-block)", spans);
             add(builtin_end, builtin_end + 1, "(org-block)", spans);
-            add(builtin_end + 1, line.chars().count(), "(font-lock-constant-face org-block)", spans);
+            add(builtin_end + 1, line.chars().count(), "(font-lock-string-face org-block)", spans);
         }
         "emacs-lisp" => {
             let string_start = line.find('\"').unwrap_or(line.len());

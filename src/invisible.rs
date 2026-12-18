@@ -9,10 +9,13 @@ pub struct InvisibleRange {
     pub start: usize,
     pub end: usize,
     pub ellipsis: Option<String>,
+    /// Replacement text for a source interval.  `None` is ordinary invisibility.
+    pub display: Option<String>,
 }
 
 impl InvisibleRange {
-    pub fn new(start: usize, end: usize) -> Self { Self { start, end, ellipsis: None } }
+    pub fn new(start: usize, end: usize) -> Self { Self { start, end, ellipsis: None, display: None } }
+    pub fn display(start: usize, end: usize, text: &str) -> Self { Self { start, end, ellipsis: None, display: Some(text.into()) } }
 }
 
 /// One logical source line projected through its display-only invisible ranges.
@@ -25,7 +28,12 @@ pub struct DisplayLine {
     pub cell_columns: Vec<usize>,
 }
 
-pub fn display_line(text: &ropey::Rope, ranges: &[InvisibleRange], start: usize, end: usize) -> DisplayLine {
+pub fn display_line(text: &ropey::Rope, ranges: &[InvisibleRange], start: usize, end: usize) -> DisplayLine { display(text, ranges, start, end, true) }
+
+/// Projects an exact source interval without adding a replacement at its end boundary.
+pub fn display_range(text: &ropey::Rope, ranges: &[InvisibleRange], start: usize, end: usize) -> DisplayLine { display(text, ranges, start, end, false) }
+
+fn display(text: &ropey::Rope, ranges: &[InvisibleRange], start: usize, end: usize, include_end: bool) -> DisplayLine {
     let mut projected = String::new();
     let mut source_offsets = Vec::new();
     let mut cell_columns = vec![0];
@@ -33,8 +41,8 @@ pub fn display_line(text: &ropey::Rope, ranges: &[InvisibleRange], start: usize,
     for source in start..end {
         let range = ranges.iter().find(|range| range.start <= source && source < range.end);
         if let Some(range) = range.filter(|range| range.start == source)
-            && let Some(ellipsis) = &range.ellipsis {
-            for character in ellipsis.chars() {
+            && let Some(display) = range.display.as_ref().or(range.ellipsis.as_ref()) {
+            for character in display.chars() {
                 source_offsets.push(source);
                 projected.push(character);
                 column = crate::wrap::advance_column(column, character);
@@ -48,7 +56,7 @@ pub fn display_line(text: &ropey::Rope, ranges: &[InvisibleRange], start: usize,
         column = crate::wrap::advance_column(column, character);
         cell_columns.push(column);
     }
-    if let Some(ellipsis) = ranges.iter().find(|range| range.start == end).and_then(|range| range.ellipsis.as_ref()) {
+    if include_end && let Some(ellipsis) = ranges.iter().find(|range| range.start == end).and_then(|range| range.display.as_ref().or(range.ellipsis.as_ref())) {
         for character in ellipsis.chars() {
             source_offsets.push(end);
             projected.push(character);

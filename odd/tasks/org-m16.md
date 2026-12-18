@@ -83,3 +83,7 @@ user's elpa are the oracle. Clocking and export to other file types are MAYBE: o
 - L14 (T2b): C-u was unbound; it is now Emacs's universal-argument (C-u multiplies by 4, digits after it set the
   number), read by Ruby commands through Editor.prefix_argument (the shot macros' numeric ARG). Commands that ignore
   the prefix are unchanged. The user's config does not rebind C-u.
+- L15 (T4): org-modern-mode is a buffer-local minor mode (M-x org-modern-mode), enabled by an :org_mode hook in
+  Ruby (the user's (org-mode . org-modern-mode)). The S1 replays turn it off because the core oracle was recorded
+  without it. All 112 recorded org-modern runs replay; renderer approximations: :box borders drawn as their recorded
+  colors without a border, and (space :align-to) stretches as plain spaces.

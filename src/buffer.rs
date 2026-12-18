@@ -90,6 +90,8 @@ pub struct Buffer {
     local_variables: HashMap<String, String>,
     /// Display-only source ranges. Text remains in the Rope for editing and saving.
     invisible: Vec<InvisibleRange>,
+    /// org-modern is a buffer-local minor mode, off until its Org hook enables it.
+    org_modern: bool,
 }
 
 impl Buffer {
@@ -126,6 +128,7 @@ impl Buffer {
             free_markers: Vec::new(),
             local_variables: HashMap::new(),
             invisible: Vec::new(),
+            org_modern: false,
         }
     }
 
@@ -141,7 +144,7 @@ impl Buffer {
             // parser until the first edit so opening files does not parse this banner.
             undo: UndoHistory::new(), default_directory: None, syntax: None, lazy_ruby_syntax: true,
             undo_recording: false, pending_undo: Vec::new(), pending_undo_point: 0, cursor_edits: Vec::new(),
-            markers: Vec::new(), free_markers: Vec::new(), local_variables: HashMap::new(), invisible: Vec::new(),
+            markers: Vec::new(), free_markers: Vec::new(), local_variables: HashMap::new(), invisible: Vec::new(), org_modern: false,
         }
     }
 
@@ -169,6 +172,7 @@ impl Buffer {
                 text,
                 revision: 0,
                 invisible: Vec::new(),
+                org_modern: false,
                 file_stamp: file_stamp(&path),
                 path: Some(path),
                 sudo_target: None,
@@ -204,6 +208,7 @@ impl Buffer {
                 text,
                 revision: 0,
                 invisible: Vec::new(),
+                org_modern: false,
                 file_stamp: None,
                 path: Some(path),
                 sudo_target: None,
@@ -265,7 +270,7 @@ impl Buffer {
             active_region: false, modified: false, goal_column: None, undo: UndoHistory::new(),
             default_directory: absolute_parent(&target), syntax: language_for_path(&target).map(|language| Syntax::new(language, &text)),
             lazy_ruby_syntax: false, undo_recording: false, pending_undo: Vec::new(), pending_undo_point: 0,
-            cursor_edits: Vec::new(), markers: Vec::new(), free_markers: Vec::new(), local_variables: HashMap::new(), invisible: Vec::new(),
+            cursor_edits: Vec::new(), markers: Vec::new(), free_markers: Vec::new(), local_variables: HashMap::new(), invisible: Vec::new(), org_modern: false,
         }
     }
 
@@ -286,10 +291,22 @@ impl Buffer {
     /// Recomputes Org's display-only link markup after fontification or mode setup.
     pub fn refresh_org_invisibility(&mut self) {
         let folds = std::mem::take(&mut self.invisible).into_iter().filter(|range| range.ellipsis.is_some()).collect::<Vec<_>>();
-        self.invisible = if self.mode_name == "org-mode" { crate::org::invisible_ranges(&self.text) } else { Vec::new() };
+        self.invisible = if self.mode_name == "org-mode" {
+            let mut ranges = crate::org::invisible_ranges(&self.text);
+            if self.org_modern { ranges.extend(crate::org_modern::ranges_in_lines(&self.text, 0, self.text.len_lines())); }
+            ranges
+        } else { Vec::new() };
         self.invisible.extend(folds);
         self.invisible.sort_by_key(|range| range.start);
     }
+
+    /// Enables or disables this buffer's org-modern minor mode and refreshes its display.
+    pub fn set_org_modern(&mut self, enabled: bool) {
+        self.org_modern = enabled;
+        self.refresh_org_invisibility();
+    }
+
+    pub fn org_modern(&self) -> bool { self.org_modern }
 
     pub(crate) fn org_cycle(&mut self) -> Option<&'static str> {
         if self.mode_name != "org-mode" { return None; }
@@ -349,11 +366,14 @@ impl Buffer {
     pub fn visible_line_text(&self, index: usize) -> Option<String> {
         let start = self.line_start(index)?;
         let end = self.line_end_char(index);
-        Some(self.visible_text(start, end))
+        if self.org_modern { Some(invisible::display_line(&self.text, &self.invisible, start, end).text) } else { Some(self.display_text(start, end)) }
     }
 
-    pub(crate) fn visible_text(&self, start: usize, end: usize) -> String {
-        (start..end).filter(|source| !self.is_invisible(*source)).map(|source| self.text.char(source)).collect()
+    /// Returns the display projection for a source interval, for renderer tests and embedding.
+    pub fn display_text(&self, start: usize, end: usize) -> String {
+        if self.invisible.is_empty() { (start..end).map(|source| self.text.char(source)).collect() }
+        else if self.org_modern { invisible::display_range(&self.text, &self.invisible, start, end).text }
+        else { (start..end).filter(|source| !self.is_invisible(*source)).map(|source| self.text.char(source)).collect() }
     }
 
     /// Projects a source range and returns the source boundary for each drawn
@@ -674,7 +694,11 @@ impl Buffer {
     /// the last query pattern/capture when spans have equal specificity.
     pub fn highlights(&self, start_line: usize, end_line: usize) -> Vec<(usize, usize, usize, String)> {
         if self.mode_name == "ledger-mode" { return crate::syntax::comment_string_highlights(&self.text, start_line, end_line, ';'); }
-        if self.mode_name == "org-mode" { return crate::org::highlights(&self.text, start_line, end_line); }
+        if self.mode_name == "org-mode" {
+            let mut spans = crate::org::highlights(&self.text, start_line, end_line);
+            if self.org_modern { spans.extend(crate::org_modern::highlights(&self.text, start_line, end_line)); }
+            return spans;
+        }
         if matches!(self.mode_name.as_str(), "dockerfile-ts-mode" | "dockerfile-ts-mode-maybe") {
             return crate::syntax::comment_string_highlights(&self.text, start_line, end_line, '#');
         }
@@ -1131,6 +1155,7 @@ impl Buffer {
         let last = if last_line < self.text.len_lines() { self.text.line_to_char(last_line) } else { self.text.len_chars() };
         self.invisible.retain(|range| range.ellipsis.is_some() || range.end <= first || range.start >= last);
         self.invisible.extend(crate::org::invisible_ranges_in_lines(&self.text, first_line, last_line));
+        if self.org_modern { self.invisible.extend(crate::org_modern::ranges_in_lines(&self.text, first_line, last_line)); }
         self.invisible.sort_by_key(|range| range.start);
     }
 
