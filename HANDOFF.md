@@ -5,8 +5,8 @@ State of the project when work moved to another computer (2026-12-13), and what 
 
 ## Where things stand
 
-- `main` holds milestones 1–13 plus follow-ups (M13 closed 2026-12-17).
-- Suite: 517 tests pass, 12 ignored on purpose: the real-window tests (`window_*`, run them with
+- `main` holds milestones 1–14 plus follow-ups (M14 closed 2026-12-17).
+- Suite: 556 tests pass, 14 ignored on purpose: the real-window tests (`window_*`, run them with
   `-- --ignored --test-threads=1` on Hyprland workspace 2), the Wayland clipboard round trip, the
   flat-file parse benchmark and PRIMARY end-to-end. Clippy has no new warnings outside `tests/support/`.
 - Feature status lives in `features.org`; each milestone's plan, decisions and verbatim user requests
@@ -22,6 +22,7 @@ State of the project when work moved to another computer (2026-12-13), and what 
 | M11 | Magit: status, staging, commit, push/pull/fetch, log/diff, branches, stash, rebase, revert, ignore, transients, faces; C-< / C-> | `odd/tasks/magit-m11.md` |
 | M12 | files and buffers: H-D file commands, parent dirs, backups, auto-revert, save place, Ruby `*scratch*`, indentation, server + `my-emacs-client`, real-window harness | `odd/tasks/files-buffers-m12.md` |
 | M13 | word wrap (bounded, 1 MB lines), file associations, Ruby path↔constant, Ruby host bridges, H-k, format/reindent, undo persistence + C-x u visualizer, dead keys, M-: and config reload, bookmarks, indent bars, show-paren, y/n everywhere, H-[ / H-] font size, sudo-edit, which-key, desktop launcher | `odd/tasks/editing-ui-m13.md` |
+| M14 | completion on the Ivy-style layout from the user's vertico/orderless/consult config: consult (C-x b, C-c f/r/m), orderless, vertico-directory file prompts, marginalia, embark (act/dwim/bindings/export), wgrep, corfu; Ivy-era oracles re-recorded (L7-L11) | `odd/tasks/completion-m14.md` |
 
 ## Setting up a new machine
 
@@ -77,8 +78,11 @@ Run `scripts/install-desktop.sh` after updating the editor to build committed HE
   under `.claude/skills/`. Replacing them would let it run the suite (recommended, small).
 - Recorder limits: Emacs's xterm SGR decoder overflows on C-M mouse modifiers (H-click is covered by
   direct tests); terminal Emacs has no PRIMARY provider (middle click covered by direct tests).
-- Remaining `features.org` work: M14 completion (rest of consult, vertico-ish/Ivy-compatible
-  minibuffer, orderless, marginalia, embark, wgrep, corfu); M15 IDE (direnv, Ruby LSP, hover popups,
+- Real-window tests: screenshots carry the state of the same frame (`Harness::screenshot_with_state`);
+  read pixel geometry from that paired state, never from an earlier `state` call (M14 L19).
+- Recordings that need tree-sitter modes run the system Emacs with the Nix grammar dir:
+  `EMACS_ORACLE_BIN` and `EMACS_ORACLE_TREESIT` (M14 L10).
+- Remaining `features.org` work: M15 IDE (direnv, Ruby LSP, hover popups,
   RSpec, snippets, Seeing Is Believing); M16 Org (mode, block templates, eye candy, babel, shot macros,
   htmlize). Engine entries still open: "Major/minor modes and hooks" (buffer-local Ruby state,
   global minor modes, lifecycle hooks) and child-frame popups (M15 hover).

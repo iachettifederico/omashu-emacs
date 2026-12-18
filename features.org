@@ -296,9 +296,11 @@ Core capabilities the features below implicitly depend on. Build these first.
 
 * Navigation and search
 
-** IN-PROGRESS Consult commands
-   - Milestone 6: C-s consult-line, M-y consult-yank-pop. Not yet: C-x b consult-buffer, C-x 4 b
-     consult-buffer-other-window, C-c f consult-find, C-c r consult-ripgrep, C-c m consult-imenu.
+** DONE Consult commands
+   - Milestone 6: C-s consult-line, M-y consult-yank-pop. Milestone 14 (odd/tasks/completion-m14.md): C-x b / C-x 4 b
+     consult-buffer with recent files and bookmarks, C-c f consult-find, C-c r consult-ripgrep (#regexp#filter), C-c m
+     consult-imenu from tree-sitter; previews follow the selected candidate (tests/consult_m14.rs, tests/consult_m6.rs).
+     Ripgrep result order is path then line (rg is unsorted, L9).
    - Package: =consult= — § Completion UI / Consult
    - Keys: =C-s= search lines in buffer; =C-x b= switch buffer; =C-x 4 b= switch
      buffer in other window; =M-y= yank from kill ring; =C-c f= find file
@@ -318,8 +320,9 @@ Core capabilities the features below implicitly depend on. Build these first.
    - Source: § Bookmarks
    - Keys: =H-0= jump to bookmark (consult); =H-)= set bookmark.
 
-** TODO Embark actions
-   - Package: =embark=, =embark-consult= — § Completion UI / Embark
+** DONE Embark actions
+   - Done in milestone 14: C-. act (file d/r/E, command h), C-; dwim, C-h B bindings, E export to grep-mode and an
+     Ibuffer-style list (tests/embark_m14.rs).   - Package: =embark=, =embark-consult= — § Completion UI / Embark
    - Does: context actions on the thing at point or the current candidate;
      export consult results to a buffer.
    - Keys: =C-.= act; =C-;= do-what-I-mean; =C-h B= show bindings.
@@ -342,22 +345,26 @@ easier to understand. The current packages work well; ivy/swiper felt simpler.
    - =M-o= action menu: choose an alternative action for the selected candidate.
      It overlaps with "Embark actions" (=C-.=).
 
-** TODO Vertico minibuffer
-   - Package: =vertico=, =vertico-directory= — § Completion UI / Vertico
+** DONE Vertico minibuffer
+   - Done in milestone 14 on the Ivy-style layout (L2): vertico-directory RET/DEL/M-DEL, ~/ and // shadowing, vertico
+     history-length-alpha sort where recorded (tests/file_prompt_m14.rs, tests/project_m6.rs).   - Package: =vertico=, =vertico-directory= — § Completion UI / Vertico
    - Does: vertical candidate list; path-aware editing when completing files.
    - Keys (file prompts): =RET= enter dir; =DEL= delete char or dir; =M-DEL= delete word.
 
-** TODO Orderless matching
-   - Package: =orderless=, =fiachetti/orderless-dispatch= — § Completion UI / Orderless
+** DONE Orderless matching
+   - Done in milestone 14: any-order literal + initialism, ~ = ! dispatch, smart case, component partial-completion for
+     files (tests/orderless.rs; the M2 Ivy inputs re-run under real orderless, tests/completion_replay.rs).   - Package: =orderless=, =fiachetti/orderless-dispatch= — § Completion UI / Orderless
    - Does: space-separated terms in any order; styles literal + initialism;
      files use partial completion. Prefixes: =~= flex, === literal, =!= exclude.
 
-** TODO Marginalia annotations
-   - Package: =marginalia= — § Completion UI / Marginalia
+** DONE Marginalia annotations
+   - Done in milestone 14: command docs and bindings, file modes/size/mtime, buffer size/mode/file as a display-only
+     annotation field (tests/marginalia_m14.rs).   - Package: =marginalia= — § Completion UI / Marginalia
    - Does: extra info next to candidates (docstrings, file sizes, modes...).
 
-** TODO Corfu in-buffer completion
-   - Package: =corfu= — § Completion UI / Corfu
+** DONE Corfu in-buffer completion
+   - Done in milestone 14: popup after 0.05 s and 1 char, wrapping cycling, RET, C-g, TAB falls through to indentation
+     (tests/corfu_m14.rs, tests/window_corfu_m14.rs). Source: buffer words until the M15 LSP (L3, L14).   - Package: =corfu= — § Completion UI / Corfu
    - Does: auto popup after 0.05 s and 1 char; cycling; =RET= inserts.
    - Note: TAB is not bound in the popup — TAB always indents.
 
@@ -474,8 +481,9 @@ scratch buffer should be ruby so we can add on-the-fly configurations/tests
      restores previous windows; commit summary/fill limits 1000.
    - Keys: =C-c g=, =C-c C-g= status.
 
-** TODO Project-wide search & replace
-   - Packages: consult + embark + =wgrep= — § Search and replace
+** DONE Project-wide search & replace
+   - Done in milestone 14: C-c r, C-. E, C-c C-e, C-c C-c writes changed lines atomically; files changed on disk since
+     they were read are skipped and named; C-c C-k aborts, C-c C-d deletes (tests/wgrep_m14.rs).   - Packages: consult + embark + =wgrep= — § Search and replace
    - Does: ripgrep -> =C-.= export to grep buffer -> =C-c C-e= edit results ->
      save applies edits to all files (auto-save on).
 
