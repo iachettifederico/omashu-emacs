@@ -58,6 +58,10 @@ impl Theme {
             let recorded_name = if name == "show-paren-match" { "show_paren_face" } else { name };
             (name.to_owned(), parse_face(fixture, recorded_name, Some(default.foreground)).expect("theme fixture has listed face"))
         }).collect::<Vec<_>>();
+        // `hover-m15.json` records eldoc-box-body as unspecified (therefore
+        // inherited from default) and eldoc-box-border as a white background.
+        faces.push(("eldoc-box-body".into(), default.clone()));
+        faces.push(("eldoc-box-border".into(), Face { foreground: default.foreground, background: Some(Rgb(0xff, 0xff, 0xff)), bold: false, italic: false, underline: false }));
         let magit_names = [
             "error", "git-commit-comment-action", "git-commit-comment-branch-local", "git-commit-comment-file", "git-commit-comment-heading", "git-commit-summary", "git-rebase-action", "git-rebase-comment-hash", "git-rebase-comment-heading", "git-rebase-description", "git-rebase-hash", "help-key-binding",
             "magit-branch-current", "magit-branch-local", "magit-branch-remote", "magit-branch-remote-head", "magit-diff-added", "magit-diff-added-highlight", "magit-diff-context", "magit-diff-context-highlight", "magit-diff-file-heading", "magit-diff-hunk-heading", "magit-diff-revision-summary", "magit-diffstat-added", "magit-filename", "magit-hash", "magit-head", "magit-section-child-count", "magit-section-heading", "magit-sequence-head", "magit-sequence-part", "magit-tag",

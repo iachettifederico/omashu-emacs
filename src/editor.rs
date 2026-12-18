@@ -84,6 +84,10 @@ struct State {
     /// Corfu's 0.05-second idle deadline; completion scanning happens only when it fires.
     corfu_due: Option<Instant>,
     corfu_popup: Option<crate::corfu::Popup>,
+    /// Eldoc-box hover waits 0.6 seconds after point settles.
+    hover_due: Option<Instant>,
+    hover_suppressed_until: Option<Instant>,
+    hover_popup: Option<crate::hover::Popup>,
     /// C-h opens which-key's one-key paging dispatcher.
     which_key_paging: bool,
     /// Echo text visible before the current dispatched key cleared the area.
@@ -599,8 +603,8 @@ fn visible_magit_face_runs(contents: &str, faces: &[(usize, usize, String)], fir
     }).collect()
 }
 
-struct LspBuffer { key: ServerKey, uri: String, text: String, version: u64, incremental: bool, opened: bool, completion: bool, formatting: bool }
-enum LspPending { Initialize(ServerKey), Completion { buffer_id: u64, revision: u64 }, Formatting { buffer_id: u64 } }
+struct LspBuffer { key: ServerKey, uri: String, text: String, version: u64, incremental: bool, opened: bool, completion: bool, formatting: bool, hover: bool }
+enum LspPending { Initialize(ServerKey), Completion { buffer_id: u64, revision: u64 }, Hover { buffer_id: u64, revision: u64, point: usize }, Formatting { buffer_id: u64 } }
 
 fn lsp_scalar_offset(text: &str, line: usize, character: usize) -> Option<usize> {
     let start = text.split_inclusive('\n').take(line).map(|part| part.chars().count()).sum::<usize>();
@@ -744,6 +748,9 @@ impl Editor {
             which_key: None,
             corfu_due: None,
             corfu_popup: None,
+            hover_due: None,
+            hover_suppressed_until: None,
+            hover_popup: None,
             which_key_paging: false,
             previous_echo_message: String::new(),
             last_command_error: None,
@@ -813,6 +820,7 @@ impl Editor {
         ruby.load_editing_runtime()?;
         let mut editor = Self { state, ruby, processes: ProcessManager::new(), git: GitManager::new(), direnv: DirenvManager::new(), lsp: LspManager::new(), lsp_buffers: HashMap::new(), lsp_pending: HashMap::new(), mouse: Tracker::default() };
         editor.refresh_current_direnv();
+        editor.bind_global("H-o h", "hover-help-at-point").expect("static hover binding is valid");
         for (keys, command) in [
             ("C-x C-e", "scratch-eval-line-or-region"),
             ("C-j", "scratch-eval-print-line-or-region"),
@@ -834,6 +842,8 @@ impl Editor {
     /// Feeds a front-end-independent key event to the editor.
     pub fn handle_key(&mut self, key: Key) {
         let key = crate::keys::translate_hyper(key);
+        let hover_before = { let state = self.state.borrow(); (state.buffers.current().id(), state.buffers.current().point_char_index(), state.buffers.current().revision()) };
+        let keyboard_quit = key.to_string() == "C-g";
         if self.handle_ruby_key_read(key.clone()) {
             return;
         }
@@ -938,6 +948,11 @@ impl Editor {
         self.keep_selected_point_visible();
         self.schedule_primary_selection();
         self.sync_current_lsp();
+        let hover_changed = { let state = self.state.borrow(); (state.buffers.current().id(), state.buffers.current().point_char_index(), state.buffers.current().revision()) != hover_before };
+        // Dismissing hover is a pure UI-state operation after normal command
+        // processing; it must never alter mark/deactivate-mark semantics.
+        if keyboard_quit || hover_changed { self.hide_hover(true); }
+        if !keyboard_quit { self.schedule_hover_popup(); }
     }
 
     /// Handles a GUI mouse event using the rendered line-number gutter.
@@ -1382,6 +1397,7 @@ impl Editor {
     pub fn tick(&mut self, now: Instant) -> bool {
         let which_key = self.show_due_which_key(now);
         let corfu = self.show_due_corfu(now);
+        let hover = self.show_due_hover(now);
         let started = self.start_due_ripgrep(now);
         let publish_primary = {
             let mut state = self.state.borrow_mut();
@@ -1397,7 +1413,41 @@ impl Editor {
         for name in &due { self.refresh_dired_listing(name, false); }
         let reverted = self.auto_revert_file_buffers(now);
         let editor_opened = self.open_ready_magit_editor();
-        which_key || corfu || started || publish_primary || !due.is_empty() || reverted || editor_opened
+        which_key || corfu || hover || started || publish_primary || !due.is_empty() || reverted || editor_opened
+    }
+
+    fn hide_hover(&mut self, suppress: bool) {
+        let mut state = self.state.borrow_mut();
+        state.hover_due = None; state.hover_popup = None;
+        if suppress { state.hover_suppressed_until = Some(Instant::now() + Duration::from_millis(500)); }
+    }
+
+    fn schedule_hover_popup(&mut self) {
+        let mut state = self.state.borrow_mut();
+        let id = state.buffers.current().id();
+        let ruby = matches!(state.buffers.current().mode_name(), "ruby-mode" | "ruby-ts-mode");
+        // The recorded 0.5-second movement suppression is shorter than the
+        // 0.6-second Eldoc idle delay, so retain this pending deadline; by the
+        // time it fires the suppression has elapsed.
+        state.hover_due = (ruby && self.lsp_buffers.get(&id).is_some_and(|buffer| buffer.hover && self.lsp.initialized(&buffer.key)))
+            .then(|| Instant::now() + Duration::from_millis(600));
+    }
+
+    fn show_due_hover(&mut self, now: Instant) -> bool {
+        if !self.state.borrow().hover_due.is_some_and(|due| due <= now) { return false; }
+        self.state.borrow_mut().hover_due = None;
+        self.request_hover()
+    }
+
+    fn request_hover(&mut self) -> bool {
+        let (id, key, uri, line, character, revision, point) = {
+            let state = self.state.borrow(); let buffer = state.buffers.current(); let id = buffer.id();
+            if !matches!(buffer.mode_name(), "ruby-mode" | "ruby-ts-mode") { return false; }
+            let Some(session) = self.lsp_buffers.get(&id).filter(|session| session.hover && self.lsp.initialized(&session.key)) else { return false; };
+            let (line, character) = crate::lsp::utf16_position(&buffer.contents(), buffer.point_char_index());
+            (id, session.key.clone(), session.uri.clone(), line, character, buffer.revision(), buffer.point_char_index())
+        };
+        self.lsp.request(&key, "textDocument/hover", serde_json::json!({"textDocument":{"uri":uri},"position":{"line":line,"character":character}})).map(|request| { self.lsp_pending.insert(request, LspPending::Hover { buffer_id: id, revision, point }); true }).unwrap_or(false)
     }
 
     /// Handles Corfu's deliberately small transient keymap.  TAB is absent so
@@ -1694,6 +1744,7 @@ impl Editor {
             .chain(state.primary_selection_due)
             .chain(state.which_key_due)
             .chain(state.corfu_due)
+            .chain(state.hover_due)
             .chain(state.dired_listings.values().map(crate::dired::Listing::next_auto_revert_deadline))
             .chain(state.buffers.has_file_buffer().then(|| state.last_auto_revert_check + Duration::from_secs(5)))
             // Waiting for Git to hand over COMMIT_EDITMSG.
@@ -1738,8 +1789,8 @@ impl Editor {
             let environment = self.process_environment_for(&root);
             if let Err(error) = self.lsp.start(key.clone(), &command, &environment) { self.state.borrow_mut().echo_message = error; continue; }
             let inserted = !self.lsp_buffers.contains_key(&id);
-            let (incremental, completion, formatting) = self.lsp_buffers.values().find(|buffer| buffer.key == key).map(|buffer| (buffer.incremental, buffer.completion, buffer.formatting)).unwrap_or((true, false, false));
-            self.lsp_buffers.entry(id).or_insert_with(|| LspBuffer { key: key.clone(), uri: format!("file://{}", path.display()), text: self.state.borrow().buffers.current().contents(), version: 0, incremental, opened: false, completion, formatting });
+            let (incremental, completion, formatting, hover) = self.lsp_buffers.values().find(|buffer| buffer.key == key).map(|buffer| (buffer.incremental, buffer.completion, buffer.formatting, buffer.hover)).unwrap_or((true, false, false, false));
+            self.lsp_buffers.entry(id).or_insert_with(|| LspBuffer { key: key.clone(), uri: format!("file://{}", path.display()), text: self.state.borrow().buffers.current().contents(), version: 0, incremental, opened: false, completion, formatting, hover });
             if inserted && self.lsp.initialized(&key) {
                 self.open_lsp_buffers(&key);
                 if formatting { let _ = self.ruby.eval("Editor::Formatting.lsp_formatter = proc { Editor.__host(\"lsp_format\") }", "<lsp formatter>"); }
@@ -1807,8 +1858,8 @@ impl Editor {
                 Some(LspPending::Initialize(_)) => {
                     let capabilities = &message["result"]["capabilities"];
                     let incremental = capabilities.pointer("/textDocumentSync/change").and_then(serde_json::Value::as_u64) == Some(2) || capabilities.get("textDocumentSync").and_then(serde_json::Value::as_u64) == Some(2);
-                    let completion = capabilities.get("completionProvider").is_some(); let formatting = capabilities.get("documentFormattingProvider").and_then(serde_json::Value::as_bool) == Some(true);
-                    for buffer in self.lsp_buffers.values_mut().filter(|buffer| buffer.key == key) { buffer.incremental = incremental; buffer.completion = completion; buffer.formatting = formatting; }
+                    let completion = capabilities.get("completionProvider").is_some(); let formatting = capabilities.get("documentFormattingProvider").and_then(serde_json::Value::as_bool) == Some(true); let hover = capabilities.get("hoverProvider").is_some();
+                    for buffer in self.lsp_buffers.values_mut().filter(|buffer| buffer.key == key) { buffer.incremental = incremental; buffer.completion = completion; buffer.formatting = formatting; buffer.hover = hover; }
                     self.lsp.set_initialized(&key); let _ = self.lsp.notify(&key, "initialized", serde_json::json!({})); self.open_lsp_buffers(&key); if formatting { self.install_lsp_formatters(&key); }
                 }
                 Some(LspPending::Completion { buffer_id, revision }) => {
@@ -1824,6 +1875,14 @@ impl Editor {
                         }).flatten()
                     });
                     if let Some(popup) = popup { self.state.borrow_mut().corfu_popup = Some(popup); }
+                }
+                Some(LspPending::Hover { buffer_id, revision, point }) => {
+                    let text = crate::hover::text(&message["result"]);
+                    let state = self.state.borrow();
+                    if state.buffers.current().id() == buffer_id && state.buffers.current().revision() == revision && state.buffers.current().point_char_index() == point {
+                        drop(state);
+                        if let Some(text) = text { self.state.borrow_mut().hover_popup = Some(crate::hover::Popup { text }); }
+                    }
                 }
                 Some(LspPending::Formatting { buffer_id }) => {
                     if let Some(error) = message.get("error").and_then(|error| error.get("message")).and_then(serde_json::Value::as_str) { self.state.borrow_mut().echo_message = format!("LSP formatting failed: {error}"); continue; }
@@ -1951,6 +2010,8 @@ impl Editor {
 
     /// In-buffer Corfu completion popup state, if its auto timer has fired.
     pub fn corfu_popup(&self) -> Option<crate::corfu::Popup> { self.state.borrow().corfu_popup.clone() }
+    /// LSP hover child-frame content, visible only for managed Ruby buffers.
+    pub fn hover_popup(&self) -> Option<crate::hover::Popup> { self.state.borrow().hover_popup.clone() }
 
     /// Borrows the current buffer for drawing or inspection.
     pub fn buffer(&self) -> Ref<'_, Buffer> {
@@ -1994,6 +2055,7 @@ impl Editor {
     /// Selects an existing buffer or creates it in the selected window.
     /// This is the public primitive used by fixture setup and embedding hosts.
     pub fn select_or_create_buffer(&mut self, name: &str) {
+        self.hide_hover(true);
         let mut state = self.state.borrow_mut();
         let old_point = state.buffers.current().point_char_index();
         state.windows.save_selected_point(old_point);
@@ -2033,6 +2095,8 @@ impl Editor {
         state.windows.save_selected_point(position);
         drop(state);
         self.keep_selected_point_visible();
+        self.hide_hover(true);
+        self.schedule_hover_popup();
         Ok(())
     }
 
@@ -2333,6 +2397,7 @@ impl Editor {
 
     /// Selects an open buffer by name.
     pub fn switch_to_buffer(&mut self, name: &str) -> bool {
+        self.hide_hover(true);
         let mut state = self.state.borrow_mut();
         let point = state.buffers.current().point_char_index();
         state.windows.save_selected_point(point);
@@ -2627,6 +2692,7 @@ impl Editor {
     /// move through history and must not become new history nodes.
     fn dispatch_command(&mut self, name: &str) {
         if name == "server-edit" { self.server_edit(); return; }
+        if name == "hover-help-at-point" { self.hide_hover(false); self.request_hover(); return; }
         if !matches!(name, "expand-region" | "contract-region") { self.state.borrow_mut().expand_region_history.clear(); }
         let mirror = self.current_multiple_cursor_count() > 0 && !multiple_cursor_run_once(name);
         if matches!(name, "undo-tree-undo" | "undo-tree-redo" | "undo-tree-visualize" | "undo-tree-visualize-parent" | "undo-tree-visualize-child" | "undo-tree-visualize-branch-left" | "undo-tree-visualize-branch-right" | "undo-tree-visualize-quit" | "undo-tree-visualize-abort") {

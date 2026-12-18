@@ -1088,8 +1088,9 @@ impl ApplicationHandler<ProcessWake> for EditorApplication {
                 let minibuffer = self.editor.minibuffer();
                 let which_key = self.editor.which_key_rows();
                 let corfu = self.editor.corfu_popup();
+                let hover = self.editor.hover_popup();
                 if let Some(state) = &mut self.state
-                    && let Err(error) = state.redraw(&mut self.editor, &echo, minibuffer.as_ref(), &which_key, corfu.as_ref())
+                    && let Err(error) = state.redraw(&mut self.editor, &echo, minibuffer.as_ref(), &which_key, corfu.as_ref(), hover.as_ref())
                 {
                     self.failure = Some(error);
                     event_loop.exit();
@@ -1302,7 +1303,7 @@ impl WindowState {
 
     fn state_json(&self) -> &str { &self.last_state }
 
-    fn redraw(&mut self, editor: &mut Editor, echo: &str, minibuffer: Option<&MinibufferView>, which_key: &[String], corfu: Option<&crate::corfu::Popup>) -> Result<(), String> {
+    fn redraw(&mut self, editor: &mut Editor, echo: &str, minibuffer: Option<&MinibufferView>, which_key: &[String], corfu: Option<&crate::corfu::Popup>, hover: Option<&crate::hover::Popup>) -> Result<(), String> {
         let mut stats = frame_stats::begin();
         // wgpu surface dimensions are physical pixels; glyph layout remains in logical pixels.
         let scale = self.window.scale_factor() as f32;
@@ -1426,6 +1427,30 @@ impl WindowState {
                     }
                 }
             }
+        }
+        // Eldoc-box's child frame is rendered above text.  Its content is wrapped
+        // and clipped to the recorded 800×600 pixel maximum and parent window.
+        if let Some(popup) = hover
+            && let Some(window) = frame_layout.windows.iter().find(|window| window.selected)
+            && let Some((cursor_row, cursor_column, _)) = window.cursor
+        {
+            let max_columns = (crate::hover::MAX_WIDTH_PX / self.metrics.cell_width).floor() as usize;
+            let max_rows = (crate::hover::MAX_HEIGHT_PX / self.metrics.line_height).floor() as usize;
+            let available = window.edges[2].saturating_sub(cursor_column).saturating_sub(1).min(max_columns).max(1);
+            let mut rows = Vec::new();
+            for line in popup.text.lines() { let mut line = line.chars(); loop { let row = line.by_ref().take(available).collect::<String>(); if row.is_empty() { break; } rows.push(row); } if rows.len() >= max_rows.saturating_sub(2) { break; } }
+            if rows.is_empty() { rows.push(String::new()); }
+            let width = rows.iter().map(|row| row.chars().count()).max().unwrap_or(0).saturating_add(2).min(available.saturating_add(2));
+            let height = rows.len().saturating_add(2).min(max_rows);
+            let last = window.mode_line_row.min(frame_layout.bottom_start_row);
+            let top = if cursor_row.saturating_add(1 + height) <= last { cursor_row + 1 } else { cursor_row.saturating_sub(height) };
+            for row_offset in 0..height { for column_offset in 0..width {
+                let row = top + row_offset; let column = cursor_column + column_offset;
+                if row >= last || column >= columns { continue; }
+                let edge = row_offset == 0 || row_offset + 1 == height || column_offset == 0 || column_offset + 1 == width;
+                let character = if edge { if (row_offset == 0 || row_offset + 1 == height) && (column_offset == 0 || column_offset + 1 == width) { '+' } else if row_offset == 0 || row_offset + 1 == height { '-' } else { '|' } } else { rows.get(row_offset - 1).and_then(|line| line.chars().nth(column_offset - 1)).unwrap_or(' ') };
+                screen[row][column] = character; screen_faces[row][column] = if edge { "eldoc-box-border" } else { "eldoc-box-body" }.into(); screen_backgrounds[row][column] = Some(if edge { "eldoc-box-border" } else { "eldoc-box-body" }.into());
+            }}
         }
         // Corfu is an in-buffer popup: its fixed-width rows begin below point,
         // are clipped to the selected window body, and never affect layout.

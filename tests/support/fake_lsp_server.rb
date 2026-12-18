@@ -7,6 +7,7 @@ sync = Integer(ENV.fetch("FAKE_LSP_SYNC", "2"))
 requests = ENV["FAKE_LSP_REQUESTS"] == "1"
 completion = ENV["FAKE_LSP_COMPLETION"] == "1"
 formatting = ENV["FAKE_LSP_FORMATTING"] == "1"
+hover = ENV["FAKE_LSP_HOVER"] == "1"
 crash = ENV["FAKE_LSP_CRASH"] == "1"
 File.open(log, "a") { |file| file.puts(JSON.generate("event" => "env", "FAKE_DIRENV_VALUE" => ENV["FAKE_DIRENV_VALUE"], "FOO" => ENV["FOO"])) }
 
@@ -35,6 +36,7 @@ loop do
     capabilities = { "textDocumentSync" => sync, "positionEncoding" => "utf-16" }
     capabilities["completionProvider"] = { "triggerCharacters" => ["."] } if completion
     capabilities["documentFormattingProvider"] = true if formatting
+    capabilities["hoverProvider"] = true if hover
     sleep Float(ENV.fetch("FAKE_LSP_INITIALIZE_DELAY", "0"))
     send_message("jsonrpc" => "2.0", "id" => message["id"], "result" => { "capabilities" => capabilities })
     send_message("jsonrpc" => "2.0", "id" => 71, "method" => "window/workDoneProgress/create", "params" => {})
@@ -49,6 +51,10 @@ loop do
       { "label" => "zebra", "filterText" => "ze", "sortText" => "2", "insertText" => "zebra" },
       { "label" => "emoji", "filterText" => "em", "sortText" => "1", "textEdit" => { "range" => { "start" => { "line" => 0, "character" => 5 }, "end" => { "line" => 0, "character" => 6 } }, "newText" => "éclair" } }
     ] })
+  when "textDocument/hover"
+    sleep 0.1 if ENV["FAKE_LSP_SLOW_HOVER"] == "1"
+    contents = ENV.fetch("FAKE_LSP_HOVER_TEXT", "String#upcase → String")
+    send_message("jsonrpc" => "2.0", "id" => message["id"], "result" => { "contents" => { "kind" => "markdown", "value" => contents } })
   when "textDocument/formatting"
     if ENV["FAKE_LSP_FORMAT_ERROR"] == "1"
       send_message("jsonrpc" => "2.0", "id" => message["id"], "error" => { "code" => -32603, "message" => "format failed" })

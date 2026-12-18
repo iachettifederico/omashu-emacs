@@ -1,0 +1,123 @@
+{
+  "recording": "hover-m15",
+  "eglot_hover": {
+    "markup_markdown": {
+      "input": "```ruby\ndef greet(name)\nend\n```\n\nGreets *name*.",
+      "rendered_text": "```ruby\ndef greet(name)\nend\n```\n\nGreets *name*.",
+      "faces": [
+        {
+          "start": 0,
+          "end": 3,
+          "face": "(markdown-markup-face markdown-code-face)"
+        },
+        {
+          "start": 3,
+          "end": 7,
+          "face": "(markdown-language-keyword-face markdown-code-face)"
+        },
+        {
+          "start": 7,
+          "end": 8,
+          "face": "(markdown-code-face)"
+        },
+        {
+          "start": 8,
+          "end": 11,
+          "face": "(font-lock-keyword-face markdown-code-face)"
+        },
+        {
+          "start": 11,
+          "end": 12,
+          "face": "(markdown-code-face)"
+        },
+        {
+          "start": 12,
+          "end": 17,
+          "face": "(font-lock-function-name-face markdown-code-face)"
+        },
+        {
+          "start": 17,
+          "end": 24,
+          "face": "(markdown-code-face)"
+        },
+        {
+          "start": 24,
+          "end": 27,
+          "face": "(font-lock-keyword-face markdown-code-face)"
+        },
+        {
+          "start": 27,
+          "end": 28,
+          "face": "(markdown-code-face)"
+        },
+        {
+          "start": 28,
+          "end": 31,
+          "face": "(markdown-markup-face markdown-code-face)"
+        },
+        {
+          "start": 31,
+          "end": 32,
+          "face": "(markdown-code-face)"
+        },
+        {
+          "start": 32,
+          "end": 40,
+          "face": "default"
+        },
+        {
+          "start": 40,
+          "end": 41,
+          "face": "(markdown-markup-face)"
+        },
+        {
+          "start": 41,
+          "end": 45,
+          "face": "(markdown-italic-face)"
+        },
+        {
+          "start": 45,
+          "end": 46,
+          "face": "(markdown-markup-face)"
+        },
+        {
+          "start": 46,
+          "end": 47,
+          "face": "default"
+        }
+      ]
+    },
+    "markup_plaintext": {
+      "input": "String#upcase → String",
+      "rendered_text": "String#upcase → String",
+      "faces": [
+        {
+          "start": 0,
+          "end": 22,
+          "face": "default"
+        }
+      ]
+    }
+  },
+  "eldoc_box": {
+    "idle_delay_seconds": 0.6,
+    "movement_suppression_seconds": 0.5,
+    "max_pixel_width": 800,
+    "max_pixel_height": 600,
+    "only_multi_line": false,
+    "body_face": {
+      "foreground": "unspecified",
+      "background": "unspecified",
+      "weight": "unspecified",
+      "slant": "unspecified"
+    },
+    "border_face": {
+      "foreground": "unspecified",
+      "background": "white",
+      "weight": "unspecified",
+      "slant": "unspecified"
+    },
+    "position": "point x; below unless insufficient space, then above; right edge clipped with 16px margin",
+    "size": "text pixel size capped at 800x600, then parent frame minus 32px"
+  }
+}
