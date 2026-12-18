@@ -7,25 +7,38 @@ use crate::invisible::InvisibleRange;
 /// Org's `org-link-descriptive` presentation: link syntax is source text,
 /// while the target (or description) is the display text.
 pub fn invisible_ranges(text: &Rope) -> Vec<InvisibleRange> {
+    invisible_ranges_in_lines(text, 0, text.len_lines())
+}
+
+/// Scans a small inclusive/exclusive line span without materializing Rope lines.
+/// Callers maintain the surrounding sorted range index after an edit.
+pub(crate) fn invisible_ranges_in_lines(text: &Rope, first: usize, last: usize) -> Vec<InvisibleRange> {
     let mut ranges = Vec::new();
-    for line_no in 0..text.len_lines() {
-        let offset = text.line_to_char(line_no);
-        let line = text.line(line_no).chars().collect::<String>();
-        let line = line.strip_suffix('\n').unwrap_or(&line);
-        let chars = line.chars().collect::<Vec<_>>();
-        let mut index = 0;
-        while index + 1 < chars.len() {
-            if chars[index] != '[' || chars[index + 1] != '[' { index += 1; continue; }
-            let after_open = index + 2;
-            let Some(close) = (after_open..chars.len().saturating_sub(1)).find(|at| chars[*at] == ']' && chars[*at + 1] == ']') else { index += 2; continue; };
-            if let Some(separator) = (after_open..close.saturating_sub(1)).find(|at| chars[*at] == ']' && chars[*at + 1] == '[') {
-                ranges.push(InvisibleRange::new(offset + index, offset + separator + 2));
-                ranges.push(InvisibleRange::new(offset + close, offset + close + 2));
-            } else {
-                ranges.push(InvisibleRange::new(offset + index, offset + after_open));
-                ranges.push(InvisibleRange::new(offset + close, offset + close + 2));
+    for line_no in first..last.min(text.len_lines()) {
+        let start = text.line_to_char(line_no);
+        let end = if line_no + 1 < text.len_lines() { text.line_to_char(line_no + 1).saturating_sub(1) } else { text.len_chars() };
+        let mut index = start;
+        while index + 1 < end {
+            if text.char(index) != '[' || text.char(index + 1) != '[' { index += 1; continue; }
+            let open = index;
+            index += 2;
+            let mut separator = None;
+            while index + 1 < end {
+                match (text.char(index), text.char(index + 1)) {
+                    (']', '[') if separator.is_none() => { separator = Some(index); index += 2; }
+                    (']', ']') => {
+                        if let Some(separator) = separator {
+                            ranges.push(InvisibleRange::new(open, separator + 2));
+                        } else {
+                            ranges.push(InvisibleRange::new(open, open + 2));
+                        }
+                        ranges.push(InvisibleRange::new(index, index + 2));
+                        index += 2;
+                        break;
+                    }
+                    _ => index += 1,
+                }
             }
-            index = close + 2;
         }
     }
     ranges

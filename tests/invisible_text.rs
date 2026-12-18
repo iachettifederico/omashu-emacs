@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use my_emacs::{buffer::Buffer, editor::Editor, keys::Key, mouse::{MouseEvent, MouseEventKind, MousePosition}, render::{bottom_area_layout, layout_frame_windows}};
 
@@ -211,4 +211,54 @@ fn hidden_link_target_uses_display_rows_for_visual_motion_and_scrolling() {
     assert!(window.visible_rows.iter().any(|row| row.source_start <= point && point <= row.source_end), "scrolling keeps point in a rendered display row");
     editor.handle_key("C-p".parse::<Key>().unwrap());
     assert_eq!(editor.visual_cursor_cell()[1], 0);
+}
+
+fn assert_visible_point(editor: &Editor) {
+    let point = editor.buffer().point_char_index();
+    assert!(!editor.buffer().invisible_ranges().iter().any(|range| range.start < point && point < range.end), "point {point} remains in hidden markup");
+}
+
+#[test]
+fn command_boundaries_normalize_undo_mouse_and_ruby_points() {
+    let mut editor = Editor::new(org_buffer("[[target][description]]")).unwrap();
+    editor.goto_char(2).unwrap();
+    editor.handle_key("x".parse().unwrap());
+    editor.run_command_by_name("undo-tree-undo").unwrap();
+    assert_visible_point(&editor);
+
+    editor.goto_char(0).unwrap();
+    editor.handle_mouse_with_gutter(MouseEvent::new(MouseEventKind::Down, MousePosition::cell(1, 1), Default::default(), Duration::ZERO), false);
+    editor.handle_mouse_with_gutter(MouseEvent::new(MouseEventKind::Up, MousePosition::cell(1, 1), Default::default(), Duration::from_millis(1)), false);
+    assert_visible_point(&editor);
+
+    editor.eval(r#"Editor.command(:hidden_point) { Editor::Buffer.goto(2) }"#, "invisible-text.rb");
+    editor.run_command_by_name("hidden_point").unwrap();
+    assert_visible_point(&editor);
+}
+
+#[test]
+fn org_link_ranges_update_locally_and_self_inserts_scale() {
+    let mut editor = Editor::new(org_buffer("before\n[[target][shown]]\nafter\nplain\n")).unwrap();
+    editor.goto_char(7).unwrap();
+    editor.handle_key("x".parse().unwrap());
+    assert_eq!(editor.buffer().visible_line_text(1), Some("xshown".into()));
+    editor.run_command_by_name("undo-tree-undo").unwrap();
+    editor.goto_char(0).unwrap();
+    editor.handle_key("x".parse().unwrap());
+    assert_eq!(editor.buffer().visible_line_text(1), Some("shown".into()));
+    editor.run_command_by_name("undo-tree-undo").unwrap();
+
+    let mut buffer = org_buffer("plain\n");
+    buffer.set_point(0).unwrap();
+    buffer.insert_str("[[target][shown]]");
+    assert_eq!(buffer.visible_line_text(0), Some("shownplain".into()));
+    buffer.delete_range(0, 17).unwrap();
+    assert_eq!(buffer.visible_line_text(0), Some("plain".into()));
+
+    let text = (0..20_000).map(|line| if line % 10 == 0 { "[[target][shown]]\n" } else { "ordinary text\n" }).collect::<String>();
+    let mut editor = Editor::new(org_buffer(&text)).unwrap();
+    editor.goto_char(text.len() / 2).unwrap();
+    let started = Instant::now();
+    for _ in 0..200 { editor.handle_key("x".parse().unwrap()); }
+    assert!(started.elapsed() < Duration::from_secs(1), "200 middle self-inserts took {:?}", started.elapsed());
 }

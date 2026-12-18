@@ -316,7 +316,7 @@ impl Buffer {
         self.visible_projection(self.line_start(line)?, self.line_end_char(line))
     }
 
-    fn is_invisible(&self, index: usize) -> bool { self.invisible.iter().any(|range| range.start <= index && index < range.end) }
+    fn is_invisible(&self, index: usize) -> bool { invisible::invisible_at(&self.invisible, index) }
 
     fn adjust_point_forward(&mut self) {
         if let Some(range) = self.invisible.iter().find(|range| range.start < self.point && self.point < range.end) { self.point = range.end; }
@@ -390,7 +390,7 @@ impl Buffer {
         if !self.undo_recording { self.reparse_syntax(); }
         self.point += length;
         self.modified = true;
-        if self.mode_name == "org-mode" { self.refresh_org_invisibility(); }
+        self.refresh_org_invisibility_near(self.point.saturating_sub(length), length);
     }
 
     /// Inserts a line feed at point, removing horizontal indentation whitespace immediately before it.
@@ -985,7 +985,8 @@ impl Buffer {
         }
         self.modified = true;
         self.reset_goal_column();
-        if self.mode_name == "org-mode" { self.refresh_org_invisibility(); }
+        let at = match change { Change::Insert { at, .. } | Change::Delete { at, .. } => *at };
+        self.refresh_org_invisibility_near(at, 0);
         self.undo_recording = recording;
     }
 
@@ -1060,7 +1061,21 @@ impl Buffer {
         self.revision = self.revision.wrapping_add(1);
         if !self.undo_recording { self.reparse_syntax(); }
         self.modified = true;
-        if self.mode_name == "org-mode" { self.refresh_org_invisibility(); }
+        self.refresh_org_invisibility_near(start, 0);
+    }
+
+    /// Rebuilds the edited physical line and one neighbor on each side.  Links
+    /// are line-local, while neighbors cover newline insertion and deletion.
+    fn refresh_org_invisibility_near(&mut self, at: usize, inserted: usize) {
+        if self.mode_name != "org-mode" { return; }
+        let end = at.saturating_add(inserted).min(self.text.len_chars());
+        let first_line = self.text.char_to_line(at.min(self.text.len_chars())).saturating_sub(1);
+        let last_line = self.text.char_to_line(end).saturating_add(2).min(self.text.len_lines());
+        let first = self.text.line_to_char(first_line);
+        let last = if last_line < self.text.len_lines() { self.text.line_to_char(last_line) } else { self.text.len_chars() };
+        self.invisible.retain(|range| range.end <= first || range.start >= last);
+        self.invisible.extend(crate::org::invisible_ranges_in_lines(&self.text, first_line, last_line));
+        self.invisible.sort_by_key(|range| range.start);
     }
 
     fn adjust_markers_for_insert(&mut self, at: usize, length: usize) {

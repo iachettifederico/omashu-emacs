@@ -31,7 +31,7 @@ pub fn display_line(text: &ropey::Rope, ranges: &[InvisibleRange], start: usize,
     let mut cell_columns = vec![0];
     let mut column = 0;
     for source in start..end {
-        if ranges.iter().any(|range| range.start <= source && source < range.end) { continue; }
+        if invisible_at(ranges, source) { continue; }
         source_offsets.push(source);
         let character = text.char(source);
         projected.push(character);
@@ -40,6 +40,11 @@ pub fn display_line(text: &ropey::Rope, ranges: &[InvisibleRange], start: usize,
     }
     source_offsets.push(end);
     DisplayLine { text: projected, source_offsets, cell_columns }
+}
+
+pub fn invisible_at(ranges: &[InvisibleRange], source: usize) -> bool {
+    let index = ranges.partition_point(|range| range.end <= source);
+    ranges.get(index).is_some_and(|range| range.start <= source)
 }
 
 pub fn normalize(mut ranges: Vec<InvisibleRange>, size: usize) -> Vec<InvisibleRange> {

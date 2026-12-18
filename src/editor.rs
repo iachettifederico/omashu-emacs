@@ -992,6 +992,7 @@ impl Editor {
                 }
 
                 let amalgamate = self.state.borrow().last_command_was_self_insert;
+                let point_before = self.state.borrow().buffers.current().point_char_index();
                 if self.current_multiple_cursor_count() == 0 {
                     self.record_edit(amalgamate, |editor| {
                         let mut state = editor.state.borrow_mut();
@@ -1005,6 +1006,7 @@ impl Editor {
                 // Rendering takes its cursor and mode-line position from the selected
                 // window's saved point, so keep that per-window state current after
                 // edits as well as after dispatched commands and window switches.
+                self.normalize_current_point_after_command(point_before);
                 let mut state = self.state.borrow_mut();
                 let point = state.buffers.current().point_char_index();
                 state.windows.save_selected_point(point);
@@ -1044,6 +1046,12 @@ impl Editor {
     /// Handles a cell event with the gutter state of the frame that produced it. Replay
     /// passes the recorded setup's state, while GUI input always uses the renderer's gutter.
     pub fn handle_mouse_with_gutter(&mut self, event: MouseEvent, gutter_visible: bool) {
+        let before = self.state.borrow().buffers.current().point_char_index();
+        self.handle_mouse_with_gutter_impl(event, gutter_visible);
+        self.normalize_current_point_after_command(before);
+    }
+
+    fn handle_mouse_with_gutter_impl(&mut self, event: MouseEvent, gutter_visible: bool) {
         let down_key = match event.button { MouseButton::Left => MouseKey::DownMouse1, MouseButton::Middle => MouseKey::DownMouse2, MouseButton::Right => MouseKey::DownMouse3 };
         let modifiers = crate::keys::translate_hyper(Key::new(event.modifiers, KeyBase::Mouse(down_key))).modifiers;
         if event.button == MouseButton::Left {
@@ -1224,6 +1232,12 @@ impl Editor {
 
     /// Handles one bindable Emacs-style wheel notch without selecting its target window.
     pub fn handle_wheel(&mut self, event: WheelEvent) {
+        let before = self.state.borrow().buffers.current().point_char_index();
+        self.handle_wheel_impl(event);
+        self.normalize_current_point_after_command(before);
+    }
+
+    fn handle_wheel_impl(&mut self, event: WheelEvent) {
         if self.minibuffer_candidate_at(event.position).is_some() {
             let key = match event.direction { WheelDirection::Up => Key::named(KeyBase::Up), WheelDirection::Down => Key::named(KeyBase::Down) };
             self.handle_minibuffer_key(key);
@@ -3034,13 +3048,13 @@ impl Editor {
     fn dispatch_command(&mut self, name: &str) {
         let point_before = self.state.borrow().buffers.current().point_char_index();
         if name == "server-edit" { self.server_edit(); self.normalize_current_point_after_command(point_before); return; }
-        if name == "hover-help-at-point" { self.hide_hover(false); self.request_hover(); return; }
-        if name == "yas-expand" { self.expand_snippet_key(); return; }
-        if name == "yas-insert-snippet" { self.insert_snippet_prompt(); return; }
-        if name == "yas-recompile-all" { self.state.borrow_mut().echo_message = "Snippets reloaded".into(); return; }
-        if name == "seeing-is-believing-run" { self.start_sib(); return; }
-        if name == "seeing-is-believing-mark" { self.mark_sib_line(); return; }
-        if matches!(name, "indent-for-tab-command") && self.next_snippet_field() { return; }
+        if name == "hover-help-at-point" { self.hide_hover(false); self.request_hover(); self.normalize_current_point_after_command(point_before); return; }
+        if name == "yas-expand" { self.expand_snippet_key(); self.normalize_current_point_after_command(point_before); return; }
+        if name == "yas-insert-snippet" { self.insert_snippet_prompt(); self.normalize_current_point_after_command(point_before); return; }
+        if name == "yas-recompile-all" { self.state.borrow_mut().echo_message = "Snippets reloaded".into(); self.normalize_current_point_after_command(point_before); return; }
+        if name == "seeing-is-believing-run" { self.start_sib(); self.normalize_current_point_after_command(point_before); return; }
+        if name == "seeing-is-believing-mark" { self.mark_sib_line(); self.normalize_current_point_after_command(point_before); return; }
+        if matches!(name, "indent-for-tab-command") && self.next_snippet_field() { self.normalize_current_point_after_command(point_before); return; }
         if !matches!(name, "expand-region" | "contract-region") { self.state.borrow_mut().expand_region_history.clear(); }
         let mirror = self.current_multiple_cursor_count() > 0 && !multiple_cursor_run_once(name);
         if matches!(name, "undo-tree-undo" | "undo-tree-redo" | "undo-tree-visualize" | "undo-tree-visualize-parent" | "undo-tree-visualize-child" | "undo-tree-visualize-branch-left" | "undo-tree-visualize-branch-right" | "undo-tree-visualize-quit" | "undo-tree-visualize-abort") {
@@ -3125,6 +3139,12 @@ impl Editor {
     }
 
     fn handle_minibuffer_key(&mut self, key: Key) {
+        let before = self.state.borrow().buffers.current().point_char_index();
+        self.handle_minibuffer_key_impl(key);
+        self.normalize_current_point_after_command(before);
+    }
+
+    fn handle_minibuffer_key_impl(&mut self, key: Key) {
         let parent_directory = {
             let state = self.state.borrow();
             match state.minibuffer.as_ref() {
@@ -3368,8 +3388,10 @@ impl Editor {
     }
 
     fn resume_ruby(&mut self, answer: Option<&str>) {
+        let before = self.state.borrow().buffers.current().point_char_index();
         let mut result = Ok(());
         self.record_edit(false, |editor| result = editor.ruby.resume(answer));
+        self.normalize_current_point_after_command(before);
         match result {
             Ok(()) => self.process_ruby_request(),
             Err(error) if error.starts_with("Editor::Quit") => {}

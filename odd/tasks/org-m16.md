@@ -70,3 +70,9 @@ user's elpa are the oracle. Clocking and export to other file types are MAYBE: o
   columns) used by render, cursor/region/fake cursors, mouse, scrolling, visual motion and the row index; a
   window-level fast path that is the pre-change code when a buffer has no ranges; point normalization only at the
   command boundary (set_point no longer snaps); incremental per-edit Org range updates.
+- L12 (parent, after the final hidden-text review): L11's "structurally the pre-change code" for plain buffers is
+  relaxed to: behavior identical and no per-redraw/per-keystroke ALLOCATIONS or line scans; empty-range checks are
+  acceptable. Remaining blockers are fixed before folding: multi-line undo/redo range refresh, upward scrolling and
+  needless top-reset in the projected scroll branch, mouse on long hidden targets, visual-motion goal column,
+  row_source_map allocations for plain buffers, corfu acceptance normalization. Org links stay line-local (Org's
+  own link syntax may not span lines in practice).
