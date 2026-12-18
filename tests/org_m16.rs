@@ -1,4 +1,4 @@
-use my_emacs::{buffer::Buffer, theme::Theme};
+use my_emacs::{buffer::Buffer, editor::Editor, keys::Key, render::{bottom_area_layout, layout_frame_windows}, theme::Theme};
 use tempfile::tempdir;
 
 fn org(source: &str) -> Buffer {
@@ -6,6 +6,85 @@ fn org(source: &str) -> Buffer {
     let path = directory.path().join("recorded.org");
     std::fs::write(&path, source).unwrap();
     Buffer::open(path).unwrap()
+}
+
+fn folding_source() -> &'static str { "* One\n** Two\n*** Three\nbody\n** Four\nbody four\n* Five\nbody five\n\n- item\n| x | y |\n|---+---|\n| 1 | 2 |\nplain\n" }
+fn press(editor: &mut Editor, key: &str) { editor.handle_key(key.parse::<Key>().unwrap()); }
+fn visible(buffer: &Buffer) -> String {
+    (0..buffer.line_count()).filter_map(|line| {
+        let text = buffer.visible_line_text(line)?;
+        let start = buffer.line_start(line).unwrap_or(0);
+        if text.is_empty() && (buffer.line_char_len(line).unwrap_or(0) > 0 || buffer.invisible_ranges().iter().any(|range| range.start <= start && start < range.end)) { None } else { Some(text) }
+    }).collect::<Vec<_>>().join("\n")
+}
+
+#[test]
+fn org_recorded_folding_cycles_and_startup_replay() {
+    let mut editor = Editor::new(org(folding_source())).unwrap();
+    assert_eq!(visible(&editor.buffer()), folding_source());
+    let recording = recorded();
+    editor.goto_char(0).unwrap();
+    for step in recording["folding"]["tab"].as_array().unwrap() {
+        press(&mut editor, "TAB");
+        assert_eq!(visible(&editor.buffer()), step["visible"].as_str().unwrap());
+        assert_eq!(editor.echo_message(), step["messages"][0].as_str().unwrap());
+    }
+    for step in recording["folding"]["shift_tab"].as_array().unwrap() {
+        press(&mut editor, "S-<tab>");
+        assert_eq!(visible(&editor.buffer()), step["visible"].as_str().unwrap());
+        assert_eq!(editor.echo_message(), step["messages"].as_array().unwrap().last().unwrap().as_str().unwrap());
+    }
+}
+
+#[test]
+fn folded_org_subtree_projects_ellipsis_and_preserves_link_ranges() {
+    let mut editor = Editor::new(org("* One\n[[target][shown]]\n* Two\n")).unwrap();
+    editor.goto_char(0).unwrap();
+    press(&mut editor, "TAB");
+    let bottom = bottom_area_layout(8, "", None);
+    let frame = layout_frame_windows(30, 8, &bottom, editor.render_window_inputs(30, bottom.buffer_rows));
+    assert_eq!(&frame.windows[0].rows[..2], ["* One...", "* Two"]);
+    editor.goto_char(7).unwrap();
+    press(&mut editor, "S-<tab>");
+    assert_eq!(editor.buffer().point_char_index(), 0, "global folding normalizes point to its heading");
+    press(&mut editor, "S-<tab>");
+    press(&mut editor, "S-<tab>");
+    assert_eq!(editor.buffer().visible_line_text(1), Some("shown".into()));
+    editor.goto_char(5).unwrap();
+    press(&mut editor, "TAB");
+    press(&mut editor, "x");
+    press(&mut editor, "C-/");
+    press(&mut editor, "TAB");
+    assert_eq!(editor.buffer().visible_line_text(1), Some("shown".into()));
+}
+
+#[test]
+fn newline_at_a_folded_heading_stays_after_its_hidden_body() {
+    let mut editor = Editor::new(org("* One\nbody\n* Two\n")).unwrap();
+    editor.goto_char(0).unwrap();
+    press(&mut editor, "TAB");
+    editor.goto_char(5).unwrap();
+    press(&mut editor, "RET");
+    let bottom = bottom_area_layout(8, "", None);
+    let frame = layout_frame_windows(30, 8, &bottom, editor.render_window_inputs(30, bottom.buffer_rows));
+    assert_eq!(&frame.windows[0].rows[..3], ["* One...", "", "* Two"]);
+}
+
+#[test]
+fn org_tab_falls_through_and_plain_buffers_do_not_fold() {
+    let mut list = Editor::new(org(folding_source())).unwrap();
+    list.goto_char(folding_source().find("- item").unwrap()).unwrap();
+    press(&mut list, "TAB");
+    assert_eq!(list.echo_message(), "");
+    let mut table = Editor::new(org(folding_source())).unwrap();
+    table.goto_char(folding_source().find("| x").unwrap()).unwrap();
+    press(&mut table, "TAB");
+    assert_eq!(table.echo_message(), "EMPTY ENTRY");
+    let mut plain_buffer = Buffer::new();
+    plain_buffer.insert_str("* Heading\nbody\n");
+    let mut plain = Editor::new(plain_buffer).unwrap();
+    press(&mut plain, "TAB");
+    assert!(plain.buffer().invisible_ranges().is_empty());
 }
 
 #[test]
@@ -92,4 +171,25 @@ fn doom_one_resolves_every_recorded_face_to_its_palette_color() {
         ("font-lock-constant-face", "#a9a1e1"), ("font-lock-string-face", "#98be65"),
     ];
     for (face, color) in expected { assert_eq!(theme.face(face).foreground.hex(), color, "{face}"); }
+}
+
+/// TAB in org-mode keeps yasnippet's field navigation: an active snippet field wins over org-cycle, exactly as
+/// yas-keymap shadows org-mode-map in Emacs.
+#[test]
+fn org_tab_moves_between_snippet_fields_before_cycling() {
+    let temp = tempdir().unwrap();
+    let snippets = temp.path().join("snippets/org-mode");
+    std::fs::create_dir_all(&snippets).unwrap();
+    std::fs::write(snippets.join("blk.yasnippet"), "# key: blk\n# name: block\n# --\n#+begin_${1:src} ${2:lang}\n$0\n#+end_$1").unwrap();
+    let mut editor = Editor::new(org("* Heading\n")).unwrap();
+    editor.eval_result(&format!("Editor.set_default(:snippets_config_dir, {:?}); Editor.set_default(:snippets_fallback_dir, {:?})", temp.path().join("snippets").display().to_string(), temp.path().join("none").display().to_string()), "org-snippets").unwrap();
+    let end = editor.buffer().size();
+    editor.goto_char(end).unwrap();
+    editor.insert_current_text("blk");
+    // org-mode-map binds <backtab> to org-shifttab, shadowing the global yas binding (as in Emacs), so expand by name.
+    editor.run_command_by_name("yas-expand").unwrap();
+    assert_eq!(editor.snippet_active_field(), Some(1));
+    press(&mut editor, "TAB");
+    assert_eq!(editor.snippet_active_field(), Some(2), "TAB must advance the active snippet field, not run org-cycle");
+    assert!(editor.buffer().contents().starts_with("* Heading\n#+begin_src lang"));
 }

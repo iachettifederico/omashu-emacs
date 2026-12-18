@@ -76,3 +76,7 @@ user's elpa are the oracle. Clocking and export to other file types are MAYBE: o
   needless top-reset in the projected scroll branch, mouse on long hidden targets, visual-motion goal column,
   row_source_map allocations for plain buffers, corfu acceptance normalization. Org links stay line-local (Org's
   own link syntax may not span lines in practice).
+- L13 (a3 folding): in org buffers <backtab> (S-TAB) runs org-global-cycle, because org-mode-map binds it
+  (org-shifttab) and a major-mode map beats the user's global yas <backtab>, exactly as in their Emacs; snippets
+  expand there via C-<tab>. An ACTIVE snippet field still wins TAB (yas-keymap is an overlay map), and org-cycle off
+  headings dispatches the ordinary indent-for-tab-command so the snippet/corfu chain keeps working.

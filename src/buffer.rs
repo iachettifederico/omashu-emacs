@@ -285,7 +285,57 @@ impl Buffer {
 
     /// Recomputes Org's display-only link markup after fontification or mode setup.
     pub fn refresh_org_invisibility(&mut self) {
+        let folds = std::mem::take(&mut self.invisible).into_iter().filter(|range| range.ellipsis.is_some()).collect::<Vec<_>>();
         self.invisible = if self.mode_name == "org-mode" { crate::org::invisible_ranges(&self.text) } else { Vec::new() };
+        self.invisible.extend(folds);
+        self.invisible.sort_by_key(|range| range.start);
+    }
+
+    pub(crate) fn org_cycle(&mut self) -> Option<&'static str> {
+        if self.mode_name != "org-mode" { return None; }
+        self.refresh_org_invisibility();
+        let (index, headings) = crate::org::heading_at(&self.text, self.point)?;
+        let heading = headings[index];
+        let direct = headings[index + 1..].iter().copied().take_while(|child| child.start < heading.subtree_end).filter(|child| child.level == heading.level + 1).collect::<Vec<_>>();
+        let folded = self.invisible.iter().any(|range| range.ellipsis.is_some() && range.start == heading.end && range.end == heading.subtree_end);
+        let children = !folded && !direct.is_empty() && direct.iter().all(|child| self.invisible.iter().any(|range| range.ellipsis.is_some() && range.start == child.end && range.end == child.subtree_end));
+        let mut folds = self.invisible.iter().filter(|range| range.ellipsis.is_some() && (range.end <= heading.end || range.start >= heading.subtree_end)).cloned().collect::<Vec<_>>();
+        let message = if folded {
+            folds.extend(direct.iter().filter_map(|child| crate::org::fold(child.end, child.subtree_end)));
+            "CHILDREN"
+        } else if children { "SUBTREE" } else {
+            folds.extend(crate::org::fold(heading.end, heading.subtree_end));
+            "FOLDED"
+        };
+        self.replace_org_folds(folds);
+        Some(message)
+    }
+
+    pub(crate) fn org_global_cycle(&mut self, phase: usize) -> &'static str {
+        let headings = crate::org::headings(&self.text);
+        let mut folds = Vec::new();
+        let message = match phase % 3 {
+            0 => { folds.extend(headings.iter().filter(|heading| heading.level == 1).filter_map(|heading| crate::org::fold(heading.end, heading.subtree_end))); "OVERVIEW" }
+            1 => {
+                for (index, heading) in headings.iter().enumerate() {
+                    let next = headings.get(index + 1).map_or(self.text.len_chars(), |next| next.start);
+                    folds.extend(crate::org::fold(heading.end, next));
+                }
+                "CONTENTS...done"
+            }
+            _ => "SHOW ALL",
+        };
+        self.replace_org_folds(folds);
+        message
+    }
+
+    fn replace_org_folds(&mut self, folds: Vec<InvisibleRange>) {
+        self.invisible.retain(|range| range.ellipsis.is_none());
+        self.invisible.extend(folds);
+        self.invisible.sort_by_key(|range| range.start);
+        if let Some(range) = self.invisible.iter().find(|range| range.ellipsis.is_some() && range.start < self.point && self.point < range.end) {
+            self.point = self.text.line_to_char(self.text.char_to_line(range.start));
+        }
     }
 
     /// Replaces this buffer's display-only ranges. Folding will use the optional ellipsis.
@@ -303,7 +353,7 @@ impl Buffer {
     }
 
     pub(crate) fn visible_text(&self, start: usize, end: usize) -> String {
-        self.visible_projection(start, end).map_or_else(|| self.text.slice(start..end).chars().collect(), |line| line.text)
+        (start..end).filter(|source| !self.is_invisible(*source)).map(|source| self.text.char(source)).collect()
     }
 
     /// Projects a source range and returns the source boundary for each drawn
@@ -396,6 +446,9 @@ impl Buffer {
     /// Inserts a line feed at point, removing horizontal indentation whitespace immediately before it.
     pub fn newline(&mut self) {
         if !self.writable() { return; }
+        // Org's folded heading boundary has rear-stickiness: RET creates its
+        // visible line after the hidden subtree, not at its concealed start.
+        if let Some(range) = self.invisible.iter().find(|range| range.ellipsis.is_some() && range.start == self.point) { self.point = range.end; }
         let line_start = self.text.line_to_char(self.current_line());
         let mut whitespace_start = self.point;
         while whitespace_start > line_start && matches!(self.text.char(whitespace_start - 1), ' ' | '\t') {
@@ -1076,7 +1129,7 @@ impl Buffer {
         let last_line = self.text.char_to_line(end).saturating_add(2).min(self.text.len_lines());
         let first = self.text.line_to_char(first_line);
         let last = if last_line < self.text.len_lines() { self.text.line_to_char(last_line) } else { self.text.len_chars() };
-        self.invisible.retain(|range| range.end <= first || range.start >= last);
+        self.invisible.retain(|range| range.ellipsis.is_some() || range.end <= first || range.start >= last);
         self.invisible.extend(crate::org::invisible_ranges_in_lines(&self.text, first_line, last_line));
         self.invisible.sort_by_key(|range| range.start);
     }

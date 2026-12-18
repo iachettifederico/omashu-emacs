@@ -95,6 +95,7 @@ struct State {
     row_index: crate::wrap::RowIndex,
     keymap: Keymap,
     mode_keymaps: HashMap<String, Keymap>,
+    org_global_cycle: usize,
     dispatcher: Dispatcher,
     echo_message: String,
     /// A prefix becomes visible after the user's recorded 0.4 second idle delay.
@@ -829,6 +830,7 @@ impl Editor {
             dispatcher: Dispatcher::new(keymap.clone()),
             keymap,
             mode_keymaps: HashMap::new(),
+            org_global_cycle: 0,
             echo_message: String::new(),
             which_key_due: None,
             which_key: None,
@@ -919,6 +921,7 @@ impl Editor {
         editor.bind_global("H-o h", "hover-help-at-point").expect("static hover binding is valid");
         for (keys, command) in [("S-<tab>", "yas-expand"), ("C-<tab>", "yas-insert-snippet"), ("S-<f7>", "yas-recompile-all")] { editor.bind_global(keys, command).expect("static snippet binding is valid"); }
         for (keys, command) in [("RET", "rspec-goto-error"), ("n", "rspec-next-error"), ("p", "rspec-previous-error")] { editor.bind_in_mode("rspec-compilation-mode", keys, command).expect("static rspec binding is valid"); }
+        for (keys, command) in [("TAB", "org-cycle"), ("S-<tab>", "org-global-cycle")] { editor.bind_in_mode("org-mode", keys, command).expect("static Org binding is valid"); }
         for mode in ["ruby-mode", "ruby-ts-mode"] {
             for (keys, command) in [("C-c C-c", "seeing-is-believing-run"), ("H-;", "seeing-is-believing-mark")] {
                 editor.bind_in_mode(mode, keys, command).expect("static SiB binding is valid");
@@ -3469,6 +3472,25 @@ impl Editor {
             "mc/mark-previous-like-this" => { self.mark_more_like_this(false, false); return; }
             "mc/skip-to-next-like-this" => { self.mark_more_like_this(true, true); return; }
             "mc/edit-lines" => { self.edit_lines(); return; }
+            "org-cycle" => {
+                // yas-keymap is an overlay keymap in Emacs, so an active snippet field shadows org-mode-map's TAB.
+                if self.snippet_active() { self.dispatch_command("indent-for-tab-command"); return; }
+                let message = self.state.borrow_mut().buffers.current_mut().org_cycle();
+                if let Some(message) = message { self.state.borrow_mut().echo_message = message.into(); return; }
+                let table = { let state = self.state.borrow(); state.buffers.current().line_text(state.buffers.current().point().0).is_some_and(|line| line.starts_with('|')) };
+                // Off headings, org-cycle falls back to the ordinary TAB command and its snippet/corfu chain.
+                self.dispatch_command("indent-for-tab-command");
+                if table { self.state.borrow_mut().echo_message = "EMPTY ENTRY".into(); }
+                return;
+            }
+            "org-global-cycle" => {
+                let mut state = self.state.borrow_mut();
+                let phase = state.org_global_cycle;
+                let message = state.buffers.current_mut().org_global_cycle(phase);
+                state.org_global_cycle = (phase + 1) % 3;
+                state.echo_message = message.into();
+                return;
+            }
             "expand-region" => {
                 let mut state = self.state.borrow_mut();
                 let (previous, expanded) = {

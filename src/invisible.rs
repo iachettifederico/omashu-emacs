@@ -31,20 +31,37 @@ pub fn display_line(text: &ropey::Rope, ranges: &[InvisibleRange], start: usize,
     let mut cell_columns = vec![0];
     let mut column = 0;
     for source in start..end {
-        if invisible_at(ranges, source) { continue; }
+        let range = ranges.iter().find(|range| range.start <= source && source < range.end);
+        if let Some(range) = range.filter(|range| range.start == source)
+            && let Some(ellipsis) = &range.ellipsis {
+            for character in ellipsis.chars() {
+                source_offsets.push(source);
+                projected.push(character);
+                column = crate::wrap::advance_column(column, character);
+                cell_columns.push(column);
+            }
+        }
+        if range.is_some_and(|range| range.start <= source) { continue; }
         source_offsets.push(source);
         let character = text.char(source);
         projected.push(character);
         column = crate::wrap::advance_column(column, character);
         cell_columns.push(column);
     }
+    if let Some(ellipsis) = ranges.iter().find(|range| range.start == end).and_then(|range| range.ellipsis.as_ref()) {
+        for character in ellipsis.chars() {
+            source_offsets.push(end);
+            projected.push(character);
+            column = crate::wrap::advance_column(column, character);
+            cell_columns.push(column);
+        }
+    }
     source_offsets.push(end);
     DisplayLine { text: projected, source_offsets, cell_columns }
 }
 
 pub fn invisible_at(ranges: &[InvisibleRange], source: usize) -> bool {
-    let index = ranges.partition_point(|range| range.end <= source);
-    ranges.get(index).is_some_and(|range| range.start <= source)
+    ranges.iter().any(|range| range.start <= source && source < range.end)
 }
 
 pub fn normalize(mut ranges: Vec<InvisibleRange>, size: usize) -> Vec<InvisibleRange> {

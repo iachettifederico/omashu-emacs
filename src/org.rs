@@ -4,6 +4,34 @@ use ropey::Rope;
 
 use crate::invisible::InvisibleRange;
 
+#[derive(Clone, Copy)]
+pub(crate) struct Heading { pub start: usize, pub end: usize, pub subtree_end: usize, pub level: usize }
+
+pub(crate) fn headings(text: &Rope) -> Vec<Heading> {
+    let mut headings = Vec::new();
+    for line in 0..text.len_lines() {
+        let start = text.line_to_char(line);
+        let end = if line + 1 < text.len_lines() { text.line_to_char(line + 1).saturating_sub(1) } else { text.len_chars() };
+        let stars = (start..end).take_while(|index| text.char(*index) == '*').count();
+        if stars > 0 && start + stars < end && text.char(start + stars) == ' ' { headings.push(Heading { start, end, subtree_end: text.len_chars(), level: stars }); }
+    }
+    for index in 0..headings.len() {
+        headings[index].subtree_end = headings[index + 1..].iter().find(|next| next.level <= headings[index].level).map_or(text.len_chars(), |next| next.start);
+    }
+    headings
+}
+
+pub(crate) fn heading_at(text: &Rope, point: usize) -> Option<(usize, Vec<Heading>)> {
+    let headings = headings(text);
+    let line = text.char_to_line(point.min(text.len_chars()));
+    let start = text.line_to_char(line);
+    headings.iter().position(|heading| heading.start == start).map(|index| (index, headings))
+}
+
+pub(crate) fn fold(start: usize, end: usize) -> Option<InvisibleRange> {
+    (start < end).then(|| InvisibleRange { start, end, ellipsis: Some("...".into()) })
+}
+
 /// Org's `org-link-descriptive` presentation: link syntax is source text,
 /// while the target (or description) is the display text.
 pub fn invisible_ranges(text: &Rope) -> Vec<InvisibleRange> {
