@@ -1,0 +1,283 @@
+{
+  "recording": "rspec-m15",
+  "commands": {
+    "screencasts": [
+      {
+        "case": "verify_file",
+        "command": "<SCREENCASTS>/script/live-typing-rspec --format documentation <SCREENCASTS>/spec/foo_spec.rb",
+        "directory": "<SCREENCASTS>/",
+        "buffer_name": "*compilation*"
+      }
+    ],
+    "without_bundler": [
+      {
+        "case": "verify_file",
+        "command": "rspec --options <PROJECT>/.rspec <PROJECT>/spec/foo_spec.rb",
+        "directory": "<PROJECT>/",
+        "buffer_name": "*compilation*"
+      },
+      {
+        "case": "verify_all",
+        "command": "rspec --options <PROJECT>/.rspec <PROJECT>/spec",
+        "directory": "<PROJECT>/",
+        "buffer_name": "*compilation*"
+      }
+    ],
+    "bundler": [
+      {
+        "case": "verify_file",
+        "command": "bundle exec rspec --options <PROJECT>/.rspec <PROJECT>/spec/foo_spec.rb",
+        "directory": "<PROJECT>/",
+        "buffer_name": "*compilation*"
+      },
+      {
+        "case": "verify_single",
+        "command": "bundle exec rspec --options <PROJECT>/.rspec <PROJECT>/spec/foo_spec.rb:6",
+        "directory": "<PROJECT>/",
+        "buffer_name": "*compilation*"
+      },
+      {
+        "case": "verify_all",
+        "command": "bundle exec rspec --options <PROJECT>/.rspec <PROJECT>/spec",
+        "directory": "<PROJECT>/",
+        "buffer_name": "*compilation*"
+      },
+      {
+        "case": "rerun_after_verify",
+        "command": "bundle exec rspec --options <PROJECT>/.rspec <PROJECT>/spec",
+        "directory": "<PROJECT>/",
+        "buffer_name": "*compilation*"
+      },
+      {
+        "case": "run_last_failed",
+        "command": "bundle exec rspec --options <PROJECT>/.rspec spec/foo_spec.rb\\:8",
+        "directory": "<PROJECT>/",
+        "buffer_name": "*compilation*"
+      }
+    ]
+  },
+  "toggle": [
+    {
+      "from": "<PROJECT>/lib/foo.rb",
+      "to": "<PROJECT>/spec/foo_spec.rb",
+      "target_exists": true,
+      "target_modified": null
+    },
+    {
+      "from": "<PROJECT>/spec/foo_spec.rb",
+      "to": "<PROJECT>/lib/foo.rb",
+      "target_exists": true,
+      "target_modified": null
+    },
+    {
+      "from": "<PROJECT>/app/models/bar.rb",
+      "to": "<PROJECT>/spec/models/bar_spec.rb",
+      "target_exists": true,
+      "target_modified": null
+    },
+    {
+      "from": "<PROJECT>/spec/models/bar_spec.rb",
+      "to": "<PROJECT>/app/models/bar.rb",
+      "target_exists": true,
+      "target_modified": null
+    },
+    {
+      "from": "<PROJECT>/lib/missing.rb",
+      "to": "<PROJECT>/spec/missing_spec.rb",
+      "target_exists": null,
+      "target_modified": null
+    }
+  ],
+  "compilation": {
+    "buffer_name": "*rspec-compilation*",
+    "mode": "rspec-compilation-mode",
+    "header_footer_and_faces": [
+      {
+        "text": "-*- mode: rspec-compilation; default-directory: \"<PROJECT>/\" -*-",
+        "face": "default"
+      },
+      {
+        "text": "RSpec Compilation started at Fri Dec 18 00:58:48",
+        "face": "default"
+      },
+      {
+        "text": "",
+        "face": "default"
+      },
+      {
+        "text": "printf %s RSpec\\ output'",
+        "face": "default"
+      },
+      {
+        "text": "'2\\ examples\\,\\ 0\\ failures'",
+        "face": "default"
+      },
+      {
+        "text": "''",
+        "face": "default"
+      },
+      {
+        "text": "'Failures\\:'",
+        "face": "default"
+      },
+      {
+        "text": "''",
+        "face": "default"
+      },
+      {
+        "text": "'\\ \\ 1\\)\\ Foo\\ fails'",
+        "face": "default"
+      },
+      {
+        "text": "'\\ \\ \\ \\ \\ Failure/Error\\:\\ expect\\(foo\\).to\\ eq\\(\\:bar\\)'",
+        "face": "default"
+      },
+      {
+        "text": "'\\ \\ \\ \\ \\ \\ \\ expected\\:\\ \\:bar'",
+        "face": "default"
+      },
+      {
+        "text": "'\\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ got\\:\\ \\:foo'",
+        "face": "default"
+      },
+      {
+        "text": "'\\ \\ \\ \\ \\ \\#\\ ./spec/foo_spec.rb\\:8\\:in\\ \\`block\\ \\(2\\ levels\\)\\ in\\ \\<top\\ \\(required\\)\\>\\''",
+        "face": "default"
+      },
+      {
+        "text": "''",
+        "face": "default"
+      },
+      {
+        "text": "'Finished\\ in\\ 0.01\\ seconds'",
+        "face": "default"
+      },
+      {
+        "text": "'2\\ examples\\,\\ 1\\ failure'",
+        "face": "default"
+      },
+      {
+        "text": "''",
+        "face": "default"
+      },
+      {
+        "text": "'Failed\\ examples\\:'",
+        "face": "default"
+      },
+      {
+        "text": "''",
+        "face": "default"
+      },
+      {
+        "text": "'rspec\\ ./spec/foo_spec.rb\\:8\\ \\#\\ Foo\\ fails'",
+        "face": "default"
+      },
+      {
+        "text": "'",
+        "face": "default"
+      },
+      {
+        "text": "RSpec output",
+        "face": "default"
+      },
+      {
+        "text": "2 examples, 0 failures",
+        "face": "compilation-info"
+      },
+      {
+        "text": "",
+        "face": "default"
+      },
+      {
+        "text": "Failures:",
+        "face": "font-lock-function-name-face"
+      },
+      {
+        "text": "",
+        "face": "default"
+      },
+      {
+        "text": "  1) Foo fails",
+        "face": "default"
+      },
+      {
+        "text": "     Failure/Error: expect(foo).to eq(:bar)",
+        "face": "default"
+      },
+      {
+        "text": "       expected: :bar",
+        "face": "default"
+      },
+      {
+        "text": "            got: :foo",
+        "face": "default"
+      },
+      {
+        "text": "     # ./spec/foo_spec.rb:8:in `block (2 levels) in <top (required)>'",
+        "face": "default"
+      },
+      {
+        "text": "",
+        "face": "default"
+      },
+      {
+        "text": "Finished in 0.01 seconds",
+        "face": "default"
+      },
+      {
+        "text": "2 examples, 1 failure",
+        "face": "default"
+      },
+      {
+        "text": "",
+        "face": "default"
+      },
+      {
+        "text": "Failed examples:",
+        "face": "default"
+      },
+      {
+        "text": "",
+        "face": "default"
+      },
+      {
+        "text": "rspec ./spec/foo_spec.rb:8 # Foo fails",
+        "face": "default"
+      },
+      {
+        "text": "",
+        "face": "default"
+      },
+      {
+        "text": "RSpec Compilation finished at Fri Dec 18 00:58:48, duration 0.01 s",
+        "face": "default"
+      }
+    ],
+    "error_links": [
+      {
+        "text": "./spec/foo_spec.rb",
+        "type": "2"
+      },
+      {
+        "text": "./spec/foo_spec.rb",
+        "type": "2"
+      }
+    ],
+    "next_error": {
+      "buffer": "foo_spec.rb<rspec-m15-project-SRGPJ3>",
+      "file": "<PROJECT>/spec/foo_spec.rb",
+      "line": 8
+    },
+    "ret": {
+      "buffer": "foo_spec.rb<rspec-m15-project-SRGPJ3>",
+      "file": "<PROJECT>/spec/foo_spec.rb",
+      "line": 8
+    }
+  },
+  "compilation_always_kill": {
+    "first_process_live_after_second_run": null,
+    "messages": [
+      "A compilation process is running; kill it? "
+    ]
+  }
+}
