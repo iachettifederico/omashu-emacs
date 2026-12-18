@@ -180,6 +180,8 @@ struct State {
     server_edit: Option<PathBuf>,
     /// Ruby major-mode hooks enqueue commands here; Editor starts them after the hook returns.
     lsp_start_requests: Vec<Vec<String>>,
+    /// Buffer-local Ruby formatter procs enqueue JSON-RPC work for the next poll.
+    lsp_format_requests: Vec<u64>,
 }
 
 #[derive(Clone)]
@@ -597,8 +599,24 @@ fn visible_magit_face_runs(contents: &str, faces: &[(usize, usize, String)], fir
     }).collect()
 }
 
-struct LspBuffer { key: ServerKey, uri: String, text: String, version: u64, incremental: bool, opened: bool }
-enum LspPending { Initialize(ServerKey) }
+struct LspBuffer { key: ServerKey, uri: String, text: String, version: u64, incremental: bool, opened: bool, completion: bool, formatting: bool }
+enum LspPending { Initialize(ServerKey), Completion { buffer_id: u64, revision: u64 }, Formatting { buffer_id: u64 } }
+
+fn lsp_scalar_offset(text: &str, line: usize, character: usize) -> Option<usize> {
+    let start = text.split_inclusive('\n').take(line).map(|part| part.chars().count()).sum::<usize>();
+    let line_text = text.split_inclusive('\n').nth(line)?;
+    let mut units = 0; let mut offset = start;
+    for value in line_text.chars() { if units == character { return Some(offset); } units += value.len_utf16(); offset += 1; if units > character { return None; } }
+    (units == character).then_some(offset)
+}
+
+fn apply_lsp_edits(buffer: &mut Buffer, mut edits: Vec<(usize, usize, String)>) {
+    edits.sort_by_key(|(start, _, _)| *start);
+    let original_point = buffer.point_char_index(); let mut point = original_point;
+    for (start, end, text) in &edits { if original_point >= *end { point = (point as isize + text.chars().count() as isize - (*end - *start) as isize).max(0) as usize; } else if original_point > *start { point = start + text.chars().count(); } }
+    for (start, end, text) in edits.into_iter().rev() { let _ = buffer.delete_range(start, end); let _ = buffer.set_point(start); buffer.insert_str(&text); }
+    let _ = buffer.set_point(point);
+}
 
 pub struct Editor {
     state: Rc<RefCell<State>>,
@@ -788,6 +806,7 @@ impl Editor {
             server_created_buffers: HashSet::new(),
             server_edit: None,
             lsp_start_requests: Vec::new(),
+            lsp_format_requests: Vec::new(),
         }));
         let host_state = Rc::clone(&state);
         let mut ruby = Ruby::new(Box::new(move |name, args| host_action(&host_state, name, args)))?;
@@ -1396,11 +1415,14 @@ impl Editor {
             "M-p" | "<up>" => { popup.previous(); self.state.borrow_mut().corfu_popup = Some(popup); true }
             "RET" => {
                 let candidate = popup.selected().to_owned();
+                let replacement = popup.selected_replacement().cloned();
                 self.record_edit(false, |editor| {
                     let mut state = editor.state.borrow_mut();
                     let buffer = state.buffers.current_mut();
-                    let _ = buffer.delete_range(popup.prefix_start, popup.prefix_end);
-                    buffer.insert_str(&candidate);
+                    let (start, end, text) = replacement.map(|edit| (edit.start, edit.end, edit.text)).unwrap_or((popup.prefix_start, popup.prefix_end, candidate));
+                    let _ = buffer.delete_range(start, end);
+                    let _ = buffer.set_point(start);
+                    buffer.insert_str(&text);
                 });
                 let mut state = self.state.borrow_mut();
                 let point = state.buffers.current().point_char_index();
@@ -1426,6 +1448,17 @@ impl Editor {
         let mut state = self.state.borrow_mut();
         if !state.corfu_due.is_some_and(|due| now >= due) { return false; }
         state.corfu_due = None;
+        let id = state.buffers.current().id();
+        let lsp_request = self.lsp_buffers.get(&id).filter(|buffer| buffer.completion && self.lsp.initialized(&buffer.key)).map(|buffer| {
+            (buffer.key.clone(), buffer.uri.clone(), crate::lsp::utf16_position(state.buffers.current().contents().as_str(), state.buffers.current().point_char_index()), state.buffers.current().revision())
+        });
+        if let Some((key, uri, (line, character), revision)) = lsp_request {
+            drop(state);
+            if let Ok(request) = self.lsp.request(&key, "textDocument/completion", serde_json::json!({"textDocument":{"uri":uri},"position":{"line":line,"character":character}})) {
+                self.lsp_pending.insert(request, LspPending::Completion { buffer_id: id, revision });
+            }
+            return false;
+        }
         state.corfu_popup = crate::corfu::Popup::from_buffer(state.buffers.current());
         state.corfu_popup.is_some()
     }
@@ -1706,7 +1739,7 @@ impl Editor {
             if let Err(error) = self.lsp.start(key.clone(), &command, &environment) { self.state.borrow_mut().echo_message = error; continue; }
             let inserted = !self.lsp_buffers.contains_key(&id);
             let incremental = self.lsp_buffers.values().find(|buffer| buffer.key == key).map(|buffer| buffer.incremental).unwrap_or(true);
-            self.lsp_buffers.entry(id).or_insert_with(|| LspBuffer { key: key.clone(), uri: format!("file://{}", path.display()), text: self.state.borrow().buffers.current().contents(), version: 0, incremental, opened: false });
+            self.lsp_buffers.entry(id).or_insert_with(|| LspBuffer { key: key.clone(), uri: format!("file://{}", path.display()), text: self.state.borrow().buffers.current().contents(), version: 0, incremental, opened: false, completion: false, formatting: false });
             if inserted && self.lsp.initialized(&key) { self.open_lsp_buffers(&key); }
             if !self.lsp.initialized(&key) && !self.lsp_pending.values().any(|pending| matches!(pending, LspPending::Initialize(existing) if existing == &key)) {
                 let params = serde_json::json!({"processId": std::process::id(), "rootUri": format!("file://{}", root.display()), "capabilities": {"general": {"positionEncodings": ["utf-16"]}, "textDocument": {"synchronization": {"dynamicRegistration": false}, "completion": {}, "hover": {}, "formatting": {}}}});
@@ -1739,18 +1772,59 @@ impl Editor {
         buffer.text = text;
     }
 
+    fn start_lsp_format_requests(&mut self) {
+        let requests = std::mem::take(&mut self.state.borrow_mut().lsp_format_requests);
+        for buffer_id in requests {
+            let Some(buffer) = self.lsp_buffers.get(&buffer_id).filter(|buffer| buffer.formatting && self.lsp.initialized(&buffer.key)) else { continue; };
+            let key = buffer.key.clone(); let uri = buffer.uri.clone();
+            if let Ok(request) = self.lsp.request(&key, "textDocument/formatting", serde_json::json!({"textDocument":{"uri":uri},"options":{"tabSize":2,"insertSpaces":true}})) {
+                self.lsp_pending.insert(request, LspPending::Formatting { buffer_id });
+            }
+        }
+    }
+
     fn poll_lsp(&mut self) -> bool {
+        self.start_lsp_format_requests();
         let events = self.lsp.drain(); let changed = !events.is_empty();
         for (key, message) in events {
             if message["method"] == "$/my-emacs-crashed" { self.lsp_buffers.retain(|_, buffer| buffer.key != key); self.state.borrow_mut().echo_message = format!("LSP server crashed for {}", key.root.display()); continue; }
             if let (Some(id), Some(method)) = (message.get("id").cloned(), message.get("method").and_then(serde_json::Value::as_str)) {
                 let result = match method { "window/workDoneProgress/create" => serde_json::Value::Null, "workspace/configuration" => serde_json::json!([]), _ => serde_json::Value::Null };
-                let _ = self.lsp.respond(&key, id, result);
-            } else if let Some(id) = message.get("id").and_then(serde_json::Value::as_u64)
-                && matches!(self.lsp_pending.remove(&id), Some(LspPending::Initialize(_))) {
-                let incremental = message.pointer("/result/capabilities/textDocumentSync/change").and_then(serde_json::Value::as_u64) == Some(2) || message.pointer("/result/capabilities/textDocumentSync").and_then(serde_json::Value::as_u64) == Some(2);
-                for buffer in self.lsp_buffers.values_mut().filter(|buffer| buffer.key == key) { buffer.incremental = incremental; }
-                self.lsp.set_initialized(&key); let _ = self.lsp.notify(&key, "initialized", serde_json::json!({})); self.open_lsp_buffers(&key);
+                let _ = self.lsp.respond(&key, id, result); continue;
+            }
+            let Some(id) = message.get("id").and_then(serde_json::Value::as_u64) else { continue; };
+            match self.lsp_pending.remove(&id) {
+                Some(LspPending::Initialize(_)) => {
+                    let capabilities = &message["result"]["capabilities"];
+                    let incremental = capabilities.pointer("/textDocumentSync/change").and_then(serde_json::Value::as_u64) == Some(2) || capabilities.get("textDocumentSync").and_then(serde_json::Value::as_u64) == Some(2);
+                    let completion = capabilities.get("completionProvider").is_some(); let formatting = capabilities.get("documentFormattingProvider").and_then(serde_json::Value::as_bool) == Some(true);
+                    for buffer in self.lsp_buffers.values_mut().filter(|buffer| buffer.key == key) { buffer.incremental = incremental; buffer.completion = completion; buffer.formatting = formatting; }
+                    self.lsp.set_initialized(&key); let _ = self.lsp.notify(&key, "initialized", serde_json::json!({})); self.open_lsp_buffers(&key);
+                    if formatting && self.lsp_buffers.get(&self.state.borrow().buffers.current().id()).is_some_and(|buffer| buffer.key == key) { let _ = self.ruby.eval("Editor::Formatting.lsp_formatter = proc { Editor.__host(\"lsp_format\") }", "<lsp formatter>"); }
+                }
+                Some(LspPending::Completion { buffer_id, revision }) => {
+                    let popup = self.lsp_buffers.get(&buffer_id).and_then(|_| {
+                        let state = self.state.borrow();
+                        (state.buffers.current().id() == buffer_id && state.buffers.current().revision() == revision).then(|| {
+                            let buffer = state.buffers.current();
+                            let items = message.pointer("/result/items").and_then(serde_json::Value::as_array).or_else(|| message.get("result").and_then(serde_json::Value::as_array)).into_iter().flatten().filter_map(|item| {
+                                let label = item.get("label")?.as_str()?.to_owned(); let filter_text = item.get("filterText").and_then(serde_json::Value::as_str).unwrap_or(&label).to_owned(); let sort_text = item.get("sortText").and_then(serde_json::Value::as_str).unwrap_or(&label).to_owned();
+                                let replacement = item.get("textEdit").and_then(|edit| Some((edit.get("range")?, edit.get("newText")?.as_str()?))).and_then(|(range, text)| Some(crate::corfu::Replacement { start: lsp_scalar_offset(&buffer.contents(), range.pointer("/start/line")?.as_u64()? as usize, range.pointer("/start/character")?.as_u64()? as usize)?, end: lsp_scalar_offset(&buffer.contents(), range.pointer("/end/line")?.as_u64()? as usize, range.pointer("/end/character")?.as_u64()? as usize)?, text: text.to_owned() })).or_else(|| item.get("insertText").and_then(serde_json::Value::as_str).map(|text| crate::corfu::Replacement { start: buffer.point_char_index(), end: buffer.point_char_index(), text: text.to_owned() }));
+                                Some(crate::corfu::LspItem { label, filter_text, sort_text, replacement })
+                            }).collect(); crate::corfu::Popup::from_lsp(buffer, items)
+                        }).flatten()
+                    });
+                    if let Some(popup) = popup { self.state.borrow_mut().corfu_popup = Some(popup); }
+                }
+                Some(LspPending::Formatting { buffer_id }) => {
+                    if let Some(error) = message.get("error").and_then(|error| error.get("message")).and_then(serde_json::Value::as_str) { self.state.borrow_mut().echo_message = format!("LSP formatting failed: {error}"); continue; }
+                    let edits = message.get("result").and_then(serde_json::Value::as_array).cloned().unwrap_or_default();
+                    let current = self.state.borrow().buffers.current().id();
+                    if current != buffer_id { continue; }
+                    let converted = { let state = self.state.borrow(); let buffer = state.buffers.current(); edits.iter().filter_map(|edit| Some((lsp_scalar_offset(&buffer.contents(), edit.pointer("/range/start/line")?.as_u64()? as usize, edit.pointer("/range/start/character")?.as_u64()? as usize)?, lsp_scalar_offset(&buffer.contents(), edit.pointer("/range/end/line")?.as_u64()? as usize, edit.pointer("/range/end/character")?.as_u64()? as usize)?, edit.get("newText")?.as_str()?.to_owned()))).collect::<Vec<_>>() };
+                    self.record_edit(false, |editor| apply_lsp_edits(editor.state.borrow_mut().buffers.current_mut(), converted));
+                }
+                None => {}
             }
         }
         changed
@@ -3720,6 +3794,7 @@ impl Editor {
             let was_open = self.state.borrow().buffers.visits_file(&path);
             let mut file_applied = Vec::new();
             let mut save_failed = false;
+            let mut saved_buffer = None;
             {
                 let mut state = self.state.borrow_mut();
                 match state.buffers.find_file(&path) {
@@ -3759,11 +3834,12 @@ impl Editor {
                         if changed_file && buffer.save().is_err() {
                             save_failed = true;
                             rejected.extend(file_applied.iter().map(|(name, line)| format!("{name}:{line} (save failed)")));
-                        }
+                        } else if changed_file { saved_buffer = Some(buffer.id()); }
                     }
                     Err(_) => rejected.extend(file_edits.iter().map(|edit| format!("{}:{}", edit.name, edit.line))),
                 }
             }
+            if let Some(id) = saved_buffer.and_then(|id| self.lsp_buffers.get(&id)) { let _ = self.lsp.notify(&id.key, "textDocument/didSave", serde_json::json!({"textDocument":{"uri":id.uri}})); }
             if !save_failed {
                 done += file_applied.len();
                 applied.extend(file_applied);
@@ -6886,6 +6962,11 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
         }
         ("lsp_start", command) if !command.is_empty() => {
             state.borrow_mut().lsp_start_requests.push(command.to_vec());
+            Ok(None)
+        }
+        ("lsp_format", []) => {
+            let id = state.borrow().buffers.current().id();
+            state.borrow_mut().lsp_format_requests.push(id);
             Ok(None)
         }
         ("message", [message]) => {

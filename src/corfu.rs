@@ -19,7 +19,15 @@ pub struct Popup {
     pub width: usize,
     pub(crate) prefix_start: usize,
     pub(crate) prefix_end: usize,
+    replacements: Vec<Option<Replacement>>,
 }
+
+/// A completion item's insertion, already converted from LSP UTF-16 offsets.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Replacement { pub start: usize, pub end: usize, pub text: String }
+
+#[derive(Clone, Debug)]
+pub(crate) struct LspItem { pub label: String, pub filter_text: String, pub sort_text: String, pub replacement: Option<Replacement> }
 
 /// Whether the buffer has a nonempty word prefix immediately before point.
 pub fn has_word_prefix(buffer: &Buffer) -> bool {
@@ -60,12 +68,27 @@ impl Popup {
             }
         }
         words.sort_by(|left, right| left.chars().count().cmp(&right.chars().count()).then_with(|| left.cmp(right)));
-        (!words.is_empty()).then_some(Self { candidates: words, selection: 0, width: POPUP_WIDTH, prefix_start, prefix_end })
+        (!words.is_empty()).then_some(Self { replacements: vec![None; words.len()], candidates: words, selection: 0, width: POPUP_WIDTH, prefix_start, prefix_end })
     }
 
     pub(crate) fn next(&mut self) { self.selection = (self.selection + 1) % self.candidates.len(); }
     pub(crate) fn previous(&mut self) { self.selection = (self.selection + self.candidates.len() - 1) % self.candidates.len(); }
     pub(crate) fn selected(&self) -> &str { &self.candidates[self.selection] }
+    pub(crate) fn selected_replacement(&self) -> Option<&Replacement> { self.replacements[self.selection].as_ref() }
+
+    pub(crate) fn from_lsp(buffer: &Buffer, mut items: Vec<LspItem>) -> Option<Self> {
+        let prefix_end = buffer.point_char_index();
+        let mut prefix_start = prefix_end;
+        while prefix_start > 0 && buffer.char_at(prefix_start - 1).is_some_and(word_char) { prefix_start -= 1; }
+        if prefix_start == prefix_end { return None; }
+        let prefix = (prefix_start..prefix_end).filter_map(|index| buffer.char_at(index)).collect::<String>();
+        items.retain(|item| item.filter_text.starts_with(&prefix));
+        items.sort_by(|left, right| left.sort_text.cmp(&right.sort_text).then_with(|| left.label.cmp(&right.label)));
+        (!items.is_empty()).then(|| Self {
+            candidates: items.iter().map(|item| item.label.clone()).collect(), replacements: items.into_iter().map(|item| item.replacement).collect(),
+            selection: 0, width: POPUP_WIDTH, prefix_start, prefix_end,
+        })
+    }
 }
 
 fn word_char(character: char) -> bool { character.is_alphanumeric() || character == '_' }

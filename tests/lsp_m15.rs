@@ -2,7 +2,7 @@ use std::{fs, path::Path, sync::{Mutex, OnceLock}, thread, time::{Duration, Inst
 
 fn environment_lock() -> std::sync::MutexGuard<'static, ()> { static LOCK: OnceLock<Mutex<()>> = OnceLock::new(); LOCK.get_or_init(|| Mutex::new(())).lock().unwrap_or_else(|error| error.into_inner()) }
 
-use my_emacs::{buffer::Buffer, editor::Editor};
+use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 use tempfile::tempdir;
 
 fn wait(editor: &mut Editor, log: &Path, predicate: impl Fn(&[serde_json::Value]) -> bool) {
@@ -16,6 +16,11 @@ fn wait(editor: &mut Editor, log: &Path, predicate: impl Fn(&[serde_json::Value]
     panic!("LSP condition was not met; log: {:?}", fs::read_to_string(log));
 }
 fn messages(log: &Path) -> Vec<serde_json::Value> { fs::read_to_string(log).unwrap_or_default().lines().map(|line| serde_json::from_str(line).unwrap()).collect() }
+fn wait_editor(editor: &mut Editor, predicate: impl Fn(&Editor) -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while Instant::now() < deadline { editor.poll_processes(); if predicate(editor) { return; } thread::sleep(Duration::from_millis(5)); }
+    panic!("LSP editor condition was not met");
+}
 fn methods(log: &Path) -> Vec<String> { messages(log).iter().filter_map(|message| message["method"].as_str().map(str::to_owned)).collect() }
 fn setup(sync: u8, requests: bool, crash: bool) -> (tempfile::TempDir, std::path::PathBuf, Editor) {
     let directory = tempdir().unwrap(); fs::create_dir(directory.path().join(".git")).unwrap();
@@ -75,6 +80,50 @@ fn lsp_framing_handles_partial_and_multiple_utf8_messages() {
     let first = encode_message(&serde_json::json!({"jsonrpc":"2.0","method":"one","params":"é"})); let second = encode_message(&serde_json::json!({"jsonrpc":"2.0","method":"two"}));
     let mut bytes = first[..7].to_vec(); assert!(decode_frames(&mut bytes).unwrap().is_empty()); bytes.extend_from_slice(&first[7..]); bytes.extend_from_slice(&second);
     assert_eq!(decode_frames(&mut bytes).unwrap().iter().map(|value| value["method"].as_str().unwrap()).collect::<Vec<_>>(), ["one", "two"]);
+}
+
+#[test]
+fn lsp_completion_replaces_buffer_words_applies_utf16_text_edits_and_drops_stale_results() {
+    let _lock = environment_lock();
+    unsafe { std::env::set_var("FAKE_LSP_COMPLETION", "1"); std::env::set_var("FAKE_LSP_SLOW_COMPLETION", "0"); }
+    let (_directory, log, mut editor) = setup(2, false, false);
+    wait(&mut editor, &log, |logged| logged.iter().any(|message| message["method"] == "textDocument/didOpen"));
+    editor.goto_char(0).unwrap();
+    editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char('e'))); editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char('m')));
+    editor.tick(editor.next_deadline().unwrap());
+    wait(&mut editor, &log, |logged| logged.iter().any(|message| message["method"] == "textDocument/completion"));
+    wait_editor(&mut editor, |editor| editor.corfu_popup().is_some());
+    assert_eq!(editor.corfu_popup().unwrap().candidates, ["emoji"], "the LSP source filters and replaces buffer words");
+    editor.handle_key("RET".parse().unwrap());
+    assert_eq!(editor.buffer().contents(), "emé😀éclair\n", "the UTF-16 textEdit replaces x after multibyte text");
+
+    unsafe { std::env::set_var("FAKE_LSP_SLOW_COMPLETION", "1"); }
+    editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char('e'))); editor.tick(editor.next_deadline().unwrap());
+    wait(&mut editor, &log, |logged| logged.iter().filter(|message| message["method"] == "textDocument/completion").count() == 2);
+    editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char('x')));
+    let deadline = Instant::now() + Duration::from_millis(250); while Instant::now() < deadline { editor.poll_processes(); thread::sleep(Duration::from_millis(5)); }
+    assert!(editor.corfu_popup().is_none(), "a response from before an edit is ignored");
+}
+
+#[test]
+fn lsp_formatting_uses_the_format_chain_and_keeps_errors_non_destructive() {
+    let _lock = environment_lock();
+    unsafe { std::env::set_var("FAKE_LSP_FORMATTING", "1"); std::env::set_var("FAKE_LSP_FORMAT_ERROR", "0"); }
+    let (_directory, log, mut editor) = setup(2, false, false);
+    wait(&mut editor, &log, |logged| logged.iter().any(|message| message["method"] == "textDocument/didOpen"));
+    editor.goto_char(4).unwrap(); editor.handle_key("H-=".parse().unwrap());
+    wait(&mut editor, &log, |logged| logged.iter().any(|message| message["method"] == "textDocument/formatting"));
+    wait_editor(&mut editor, |editor| editor.buffer().contents().starts_with("# formatted\n"));
+    assert_eq!(editor.buffer().point_char_index(), "# formatted\né😀x\n".chars().count(), "point stays on the same text after an earlier edit");
+
+    drop(editor);
+    unsafe { std::env::set_var("FAKE_LSP_FORMAT_ERROR", "1"); }
+    let (_directory, error_log, mut editor) = setup(2, false, false);
+    wait(&mut editor, &error_log, |logged| logged.iter().any(|message| message["method"] == "textDocument/didOpen"));
+    let before = editor.buffer().contents(); editor.handle_key("H-=".parse().unwrap());
+    wait(&mut editor, &error_log, |logged| logged.iter().any(|message| message["method"] == "textDocument/formatting"));
+    wait_editor(&mut editor, |editor| editor.echo_message().contains("format failed"));
+    assert_eq!(editor.buffer().contents(), before);
 }
 
 #[test]
