@@ -79,6 +79,9 @@ struct State {
     /// A prefix becomes visible after the user's recorded 0.4 second idle delay.
     which_key_due: Option<Instant>,
     which_key: Option<crate::which_key::Popup>,
+    /// Corfu's 0.05-second idle deadline; completion scanning happens only when it fires.
+    corfu_due: Option<Instant>,
+    corfu_popup: Option<crate::corfu::Popup>,
     /// C-h opens which-key's one-key paging dispatcher.
     which_key_paging: bool,
     /// Echo text visible before the current dispatched key cleared the area.
@@ -710,6 +713,8 @@ impl Editor {
             echo_message: String::new(),
             which_key_due: None,
             which_key: None,
+            corfu_due: None,
+            corfu_popup: None,
             which_key_paging: false,
             previous_echo_message: String::new(),
             last_command_error: None,
@@ -806,6 +811,9 @@ impl Editor {
         if self.handle_which_key_key(&key) {
             return;
         }
+        if self.handle_corfu_key(&key) {
+            return;
+        }
         if self.handle_embark_key(&key) {
             return;
         }
@@ -877,6 +885,8 @@ impl Editor {
                 let point = state.buffers.current().point_char_index();
                 state.windows.save_selected_point(point);
                 state.last_command_was_self_insert = true;
+                drop(state);
+                self.schedule_corfu_popup();
             }
             DispatchOutcome::Pending(message) => {
                 let mut state = self.state.borrow_mut();
@@ -1330,6 +1340,7 @@ impl Editor {
     /// Runs pending deadline work once. Front ends call this when their timer expires.
     pub fn tick(&mut self, now: Instant) -> bool {
         let which_key = self.show_due_which_key(now);
+        let corfu = self.show_due_corfu(now);
         let started = self.start_due_ripgrep(now);
         let publish_primary = {
             let mut state = self.state.borrow_mut();
@@ -1345,7 +1356,56 @@ impl Editor {
         for name in &due { self.refresh_dired_listing(name, false); }
         let reverted = self.auto_revert_file_buffers(now);
         let editor_opened = self.open_ready_magit_editor();
-        which_key || started || publish_primary || !due.is_empty() || reverted || editor_opened
+        which_key || corfu || started || publish_primary || !due.is_empty() || reverted || editor_opened
+    }
+
+    /// Handles Corfu's deliberately small transient keymap.  TAB is absent so
+    /// it falls through to M12's ordinary `indent-for-tab-command`.
+    fn handle_corfu_key(&mut self, key: &Key) -> bool {
+        let notation = key.to_string();
+        let popup = {
+            let mut state = self.state.borrow_mut();
+            state.corfu_due = None;
+            state.corfu_popup.take()
+        };
+        let Some(mut popup) = popup else { return false; };
+        match notation.as_str() {
+            "M-n" | "<down>" => { popup.next(); self.state.borrow_mut().corfu_popup = Some(popup); true }
+            "M-p" | "<up>" => { popup.previous(); self.state.borrow_mut().corfu_popup = Some(popup); true }
+            "RET" => {
+                let candidate = popup.selected().to_owned();
+                self.record_edit(false, |editor| {
+                    let mut state = editor.state.borrow_mut();
+                    let buffer = state.buffers.current_mut();
+                    let _ = buffer.delete_range(popup.prefix_start, popup.prefix_end);
+                    buffer.insert_str(&candidate);
+                });
+                let mut state = self.state.borrow_mut();
+                let point = state.buffers.current().point_char_index();
+                state.windows.save_selected_point(point);
+                state.last_command_was_self_insert = false;
+                true
+            }
+            "C-g" => true,
+            // Any ordinary editor command, including TAB, dismisses the popup
+            // before the standard keymaps receive it.
+            _ => false,
+        }
+    }
+
+    fn schedule_corfu_popup(&mut self) {
+        let mut state = self.state.borrow_mut();
+        state.corfu_popup = None;
+        state.corfu_due = crate::corfu::has_word_prefix(state.buffers.current())
+            .then(|| Instant::now() + Duration::from_millis(50));
+    }
+
+    fn show_due_corfu(&mut self, now: Instant) -> bool {
+        let mut state = self.state.borrow_mut();
+        if !state.corfu_due.is_some_and(|due| now >= due) { return false; }
+        state.corfu_due = None;
+        state.corfu_popup = crate::corfu::Popup::from_buffer(state.buffers.current());
+        state.corfu_popup.is_some()
     }
 
     fn handle_which_key_key(&mut self, key: &Key) -> bool {
@@ -1511,6 +1571,7 @@ impl Editor {
             .into_iter()
             .chain(state.primary_selection_due)
             .chain(state.which_key_due)
+            .chain(state.corfu_due)
             .chain(state.dired_listings.values().map(crate::dired::Listing::next_auto_revert_deadline))
             .chain(state.buffers.has_file_buffer().then(|| state.last_auto_revert_check + Duration::from_secs(5)))
             // Waiting for Git to hand over COMMIT_EDITMSG.
@@ -1645,6 +1706,9 @@ impl Editor {
 
     /// Which-key popup rows, rendered above the echo area after its idle delay.
     pub fn which_key_rows(&self) -> Vec<String> { self.state.borrow().which_key.as_ref().map(crate::which_key::Popup::rows).unwrap_or_default() }
+
+    /// In-buffer Corfu completion popup state, if its auto timer has fired.
+    pub fn corfu_popup(&self) -> Option<crate::corfu::Popup> { self.state.borrow().corfu_popup.clone() }
 
     /// Borrows the current buffer for drawing or inspection.
     pub fn buffer(&self) -> Ref<'_, Buffer> {

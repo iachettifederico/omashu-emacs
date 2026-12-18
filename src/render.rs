@@ -1076,8 +1076,9 @@ impl ApplicationHandler<ProcessWake> for EditorApplication {
                 let echo = self.editor.echo_message();
                 let minibuffer = self.editor.minibuffer();
                 let which_key = self.editor.which_key_rows();
+                let corfu = self.editor.corfu_popup();
                 if let Some(state) = &mut self.state
-                    && let Err(error) = state.redraw(&mut self.editor, &echo, minibuffer.as_ref(), &which_key)
+                    && let Err(error) = state.redraw(&mut self.editor, &echo, minibuffer.as_ref(), &which_key, corfu.as_ref())
                 {
                     self.failure = Some(error);
                     event_loop.exit();
@@ -1289,7 +1290,7 @@ impl WindowState {
 
     fn state_json(&self) -> &str { &self.last_state }
 
-    fn redraw(&mut self, editor: &mut Editor, echo: &str, minibuffer: Option<&MinibufferView>, which_key: &[String]) -> Result<(), String> {
+    fn redraw(&mut self, editor: &mut Editor, echo: &str, minibuffer: Option<&MinibufferView>, which_key: &[String], corfu: Option<&crate::corfu::Popup>) -> Result<(), String> {
         let mut stats = frame_stats::begin();
         // wgpu surface dimensions are physical pixels; glyph layout remains in logical pixels.
         let scale = self.window.scale_factor() as f32;
@@ -1411,6 +1412,26 @@ impl WindowState {
                             }
                         }
                     }
+                }
+            }
+        }
+        // Corfu is an in-buffer popup: its fixed-width rows begin below point,
+        // are clipped to the selected window body, and never affect layout.
+        if let Some(popup) = corfu
+            && let Some(window) = frame_layout.windows.iter().find(|window| window.selected)
+            && let Some((cursor_row, cursor_column, _)) = window.cursor
+        {
+            let width = popup.width.min(window.edges[2].saturating_sub(cursor_column)).min(columns.saturating_sub(cursor_column));
+            let last_row = window.mode_line_row.min(frame_layout.bottom_start_row);
+            for (offset, candidate) in popup.candidates.iter().enumerate() {
+                let row = cursor_row + 1 + offset;
+                if row >= last_row { break; }
+                let selected = offset == popup.selection;
+                for column in 0..width {
+                    let cell = cursor_column + column;
+                    screen[row][cell] = candidate.chars().nth(column).unwrap_or(' ');
+                    screen_faces[row][cell] = if selected { "ivy-current-match" } else { "default" }.into();
+                    screen_backgrounds[row][cell] = Some(if selected { "ivy-current-match" } else { "highlight" }.into());
                 }
             }
         }
