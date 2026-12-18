@@ -710,6 +710,7 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
             }))
         }).collect::<Vec<_>>();
         let direnv_lighter = input.face_runs.iter().find_map(|run| run.face.strip_prefix("__direnv_lighter:"));
+        let lsp_lighter = input.face_runs.iter().find_map(|run| run.face.strip_prefix("__lsp_lighter:"));
         let mut rows = visible_rows.iter().map(|source| {
             let (line, source_offset, _) = &source_lines[source.source_line - top_line];
             line.chars().skip(source.source_start - source_offset).take(source.source_end - source.source_start).collect()
@@ -741,7 +742,7 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
         rows.resize(body_rows, String::new());
         let mode_line_row = top + body_rows;
         // The mode line spans the entire window, including the left margin.
-        rows.push(format!("{}{}", mode_line_text(&input.buffer_name, input.modified, input.point.0 + 1), direnv_lighter.unwrap_or_default()).chars().take(window_columns).collect());
+        rows.push(format!("{}{}{}", mode_line_text(&input.buffer_name, input.modified, input.point.0 + 1), direnv_lighter.unwrap_or_default(), lsp_lighter.unwrap_or_default()).chars().take(window_columns).collect());
         let cursor = if text_columns == 0 {
             (input.point.0 == top_line).then_some((top, gutter_columns, if input.selected { CursorStyle::Filled } else { CursorStyle::Hollow }))
         } else {
@@ -752,7 +753,7 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
                     .then_some((top + offset, gutter_columns + crate::wrap::display_width(line, source.source_start - source_offset, input.point.1.saturating_sub(*source_offset)).min(text_columns.saturating_sub(1)), if input.selected { CursorStyle::Filled } else { CursorStyle::Hollow }))
             })
         };
-        let mut face_runs = input.face_runs.into_iter().filter(|run| run.face != "__word_wrap_start" && !run.face.starts_with("__word_wrap_source:") && run.face != "__word_wrap_source_offset" && !run.face.starts_with("__direnv_lighter:") && !run.face.starts_with(crate::indent_bars::METADATA_PREFIX)).collect::<Vec<_>>();
+        let mut face_runs = input.face_runs.into_iter().filter(|run| run.face != "__word_wrap_start" && !run.face.starts_with("__word_wrap_source:") && run.face != "__word_wrap_source_offset" && !run.face.starts_with("__direnv_lighter:") && !run.face.starts_with("__lsp_lighter:") && !run.face.starts_with(crate::indent_bars::METADATA_PREFIX)).collect::<Vec<_>>();
         face_runs.extend(indent_bars.into_iter().map(|bar| FaceRun { line: usize::MAX, start: 0, end: 0, face: format!("__indent_bar_layout:{}:{}:{}", bar.row, bar.column, usize::from(bar.current)) }));
         WindowRenderLayout { id: input.id, edges: input.edges, rows, line_numbers, gutter_columns, dired_decorations: input.dired_decorations, face_runs, visible_rows, mode_line_row, text_columns, top_line, cursor, region, selected: input.selected }
     }).collect();

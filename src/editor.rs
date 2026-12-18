@@ -28,6 +28,7 @@ use crate::{
     git::{GitCommand, GitManager},
     process::{run_with_stdin, ProcessManager},
     direnv::Manager as DirenvManager,
+    lsp::{Manager as LspManager, ServerKey},
     windows::{Axis, WindowSnapshot, Windows},
 };
 
@@ -177,6 +178,8 @@ struct State {
     server_created_buffers: HashSet<PathBuf>,
     /// File selected by C-x # for the editor server to release waiting clients.
     server_edit: Option<PathBuf>,
+    /// Ruby major-mode hooks enqueue commands here; Editor starts them after the hook returns.
+    lsp_start_requests: Vec<Vec<String>>,
 }
 
 #[derive(Clone)]
@@ -594,12 +597,18 @@ fn visible_magit_face_runs(contents: &str, faces: &[(usize, usize, String)], fir
     }).collect()
 }
 
+struct LspBuffer { key: ServerKey, uri: String, text: String, version: u64, incremental: bool, opened: bool }
+enum LspPending { Initialize(ServerKey) }
+
 pub struct Editor {
     state: Rc<RefCell<State>>,
     ruby: Ruby,
     processes: ProcessManager,
     git: GitManager,
     direnv: DirenvManager,
+    lsp: LspManager,
+    lsp_buffers: HashMap<u64, LspBuffer>,
+    lsp_pending: HashMap<u64, LspPending>,
     mouse: Tracker,
 }
 
@@ -778,11 +787,12 @@ impl Editor {
             server_buffers: HashSet::new(),
             server_created_buffers: HashSet::new(),
             server_edit: None,
+            lsp_start_requests: Vec::new(),
         }));
         let host_state = Rc::clone(&state);
         let mut ruby = Ruby::new(Box::new(move |name, args| host_action(&host_state, name, args)))?;
         ruby.load_editing_runtime()?;
-        let mut editor = Self { state, ruby, processes: ProcessManager::new(), git: GitManager::new(), direnv: DirenvManager::new(), mouse: Tracker::default() };
+        let mut editor = Self { state, ruby, processes: ProcessManager::new(), git: GitManager::new(), direnv: DirenvManager::new(), lsp: LspManager::new(), lsp_buffers: HashMap::new(), lsp_pending: HashMap::new(), mouse: Tracker::default() };
         editor.refresh_current_direnv();
         for (keys, command) in [
             ("C-x C-e", "scratch-eval-line-or-region"),
@@ -908,6 +918,7 @@ impl Editor {
         }
         self.keep_selected_point_visible();
         self.schedule_primary_selection();
+        self.sync_current_lsp();
     }
 
     /// Handles a GUI mouse event using the rendered line-number gutter.
@@ -1497,6 +1508,7 @@ impl Editor {
     /// Drains completed process output without blocking.
     pub fn poll_processes(&mut self) -> bool {
         let started = self.tick(Instant::now());
+        let lsp_changed = self.poll_lsp();
         let direnv_changed = self.direnv.poll();
         if direnv_changed { self.refresh_current_direnv(); }
         let (generation, process_id, directory, preview_initial) = {
@@ -1570,7 +1582,7 @@ impl Editor {
                 if let Some(notice) = notice { self.state.borrow_mut().echo_message = notice; }
             }
         }
-        started || changed || git_changed || direnv_changed
+        started || changed || git_changed || direnv_changed || lsp_changed
     }
 
     /// Begins loading the selected buffer's nearest `.envrc` without waiting for it.
@@ -1620,6 +1632,24 @@ impl Editor {
     }
 
     pub fn process_live_count(&self) -> usize { self.processes.live_count() }
+
+    /// Saves the selected buffer and sends the LSP save notification after a successful write.
+    pub fn save_buffer(&mut self) -> Result<(), String> {
+        let (id, uri) = { let state = self.state.borrow(); (state.buffers.current().id(), state.buffers.current().file_path().map(|path| format!("file://{}", path.display()))) };
+        self.state.borrow_mut().buffers.current_mut().save().map_err(|error| error.to_string())?;
+        if let (Some(session), Some(uri)) = (self.lsp_buffers.get(&id), uri) { let _ = self.lsp.notify(&session.key, "textDocument/didSave", serde_json::json!({"textDocument":{"uri":uri}})); }
+        Ok(())
+    }
+
+    /// Requests orderly LSP shutdown for embedding hosts and editor exit.
+    pub fn quit_lsp(&mut self) { self.lsp.shutdown_all(); self.lsp.exit_all(); }
+    /// Testable readiness state for the selected managed buffer.
+    pub fn lsp_initialized(&self) -> bool { self.lsp_buffers.get(&self.state.borrow().buffers.current().id()).is_some_and(|buffer| self.lsp.initialized(&buffer.key)) }
+
+    fn notify_lsp_saved(&mut self) {
+        let id = self.state.borrow().buffers.current().id();
+        if let Some(buffer) = self.lsp_buffers.get(&id) && self.lsp.initialized(&buffer.key) { let _ = self.lsp.notify(&buffer.key, "textDocument/didSave", serde_json::json!({"textDocument":{"uri":buffer.uri}})); }
+    }
     /// Number of asynchronous Git subprocesses still running.
     pub fn git_live_count(&self) -> usize { self.git.live_count() }
 
@@ -1661,6 +1691,69 @@ impl Editor {
         if let Err(error) = self.ruby.eval(&format!("Editor.__run_hooks({event:?})"), "<my-emacs hooks>") {
             self.state.borrow_mut().echo_message = error;
         }
+    }
+
+    fn start_lsp_requests(&mut self) {
+        let requests = std::mem::take(&mut self.state.borrow_mut().lsp_start_requests);
+        for mut command in requests {
+            let (path, directory, id) = { let state = self.state.borrow(); let buffer = state.buffers.current(); (buffer.file_path().map(Path::to_path_buf), buffer.default_directory().map(Path::to_path_buf), buffer.id()) };
+            let Some(path) = path else { continue; };
+            let directory = directory.unwrap_or_else(|| path.parent().unwrap_or(Path::new("/")).to_path_buf());
+            let root = crate::project::root_from_directory(&directory).unwrap_or(directory);
+            let key = ServerKey { root: root.clone(), language: "ruby".into() };
+            command.extend(["--root".into(), root.display().to_string(), "lsp".into()]);
+            let environment = self.process_environment_for(&root);
+            if let Err(error) = self.lsp.start(key.clone(), &command, &environment) { self.state.borrow_mut().echo_message = error; continue; }
+            let inserted = !self.lsp_buffers.contains_key(&id);
+            let incremental = self.lsp_buffers.values().find(|buffer| buffer.key == key).map(|buffer| buffer.incremental).unwrap_or(true);
+            self.lsp_buffers.entry(id).or_insert_with(|| LspBuffer { key: key.clone(), uri: format!("file://{}", path.display()), text: self.state.borrow().buffers.current().contents(), version: 0, incremental, opened: false });
+            if inserted && self.lsp.initialized(&key) { self.open_lsp_buffers(&key); }
+            if !self.lsp.initialized(&key) && !self.lsp_pending.values().any(|pending| matches!(pending, LspPending::Initialize(existing) if existing == &key)) {
+                let params = serde_json::json!({"processId": std::process::id(), "rootUri": format!("file://{}", root.display()), "capabilities": {"general": {"positionEncodings": ["utf-16"]}, "textDocument": {"synchronization": {"dynamicRegistration": false}, "completion": {}, "hover": {}, "formatting": {}}}});
+                if let Ok(id) = self.lsp.request(&key, "initialize", params) { self.lsp_pending.insert(id, LspPending::Initialize(key)); }
+            }
+        }
+    }
+
+    fn open_lsp_buffers(&mut self, key: &ServerKey) {
+        let open = self.lsp_buffers.values_mut().filter(|buffer| &buffer.key == key && !buffer.opened).map(|buffer| { buffer.opened = true; (buffer.uri.clone(), buffer.text.clone(), buffer.version) }).collect::<Vec<_>>();
+        for (uri, text, version) in open { let _ = self.lsp.notify(key, "textDocument/didOpen", serde_json::json!({"textDocument":{"uri":uri,"languageId":"ruby","version":version,"text":text}})); }
+    }
+
+    fn sync_current_lsp(&mut self) {
+        let id = self.state.borrow().buffers.current().id();
+        if !self.lsp_buffers.contains_key(&id) { return; }
+        let text = self.state.borrow().buffers.current().contents();
+        let Some(buffer) = self.lsp_buffers.get_mut(&id) else { return; };
+        if buffer.text == text || !self.lsp.initialized(&buffer.key) { return; }
+        buffer.version += 1;
+        let change = if buffer.incremental {
+            let old_chars = buffer.text.chars().collect::<Vec<_>>(); let new_chars = text.chars().collect::<Vec<_>>();
+            let prefix = old_chars.iter().zip(&new_chars).take_while(|(left, right)| left == right).count();
+            let suffix = old_chars[prefix..].iter().rev().zip(new_chars[prefix..].iter().rev()).take_while(|(left, right)| left == right).count();
+            let old_end = old_chars.len() - suffix; let new_end = new_chars.len() - suffix;
+            let (start_line, start_character) = crate::lsp::utf16_position(&buffer.text, prefix); let (end_line, end_character) = crate::lsp::utf16_position(&buffer.text, old_end);
+            serde_json::json!({"range":{"start":{"line":start_line,"character":start_character},"end":{"line":end_line,"character":end_character}},"text":new_chars[prefix..new_end].iter().collect::<String>()})
+        } else { serde_json::json!({"text":text.clone()}) };
+        let _ = self.lsp.notify(&buffer.key, "textDocument/didChange", serde_json::json!({"textDocument":{"uri":buffer.uri,"version":buffer.version},"contentChanges":[change]}));
+        buffer.text = text;
+    }
+
+    fn poll_lsp(&mut self) -> bool {
+        let events = self.lsp.drain(); let changed = !events.is_empty();
+        for (key, message) in events {
+            if message["method"] == "$/my-emacs-crashed" { self.lsp_buffers.retain(|_, buffer| buffer.key != key); self.state.borrow_mut().echo_message = format!("LSP server crashed for {}", key.root.display()); continue; }
+            if let (Some(id), Some(method)) = (message.get("id").cloned(), message.get("method").and_then(serde_json::Value::as_str)) {
+                let result = match method { "window/workDoneProgress/create" => serde_json::Value::Null, "workspace/configuration" => serde_json::json!([]), _ => serde_json::Value::Null };
+                let _ = self.lsp.respond(&key, id, result);
+            } else if let Some(id) = message.get("id").and_then(serde_json::Value::as_u64)
+                && matches!(self.lsp_pending.remove(&id), Some(LspPending::Initialize(_))) {
+                let incremental = message.pointer("/result/capabilities/textDocumentSync/change").and_then(serde_json::Value::as_u64) == Some(2) || message.pointer("/result/capabilities/textDocumentSync").and_then(serde_json::Value::as_u64) == Some(2);
+                for buffer in self.lsp_buffers.values_mut().filter(|buffer| buffer.key == key) { buffer.incremental = incremental; }
+                self.lsp.set_initialized(&key); let _ = self.lsp.notify(&key, "initialized", serde_json::json!({})); self.open_lsp_buffers(&key);
+            }
+        }
+        changed
     }
 
     /// Opens a file for the server, optionally placing point at one-based line and column.
@@ -1791,6 +1884,7 @@ impl Editor {
         let mode_name = mode_name.into();
         self.state.borrow_mut().buffers.current_mut().set_mode_name(mode_name.clone());
         self.run_ruby_hooks(&mode_name.replace('-', "_"));
+        self.start_lsp_requests();
     }
 
     /// Borrows the internal (non-system) kill ring.
@@ -2057,6 +2151,7 @@ impl Editor {
             // existing pure-layout callers.  `start` is the first wrapped row to draw.
             face_runs.push(FaceRun { line: usize::MAX, start: window.wrap_row, end: window.hscroll, face: "__word_wrap_start".into() });
             face_runs.push(FaceRun { line: usize::MAX, start: 0, end: 0, face: format!("__direnv_lighter:{}", self.direnv.status(buffer.file_path(), buffer.default_directory()).lighter()) });
+            if let Some(session) = self.lsp_buffers.get(&buffer.id()).filter(|session| self.lsp.initialized(&session.key)) { let project = session.key.root.file_name().and_then(|name| name.to_str()).unwrap_or_default(); face_runs.push(FaceRun { line: usize::MAX, start: 0, end: 0, face: format!("__lsp_lighter: [eglot:{project}]") }); }
             // Syntax is queried only for source lines that can contribute rows to this
             // viewport.  The metadata stays private, like the wrap source above, so
             // pure WindowRenderInput constructors retain their stable shape.
@@ -2210,6 +2305,7 @@ impl Editor {
         self.run_ruby_hooks("find_file");
         let mode = self.state.borrow().buffers.current().mode_name().replace('-', "_");
         self.run_ruby_hooks(&mode);
+        self.start_lsp_requests();
         Ok(())
     }
 
@@ -2228,6 +2324,8 @@ impl Editor {
             state.windows.set_selected_buffer(name, point);
             killed_id
         };
+        self.lsp_buffers.remove(&killed_id);
+        if self.lsp_buffers.is_empty() { self.quit_lsp(); }
         // Proc locals are VM-owned, so release their entry as the Buffer dies.
         if let Err(error) = self.ruby.eval(&format!("Editor.__forget_buffer({killed_id})"), "<my-emacs buffer cleanup>") {
             self.state.borrow_mut().echo_message = error;
@@ -2969,6 +3067,7 @@ impl Editor {
         }
         if name == QUIT_COMMAND {
             self.cancel_ripgrep();
+            self.quit_lsp();
             self.save_buffers_kill_terminal();
             return;
         }
@@ -2999,7 +3098,7 @@ impl Editor {
             result
         };
         match builtin {
-            Some(Ok(Some(message))) => self.state.borrow_mut().echo_message = message,
+            Some(Ok(Some(message))) => { if name == "save-buffer" { self.notify_lsp_saved(); } self.state.borrow_mut().echo_message = message }
             Some(Ok(None)) => {}
             Some(Err(error)) => {
                 let mut state = self.state.borrow_mut();
@@ -6783,6 +6882,10 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
         ("bind_in_mode", [mode, keys, command]) => {
             let sequence = KeySequence::from_str(keys)?;
             state.borrow_mut().mode_keymaps.entry(mode.clone()).or_default().bind(sequence, command);
+            Ok(None)
+        }
+        ("lsp_start", command) if !command.is_empty() => {
+            state.borrow_mut().lsp_start_requests.push(command.to_vec());
             Ok(None)
         }
         ("message", [message]) => {
