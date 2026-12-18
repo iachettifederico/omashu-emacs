@@ -60,3 +60,13 @@ user's elpa are the oracle. Clocking and export to other file types are MAYBE: o
   src/theme.rs (same approach as L6).
 - L9 (parent): "Major/minor modes and hooks" is IN-PROGRESS in features.org (remaining: global minor modes and
   advice/overrides), so it is in scope (L1). Added as T8 here because Org needs the same mode/hook machinery.
+- L10 (T2, independent verify of hidden text): the first cut projected rows without a display<->source map (lost
+  cursor/region after links, wrong mouse hits on wrapped rows), let word motion and deletions leave point inside
+  hidden markup, and undo skipped range maintenance. Redesign: per-row column->source maps (none for plain buffers, so
+  their render path is unchanged), one post-command point normalization, and Org ranges recomputed after every
+  mutation including undo.
+- L11 (T2, re-verify): partial. The remaining gaps share one cause: consumers computing geometry from raw text while
+  rendering uses projected text. Required design: one display-line builder (projected text, scalar->source map, cell
+  columns) used by render, cursor/region/fake cursors, mouse, scrolling, visual motion and the row index; a
+  window-level fast path that is the pre-change code when a buffer has no ranges; point normalization only at the
+  command boundary (set_point no longer snaps); incremental per-edit Org range updates.

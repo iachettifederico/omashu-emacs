@@ -2,6 +2,35 @@
 
 use ropey::Rope;
 
+use crate::invisible::InvisibleRange;
+
+/// Org's `org-link-descriptive` presentation: link syntax is source text,
+/// while the target (or description) is the display text.
+pub fn invisible_ranges(text: &Rope) -> Vec<InvisibleRange> {
+    let mut ranges = Vec::new();
+    for line_no in 0..text.len_lines() {
+        let offset = text.line_to_char(line_no);
+        let line = text.line(line_no).chars().collect::<String>();
+        let line = line.strip_suffix('\n').unwrap_or(&line);
+        let chars = line.chars().collect::<Vec<_>>();
+        let mut index = 0;
+        while index + 1 < chars.len() {
+            if chars[index] != '[' || chars[index + 1] != '[' { index += 1; continue; }
+            let after_open = index + 2;
+            let Some(close) = (after_open..chars.len().saturating_sub(1)).find(|at| chars[*at] == ']' && chars[*at + 1] == ']') else { index += 2; continue; };
+            if let Some(separator) = (after_open..close.saturating_sub(1)).find(|at| chars[*at] == ']' && chars[*at + 1] == '[') {
+                ranges.push(InvisibleRange::new(offset + index, offset + separator + 2));
+                ranges.push(InvisibleRange::new(offset + close, offset + close + 2));
+            } else {
+                ranges.push(InvisibleRange::new(offset + index, offset + after_open));
+                ranges.push(InvisibleRange::new(offset + close, offset + close + 2));
+            }
+            index = close + 2;
+        }
+    }
+    ranges
+}
+
 /// Returns `(line, start-column, end-column, face)` spans.  Org's font-lock
 /// grammar is line-oriented for the base constructs, so this deliberately does
 /// not require a Tree-sitter grammar.

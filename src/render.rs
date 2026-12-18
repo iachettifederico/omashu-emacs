@@ -3,7 +3,7 @@
 //! The layout helpers are deliberately independent of winit and wgpu.  A later
 //! terminal front end can reuse them while providing its own `Frontend`.
 
-use std::{path::PathBuf, sync::{mpsc, Arc}};
+use std::{borrow::Cow, path::PathBuf, sync::{mpsc, Arc}};
 
 use glyphon::{
     Attrs, Buffer as TextBuffer, Cache, Color, Family, FontSystem, Metrics, Resolution, Shaping,
@@ -484,6 +484,15 @@ pub struct VisibleRow {
     pub source_end: usize,
 }
 
+fn display_column(source_start: usize, source: usize, columns: Option<&[usize]>) -> usize {
+    columns.map_or_else(|| source.saturating_sub(source_start), |columns| columns.partition_point(|column| *column < source).min(columns.len().saturating_sub(1)))
+}
+
+fn row_source_map(face_runs: &[FaceRun], row: usize) -> Option<Vec<usize>> {
+    let prefix = format!("__invisible_row_map:{row}:");
+    face_runs.iter().find_map(|run| run.face.strip_prefix(&prefix)).map(|map| map.split(',').filter_map(|column| column.parse().ok()).collect())
+}
+
 /// One fake cursor from multiple-cursors, assigned to the window displaying its buffer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FakeCursorRenderInput {
@@ -673,17 +682,22 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
         // Editor inputs retain their old, already-scrolled `lines` API.  The matching
         // raw viewport source is private metadata so layout can preserve continuation
         // rows and map all render features back to buffer character coordinates.
+        let has_source_metadata = input.face_runs.iter().any(|run| run.face.starts_with("__word_wrap_source:"));
         let source_lines = (0..input.lines.len()).map(|line| {
+            if !has_source_metadata { return (Cow::Borrowed(input.lines[line].as_str()), 0, false, None); }
             let text = input.face_runs.iter().find(|run| run.line == line && run.face.starts_with("__word_wrap_source:"))
-                .map(|run| run.face.trim_start_matches("__word_wrap_source:").to_owned())
-                .unwrap_or_else(|| input.lines[line].clone());
+                .map(|run| Cow::Owned(run.face.trim_start_matches("__word_wrap_source:").to_owned()))
+                .unwrap_or_else(|| Cow::Borrowed(input.lines[line].as_str()));
             let offset = input.face_runs.iter().find(|run| run.line == line && run.face == "__word_wrap_source_offset").map_or(0, |run| run.start);
             let continues_overlong = input.face_runs.iter().find(|run| run.line == line && run.face == "__word_wrap_source_offset").is_some_and(|run| run.end != 0);
-            (text, offset, continues_overlong)
+            let map: Option<Vec<usize>> = input.face_runs.iter().find(|run| run.line == line && run.face.starts_with("__invisible_source_map:")).map(|run| run.face.trim_start_matches("__invisible_source_map:").split(',').filter_map(|column| column.parse().ok()).collect());
+            (text, offset, continues_overlong, map)
         }).collect::<Vec<_>>();
         let mut visible_rows = Vec::<VisibleRow>::new();
+        let mut row_source_columns = Vec::<Option<Vec<usize>>>::new();
         if text_columns > 0 {
-            for (offset, (line, source_offset, continues_overlong)) in source_lines.iter().enumerate() {
+            for (offset, (line, source_offset, continues_overlong, source_map)) in source_lines.iter().enumerate() {
+                if input.face_runs.iter().any(|run| run.line == offset && run.face == "__invisible_line") { continue; }
                 let logical_line = top_line + offset;
                 // Render only the body rows.  In particular, never construct a
                 // WrapLayout for an entire minified logical line just to draw a
@@ -693,7 +707,13 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
                     // hscroll is a display-cell offset, not a UTF-8 or character
                     // index.  The incremental row retains scalar boundaries.
                     let start = crate::wrap::row_source_at(line, row, hscroll).clamp(row.start, row.end);
-                    visible_rows.push(VisibleRow { source_line: logical_line, source_start: source_offset + start, source_end: source_offset + row.end });
+                    let source_columns = source_map.as_ref().map(|map| map[start..=row.end].to_vec());
+                    // The first displayed boundary still owns hidden prefixes, so a
+                    // legal point at line start paints at display column zero.
+                    let source_start = if start == 0 { *source_offset } else { source_columns.as_ref().map_or(source_offset + start, |map| map[0]) };
+                    let source_end = source_columns.as_ref().map_or(source_offset + row.end, |map| *map.last().expect("map has end"));
+                    visible_rows.push(VisibleRow { source_line: logical_line, source_start, source_end });
+                    row_source_columns.push(source_columns);
                     if visible_rows.len() >= body_rows { break; }
                 }
                 if visible_rows.len() >= body_rows { break; }
@@ -711,21 +731,23 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
         }).collect::<Vec<_>>();
         let direnv_lighter = input.face_runs.iter().find_map(|run| run.face.strip_prefix("__direnv_lighter:"));
         let lsp_lighter = input.face_runs.iter().find_map(|run| run.face.strip_prefix("__lsp_lighter:"));
-        let mut rows = visible_rows.iter().map(|source| {
-            let (line, source_offset, _) = &source_lines[source.source_line - top_line];
-            line.chars().skip(source.source_start - source_offset).take(source.source_end - source.source_start).collect()
+        let mut rows = visible_rows.iter().enumerate().map(|(row, source)| {
+            let (line, source_offset, _, source_map) = &source_lines[source.source_line - top_line];
+            let start = source_map.as_ref().map_or(source.source_start - source_offset, |map| map.partition_point(|column| *column < source.source_start));
+            line.chars().skip(start).take(row_source_columns[row].as_ref().map_or(source.source_end - source.source_start, |map| map.len().saturating_sub(1))).collect::<String>()
         }).collect::<Vec<_>>();
         let region = input.selected.then_some(input.region).flatten().map(|(start, end)| {
             visible_rows.iter().enumerate().filter_map(|(row, source)| {
                 if source.source_line < start.0 || source.source_line > end.0 { return None; }
-                let (line, source_offset, _) = &source_lines[source.source_line - top_line];
                 let first = if source.source_line == start.0 { start.1.max(source.source_start) } else { source.source_start };
                 let last = if source.source_line == end.0 { end.1.min(source.source_end) } else { source.source_end };
-                (first < last).then_some(RegionSegment {
-                    row: top + row,
-                    start_col: left + gutter_columns + crate::wrap::display_width(line, source.source_start - source_offset, first - source_offset),
-                    end_col: left + gutter_columns + crate::wrap::display_width(line, source.source_start - source_offset, last - source_offset),
-                })
+                let (line, source_offset, _, _) = &source_lines[source.source_line - top_line];
+                let (start, end) = if let Some(map) = row_source_columns[row].as_deref() {
+                    (crate::wrap::display_width(&rows[row], 0, display_column(source.source_start, first, Some(map))), crate::wrap::display_width(&rows[row], 0, display_column(source.source_start, last, Some(map))))
+                } else {
+                    (crate::wrap::display_width(line, source.source_start - source_offset, first - source_offset), crate::wrap::display_width(line, source.source_start - source_offset, last - source_offset))
+                };
+                (first < last).then_some(RegionSegment { row: top + row, start_col: left + gutter_columns + start, end_col: left + gutter_columns + end })
             }).collect()
         }).unwrap_or_default();
         let number_width = line_number_display_width(last_visible_line);
@@ -748,12 +770,14 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
         } else {
             visible_rows.iter().enumerate().find_map(|(offset, source)| {
                 let continuation_follows = visible_rows.get(offset + 1).is_some_and(|next| next.source_line == source.source_line);
-                let (line, source_offset, _) = &source_lines[source.source_line - top_line];
+                let (line, source_offset, _, _) = &source_lines[source.source_line - top_line];
+                let column = row_source_columns[offset].as_deref().map_or_else(|| crate::wrap::display_width(line, source.source_start - source_offset, input.point.1.saturating_sub(*source_offset)), |map| crate::wrap::display_width(&rows[offset], 0, display_column(source.source_start, input.point.1, Some(map))));
                 (source.source_line == input.point.0 && source.source_start <= input.point.1 && (input.point.1 < source.source_end || (input.point.1 == source.source_end && !continuation_follows)))
-                    .then_some((top + offset, gutter_columns + crate::wrap::display_width(line, source.source_start - source_offset, input.point.1.saturating_sub(*source_offset)).min(text_columns.saturating_sub(1)), if input.selected { CursorStyle::Filled } else { CursorStyle::Hollow }))
+                    .then_some((top + offset, gutter_columns + column.min(text_columns.saturating_sub(1)), if input.selected { CursorStyle::Filled } else { CursorStyle::Hollow }))
             })
         };
-        let mut face_runs = input.face_runs.into_iter().filter(|run| run.face != "__word_wrap_start" && !run.face.starts_with("__word_wrap_source:") && run.face != "__word_wrap_source_offset" && !run.face.starts_with("__direnv_lighter:") && !run.face.starts_with("__lsp_lighter:") && !run.face.starts_with(crate::indent_bars::METADATA_PREFIX)).collect::<Vec<_>>();
+        let mut face_runs = input.face_runs.into_iter().filter(|run| run.face != "__word_wrap_start" && !run.face.starts_with("__word_wrap_source:") && run.face != "__word_wrap_source_offset" && !run.face.starts_with("__invisible_source_map:") && run.face != "__invisible_line" && !run.face.is_empty() && !run.face.starts_with("__direnv_lighter:") && !run.face.starts_with("__lsp_lighter:") && !run.face.starts_with(crate::indent_bars::METADATA_PREFIX)).collect::<Vec<_>>();
+        face_runs.extend(row_source_columns.into_iter().enumerate().filter_map(|(row, map)| map.map(|map| FaceRun { line: usize::MAX, start: 0, end: 0, face: format!("__invisible_row_map:{row}:{}", map.iter().map(usize::to_string).collect::<Vec<_>>().join(",")) })));
         face_runs.extend(indent_bars.into_iter().map(|bar| FaceRun { line: usize::MAX, start: 0, end: 0, face: format!("__indent_bar_layout:{}:{}:{}", bar.row, bar.column, usize::from(bar.current)) }));
         WindowRenderLayout { id: input.id, edges: input.edges, rows, line_numbers, gutter_columns, dired_decorations: input.dired_decorations, face_runs, visible_rows, mode_line_row, text_columns, top_line, cursor, region, selected: input.selected }
     }).collect();
@@ -811,8 +835,8 @@ pub fn background_rectangles_with_fake_cursors(frame: &FrameWindowLayout, fake_c
                 let last = if source.source_line == end.0 { end.1.min(source.source_end) } else { source.source_end };
                 (first < last).then_some(BackgroundRectangle {
                     row: window.edges[1] + offset,
-                    start_col: window.edges[0] + window.gutter_columns + crate::wrap::display_width(&window.rows[offset], 0, first - source.source_start),
-                    end_col: window.edges[0] + window.gutter_columns + crate::wrap::display_width(&window.rows[offset], 0, last - source.source_start),
+                    start_col: window.edges[0] + window.gutter_columns + row_source_map(&window.face_runs, offset).as_deref().map_or_else(|| crate::wrap::display_width(&window.rows[offset], 0, first - source.source_start), |map| crate::wrap::display_width(&window.rows[offset], 0, display_column(source.source_start, first, Some(map)))),
+                    end_col: window.edges[0] + window.gutter_columns + row_source_map(&window.face_runs, offset).as_deref().map_or_else(|| crate::wrap::display_width(&window.rows[offset], 0, last - source.source_start), |map| crate::wrap::display_width(&window.rows[offset], 0, display_column(source.source_start, last, Some(map)))),
                     face: "region",
                 })
             }));
@@ -832,7 +856,7 @@ pub fn background_rectangles_with_fake_cursors(frame: &FrameWindowLayout, fake_c
             let continuation_follows = window.visible_rows.get(*offset + 1).is_some_and(|next| next.source_line == source.source_line);
             source.source_line == fake.point.0 && source.source_start <= fake.point.1 && (fake.point.1 < source.source_end || (fake.point.1 == source.source_end && !continuation_follows))
         }) else { continue; };
-        let column = crate::wrap::display_width(&window.rows[offset], 0, fake.point.1.saturating_sub(source.source_start)).min(window.text_columns.saturating_sub(1));
+        let column = row_source_map(&window.face_runs, offset).as_deref().map_or_else(|| crate::wrap::display_width(&window.rows[offset], 0, fake.point.1.saturating_sub(source.source_start)), |map| crate::wrap::display_width(&window.rows[offset], 0, display_column(source.source_start, fake.point.1, Some(map)))).min(window.text_columns.saturating_sub(1));
         rectangles.push(BackgroundRectangle { row: window.edges[1] + offset, start_col: window.edges[0] + window.gutter_columns + column, end_col: window.edges[0] + window.gutter_columns + column + 1, face: "mc/cursor-face" });
     }
     for (column, top, bottom) in &frame.dividers {
@@ -1393,12 +1417,12 @@ impl WindowState {
                 // Rows below the end of the buffer have no source line: they stay empty.
                 if body_row && let Some(source) = source {
                     let line_highlights = highlights.iter().filter_map(|(line, start, end, capture)| (*line == source.source_line).then(|| {
-                        ((*start).max(source.source_start) - source.source_start, (*end).min(source.source_end).saturating_sub(source.source_start), capture.clone())
+                        (display_column(source.source_start, (*start).max(source.source_start), row_source_map(&window.face_runs, offset).as_deref()), display_column(source.source_start, (*end).min(source.source_end), row_source_map(&window.face_runs, offset).as_deref()), capture.clone())
                     }).filter(|(start, end, _)| start < end)).collect::<Vec<_>>();
                     // Explicit presentation spans (Magit, RSpec, and yasnippet's
                     // active field) take precedence over syntax captures.
                     let mut face_spans = window.face_runs.iter().filter_map(|run| (run.line == source.source_line.saturating_sub(window.top_line)).then(|| {
-                        (run.start.max(source.source_start) - source.source_start, run.end.min(source.source_end).saturating_sub(source.source_start), run.face.clone())
+                        (display_column(source.source_start, run.start.max(source.source_start), row_source_map(&window.face_runs, offset).as_deref()), display_column(source.source_start, run.end.min(source.source_end), row_source_map(&window.face_runs, offset).as_deref()), run.face.clone())
                     }).filter(|(start, end, _)| start < end)).collect::<Vec<_>>();
                     let rows_columns = 0..text.chars().count();
                     let runs = if face_spans.is_empty() {

@@ -11,7 +11,7 @@ use std::{
 
 use ropey::Rope;
 
-use crate::{syntax::{language_for_mode_name, language_for_path, mode_name_for_path, Language, Syntax}, undo::{Change, UndoHistory}};
+use crate::{invisible::{self, InvisibleRange}, syntax::{language_for_mode_name, language_for_path, mode_name_for_path, Language, Syntax}, undo::{Change, UndoHistory}};
 
 /// The Ruby translation of Emacs 31's `initial-scratch-message`.
 pub const INITIAL_SCRATCH_MESSAGE: &str = "# This buffer is for text that is not saved, and for Ruby evaluation.\n# To create a file, visit it with `\\[find-file]' and enter text in its buffer.\n\n";
@@ -88,6 +88,8 @@ pub struct Buffer {
     /// source (`inspect`) and opaque procs use a sentinel whose callable lives in
     /// the VM under this buffer's unique id. Dropping the buffer drops its keys.
     local_variables: HashMap<String, String>,
+    /// Display-only source ranges. Text remains in the Rope for editing and saving.
+    invisible: Vec<InvisibleRange>,
 }
 
 impl Buffer {
@@ -123,6 +125,7 @@ impl Buffer {
             markers: Vec::new(),
             free_markers: Vec::new(),
             local_variables: HashMap::new(),
+            invisible: Vec::new(),
         }
     }
 
@@ -138,7 +141,7 @@ impl Buffer {
             // parser until the first edit so opening files does not parse this banner.
             undo: UndoHistory::new(), default_directory: None, syntax: None, lazy_ruby_syntax: true,
             undo_recording: false, pending_undo: Vec::new(), pending_undo_point: 0, cursor_edits: Vec::new(),
-            markers: Vec::new(), free_markers: Vec::new(), local_variables: HashMap::new(),
+            markers: Vec::new(), free_markers: Vec::new(), local_variables: HashMap::new(), invisible: Vec::new(),
         }
     }
 
@@ -165,6 +168,7 @@ impl Buffer {
                 lazy_ruby_syntax: false,
                 text,
                 revision: 0,
+                invisible: Vec::new(),
                 file_stamp: file_stamp(&path),
                 path: Some(path),
                 sudo_target: None,
@@ -199,6 +203,7 @@ impl Buffer {
                 lazy_ruby_syntax: false,
                 text,
                 revision: 0,
+                invisible: Vec::new(),
                 file_stamp: None,
                 path: Some(path),
                 sudo_target: None,
@@ -260,7 +265,7 @@ impl Buffer {
             active_region: false, modified: false, goal_column: None, undo: UndoHistory::new(),
             default_directory: absolute_parent(&target), syntax: language_for_path(&target).map(|language| Syntax::new(language, &text)),
             lazy_ruby_syntax: false, undo_recording: false, pending_undo: Vec::new(), pending_undo_point: 0,
-            cursor_edits: Vec::new(), markers: Vec::new(), free_markers: Vec::new(), local_variables: HashMap::new(),
+            cursor_edits: Vec::new(), markers: Vec::new(), free_markers: Vec::new(), local_variables: HashMap::new(), invisible: Vec::new(),
         }
     }
 
@@ -275,6 +280,67 @@ impl Buffer {
     pub fn set_mode_name(&mut self, mode_name: impl Into<String>) {
         self.mode_name = mode_name.into();
         self.syntax = None;
+        self.refresh_org_invisibility();
+    }
+
+    /// Recomputes Org's display-only link markup after fontification or mode setup.
+    pub fn refresh_org_invisibility(&mut self) {
+        self.invisible = if self.mode_name == "org-mode" { crate::org::invisible_ranges(&self.text) } else { Vec::new() };
+    }
+
+    /// Replaces this buffer's display-only ranges. Folding will use the optional ellipsis.
+    pub fn set_invisible_ranges(&mut self, ranges: Vec<InvisibleRange>) {
+        self.invisible = invisible::normalize(ranges, self.text.len_chars());
+    }
+
+    pub fn invisible_ranges(&self) -> &[InvisibleRange] { &self.invisible }
+
+    /// Materializes one logical line with invisible source characters omitted.
+    pub fn visible_line_text(&self, index: usize) -> Option<String> {
+        let start = self.line_start(index)?;
+        let end = self.line_end_char(index);
+        Some(self.visible_text(start, end))
+    }
+
+    pub(crate) fn visible_text(&self, start: usize, end: usize) -> String {
+        self.visible_projection(start, end).map_or_else(|| self.text.slice(start..end).chars().collect(), |(text, _)| text)
+    }
+
+    /// Projects a source range and returns the source boundary for each drawn
+    /// scalar plus the true source end. Plain buffers retain the identity path.
+    pub(crate) fn visible_projection(&self, start: usize, end: usize) -> Option<(String, Vec<usize>)> {
+        if self.invisible.is_empty() { return None; }
+        let mut text = String::new();
+        let mut columns = Vec::new();
+        for index in start..end {
+            if !self.is_invisible(index) {
+                columns.push(index);
+                text.push(self.text.char(index));
+            }
+        }
+        columns.push(end);
+        Some((text, columns))
+    }
+
+    fn is_invisible(&self, index: usize) -> bool { self.invisible.iter().any(|range| range.start <= index && index < range.end) }
+
+    fn adjust_point_forward(&mut self) {
+        if let Some(range) = self.invisible.iter().find(|range| range.start < self.point && self.point < range.end) { self.point = range.end; }
+    }
+
+    fn adjust_point_backward(&mut self) {
+        if let Some(range) = self.invisible.iter().find(|range| range.start < self.point && self.point < range.end) { self.point = range.start; }
+    }
+
+    /// Command-loop point adjustment: source edits and broad motions may land
+    /// in display-only markup, so select the boundary in their motion direction.
+    pub(crate) fn normalize_point_after_command(&mut self, before: usize) {
+        if self.invisible.is_empty() { return; }
+        if self.point > before { self.adjust_point_forward(); }
+        else if self.point < before { self.adjust_point_backward(); }
+        else if let Some(range) = self.invisible.iter().find(|range| range.start < self.point && self.point < range.end) {
+            self.point = if self.point - range.start <= range.end - self.point { range.start } else { range.end };
+        }
     }
 
     /// Returns whether this buffer rejects text modifications.
@@ -323,12 +389,14 @@ impl Buffer {
         self.cursor_edits.push((self.point, 0, length));
         self.adjust_mark_for_insert(self.point, length);
         self.adjust_markers_for_insert(self.point, length);
+        invisible::adjust_insert(&mut self.invisible, self.point, length);
         if let Some(syntax) = &mut self.syntax { syntax.insert(&self.text, self.point, value); }
         self.text.insert(self.point, value);
         self.revision = self.revision.wrapping_add(1);
         if !self.undo_recording { self.reparse_syntax(); }
         self.point += length;
         self.modified = true;
+        if self.mode_name == "org-mode" { self.refresh_org_invisibility(); }
     }
 
     /// Inserts a line feed at point, removing horizontal indentation whitespace immediately before it.
@@ -402,6 +470,7 @@ impl Buffer {
         self.reset_goal_column();
         if self.point < self.text.len_chars() {
             self.point += 1;
+            self.adjust_point_forward();
         }
     }
 
@@ -410,6 +479,7 @@ impl Buffer {
         self.reset_goal_column();
         if self.point > 0 {
             self.point -= 1;
+            self.adjust_point_backward();
         }
     }
 
@@ -438,6 +508,7 @@ impl Buffer {
         self.reset_goal_column();
         let line = self.current_line();
         self.point = self.line_end_char(line);
+        self.adjust_point_backward();
     }
 
     /// Moves down one line, retaining the Emacs temporary goal column.
@@ -449,6 +520,7 @@ impl Buffer {
             self.point = self.text.len_chars();
         } else {
             self.point = self.line_to_column(line + 1, goal);
+            self.adjust_point_forward();
         }
     }
 
@@ -461,6 +533,7 @@ impl Buffer {
             self.point = 0;
         } else {
             self.point = self.line_to_column(line - 1, goal);
+            self.adjust_point_forward();
         }
     }
 
@@ -842,6 +915,7 @@ impl Buffer {
         self.syntax = language_for_path(path).map(|language| Syntax::new(language, &self.text));
         self.undo = UndoHistory::new();
         self.modified = false;
+        self.refresh_org_invisibility();
         Ok(true)
     }
 
@@ -860,6 +934,7 @@ impl Buffer {
         self.undo = UndoHistory::new();
         self.modified = false;
         self.file_stamp = file_stamp(path);
+        self.refresh_org_invisibility();
         Ok(())
     }
 
@@ -904,6 +979,7 @@ impl Buffer {
                 let length = text.chars().count();
                 self.adjust_mark_for_insert(*at, length);
                 self.adjust_markers_for_insert(*at, length);
+                invisible::adjust_insert(&mut self.invisible, *at, length);
                 if let Some(syntax) = &mut self.syntax { syntax.insert(&self.text, *at, text); }
                 self.text.insert(*at, text);
                 self.revision = self.revision.wrapping_add(1);
@@ -915,6 +991,7 @@ impl Buffer {
         }
         self.modified = true;
         self.reset_goal_column();
+        if self.mode_name == "org-mode" { self.refresh_org_invisibility(); }
         self.undo_recording = recording;
     }
 
@@ -983,11 +1060,13 @@ impl Buffer {
             else if *mark >= start { *mark = start; }
         }
         self.adjust_markers_for_delete(start, range.end);
+        invisible::adjust_delete(&mut self.invisible, start, range.end);
         if let Some(syntax) = &mut self.syntax { syntax.delete(&self.text, start, range.end); }
         self.text.remove(range);
         self.revision = self.revision.wrapping_add(1);
         if !self.undo_recording { self.reparse_syntax(); }
         self.modified = true;
+        if self.mode_name == "org-mode" { self.refresh_org_invisibility(); }
     }
 
     fn adjust_markers_for_insert(&mut self, at: usize, length: usize) {
@@ -1059,7 +1138,10 @@ impl Buffer {
     /// Returns point's zero-based display column on its line, with two-column tabs.
     pub fn current_column(&self) -> usize {
         let start = self.text.line_to_char(self.current_line());
-        (start..self.point).fold(0, |column, index| match self.text.char(index) {
+        if self.invisible.is_empty() {
+            return (start..self.point).fold(0, |column, index| match self.text.char(index) { '\t' => (column / 2 + 1) * 2, _ => column + 1 });
+        }
+        (start..self.point).filter(|index| !self.is_invisible(*index)).fold(0, |column, index| match self.text.char(index) {
             '\t' => (column / 2 + 1) * 2,
             _ => column + 1,
         })
@@ -1084,7 +1166,9 @@ impl Buffer {
         let start = self.text.line_to_char(line);
         let end = self.line_end_char(line);
         let mut display_column = 0;
+        let invisible = !self.invisible.is_empty();
         for index in start..end {
+            if invisible && self.is_invisible(index) { continue; }
             let next = match self.text.char(index) { '\t' => (display_column / 2 + 1) * 2, _ => display_column + 1 };
             if next > column { return index; }
             display_column = next;

@@ -1344,13 +1344,20 @@ impl Editor {
             let length = buffer.line_char_len(line)?;
             let remaining_rows = body_rows.saturating_sub(screen_row);
             let limit = text_width.saturating_mul(remaining_rows.saturating_add(2)).saturating_add(2);
-            let (text, _) = buffer.line_slice(line, start..start.saturating_add(limit).min(length))?;
+            let line_start = buffer.line_start(line)?;
+            let (text, source_map) = if let Some((text, map)) = buffer.visible_projection(line_start + start, line_start + start.saturating_add(limit).min(length)) {
+                (text, Some(map))
+            } else {
+                (buffer.line_slice(line, start..start.saturating_add(limit).min(length))?.0, None)
+            };
+            if text.is_empty() && length > 0 { continue; }
             let continuing = start > 0 && buffer.line_start(line).and_then(|line_start| buffer.char_at(line_start + start - 1).zip(buffer.char_at(line_start + start)))
                 .is_some_and(|(previous, at)| crate::wrap::continues_overlong(previous, at));
             for row in crate::wrap::IncrementalRows::at_row_source(&text, text_width, 0, continuing) {
                 if screen_row == relative_row {
-                    let source = start + crate::wrap::row_source_at(&text, row, text_column);
-                    return Some((snapshot.id, buffer.line_start(line)? + source));
+                    let display = crate::wrap::row_source_at(&text, row, text_column);
+                    let source = source_map.as_ref().map_or(line_start + start + display, |map| map[display]);
+                    return Some((snapshot.id, source));
                 }
                 screen_row += 1;
                 if screen_row >= body_rows { return Some((snapshot.id, buffer.size())); }
@@ -2460,17 +2467,32 @@ impl Editor {
             // final visible token continues.  The rope slice is scalar-indexed;
             // only this bounded viewport is materialized.
             let slice_limit = width.saturating_mul(body_rows.saturating_add(2)).saturating_add(2);
-            let mut source_lines = (first_line..first_line.saturating_add(body_rows + 1).min(line_count)).filter_map(|line| {
+            let mut source_lines = Vec::new();
+            let mut contributing_lines = 0;
+            let mut line = first_line;
+            while line < line_count && contributing_lines < body_rows.saturating_add(1) {
                 let start = if line == first_line { window.wrap_source } else { 0 };
                 let length = buffer.line_char_len(line)?;
-                let end = start.saturating_add(slice_limit).min(length);
-                buffer.line_slice(line, start..end).map(|(text, _)| (text, start))
-            }).collect::<Vec<_>>();
+                // Projection must be bounded in visible cells, never source scalars:
+                // a long hidden target before a short description still belongs here.
+                let end = if buffer.invisible_ranges().is_empty() { start.saturating_add(slice_limit).min(length) } else { length };
+                let line_start = buffer.line_start(line)?;
+                let (text, map) = if let Some((text, map)) = buffer.visible_projection(line_start + start, line_start + end) {
+                    (text, Some(map.into_iter().map(|offset| offset - line_start).collect::<Vec<_>>()))
+                } else {
+                    (buffer.line_slice(line, start..end).expect("line slice is valid").0, None)
+                };
+                // Hidden logical lines contribute no rows, so retain reading until
+                // the body is actually full or the buffer ends.
+                if !text.is_empty() || length == 0 { contributing_lines += 1; }
+                source_lines.push((text, start, map));
+                line += 1;
+            }
             // Header suffixes are display-only, but they must be part of the raw
             // source passed to the wrapper or its rendered row would discard them.
             if first_line == 0 && buffer.mode_name() == "dired-mode"
                 && let Some(listing) = state.dired_listings.get(buffer.name())
-                && let Some((header, start)) = source_lines.first_mut()
+                && let Some((header, start, _)) = source_lines.first_mut()
             {
                 // The header is short and always starts at zero; retain Dired's
                 // display-only suffix when it is in the viewport.
@@ -2483,7 +2505,7 @@ impl Editor {
             // Keep this public viewport input's established horizontally-scrolled rows
             // for callers and recordings.  The unshifted source is retained privately
             // below so wrapped-row geometry still uses the original layout.
-            let lines = source_lines.iter().map(|(text, _)| text.chars().skip(window.hscroll).collect::<String>()).collect::<Vec<_>>();
+            let lines = source_lines.iter().map(|(text, _, _)| text.chars().skip(window.hscroll).collect::<String>()).collect::<Vec<_>>();
             let dired_decorations = state.dired_listings.get(buffer.name()).map(|listing| listing.visible_line_decorations().into_iter().skip(first_line).take(lines.len()).collect()).unwrap_or_else(|| vec![None; lines.len()]);
             let has_magit_faces = state.magit_status.as_ref().is_some_and(|session| buffer.name() == session.buffer_name)
                 || state.magit_log.as_ref().is_some_and(|session| buffer.name() == session.buffer_name)
@@ -2524,13 +2546,20 @@ impl Editor {
             face_runs.extend(indent_bars.into_iter().filter(|line| !line.levels.is_empty()).map(|line| FaceRun {
                 line: line.line - first_line, start: 0, end: 0, face: crate::indent_bars::metadata(&line.levels, line.current),
             }));
-            face_runs.extend(source_lines.into_iter().enumerate().flat_map(|(line, (text, start))| {
+            face_runs.extend(source_lines.into_iter().enumerate().flat_map(|(line, (text, start, map))| {
+                let raw_length = buffer.line_char_len(first_line + line).unwrap_or(0);
+                let hidden_line = raw_length > 0 && text.is_empty();
                 let continuing = start > 0 && buffer.line_start(first_line + line).and_then(|line_start| buffer.char_at(line_start + start - 1).zip(buffer.char_at(line_start + start)))
                     .is_some_and(|(previous, at)| crate::wrap::continues_overlong(previous, at));
-                [
-                    FaceRun { line, start, end: 0, face: format!("__word_wrap_source:{text}") },
-                    FaceRun { line, start, end: usize::from(continuing), face: "__word_wrap_source_offset".into() },
-                ]
+                let needed = map.is_some() || start > 0 || window.wrap_row > 0 || window.hscroll > 0;
+                let mut metadata = Vec::new();
+                if needed {
+                    metadata.push(FaceRun { line, start, end: 0, face: format!("__word_wrap_source:{text}") });
+                    metadata.push(FaceRun { line, start, end: usize::from(continuing), face: "__word_wrap_source_offset".into() });
+                }
+                if let Some(map) = map { metadata.push(FaceRun { line, start: 0, end: 0, face: format!("__invisible_source_map:{}", map.iter().map(usize::to_string).collect::<Vec<_>>().join(",")) }); }
+                if hidden_line { metadata.push(FaceRun { line, start: 0, end: 0, face: "__invisible_line".into() }); }
+                metadata
             }));
             Some(WindowRenderInput {
                 id: window.id,
@@ -2971,7 +3000,8 @@ impl Editor {
     /// Executes a named command at an undo boundary. Undo and redo themselves
     /// move through history and must not become new history nodes.
     fn dispatch_command(&mut self, name: &str) {
-        if name == "server-edit" { self.server_edit(); return; }
+        let point_before = self.state.borrow().buffers.current().point_char_index();
+        if name == "server-edit" { self.server_edit(); self.normalize_current_point_after_command(point_before); return; }
         if name == "hover-help-at-point" { self.hide_hover(false); self.request_hover(); return; }
         if name == "yas-expand" { self.expand_snippet_key(); return; }
         if name == "yas-insert-snippet" { self.insert_snippet_prompt(); return; }
@@ -2989,12 +3019,18 @@ impl Editor {
                 if mirror { editor.run_command_for_fake_cursors(name); }
             });
         }
+        self.normalize_current_point_after_command(point_before);
         let mut state = self.state.borrow_mut();
         let point = state.buffers.current().point_char_index();
         state.windows.save_selected_point(point);
         drop(state);
         self.keep_selected_point_visible();
         self.schedule_primary_selection();
+    }
+
+    /// Normalizes source-only locations exactly once after a public command.
+    fn normalize_current_point_after_command(&mut self, before: usize) {
+        self.state.borrow_mut().buffers.current_mut().normalize_point_after_command(before);
     }
 
     /// Runs one command as an undo boundary: every buffer collects the edits the
@@ -3596,8 +3632,10 @@ impl Editor {
                 if !cursor.active { buffer.deactivate_mark(); }
                 std::mem::swap(&mut state.kill_ring, &mut cursor.kill_ring);
             }
+            let before = self.state.borrow().buffers.current().point_char_index();
             self.state.borrow_mut().last_command_error = None;
             command(self);
+            self.normalize_current_point_after_command(before);
             let failed = self.state.borrow().last_command_error.is_some();
             {
                 let mut state = self.state.borrow_mut();
