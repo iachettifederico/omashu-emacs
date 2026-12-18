@@ -1,0 +1,12 @@
+{
+  "blocked_lighter": " envrc[denied]",
+  "blocked_lighter_settled": " envrc[denied]",
+  "blocked_message": "direnv: denied (<PROJECT>)",
+  "blocked_foo": null,
+  "on_lighter": " envrc[on]",
+  "on_foo": "bar",
+  "outside_lighter": " envrc[none]",
+  "outside_foo": null,
+  "reload_lighter": " envrc[denied]",
+  "reload_foo": null
+}
