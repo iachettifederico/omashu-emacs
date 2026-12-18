@@ -2,7 +2,7 @@
 name = "my-emacs"
 version = "0.1.0"
 edition = "2024"
-license = "GPL-3.0-or-later"
+license = "MIT"
 
 [dependencies]
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }

@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # The Nix development shell supplies mruby and the native GUI libraries needed
+      # by build.rs and winit/wgpu, so apt alone is not sufficient for this crate.
+      - uses: cachix/install-nix-action@v32
+      - run: nix develop --command cargo clippy --all-targets --locked -- -D warnings
+
+  nix:
+    name: nix flake check + build
+    runs-on: ubuntu-latest
+    env:
+      CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+      # Pull from and push to the Cachix cache once the CACHIX_AUTH_TOKEN secret exists.
+      # Without the secret (forks, or before the cache is set up) the build still runs.
+      - uses: cachix/cachix-action@v18
+        if: env.CACHIX_AUTH_TOKEN != ''
+        with:
+          name: my-emacs
+          authToken: ${{ env.CACHIX_AUTH_TOKEN }}
+      # Evaluates the NixOS module check and the flake outputs.
+      - run: nix flake check -L
+      # Builds the package; its checkPhase runs the default Rust test suite.
+      - run: nix build -L .#default
+      # --help is parsed before the graphical frontend is initialized.
+      - run: ./result/bin/my-emacs --help 2>&1 | grep -F 'usage: my-emacs'
+      - run: ./result/bin/my-emacs-client 2>&1 | grep -F 'usage: my-emacs-client'
