@@ -709,16 +709,37 @@ fn keep_window_point_visible(state: &mut State, window: &WindowSnapshot) {
     if !buffer.invisible_ranges().is_empty() {
         let State { row_index, .. } = state;
         let current = row_index.row_containing(buffer, top, width, window.wrap_source).expect("window start is a projected row boundary");
+        let target = row_index.row_containing(buffer, point.0, width, point.1).expect("point is in projected row");
+        if point.0 < top {
+            state.windows.set_top_screen_row_source(window.id, point.0, target.0, target.1.start);
+            return;
+        }
         if point.0 == top {
-            let target = row_index.row_containing(buffer, point.0, width, point.1).expect("point is in projected row");
-            let distance = target.0.saturating_sub(current.0);
+            if target.0 < current.0 {
+                state.windows.set_top_screen_row_source(window.id, top, target.0, target.1.start);
+                return;
+            }
+            let distance = target.0 - current.0;
             if distance < body_rows { return; }
             let shift = distance + 1 - body_rows;
             let row = row_index.row_start(buffer, top, width, current.0 + shift).expect("projected row exists");
             state.windows.set_top_screen_row_source(window.id, top, current.0 + shift, row.start);
             return;
         }
-        let target = row_index.row_containing(buffer, point.0, width, point.1).expect("point is in projected row");
+        let mut screen_row = 0;
+        for line in top..=point.0 {
+            let first_row = if line == top { current.0 } else { 0 };
+            let last_row = if line == point.0 { target.0 } else { usize::MAX };
+            for row in first_row..=last_row {
+                let Some(_) = row_index.row_start(buffer, line, width, row) else { break; };
+                if line == point.0 && row == target.0 {
+                    if screen_row < body_rows { return; }
+                    state.windows.set_top_screen_row_source(window.id, point.0, target.0, target.1.start);
+                    return;
+                }
+                screen_row += 1;
+            }
+        }
         state.windows.set_top_screen_row_source(window.id, point.0, target.0, target.1.start);
         return;
     }
@@ -1379,7 +1400,8 @@ impl Editor {
             let remaining_rows = body_rows.saturating_sub(screen_row);
             let limit = text_width.saturating_mul(remaining_rows.saturating_add(2)).saturating_add(2);
             let line_start = buffer.line_start(line)?;
-            let (text, source_map) = if let Some(projected) = buffer.visible_projection(line_start + start, line_start + start.saturating_add(limit).min(length)) {
+            let end = if buffer.invisible_ranges().is_empty() { start.saturating_add(limit).min(length) } else { length };
+            let (text, source_map) = if let Some(projected) = buffer.visible_projection(line_start + start, line_start + end) {
                 (projected.text, Some(projected.source_offsets))
             } else {
                 (buffer.line_slice(line, start..start.saturating_add(limit).min(length))?.0, None)
@@ -1570,6 +1592,7 @@ impl Editor {
             "RET" => {
                 let candidate = popup.selected().to_owned();
                 let replacement = popup.selected_replacement().cloned();
+                let before = self.state.borrow().buffers.current().point_char_index();
                 self.record_edit(false, |editor| {
                     let mut state = editor.state.borrow_mut();
                     let buffer = state.buffers.current_mut();
@@ -1578,6 +1601,7 @@ impl Editor {
                     let _ = buffer.set_point(start);
                     buffer.insert_str(&text);
                 });
+                self.normalize_current_point_after_command(before);
                 let mut state = self.state.borrow_mut();
                 let point = state.buffers.current().point_char_index();
                 state.windows.save_selected_point(point);
@@ -2401,7 +2425,8 @@ impl Editor {
                 crate::wrap::display_width(&prefix, 0, prefix.chars().count())
             }, |projected| {
                 let display = projected.source_offsets.partition_point(|source| *source < point).min(projected.cell_columns.len().saturating_sub(1));
-                projected.cell_columns[display]
+                let row_display = projected.source_offsets.partition_point(|source| *source < start + row.start).min(projected.cell_columns.len().saturating_sub(1));
+                projected.cell_columns[display].saturating_sub(projected.cell_columns[row_display])
             }));
             let target_row = if down { row_number.saturating_add(1) } else { row_number.saturating_sub(1) };
             let target = if target_row != row_number { row_index.source_at(buffer, line, width, target_row, goal).map(|source| start + source) } else { None };

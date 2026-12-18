@@ -237,6 +237,56 @@ fn command_boundaries_normalize_undo_mouse_and_ruby_points() {
 }
 
 #[test]
+fn projected_scrolling_keeps_visible_lower_lines_in_place_and_reveals_upper_rows() {
+    let mut editor = Editor::new(org_buffer(&(0..10).map(|line| format!("[[{line}][line-{line}]]\n")).collect::<String>())).unwrap();
+    editor.set_frame_size(20, 6);
+    let line_three = editor.buffer().line_start(3).unwrap();
+    editor.goto_char(line_three).unwrap();
+    editor.handle_key("C-n".parse::<Key>().unwrap());
+    let before = editor.window_layout(20, 6)[0].top_line;
+    editor.handle_key("C-n".parse::<Key>().unwrap());
+    assert_eq!(editor.window_layout(20, 6)[0].top_line, before, "a visible lower projected line must not reset the window start");
+
+    let mut editor = Editor::new(org_buffer(&format!("[[target][{}]]", "a".repeat(80)))).unwrap();
+    editor.set_frame_size(12, 5);
+    editor.goto_char(65).unwrap();
+    editor.handle_key("C-f".parse::<Key>().unwrap());
+    for _ in 0..4 { editor.handle_key("C-p".parse::<Key>().unwrap()); }
+    let window = editor.window_layout(12, 5)[0].clone();
+    assert!(window.wrap_row <= 3, "upward visual motion must scroll a preceding projected row into view: point {}, window {:?}", editor.buffer().point_char_index(), window);
+}
+
+#[test]
+fn mouse_hits_description_after_a_long_hidden_link_target() {
+    let mut editor = Editor::new(org_buffer(&format!("[[https://example.test/{}][shown]]", "a".repeat(1024)))).unwrap();
+    editor.set_frame_size(20, 5);
+    editor.handle_mouse(MouseEvent::new(MouseEventKind::Down, MousePosition::cell(5, 1), Default::default(), Duration::ZERO));
+    editor.handle_mouse(MouseEvent::new(MouseEventKind::Up, MousePosition::cell(5, 1), Default::default(), Duration::from_millis(1)));
+    assert_eq!(editor.buffer().point_char_index(), 1049, "clicking the rendered description maps through the full projected line");
+}
+
+#[test]
+fn projected_visual_motion_keeps_goal_column_within_each_wrapped_row() {
+    let mut editor = Editor::new(org_buffer("[[t][abcdefghijklmnop]]")).unwrap();
+    editor.set_word_wrap_width(6);
+    editor.goto_char(14).unwrap();
+    assert_eq!(editor.visual_cursor_cell(), [3, 1]);
+    editor.handle_key("C-n".parse::<Key>().unwrap());
+    assert_eq!(editor.visual_cursor_cell(), [3, 2]);
+}
+
+#[test]
+fn corfu_acceptance_normalizes_an_org_point() {
+    let mut editor = Editor::new(org_buffer("alpha\n[[target][alp]]")).unwrap();
+    editor.goto_char(19).unwrap();
+    editor.handle_key("h".parse::<Key>().unwrap());
+    let deadline = editor.next_deadline().expect("Corfu deadline");
+    assert!(editor.tick(deadline));
+    editor.handle_key("RET".parse::<Key>().unwrap());
+    assert_visible_point(&editor);
+}
+
+#[test]
 fn org_link_ranges_update_locally_and_self_inserts_scale() {
     let mut editor = Editor::new(org_buffer("before\n[[target][shown]]\nafter\nplain\n")).unwrap();
     editor.goto_char(7).unwrap();

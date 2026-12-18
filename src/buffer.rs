@@ -985,8 +985,11 @@ impl Buffer {
         }
         self.modified = true;
         self.reset_goal_column();
-        let at = match change { Change::Insert { at, .. } | Change::Delete { at, .. } => *at };
-        self.refresh_org_invisibility_near(at, 0);
+        let (at, inserted) = match (change, inverse) {
+            (Change::Insert { at, text }, false) | (Change::Delete { at, text }, true) => (*at, text.chars().count()),
+            (Change::Insert { at, .. } | Change::Delete { at, .. }, _) => (*at, 0),
+        };
+        self.refresh_org_invisibility_near(at, inserted);
         self.undo_recording = recording;
     }
 
@@ -1228,6 +1231,43 @@ fn absolute_parent(path: &Path) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::Buffer;
+
+    fn org_buffer(text: &str) -> Buffer {
+        let mut buffer = Buffer::new();
+        buffer.set_mode_name("org-mode");
+        buffer.insert_str(text);
+        buffer.refresh_org_invisibility();
+        buffer
+    }
+
+    #[test]
+    fn undo_restores_org_ranges_through_all_reinserted_lines() {
+        let text = "head\n[[a][one]]\n[[b][two]]\n[[c][three]]\ntail\n";
+        let mut buffer = org_buffer(text);
+        buffer.begin_undo_group();
+        buffer.delete_range(0, buffer.size()).unwrap();
+        buffer.finish_undo_group(false);
+        buffer.undo().unwrap();
+        assert_eq!(buffer.contents(), text);
+        assert_eq!(buffer.visible_line_text(1), Some("one".into()));
+        assert_eq!(buffer.visible_line_text(2), Some("two".into()));
+        assert_eq!(buffer.visible_line_text(3), Some("three".into()));
+    }
+
+    #[test]
+    fn redo_restores_org_ranges_through_all_reinserted_lines() {
+        let text = "head\n[[a][one]]\n[[b][two]]\n[[c][three]]\ntail\n";
+        let mut buffer = org_buffer("");
+        buffer.begin_undo_group();
+        buffer.insert_str(text);
+        buffer.finish_undo_group(false);
+        buffer.undo().unwrap();
+        buffer.redo().unwrap();
+        assert_eq!(buffer.contents(), text);
+        assert_eq!(buffer.visible_line_text(1), Some("one".into()));
+        assert_eq!(buffer.visible_line_text(2), Some("two".into()));
+        assert_eq!(buffer.visible_line_text(3), Some("three".into()));
+    }
 
     #[test]
     fn undo_and_redo_adjust_markers_like_ordinary_insertions() {

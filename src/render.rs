@@ -489,8 +489,9 @@ fn display_column(source_start: usize, source: usize, columns: Option<&[usize]>)
 }
 
 fn row_source_map(face_runs: &[FaceRun], row: usize) -> Option<Vec<usize>> {
+    if !face_runs.first().is_some_and(|run| run.face == "__invisible_row_maps") { return None; }
     let prefix = format!("__invisible_row_map:{row}:");
-    face_runs.iter().find_map(|run| run.face.strip_prefix(&prefix)).map(|map| map.split(',').filter_map(|column| column.parse().ok()).collect())
+    face_runs[1..].iter().find_map(|run| run.face.strip_prefix(&prefix)).map(|map| map.split(',').filter_map(|column| column.parse().ok()).collect())
 }
 
 /// One fake cursor from multiple-cursors, assigned to the window displaying its buffer.
@@ -781,6 +782,7 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
         };
         let mut face_runs = input.face_runs.into_iter().filter(|run| run.face != "__word_wrap_start" && !run.face.starts_with("__word_wrap_source:") && run.face != "__word_wrap_source_offset" && !run.face.starts_with("__invisible_source_map:") && run.face != "__invisible_line" && !run.face.is_empty() && !run.face.starts_with("__direnv_lighter:") && !run.face.starts_with("__lsp_lighter:") && !run.face.starts_with(crate::indent_bars::METADATA_PREFIX)).collect::<Vec<_>>();
         if let Some(row_source_columns) = row_source_columns {
+            face_runs.insert(0, FaceRun { line: usize::MAX, start: 0, end: 0, face: "__invisible_row_maps".into() });
             face_runs.extend(row_source_columns.into_iter().enumerate().map(|(row, map)| FaceRun { line: usize::MAX, start: 0, end: 0, face: format!("__invisible_row_map:{row}:{}", map.iter().map(usize::to_string).collect::<Vec<_>>().join(",")) }));
         }
         face_runs.extend(indent_bars.into_iter().map(|bar| FaceRun { line: usize::MAX, start: 0, end: 0, face: format!("__indent_bar_layout:{}:{}:{}", bar.row, bar.column, usize::from(bar.current)) }));
@@ -1682,7 +1684,12 @@ impl WindowState {
 
 #[cfg(test)]
 mod tests {
-    use super::{convert_key, test_key};
+    use super::{convert_key, row_source_map, test_key, FaceRun};
+
+    #[test]
+    fn plain_rows_have_no_source_map() {
+        assert_eq!(row_source_map(&[FaceRun { line: 0, start: 0, end: 1, face: "default".into() }], 0), None);
+    }
     use crate::keys::{Key, KeyBase, Modifiers};
     use winit::keyboard::{Key as WinitKey, ModifiersState, SmolStr};
 
