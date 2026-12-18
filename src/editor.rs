@@ -2638,16 +2638,17 @@ impl Editor {
         windows.iter().flat_map(|window| {
             let Some(snapshot) = snapshots.iter().find(|snapshot| snapshot.id == window.id) else { return Vec::new(); };
             let Some(buffer) = state.buffers.get(&snapshot.buffer) else { return Vec::new(); };
-            let body_rows = window.rows.len().saturating_sub(1);
-            let visible_end = window.top_line + body_rows;
             state.multiple_cursors.get(&snapshot.buffer).into_iter().flatten().filter_map(|cursor| {
                 let point = buffer.marker_position(cursor.point_marker).and_then(|point| buffer.position(point).ok())?;
                 let region = cursor.active.then(|| cursor.mark_marker.and_then(|mark| buffer.marker_position(mark)).and_then(|mark| {
                     let mark = buffer.position(mark).ok()?;
                     Some((point.min(mark), point.max(mark)))
                 })).flatten();
-                let visible = point.0 >= window.top_line && point.0 < visible_end
-                    || region.is_some_and(|(start, end)| start.0 < visible_end && end.0 >= window.top_line);
+                let visible = window.visible_rows.iter().any(|row| {
+                    let point_visible = row.source_line == point.0 && row.source_start <= point.1 && point.1 <= row.source_end;
+                    let region_visible = region.is_some_and(|(start, end)| (start.0, start.1) <= (row.source_line, row.source_end) && (row.source_line, row.source_start) <= (end.0, end.1));
+                    point_visible || region_visible
+                });
                 visible.then_some(FakeCursorRenderInput { window_id: window.id, point, region })
             }).collect()
         }).collect()

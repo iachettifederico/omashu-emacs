@@ -166,12 +166,33 @@ fn plain_render_input_and_layout_remain_identity() {
     let editor = Editor::new(buffer).unwrap();
     let bottom = bottom_area_layout(8, "", None);
     let inputs = editor.render_window_inputs(20, bottom.buffer_rows);
-    assert!(!inputs[0].face_runs.iter().any(|run| run.face.starts_with("__invisible_")), "plain buffers keep the pre-invisibility render path");
+    assert!(!inputs[0].face_runs.iter().any(|run| run.face.starts_with("__invisible_")), "plain render inputs carry no invisible metadata");
     let frame = layout_frame_windows(20, 8, &bottom, inputs);
     let window = &frame.windows[0];
+    assert!(!window.face_runs.iter().any(|run| run.face.starts_with("__invisible_")), "plain layouts retain no projected-row metadata");
     assert_eq!(&window.rows[..2], ["alpha", "beta"]);
     assert_eq!(window.cursor.map(|(row, column, _)| (row, column)), Some((window.edges[1], window.gutter_columns + 4)));
     assert_eq!(window.region.iter().map(|s| (s.row, s.start_col, s.end_col)).collect::<Vec<_>>(), vec![(window.edges[1], window.gutter_columns + 1, window.gutter_columns + 4)]);
+}
+
+#[test]
+fn multiple_cursors_normalize_and_paint_through_org_link_projection() {
+    let mut buffer = org_buffer("[[t][word]] [[t][word]]");
+    buffer.set_mark_at(5).unwrap();
+    buffer.set_point(9).unwrap();
+    let mut editor = Editor::new(buffer).unwrap();
+    editor.handle_key("C-c".parse().unwrap());
+    editor.handle_key("a".parse().unwrap());
+    editor.handle_key("M-f".parse().unwrap());
+    let cursors = editor.multiple_cursor_positions();
+    assert_eq!(cursors.len(), 1);
+    assert!(cursors.iter().all(|(point, _, _)| !editor.buffer().invisible_ranges().iter().any(|range| range.start < *point && *point < range.end)));
+    assert!(!editor.buffer().invisible_ranges().iter().any(|range| range.start < editor.buffer().point_char_index() && editor.buffer().point_char_index() < range.end));
+
+    let bottom = bottom_area_layout(8, "", None);
+    let frame = layout_frame_windows(30, 8, &bottom, editor.render_window_inputs(30, bottom.buffer_rows));
+    let rectangles = my_emacs::render::background_rectangles_with_fake_cursors(&frame, &editor.render_fake_cursors(&frame.windows));
+    assert_eq!(rectangles.iter().filter(|rectangle| rectangle.face == "mc/cursor-face").count(), 1);
 }
 
 #[test]

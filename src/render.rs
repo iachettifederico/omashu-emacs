@@ -683,6 +683,9 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
         // raw viewport source is private metadata so layout can preserve continuation
         // rows and map all render features back to buffer character coordinates.
         let has_source_metadata = input.face_runs.iter().any(|run| run.face.starts_with("__word_wrap_source:"));
+        // Keep the ordinary-buffer layout on its pre-projection path.  In
+        // particular, maps are materialized only when hidden source exists.
+        let has_invisible = input.face_runs.iter().any(|run| run.face.starts_with("__invisible_"));
         let source_lines = (0..input.lines.len()).map(|line| {
             if !has_source_metadata { return (Cow::Borrowed(input.lines[line].as_str()), 0, false, None); }
             let text = input.face_runs.iter().find(|run| run.line == line && run.face.starts_with("__word_wrap_source:"))
@@ -690,14 +693,14 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
                 .unwrap_or_else(|| Cow::Borrowed(input.lines[line].as_str()));
             let offset = input.face_runs.iter().find(|run| run.line == line && run.face == "__word_wrap_source_offset").map_or(0, |run| run.start);
             let continues_overlong = input.face_runs.iter().find(|run| run.line == line && run.face == "__word_wrap_source_offset").is_some_and(|run| run.end != 0);
-            let map: Option<Vec<usize>> = input.face_runs.iter().find(|run| run.line == line && run.face.starts_with("__invisible_source_map:")).map(|run| run.face.trim_start_matches("__invisible_source_map:").split(',').filter_map(|column| column.parse().ok()).collect());
+            let map = has_invisible.then(|| input.face_runs.iter().find(|run| run.line == line && run.face.starts_with("__invisible_source_map:")).map(|run| run.face.trim_start_matches("__invisible_source_map:").split(',').filter_map(|column| column.parse().ok()).collect::<Vec<_>>())).flatten();
             (text, offset, continues_overlong, map)
         }).collect::<Vec<_>>();
         let mut visible_rows = Vec::<VisibleRow>::new();
-        let mut row_source_columns = Vec::<Option<Vec<usize>>>::new();
+        let mut row_source_columns = has_invisible.then(Vec::<Vec<usize>>::new);
         if text_columns > 0 {
             for (offset, (line, source_offset, continues_overlong, source_map)) in source_lines.iter().enumerate() {
-                if input.face_runs.iter().any(|run| run.line == offset && run.face == "__invisible_line") { continue; }
+                if has_invisible && input.face_runs.iter().any(|run| run.line == offset && run.face == "__invisible_line") { continue; }
                 let logical_line = top_line + offset;
                 // Render only the body rows.  In particular, never construct a
                 // WrapLayout for an entire minified logical line just to draw a
@@ -713,7 +716,7 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
                     let source_start = if start == 0 { *source_offset } else { source_columns.as_ref().map_or(source_offset + start, |map| map[0]) };
                     let source_end = source_columns.as_ref().map_or(source_offset + row.end, |map| *map.last().expect("map has end"));
                     visible_rows.push(VisibleRow { source_line: logical_line, source_start, source_end });
-                    row_source_columns.push(source_columns);
+                    if let (Some(columns), Some(rows)) = (source_columns, row_source_columns.as_mut()) { rows.push(columns); }
                     if visible_rows.len() >= body_rows { break; }
                 }
                 if visible_rows.len() >= body_rows { break; }
@@ -734,7 +737,7 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
         let mut rows = visible_rows.iter().enumerate().map(|(row, source)| {
             let (line, source_offset, _, source_map) = &source_lines[source.source_line - top_line];
             let start = source_map.as_ref().map_or(source.source_start - source_offset, |map| map.partition_point(|column| *column < source.source_start));
-            line.chars().skip(start).take(row_source_columns[row].as_ref().map_or(source.source_end - source.source_start, |map| map.len().saturating_sub(1))).collect::<String>()
+            line.chars().skip(start).take(row_source_columns.as_ref().and_then(|maps| maps.get(row)).map_or(source.source_end - source.source_start, |map| map.len().saturating_sub(1))).collect::<String>()
         }).collect::<Vec<_>>();
         let region = input.selected.then_some(input.region).flatten().map(|(start, end)| {
             visible_rows.iter().enumerate().filter_map(|(row, source)| {
@@ -742,7 +745,7 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
                 let first = if source.source_line == start.0 { start.1.max(source.source_start) } else { source.source_start };
                 let last = if source.source_line == end.0 { end.1.min(source.source_end) } else { source.source_end };
                 let (line, source_offset, _, _) = &source_lines[source.source_line - top_line];
-                let (start, end) = if let Some(map) = row_source_columns[row].as_deref() {
+                let (start, end) = if let Some(map) = row_source_columns.as_ref().and_then(|maps| maps.get(row)) {
                     (crate::wrap::display_width(&rows[row], 0, display_column(source.source_start, first, Some(map))), crate::wrap::display_width(&rows[row], 0, display_column(source.source_start, last, Some(map))))
                 } else {
                     (crate::wrap::display_width(line, source.source_start - source_offset, first - source_offset), crate::wrap::display_width(line, source.source_start - source_offset, last - source_offset))
@@ -771,13 +774,15 @@ pub fn layout_frame_windows(columns: usize, frame_rows: usize, bottom: &BottomAr
             visible_rows.iter().enumerate().find_map(|(offset, source)| {
                 let continuation_follows = visible_rows.get(offset + 1).is_some_and(|next| next.source_line == source.source_line);
                 let (line, source_offset, _, _) = &source_lines[source.source_line - top_line];
-                let column = row_source_columns[offset].as_deref().map_or_else(|| crate::wrap::display_width(line, source.source_start - source_offset, input.point.1.saturating_sub(*source_offset)), |map| crate::wrap::display_width(&rows[offset], 0, display_column(source.source_start, input.point.1, Some(map))));
+                let column = row_source_columns.as_ref().and_then(|maps| maps.get(offset)).map_or_else(|| crate::wrap::display_width(line, source.source_start - source_offset, input.point.1.saturating_sub(*source_offset)), |map| crate::wrap::display_width(&rows[offset], 0, display_column(source.source_start, input.point.1, Some(map))));
                 (source.source_line == input.point.0 && source.source_start <= input.point.1 && (input.point.1 < source.source_end || (input.point.1 == source.source_end && !continuation_follows)))
                     .then_some((top + offset, gutter_columns + column.min(text_columns.saturating_sub(1)), if input.selected { CursorStyle::Filled } else { CursorStyle::Hollow }))
             })
         };
         let mut face_runs = input.face_runs.into_iter().filter(|run| run.face != "__word_wrap_start" && !run.face.starts_with("__word_wrap_source:") && run.face != "__word_wrap_source_offset" && !run.face.starts_with("__invisible_source_map:") && run.face != "__invisible_line" && !run.face.is_empty() && !run.face.starts_with("__direnv_lighter:") && !run.face.starts_with("__lsp_lighter:") && !run.face.starts_with(crate::indent_bars::METADATA_PREFIX)).collect::<Vec<_>>();
-        face_runs.extend(row_source_columns.into_iter().enumerate().filter_map(|(row, map)| map.map(|map| FaceRun { line: usize::MAX, start: 0, end: 0, face: format!("__invisible_row_map:{row}:{}", map.iter().map(usize::to_string).collect::<Vec<_>>().join(",")) })));
+        if let Some(row_source_columns) = row_source_columns {
+            face_runs.extend(row_source_columns.into_iter().enumerate().map(|(row, map)| FaceRun { line: usize::MAX, start: 0, end: 0, face: format!("__invisible_row_map:{row}:{}", map.iter().map(usize::to_string).collect::<Vec<_>>().join(",")) }));
+        }
         face_runs.extend(indent_bars.into_iter().map(|bar| FaceRun { line: usize::MAX, start: 0, end: 0, face: format!("__indent_bar_layout:{}:{}:{}", bar.row, bar.column, usize::from(bar.current)) }));
         WindowRenderLayout { id: input.id, edges: input.edges, rows, line_numbers, gutter_columns, dired_decorations: input.dired_decorations, face_runs, visible_rows, mode_line_row, text_columns, top_line, cursor, region, selected: input.selected }
     }).collect();

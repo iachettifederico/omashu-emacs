@@ -1160,12 +1160,19 @@ impl Buffer {
         let start = self.text.line_to_char(line);
         let end = self.line_end_char(line);
         let mut display_column = 0;
-        let invisible = !self.invisible.is_empty();
-        for index in start..end {
-            if invisible && self.is_invisible(index) { continue; }
-            let next = match self.text.char(index) { '\t' => (display_column / 2 + 1) * 2, _ => display_column + 1 };
-            if next > column { return index; }
-            display_column = next;
+        if self.invisible.is_empty() {
+            for index in start..end {
+                let next = match self.text.char(index) { '\t' => (display_column / 2 + 1) * 2, _ => display_column + 1 };
+                if next > column { return index; }
+                display_column = next;
+            }
+        } else {
+            for index in start..end {
+                if self.is_invisible(index) { continue; }
+                let next = match self.text.char(index) { '\t' => (display_column / 2 + 1) * 2, _ => display_column + 1 };
+                if next > column { return index; }
+                display_column = next;
+            }
         }
         end
     }
