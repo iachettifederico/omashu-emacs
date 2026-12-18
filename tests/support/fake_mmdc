@@ -1,0 +1,11 @@
+#!/bin/sh
+printf '%s\n' "$0" "$@" > "$FAKE_MMDC_LOG"
+while [ "$#" -gt 0 ]; do
+  if [ "$1" = -o ]; then
+    printf 'fake diagram\n' > "$2"
+    exit 0
+  fi
+  shift
+done
+printf 'fake_mmdc: missing -o\n' >&2
+exit 2

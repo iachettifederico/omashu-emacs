@@ -90,6 +90,8 @@ struct BabelSession {
     end: usize,
     old_results_end: usize,
     results: String,
+    result: Option<String>,
+    raw_result: bool,
     stdout: String,
 }
 
@@ -1779,12 +1781,17 @@ impl Editor {
     fn start_org_babel(&mut self) {
         let block = { let state = self.state.borrow(); crate::org_babel::block_at(state.buffers.current().rope(), state.buffers.current().point_char_index()) };
         let Some(block) = block else { return; };
-        if block.language != "ruby" { self.command_error(format!("No Babel executor for {}", block.language)); return; }
-        let prompt = "Evaluate this ruby code block on your system? ".to_owned();
-        self.start_minibuffer(prompt, MinibufferKind::YesOrNo, MinibufferCallback::Rust(Box::new(move |editor, answer| {
-            if answer.as_deref() == Some("y") { editor.run_ruby_babel(block); }
-            else { editor.state.borrow_mut().echo_message = "Evaluation of this ruby code block is aborted.".into(); }
-        })));
+        match block.language.as_str() {
+            "mermaid" => self.run_mermaid_babel(block),
+            "ruby" | "emacs-lisp" | "org" => {
+                let language = block.language.clone(); let prompt = format!("Evaluate this {language} code block on your system? ");
+                self.start_minibuffer(prompt, MinibufferKind::YesOrNo, MinibufferCallback::Rust(Box::new(move |editor, answer| {
+                    if answer.as_deref() == Some("y") { match language.as_str() { "ruby" => editor.run_ruby_babel(block), "emacs-lisp" => editor.run_elisp_babel(block), "org" => editor.run_org_babel(block), _ => unreachable!() }; }
+                    else { editor.state.borrow_mut().echo_message = format!("Evaluation of this {language} code block is aborted."); }
+                })));
+            }
+            _ => self.command_error(format!("No Babel executor for {}", block.language)),
+        }
     }
 
     fn run_ruby_babel(&mut self, block: crate::org_babel::Block) {
@@ -1794,24 +1801,53 @@ impl Editor {
         let mut command = Command::new("ruby"); command.current_dir(&directory).env_clear().envs(self.process_environment_for(&directory));
         match self.processes.spawn_with_input(&mut command, generation, input.into_bytes()) {
             Ok(process_id) => {
-                self.state.borrow_mut().babel = Some(BabelSession { process_id, generation, buffer_id, buffer_name, revision, end: block.end, old_results_end: block.old_results_end, results: block.results, stdout: String::new() });
+                self.state.borrow_mut().babel = Some(BabelSession { process_id, generation, buffer_id, buffer_name, revision, end: block.end, old_results_end: block.old_results_end, results: block.results, result: None, raw_result: false, stdout: String::new() });
                 self.state.borrow_mut().echo_message = "Evaluating ruby code block...".into();
             }
             Err(error) => self.command_error(error),
         }
     }
 
+    fn run_elisp_babel(&mut self, block: crate::org_babel::Block) {
+        let value = { let state = self.state.borrow(); let buffer = state.buffers.current(); let context = crate::elisp_subset::Context { file_name: buffer.file_path().and_then(|path| path.to_str()), buffer_name: buffer.name(), yas_text: "" };
+            match crate::elisp_subset::evaluate_value(&block.body, &context) { Ok(crate::elisp_subset::Value::Text(value)) => value, Ok(crate::elisp_subset::Value::Choice(_)) | Err(_) => format!("elisp-subset: unsupported form {}", block.body) }
+        };
+        self.insert_babel_result(block, value, false);
+    }
+
+    fn run_org_babel(&mut self, block: crate::org_babel::Block) { self.state.borrow_mut().echo_message = block.body.trim_end_matches('\n').into(); }
+
+    fn run_mermaid_babel(&mut self, block: crate::org_babel::Block) {
+        let Some(file) = block.file.as_deref() else { self.command_error("mermaid requires a \":file\" header argument".into()); return; };
+        let (buffer_id, buffer_name, revision, directory) = { let state = self.state.borrow(); let buffer = state.buffers.current(); (buffer.id(), buffer.name().to_owned(), buffer.revision(), buffer.default_directory().map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from("/"))) };
+        let generation = { let mut state = self.state.borrow_mut(); let generation = state.next_babel_generation; state.next_babel_generation += 1; generation };
+        let input = mermaid_input_path(generation);
+        if let Err(error) = fs::write(&input, &block.body) { self.command_error(error.to_string()); return; }
+        let output = directory.join(file); let mut command = Command::new("mmdc"); command.args(["-i", input.to_string_lossy().as_ref(), "-o", output.to_string_lossy().as_ref()]).current_dir(&directory).env_clear().envs(self.process_environment_for(&directory));
+        match self.processes.spawn_with_input(&mut command, generation, Vec::new()) {
+            Ok(process_id) => self.state.borrow_mut().babel = Some(BabelSession { process_id, generation, buffer_id, buffer_name, revision, end: block.end, old_results_end: block.old_results_end, results: "value".into(), result: Some(format!("[[file:{file}]]")), raw_result: true, stdout: String::new() }),
+            Err(error) if error.starts_with("Searching for program:") => { let _ = fs::remove_file(&input); self.command_error("mmdc not found; install mermaid-cli".into()) }
+            Err(error) => { let _ = fs::remove_file(&input); self.command_error(error) }
+        }
+    }
+
+    fn insert_babel_result(&mut self, block: crate::org_babel::Block, value: String, raw: bool) {
+        if block.results == "silent" { self.state.borrow_mut().echo_message = value.trim_end_matches('\n').into(); return; }
+        let result = if raw { crate::org_babel::raw_result_text(&value) } else { crate::org_babel::result_text(&value) };
+        self.record_edit(false, |editor| { let mut state = editor.state.borrow_mut(); let buffer = state.buffers.current_mut(); let _ = buffer.delete_range(block.end, block.old_results_end); let _ = buffer.set_point(block.end); buffer.insert_str(&result); });
+    }
+
     fn finish_babel(&mut self, completion: ProcessCompletion) {
-        let Some(session) = self.state.borrow().babel.as_ref().filter(|session| session.process_id == completion.id && session.generation == completion.generation).map(|session| (session.buffer_id, session.buffer_name.clone(), session.revision, session.end, session.old_results_end, session.results.clone(), session.stdout.clone())) else { return; };
+        let Some(session) = self.state.borrow().babel.as_ref().filter(|session| session.process_id == completion.id && session.generation == completion.generation).map(|session| (session.buffer_id, session.buffer_name.clone(), session.revision, session.end, session.old_results_end, session.results.clone(), session.result.clone(), session.raw_result, session.stdout.clone())) else { return; };
+        // Only mermaid writes an input file; removing an absent one is a no-op.
+        let _ = fs::remove_file(mermaid_input_path(completion.generation));
         self.state.borrow_mut().babel = None;
-        if !completion.status.success() { self.command_error(if completion.stderr.is_empty() { session.6 } else { completion.stderr }); return; }
-        if session.5 == "silent" { return; }
+        if !completion.status.success() { self.command_error(if completion.stderr.is_empty() { session.8 } else { completion.stderr }); return; }
+        let value = session.6.unwrap_or(session.8);
+        if session.5 == "silent" { self.state.borrow_mut().echo_message = value.trim_end_matches('\n').into(); return; }
         if self.state.borrow().buffers.get(&session.1).is_none_or(|buffer| buffer.id() != session.0 || buffer.revision() != session.2) { self.state.borrow_mut().echo_message = "Buffer changed while Babel ran; result discarded".into(); return; }
-        let result = crate::org_babel::result_text(&session.6);
-        self.record_edit(false, |editor| {
-            let mut state = editor.state.borrow_mut(); let buffer = state.buffers.get_mut(&session.1).expect("Babel buffer remains open");
-            let _ = buffer.delete_range(session.3, session.4); let _ = buffer.set_point(session.3); buffer.insert_str(&result);
-        });
+        let result = if session.7 { crate::org_babel::raw_result_text(&value) } else { crate::org_babel::result_text(&value) };
+        self.record_edit(false, |editor| { let mut state = editor.state.borrow_mut(); let buffer = state.buffers.get_mut(&session.1).expect("Babel buffer remains open"); let _ = buffer.delete_range(session.3, session.4); let _ = buffer.set_point(session.3); buffer.insert_str(&result); });
     }
 
     fn mark_sib_line(&mut self) {
@@ -1914,7 +1950,10 @@ impl Editor {
             if Some((output.generation, output.id)) == rspec_identity { rspec_received.push(output.line); }
             else if Some((output.generation, output.id)) == sib_identity { sib_received.push(output.line); }
             else if Some((output.generation, output.id)) == babel_identity { babel_received.push(output.line); }
-        }, |completion| { sib_completed.push(completion.clone()); babel_completed.push(completion); });
+        }, |completion| {
+            if Some((completion.generation, completion.id)) == sib_identity { sib_completed.push(completion); }
+            else if Some((completion.generation, completion.id)) == babel_identity { babel_completed.push(completion); }
+        });
         if !sib_received.is_empty() && let Some(session) = self.state.borrow_mut().sib.as_mut() {
             for line in &sib_received { session.stdout.push_str(line); session.stdout.push('\n'); }
         }
@@ -7746,6 +7785,9 @@ fn write_data_atomically(directory: &Path, name: &str, contents: &str) -> io::Re
 fn parse_host_number(value: &str, name: &str) -> Result<usize, String> {
     value.parse().map_err(|_| format!("invalid {name} {value:?}"))
 }
+
+/// ob-mermaid's temporary input file for one Babel run; deleted when the run ends.
+fn mermaid_input_path(generation: u64) -> PathBuf { std::env::temp_dir().join(format!("my-emacs-mermaid-{}-{generation}.mmd", std::process::id())) }
 
 #[cfg(test)]
 mod no_replace_rename_tests {
