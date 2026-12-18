@@ -6,7 +6,7 @@ State of the project when work moved to another computer (2026-12-13), and what 
 ## Where things stand
 
 - `main` holds milestones 1–14 plus follow-ups (M14 closed 2026-12-17). M15 is complete on `feat/ide-m15` (pending push); M16 is complete on `feat/org-m16` (pending push). Every `features.org` TODO and IN-PROGRESS entry is done.
-- Suite: 666 tests pass, 16 ignored on purpose: the real-window tests (`window_*`, run them with
+- Suite: 674 tests pass, 16 ignored on purpose: the real-window tests (`window_*`, run them with
   `-- --ignored --test-threads=1` on Hyprland workspace 2), the Wayland clipboard round trip, the
   flat-file parse benchmark and PRIMARY end-to-end. Clippy has no new warnings outside `tests/support/`.
 - Feature status lives in `features.org`; each milestone's plan, decisions and verbatim user requests

@@ -591,7 +591,15 @@ fn multiple_cursor_run_once(name: &str) -> bool {
         | "mc/skip-to-next-like-this" | "mc/edit-lines" | "undo-tree-undo" | "undo-tree-redo"
         | "keyboard-quit" | "save-buffer" | "other-window" | "split-window-below"
         | "split-window-right" | "delete-other-windows" | "windmove-left" | "windmove-right"
-        | "windmove-up" | "windmove-down" | "execute-extended-command" | "electric-pair-mode")
+        | "windmove-up" | "windmove-down" | "execute-extended-command" | "electric-pair-mode"
+        | "universal-argument")
+}
+
+fn early_dispatch_command(name: &str) -> bool {
+    matches!(name,
+        "server-edit" | "hover-help-at-point" | "yas-expand" | "yas-insert-snippet"
+        | "yas-recompile-all" | "seeing-is-believing-run" | "seeing-is-believing-mark"
+        | "indent-for-tab-command")
 }
 
 fn record_current_place(state: &mut State) {
@@ -3270,15 +3278,15 @@ impl Editor {
     /// move through history and must not become new history nodes.
     fn dispatch_command(&mut self, name: &str) {
         let point_before = self.state.borrow().buffers.current().point_char_index();
-        let advised = self.state.borrow().advised_commands.contains(name);
-        if !advised && name == "server-edit" { self.server_edit(); self.finish_dispatched_command(name, point_before); return; }
-        if !advised && name == "hover-help-at-point" { self.hide_hover(false); self.request_hover(); self.finish_dispatched_command(name, point_before); return; }
-        if !advised && name == "yas-expand" { self.expand_snippet_key(); self.finish_dispatched_command(name, point_before); return; }
-        if !advised && name == "yas-insert-snippet" { self.insert_snippet_prompt(); self.finish_dispatched_command(name, point_before); return; }
-        if !advised && name == "yas-recompile-all" { self.state.borrow_mut().echo_message = "Snippets reloaded".into(); self.finish_dispatched_command(name, point_before); return; }
-        if !advised && name == "seeing-is-believing-run" { self.start_sib(); self.finish_dispatched_command(name, point_before); return; }
-        if !advised && name == "seeing-is-believing-mark" { self.mark_sib_line(); self.finish_dispatched_command(name, point_before); return; }
-        if !advised && matches!(name, "indent-for-tab-command") && self.next_snippet_field() { self.finish_dispatched_command(name, point_before); return; }
+        let (advised, native_redispatch) = { let state = self.state.borrow(); (state.advised_commands.contains(name), state.ruby_command_dispatch) };
+        if (!advised || native_redispatch) && name == "server-edit" { self.server_edit(); self.finish_dispatched_command(name, point_before); return; }
+        if (!advised || native_redispatch) && name == "hover-help-at-point" { self.hide_hover(false); self.request_hover(); self.finish_dispatched_command(name, point_before); return; }
+        if (!advised || native_redispatch) && name == "yas-expand" { self.expand_snippet_key(); self.finish_dispatched_command(name, point_before); return; }
+        if (!advised || native_redispatch) && name == "yas-insert-snippet" { self.insert_snippet_prompt(); self.finish_dispatched_command(name, point_before); return; }
+        if (!advised || native_redispatch) && name == "yas-recompile-all" { self.state.borrow_mut().echo_message = "Snippets reloaded".into(); self.finish_dispatched_command(name, point_before); return; }
+        if (!advised || native_redispatch) && name == "seeing-is-believing-run" { self.start_sib(); self.finish_dispatched_command(name, point_before); return; }
+        if (!advised || native_redispatch) && name == "seeing-is-believing-mark" { self.mark_sib_line(); self.finish_dispatched_command(name, point_before); return; }
+        if (!advised || native_redispatch) && matches!(name, "indent-for-tab-command") && self.next_snippet_field() { self.finish_dispatched_command(name, point_before); return; }
         if !matches!(name, "expand-region" | "contract-region") { self.state.borrow_mut().expand_region_history.clear(); }
         let mirror = self.current_multiple_cursor_count() > 0 && !multiple_cursor_run_once(name) && (!advised || self.state.borrow().ruby_command_dispatch);
         if matches!(name, "undo-tree-undo" | "undo-tree-redo" | "undo-tree-visualize" | "undo-tree-visualize-parent" | "undo-tree-visualize-child" | "undo-tree-visualize-branch-left" | "undo-tree-visualize-branch-right" | "undo-tree-visualize-quit" | "undo-tree-visualize-abort") {
@@ -7764,6 +7772,7 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
         ("run_command", [command]) => {
             let state_ref = state.borrow();
             let known = crate::keys::command_names().iter().any(|name| name == command)
+                || early_dispatch_command(command)
                 || state_ref.ruby_commands.iter().any(|name| name == command);
             drop(state_ref);
             if known {

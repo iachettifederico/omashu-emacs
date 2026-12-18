@@ -102,3 +102,6 @@ user's elpa are the oracle. Clocking and export to other file types are MAYBE: o
   advised native commands mirror multiple cursors once; removing the last advice unregisters it; electric-pair gate
   covers multiple cursors; C-u is the keymap command universal-argument (user C-u bindings and C-u C-h B work, the
   prefix clears after every command); early-return commands honor advice.
+- L19 (re-verify of L18): advised early-return commands lost their original, and C-u multiplied once per fake
+  cursor; both sent back. A user binding on `C-u 2` stays shadowed: in Emacs, digits after C-u belong to
+  universal-argument-map, so that is the faithful behavior.

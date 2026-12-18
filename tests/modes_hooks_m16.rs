@@ -153,4 +153,25 @@ fn advice_runs_for_early_return_yas_commands() {
     editor.eval("EVENTS = []; Editor.advise(:\"yas-recompile-all\", :before) { EVENTS << :before }", "m16.rb");
     editor.run_command_by_name("yas-recompile-all").unwrap();
     assert_eq!(editor.eval_result("EVENTS.inspect", "m16.rb"), Ok("\"[:before]\"".into()));
+    assert_eq!(editor.echo_message(), "Snippets reloaded");
+}
+
+#[test]
+fn advised_reload_runs_original() {
+    let mut e = Editor::new(Buffer::new()).unwrap();
+    e.eval(r#"Editor.advise(:"yas-recompile-all", :before) {}"#, "probe.rb");
+    e.run_command_by_name("yas-recompile-all").unwrap();
+    assert_eq!(e.echo_message(), "Snippets reloaded");
+}
+
+#[test]
+fn universal_argument_runs_once_with_mc() {
+    let mut b = Buffer::new();
+    b.insert_str("foo foo");
+    b.set_point(0).unwrap();
+    b.set_mark_at(3).unwrap();
+    let mut e = Editor::new(b).unwrap();
+    e.run_command_by_name("mc/mark-all-like-this").unwrap();
+    e.handle_key("C-u".parse().unwrap());
+    assert_eq!(e.eval_result("Editor.prefix_argument.to_s", "probe.rb"), Ok("\"4\"".into()));
 }
