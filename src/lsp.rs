@@ -71,8 +71,10 @@ impl Manager {
     pub fn respond(&mut self, key: &ServerKey, id: Value, result: Value) -> Result<(), String> { self.send(key, serde_json::json!({"jsonrpc":"2.0", "id":id, "result":result})) }
     fn send(&mut self, key: &ServerKey, message: Value) -> Result<(), String> { let server = self.servers.get(key).ok_or_else(|| "LSP server is not running".to_owned())?; server.stdin.lock().map_err(|_| "LSP stdin lock poisoned".to_owned())?.write_all(&encode_message(&message)).map_err(|error| format!("could not write LSP message: {error}")) }
     pub fn drain(&mut self) -> Vec<(ServerKey, Value)> { let mut messages = Vec::new(); while let Ok(event) = self.receiver.try_recv() { match event { Event::Message(key, message) => messages.push((key, message)), Event::Exited(key) => if let Some(server) = self.servers.get_mut(&key) && !server.crashed_reported { server.crashed_reported = true; messages.push((key, serde_json::json!({"method":"$/my-emacs-crashed"}))); } } } for server in self.servers.values_mut() { let _ = server.child.try_wait(); } messages }
-    pub fn shutdown_all(&mut self) { let keys = self.servers.keys().cloned().collect::<Vec<_>>(); for key in &keys { let _ = self.request(key, "shutdown", Value::Null); } }
-    pub fn exit_all(&mut self) { let keys = self.servers.keys().cloned().collect::<Vec<_>>(); for key in &keys { let _ = self.notify(key, "exit", Value::Null); } }
+    pub fn shutdown(&mut self, key: &ServerKey) { let _ = self.request(key, "shutdown", Value::Null); }
+    pub fn exit(&mut self, key: &ServerKey) { let _ = self.notify(key, "exit", Value::Null); }
+    pub fn shutdown_all(&mut self) { let keys = self.servers.keys().cloned().collect::<Vec<_>>(); for key in &keys { self.shutdown(key); } }
+    pub fn exit_all(&mut self) { let keys = self.servers.keys().cloned().collect::<Vec<_>>(); for key in &keys { self.exit(key); } }
 }
 impl Default for Manager { fn default() -> Self { Self::new() } }
 impl Drop for Manager { fn drop(&mut self) { self.exit_all(); for server in self.servers.values_mut() { let _ = server.child.kill(); let _ = server.child.wait(); } } }

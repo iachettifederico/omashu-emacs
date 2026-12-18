@@ -1738,14 +1738,24 @@ impl Editor {
             let environment = self.process_environment_for(&root);
             if let Err(error) = self.lsp.start(key.clone(), &command, &environment) { self.state.borrow_mut().echo_message = error; continue; }
             let inserted = !self.lsp_buffers.contains_key(&id);
-            let incremental = self.lsp_buffers.values().find(|buffer| buffer.key == key).map(|buffer| buffer.incremental).unwrap_or(true);
-            self.lsp_buffers.entry(id).or_insert_with(|| LspBuffer { key: key.clone(), uri: format!("file://{}", path.display()), text: self.state.borrow().buffers.current().contents(), version: 0, incremental, opened: false, completion: false, formatting: false });
-            if inserted && self.lsp.initialized(&key) { self.open_lsp_buffers(&key); }
+            let (incremental, completion, formatting) = self.lsp_buffers.values().find(|buffer| buffer.key == key).map(|buffer| (buffer.incremental, buffer.completion, buffer.formatting)).unwrap_or((true, false, false));
+            self.lsp_buffers.entry(id).or_insert_with(|| LspBuffer { key: key.clone(), uri: format!("file://{}", path.display()), text: self.state.borrow().buffers.current().contents(), version: 0, incremental, opened: false, completion, formatting });
+            if inserted && self.lsp.initialized(&key) {
+                self.open_lsp_buffers(&key);
+                if formatting { let _ = self.ruby.eval("Editor::Formatting.lsp_formatter = proc { Editor.__host(\"lsp_format\") }", "<lsp formatter>"); }
+            }
             if !self.lsp.initialized(&key) && !self.lsp_pending.values().any(|pending| matches!(pending, LspPending::Initialize(existing) if existing == &key)) {
                 let params = serde_json::json!({"processId": std::process::id(), "rootUri": format!("file://{}", root.display()), "capabilities": {"general": {"positionEncodings": ["utf-16"]}, "textDocument": {"synchronization": {"dynamicRegistration": false}, "completion": {}, "hover": {}, "formatting": {}}}});
                 if let Ok(id) = self.lsp.request(&key, "initialize", params) { self.lsp_pending.insert(id, LspPending::Initialize(key)); }
             }
         }
+    }
+
+    fn install_lsp_formatters(&mut self, key: &ServerKey) {
+        let selected = self.state.borrow().buffers.current().name().to_owned();
+        let names = self.state.borrow().buffers.names().into_iter().filter(|name| self.state.borrow().buffers.get(name).is_some_and(|buffer| self.lsp_buffers.get(&buffer.id()).is_some_and(|session| session.key == *key && session.formatting))).collect::<Vec<_>>();
+        for name in names { self.switch_to_buffer(&name); let _ = self.ruby.eval("Editor::Formatting.lsp_formatter = proc { Editor.__host(\"lsp_format\") }", "<lsp formatter>"); }
+        self.switch_to_buffer(&selected);
     }
 
     fn open_lsp_buffers(&mut self, key: &ServerKey) {
@@ -1799,8 +1809,7 @@ impl Editor {
                     let incremental = capabilities.pointer("/textDocumentSync/change").and_then(serde_json::Value::as_u64) == Some(2) || capabilities.get("textDocumentSync").and_then(serde_json::Value::as_u64) == Some(2);
                     let completion = capabilities.get("completionProvider").is_some(); let formatting = capabilities.get("documentFormattingProvider").and_then(serde_json::Value::as_bool) == Some(true);
                     for buffer in self.lsp_buffers.values_mut().filter(|buffer| buffer.key == key) { buffer.incremental = incremental; buffer.completion = completion; buffer.formatting = formatting; }
-                    self.lsp.set_initialized(&key); let _ = self.lsp.notify(&key, "initialized", serde_json::json!({})); self.open_lsp_buffers(&key);
-                    if formatting && self.lsp_buffers.get(&self.state.borrow().buffers.current().id()).is_some_and(|buffer| buffer.key == key) { let _ = self.ruby.eval("Editor::Formatting.lsp_formatter = proc { Editor.__host(\"lsp_format\") }", "<lsp formatter>"); }
+                    self.lsp.set_initialized(&key); let _ = self.lsp.notify(&key, "initialized", serde_json::json!({})); self.open_lsp_buffers(&key); if formatting { self.install_lsp_formatters(&key); }
                 }
                 Some(LspPending::Completion { buffer_id, revision }) => {
                     let popup = self.lsp_buffers.get(&buffer_id).and_then(|_| {
@@ -2398,7 +2407,10 @@ impl Editor {
             state.windows.set_selected_buffer(name, point);
             killed_id
         };
-        self.lsp_buffers.remove(&killed_id);
+        if let Some(session) = self.lsp_buffers.remove(&killed_id) {
+            if self.lsp.initialized(&session.key) { let _ = self.lsp.notify(&session.key, "textDocument/didClose", serde_json::json!({"textDocument":{"uri":session.uri}})); }
+            if !self.lsp_buffers.values().any(|buffer| buffer.key == session.key) { self.lsp.shutdown(&session.key); self.lsp.exit(&session.key); }
+        }
         if self.lsp_buffers.is_empty() { self.quit_lsp(); }
         // Proc locals are VM-owned, so release their entry as the Buffer dies.
         if let Err(error) = self.ruby.eval(&format!("Editor.__forget_buffer({killed_id})"), "<my-emacs buffer cleanup>") {

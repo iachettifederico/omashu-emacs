@@ -2,7 +2,7 @@ use std::{fs, path::Path, sync::{Mutex, OnceLock}, thread, time::{Duration, Inst
 
 fn environment_lock() -> std::sync::MutexGuard<'static, ()> { static LOCK: OnceLock<Mutex<()>> = OnceLock::new(); LOCK.get_or_init(|| Mutex::new(())).lock().unwrap_or_else(|error| error.into_inner()) }
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
 use tempfile::tempdir;
 
 fn wait(editor: &mut Editor, log: &Path, predicate: impl Fn(&[serde_json::Value]) -> bool) {
@@ -22,6 +22,8 @@ fn wait_editor(editor: &mut Editor, predicate: impl Fn(&Editor) -> bool) {
     panic!("LSP editor condition was not met");
 }
 fn methods(log: &Path) -> Vec<String> { messages(log).iter().filter_map(|message| message["method"].as_str().map(str::to_owned)).collect() }
+fn press(editor: &mut Editor, keys: &str) { for key in keys.split_whitespace() { editor.handle_key(key.parse().unwrap()); } }
+fn type_text(editor: &mut Editor, text: &str) { for character in text.chars() { editor.handle_key(Key::named(KeyBase::Char(character))); } }
 fn setup(sync: u8, requests: bool, crash: bool) -> (tempfile::TempDir, std::path::PathBuf, Editor) {
     let directory = tempdir().unwrap(); fs::create_dir(directory.path().join(".git")).unwrap();
     let path = directory.path().join("example.rb"); fs::write(&path, "é😀x\n").unwrap(); let log = directory.path().join("lsp.log");
@@ -72,6 +74,58 @@ fn server_requests_are_answered_progress_is_ignored_and_crash_is_reported_once()
     let deadline = Instant::now() + Duration::from_secs(3); while Instant::now() < deadline { editor.poll_processes(); if editor.echo_message().contains("LSP server crashed") { break; } thread::sleep(Duration::from_millis(5)); }
     let first = editor.echo_message(); for _ in 0..10 { editor.poll_processes(); }
     assert!(first.contains("LSP server crashed")); assert_eq!(editor.echo_message(), first);
+}
+
+#[test]
+fn managed_buffers_get_formatting_and_completion_before_and_after_initialization() {
+    let _lock = environment_lock();
+    unsafe { std::env::set_var("FAKE_LSP_FORMATTING", "1"); std::env::set_var("FAKE_LSP_COMPLETION", "1"); std::env::set_var("FAKE_LSP_INITIALIZE_DELAY", "0.1"); }
+    let (directory, log, mut editor) = setup(2, false, false);
+    let before = directory.path().join("before.rb"); fs::write(&before, "before\n").unwrap();
+    editor.find_file(&before).unwrap();
+    editor.eval_result(&format!("Editor.setq_local(:lsp_server_command, [\"ruby\", \"{}\"])", std::env::current_dir().unwrap().join("tests/support/fake_lsp_server.rb").display()), "lsp-test.rb").unwrap();
+    editor.set_current_mode_name("ruby-mode");
+    assert!(editor.switch_to_buffer("example.rb"), "initialization completes while another managed buffer is selected");
+    wait(&mut editor, &log, |logged| logged.iter().filter(|message| message["method"] == "textDocument/didOpen").count() == 2);
+    assert!(editor.switch_to_buffer("before.rb")); editor.handle_key("H-=".parse().unwrap());
+    wait(&mut editor, &log, |logged| logged.iter().any(|message| message["method"] == "textDocument/formatting" && message["params"]["textDocument"]["uri"] == format!("file://{}", before.display())));
+    type_text(&mut editor, "em"); editor.tick(editor.next_deadline().unwrap());
+    wait(&mut editor, &log, |logged| logged.iter().any(|message| message["method"] == "textDocument/completion" && message["params"]["textDocument"]["uri"] == format!("file://{}", before.display())));
+
+    let after = directory.path().join("after.rb"); fs::write(&after, "after\n").unwrap(); editor.find_file(&after).unwrap();
+    editor.eval_result(&format!("Editor.setq_local(:lsp_server_command, [\"ruby\", \"{}\"])", std::env::current_dir().unwrap().join("tests/support/fake_lsp_server.rb").display()), "lsp-test.rb").unwrap(); editor.set_current_mode_name("ruby-mode");
+    wait(&mut editor, &log, |logged| logged.iter().any(|message| message["method"] == "textDocument/didOpen" && message["params"]["textDocument"]["uri"] == format!("file://{}", after.display())));
+    editor.handle_key("H-=".parse().unwrap());
+    wait(&mut editor, &log, |logged| logged.iter().any(|message| message["method"] == "textDocument/formatting" && message["params"]["textDocument"]["uri"] == format!("file://{}", after.display())));
+}
+
+#[test]
+fn lsp_inherits_the_project_direnv_environment() {
+    let _lock = environment_lock(); let directory = tempdir().unwrap(); fs::create_dir(directory.path().join(".git")).unwrap();
+    let path = directory.path().join("example.rb"); fs::write(&path, "x\n").unwrap(); fs::write(directory.path().join(".envrc"), "export FOO=lsp\n").unwrap();
+    let bin = directory.path().join("bin"); fs::create_dir(&bin).unwrap(); let direnv = bin.join("direnv"); fs::copy("tests/support/fake_direnv", &direnv).unwrap();
+    #[cfg(unix)] { use std::os::unix::fs::PermissionsExt; fs::set_permissions(&direnv, fs::Permissions::from_mode(0o755)).unwrap(); }
+    let environment = directory.path().join("env.json"); fs::write(&environment, r#"{"FOO":"lsp"}"#).unwrap(); let log = directory.path().join("lsp.log");
+    unsafe { std::env::set_var("FAKE_DIRENV_JSON", &environment); std::env::set_var("FAKE_DIRENV_LOG", directory.path().join("direnv.log")); std::env::set_var("FAKE_LSP_LOG", &log); std::env::set_var("FAKE_LSP_SYNC", "2"); std::env::set_var("FAKE_LSP_CRASH", "0"); std::env::set_var("PATH", format!("{}:{}", bin.display(), std::env::var("PATH").unwrap())); }
+    let mut editor = Editor::new(Buffer::open(&path).unwrap()).unwrap();
+    wait_editor(&mut editor, |editor| editor.process_environment_value("FOO") == Some("lsp".into()));
+    editor.eval_result(&format!("Editor.setq_local(:lsp_server_command, [\"ruby\", \"{}\"])", std::env::current_dir().unwrap().join("tests/support/fake_lsp_server.rb").display()), "lsp-test.rb").unwrap(); editor.set_current_mode_name("ruby-mode");
+    wait(&mut editor, &log, |logged| logged.iter().any(|message| message["event"] == "env"));
+    assert!(messages(&log).iter().any(|message| message["event"] == "env" && message["FOO"] == "lsp"));
+}
+
+#[test]
+fn wgrep_save_notifies_lsp_and_killing_buffers_closes_then_stops_the_server() {
+    let _lock = environment_lock(); let (directory, log, mut editor) = setup(2, false, false);
+    wait(&mut editor, &log, |logged| logged.iter().any(|message| message["method"] == "textDocument/didOpen"));
+    editor.goto_char(4).unwrap(); for _ in 0..4 { press(&mut editor, "DEL"); } type_text(&mut editor, "needle\n"); editor.handle_key("C-x".parse().unwrap()); editor.handle_key("C-s".parse().unwrap());
+    wait(&mut editor, &log, |logged| logged.iter().any(|message| message["method"] == "textDocument/didSave"));
+    press(&mut editor, "C-c r"); type_text(&mut editor, "needle");
+    let deadline = Instant::now() + Duration::from_secs(3); while Instant::now() < deadline { editor.poll_processes(); if editor.minibuffer().is_some_and(|view| !view.candidates.is_empty()) { break; } thread::sleep(Duration::from_millis(5)); }
+    press(&mut editor, "C-. E C-c C-e C-< C-n C-n C-a C-e"); for _ in 0..6 { press(&mut editor, "DEL"); } type_text(&mut editor, "changed"); press(&mut editor, "C-c C-c");
+    wait(&mut editor, &log, |logged| logged.iter().filter(|message| message["method"] == "textDocument/didSave" && message["params"]["textDocument"]["uri"] == format!("file://{}", directory.path().join("example.rb").display())).count() == 2);
+    assert!(editor.switch_to_buffer("example.rb")); assert!(editor.kill_current_buffer());
+    wait(&mut editor, &log, |logged| logged.iter().any(|message| message["method"] == "textDocument/didClose") && logged.iter().any(|message| message["method"] == "shutdown") && logged.iter().any(|message| message["method"] == "exit"));
 }
 
 #[test]
