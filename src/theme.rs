@@ -77,6 +77,37 @@ impl Theme {
         // Its metadata leaves colors unspecified, so Emacs's inverse-video cursor
         // resolves by swapping the recorded default face rather than a hard-coded palette.
         faces.push(("mc/cursor-face".into(), parse_mc_cursor_face(include_str!("../fixtures/multiple-cursors.json"), default)));
+        // Org faces inherit from Doom One's semantic palette.  Batch Emacs cannot
+        // resolve those inheritances (M16 L8), so keep this explicit mapping.
+        for (name, foreground, bold, italic, underline) in [
+            ("org-level-1", Rgb(0xa9, 0xa1, 0xe1), true, false, false), ("org-level-2", Rgb(0x51, 0xaf, 0xef), true, false, false),
+            ("org-level-3", Rgb(0x98, 0xbe, 0x65), true, false, false), ("org-level-4", Rgb(0xec, 0xbe, 0x7b), true, false, false),
+            ("org-level-5", Rgb(0xc6, 0x78, 0xdd), true, false, false), ("org-level-6", Rgb(0x46, 0xd9, 0xff), true, false, false),
+            ("org-level-7", Rgb(0xda, 0x85, 0x48), true, false, false), ("org-level-8", Rgb(0x4d, 0xb5, 0xbd), true, false, false),
+            ("org-todo", Rgb(0xff, 0x6c, 0x6b), true, false, false), ("org-done", Rgb(0x98, 0xbe, 0x65), true, false, false),
+            ("org-tag", Rgb(0x5b, 0x62, 0x68), false, false, false), ("org-priority", Rgb(0xff, 0x6c, 0x6b), true, false, false),
+            ("org-link", Rgb(0x51, 0xaf, 0xef), false, false, true), ("org-document-title", Rgb(0xa9, 0xa1, 0xe1), true, false, false),
+            ("org-document-info", Rgb(0x5b, 0x62, 0x68), false, false, false), ("org-document-info-keyword", Rgb(0x5b, 0x62, 0x68), false, false, false),
+            ("org-block", Rgb(0xbb, 0xc2, 0xcf), false, false, false), ("org-block-begin-line", Rgb(0x5b, 0x62, 0x68), false, false, false),
+            ("org-block-end-line", Rgb(0x5b, 0x62, 0x68), false, false, false), ("org-table", Rgb(0x98, 0xbe, 0x65), false, false, false),
+            ("org-list-dt", Rgb(0xc6, 0x78, 0xdd), true, false, false), ("org-checkbox", Rgb(0x5b, 0x62, 0x68), false, false, false),
+            ("org-code", Rgb(0x98, 0xbe, 0x65), false, false, false), ("org-verbatim", Rgb(0x98, 0xbe, 0x65), false, false, false),
+            ("org-quote", Rgb(0xbb, 0xc2, 0xcf), false, true, false), ("org-headline-done", Rgb(0x98, 0xbe, 0x65), false, false, false),
+            ("org-table-row", Rgb(0x98, 0xbe, 0x65), false, false, false),
+            ("bold", Rgb(0xbb, 0xc2, 0xcf), true, false, false), ("italic", Rgb(0xbb, 0xc2, 0xcf), false, true, false),
+            ("underline", Rgb(0xbb, 0xc2, 0xcf), false, false, true),
+        ] { faces.push((name.into(), Face { foreground, background: None, bold, italic, underline })); }
+        // Org's source-body faces inherit Doom One's semantic palette as well.
+        // Keep their names stable for the S4 injection layer while resolving the
+        // recorded S1 combinations against the same palette as their outer block.
+        for (name, foreground) in [
+            ("font-lock-builtin-face", Rgb(0xc6, 0x78, 0xdd)),
+            ("font-lock-constant-face", Rgb(0xa9, 0xa1, 0xe1)),
+            ("font-lock-string-face", Rgb(0x98, 0xbe, 0x65)),
+        ] {
+            let (_, face) = faces.iter_mut().find(|(face_name, _)| face_name == name).expect("theme fixture has Org source face");
+            face.foreground = foreground;
+        }
         Self { faces }
     }
 
@@ -185,6 +216,13 @@ pub fn marginalia_face(face: &str) -> &'static str {
 }
 
 pub fn capture_face(capture: &str) -> &'static str {
+    if let Some(face) = match capture {
+        "org-level-1" => Some("org-level-1"), "org-level-2" => Some("org-level-2"), "org-level-3" => Some("org-level-3"), "org-level-4" => Some("org-level-4"),
+        "org-block" => Some("org-block"), "org-block-begin-line" => Some("org-block-begin-line"), "org-block-end-line" => Some("org-block-end-line"),
+        "org-document-title" => Some("org-document-title"), "org-document-info" => Some("org-document-info"), "org-document-info-keyword" => Some("org-document-info-keyword"),
+        "org-link" => Some("org-link"), "org-table" => Some("org-table"), "org-quote" => Some("org-quote"),
+        "(org-list-dt)" => Some("org-list-dt"), "(org-checkbox)" => Some("org-checkbox"), "(org-code)" => Some("org-code"), "(org-verbatim)" => Some("org-verbatim"), _ => None,
+    } { return face; }
     match capture.split_once(':') {
         Some((language, capture)) => capture_face_for_language(language, capture),
         None => shared_capture_face(capture),

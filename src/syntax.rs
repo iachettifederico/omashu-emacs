@@ -53,6 +53,7 @@ pub fn mode_name_for_path(path: &Path) -> Option<&'static str> {
         "Dockerfile" => "dockerfile-ts-mode",
         name if name.ends_with(".dockerfile") => "dockerfile-ts-mode",
         name if name.ends_with(".journal") => "ledger-mode",
+        name if name.ends_with(".org") => "org-mode",
         _ => match language_for_path(path)? {
             Language::Ruby => "ruby-mode",
             Language::Json => "js-json-mode",

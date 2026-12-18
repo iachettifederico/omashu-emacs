@@ -554,6 +554,7 @@ impl Buffer {
     /// the last query pattern/capture when spans have equal specificity.
     pub fn highlights(&self, start_line: usize, end_line: usize) -> Vec<(usize, usize, usize, String)> {
         if self.mode_name == "ledger-mode" { return crate::syntax::comment_string_highlights(&self.text, start_line, end_line, ';'); }
+        if self.mode_name == "org-mode" { return crate::org::highlights(&self.text, start_line, end_line); }
         if matches!(self.mode_name.as_str(), "dockerfile-ts-mode" | "dockerfile-ts-mode-maybe") {
             return crate::syntax::comment_string_highlights(&self.text, start_line, end_line, '#');
         }
