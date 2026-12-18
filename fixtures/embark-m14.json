@@ -1,0 +1,1686 @@
+[
+  {
+    "name": "record-embark-m14--file-candidate",
+    "outcome": "quit",
+    "error": null,
+    "files": [],
+    "snapshots": [
+      {
+        "label": "file-candidate",
+        "message": null,
+        "minibuffer": {
+          "prompt": "Find file: ",
+          "contents": "<RUN>embark-delete.txt",
+          "candidates": [
+            "embark-delete.txt"
+          ],
+          "index": 0
+        },
+        "bindings": [
+          {
+            "key": "d",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "r",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "h",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "E",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "e",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "RET",
+            "command": "vertico-exit"
+          }
+        ],
+        "buffers": [
+          " *Minibuf-1*",
+          "*scratch*",
+          " *Minibuf-0*",
+          "*Messages*",
+          " *Echo Area 0*",
+          " *Echo Area 1*",
+          "*Async-native-compile-log*"
+        ],
+        "buffer": {
+          "name": " *Minibuf-1*",
+          "mode": "minibuffer-mode",
+          "point": 69,
+          "text": "Find file: <RUN>embark-delete.txt"
+        }
+      },
+      {
+        "label": "file-action-menu",
+        "message": null,
+        "minibuffer": {
+          "prompt": "Find file: ",
+          "contents": "<RUN>embark-delete.txt",
+          "candidates": [
+            "embark-delete.txt"
+          ],
+          "index": 0
+        },
+        "bindings": [
+          {
+            "key": "d",
+            "command": "delete-file"
+          },
+          {
+            "key": "r",
+            "command": "rename-file"
+          },
+          {
+            "key": "h",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "E",
+            "command": "embark-export"
+          },
+          {
+            "key": "e",
+            "command": "eww-open-file"
+          },
+          {
+            "key": "RET",
+            "command": "find-file"
+          }
+        ],
+        "buffers": [
+          " *Minibuf-1*",
+          "*scratch*",
+          " *Minibuf-0*",
+          "*Messages*",
+          " *Echo Area 0*",
+          " *Echo Area 1*",
+          "*Async-native-compile-log*"
+        ],
+        "buffer": {
+          "name": " *Minibuf-1*",
+          "mode": "minibuffer-mode",
+          "point": 69,
+          "text": "Find file: <RUN>embark-delete.txt"
+        }
+      },
+      {
+        "label": "after-delete-file",
+        "message": null,
+        "minibuffer": null,
+        "bindings": [
+          {
+            "key": "d",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "r",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "h",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "E",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "e",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "RET",
+            "command": "newline"
+          }
+        ],
+        "buffers": [
+          "*scratch*",
+          " *Minibuf-1*",
+          " *Minibuf-0*",
+          "*Messages*",
+          " *Echo Area 0*",
+          " *Echo Area 1*",
+          "*Async-native-compile-log*"
+        ],
+        "buffer": {
+          "name": "*scratch*",
+          "mode": "lisp-interaction-mode",
+          "point": 1,
+          "text": ""
+        }
+      }
+    ]
+  },
+  {
+    "name": "record-embark-m14--command-candidate",
+    "outcome": "quit",
+    "error": null,
+    "files": [],
+    "snapshots": [
+      {
+        "label": "command-candidate",
+        "message": null,
+        "minibuffer": {
+          "prompt": "M-x ",
+          "contents": "forward-char",
+          "candidates": [
+            "forward-char",
+            "delete-forward-char"
+          ],
+          "index": 0
+        },
+        "bindings": [
+          {
+            "key": "d",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "r",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "h",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "E",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "e",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "RET",
+            "command": "vertico-exit"
+          }
+        ],
+        "buffers": [
+          " *Minibuf-1*",
+          "*scratch*",
+          " *Minibuf-0*",
+          "*Messages*",
+          " *Echo Area 0*",
+          " *Echo Area 1*",
+          "*Async-native-compile-log*"
+        ],
+        "buffer": {
+          "name": " *Minibuf-1*",
+          "mode": "minibuffer-mode",
+          "point": 17,
+          "text": "M-x forward-char"
+        }
+      },
+      {
+        "label": "command-action-menu",
+        "message": null,
+        "minibuffer": {
+          "prompt": "M-x ",
+          "contents": "forward-char",
+          "candidates": [
+            "forward-char",
+            "delete-forward-char"
+          ],
+          "index": 0
+        },
+        "bindings": [
+          {
+            "key": "d",
+            "command": "embark-find-definition"
+          },
+          {
+            "key": "r",
+            "command": "xref-find-references"
+          },
+          {
+            "key": "h",
+            "command": "describe-symbol"
+          },
+          {
+            "key": "E",
+            "command": "embark-export"
+          },
+          {
+            "key": "e",
+            "command": "pp-eval-expression"
+          },
+          {
+            "key": "RET",
+            "command": "embark-find-definition"
+          }
+        ],
+        "buffers": [
+          " *Minibuf-1*",
+          "*scratch*",
+          " *Minibuf-0*",
+          "*Messages*",
+          " *Echo Area 0*",
+          " *Echo Area 1*",
+          "*Async-native-compile-log*"
+        ],
+        "buffer": {
+          "name": " *Minibuf-1*",
+          "mode": "minibuffer-mode",
+          "point": 17,
+          "text": "M-x forward-char"
+        }
+      },
+      {
+        "label": "after-describe-command",
+        "message": "Type C-x 1 to delete the help window, C-M-v to scroll help.",
+        "minibuffer": null,
+        "bindings": [
+          {
+            "key": "d",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "r",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "h",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "E",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "e",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "RET",
+            "command": "newline"
+          }
+        ],
+        "buffers": [
+          "*scratch*",
+          " *Minibuf-1*",
+          " *Minibuf-0*",
+          "*Messages*",
+          " *Echo Area 0*",
+          " *Echo Area 1*",
+          "*Async-native-compile-log*",
+          "*Help*"
+        ],
+        "buffer": {
+          "name": "*scratch*",
+          "mode": "lisp-interaction-mode",
+          "point": 1,
+          "text": ""
+        }
+      }
+    ]
+  },
+  {
+    "name": "record-embark-m14--dwim-file",
+    "outcome": "recorded",
+    "error": null,
+    "files": [
+      "dwim.txt"
+    ],
+    "snapshots": [
+      {
+        "label": "after-dwim-file",
+        "message": null,
+        "minibuffer": null,
+        "bindings": [
+          {
+            "key": "d",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "r",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "h",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "E",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "e",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "RET",
+            "command": "newline"
+          }
+        ],
+        "buffers": [
+          "dwim.txt",
+          "*embark dwim*",
+          " *Minibuf-1*",
+          "*scratch*",
+          " *Minibuf-0*",
+          "*Messages*",
+          " *Echo Area 0*",
+          " *Echo Area 1*",
+          "*Async-native-compile-log*"
+        ],
+        "buffer": {
+          "name": "dwim.txt",
+          "mode": "text-mode",
+          "point": 1,
+          "text": "dwim file\n"
+        }
+      }
+    ]
+  },
+  {
+    "name": "record-embark-m14--bindings-global",
+    "outcome": "recorded",
+    "error": null,
+    "files": [],
+    "snapshots": [
+      {
+        "label": "global-bindings-candidates",
+        "message": null,
+        "minibuffer": {
+          "prompt": "Command: ",
+          "contents": "",
+          "candidates": [
+            "SPC..~                                self-insert-command",
+            "..\\377                                  self-insert-command",
+            "C-j                                   eval-print-last-sexp",
+            "DEL                                   backward-delete-char-untabify",
+            "C-@                                   set-mark-command",
+            "C-a                                   move-beginning-of-line",
+            "C-b                                   backward-char",
+            "C-d                                   delete-char",
+            "C-e                                   move-end-of-line",
+            "C-f                                   forward-char",
+            "C-g                                   keyboard-quit",
+            "TAB                                   indent-for-tab-command",
+            "C-k                                   kill-line",
+            "C-l                                   recenter-top-bottom",
+            "RET                                   newline",
+            "C-n                                   next-line",
+            "C-o                                   open-line",
+            "C-p                                   previous-line",
+            "C-q                                   quoted-insert",
+            "C-r                                   isearch-backward",
+            "C-s                                   isearch-forward",
+            "C-t                                   transpose-chars",
+            "C-u                                   universal-argument",
+            "C-v                                   scroll-up-command",
+            "C-w                                   kill-region",
+            "C-y                                   yank",
+            "C-z                                   suspend-frame",
+            "C-\\                                   toggle-input-method",
+            "C-]                                   abort-recursive-edit",
+            "C-_                                   undo",
+            "C-;                                   embark-dwim",
+            "C-.                                   embark-act",
+            "<xterm-paste>                         xterm-paste",
+            "C-<wheel-up>                          mouse-wheel-text-scale",
+            "C-<wheel-down>                        mouse-wheel-text-scale",
+            "C-<mouse-5>                           mouse-wheel-text-scale",
+            "C-<mouse-4>                           mouse-wheel-text-scale",
+            "C-M-<wheel-up>                        mouse-wheel-global-text-scale",
+            "C-M-<wheel-down>                      mouse-wheel-global-text-scale",
+            "C-M-<mouse-5>                         mouse-wheel-global-text-scale",
+            "C-M-<mouse-4>                         mouse-wheel-global-text-scale",
+            "M-<wheel-right>                       mwheel-scroll",
+            "M-<wheel-left>                        mwheel-scroll",
+            "M-<wheel-up>                          mwheel-scroll",
+            "M-<wheel-down>                        mwheel-scroll",
+            "M-<mouse-7>                           mwheel-scroll",
+            "M-<mouse-6>                           mwheel-scroll",
+            "M-<mouse-5>                           mwheel-scroll",
+            "M-<mouse-4>                           mwheel-scroll",
+            "S-<wheel-right>                       mwheel-scroll",
+            "S-<wheel-left>                        mwheel-scroll",
+            "S-<wheel-up>                          mwheel-scroll",
+            "S-<wheel-down>                        mwheel-scroll",
+            "S-<mouse-7>                           mwheel-scroll",
+            "S-<mouse-6>                           mwheel-scroll",
+            "S-<mouse-5>                           mwheel-scroll",
+            "S-<mouse-4>                           mwheel-scroll",
+            "<wheel-right>                         mwheel-scroll",
+            "<wheel-left>                          mwheel-scroll",
+            "<wheel-up>                            mwheel-scroll",
+            "<wheel-down>                          mwheel-scroll",
+            "<mouse-7>                             mwheel-scroll",
+            "<mouse-6>                             mwheel-scroll",
+            "<mouse-5>                             mwheel-scroll",
+            "<mouse-4>                             mwheel-scroll",
+            "<touchscreen-pinch>                   touch-screen-pinch",
+            "<touchscreen-restart-drag>            touch-screen-restart-drag",
+            "<touchscreen-drag>                    touch-screen-drag",
+            "<touchscreen-hold>                    touch-screen-hold",
+            "<touchscreen-scroll>                  touch-screen-scroll",
+            "menu-item                             tool bar",
+            "menu-item                             tab bar",
+            "C-<f10>                               buffer-menu-open",
+            "<f10>                                 menu-bar-open",
+            "menu-item                             Menu Bar",
+            "S-<down-mouse-1>                      mouse-appearance-menu",
+            "C-<down-mouse-1>                      mouse-buffer-menu",
+            "<mouse-3>                             mouse-save-then-kill",
+            "<mouse-2>                             mouse-yank-primary",
+            "<drag-mouse-1>                        mouse-set-region",
+            "<mouse-1>                             mouse-set-point",
+            "<down-mouse-1>                        mouse-drag-region",
+            "C-M-<mouse-1>                         mouse-set-point",
+            "C-M-<drag-mouse-1>                    ignore",
+            "C-M-<down-mouse-1>                    mouse-drag-region-rectangle",
+            "M-<mouse-2>                           mouse-yank-secondary",
+            "M-<mouse-3>                           mouse-secondary-save-then-kill",
+            "M-<down-mouse-1>                      mouse-drag-secondary",
+            "M-<drag-mouse-1>                      mouse-set-secondary",
+            "M-<mouse-1>                           mouse-start-secondary",
+            "S-<f10>                               context-menu-open",
+            "M-<f10>                               toggle-frame-maximized",
+            "<f11>                                 toggle-frame-fullscreen",
+            "<compose-last-chars>                  compose-last-chars",
+            "<f4>                                  kmacro-end-or-call-macro",
+            "<f3>                                  kmacro-start-macro-or-insert-counter",
+            "<pinch>                               text-scale-pinch",
+            "<text-conversion>                     analyze-text-conversion",
+            "C-M-<backspace>                       backward-kill-sexp",
+            "C-M-<delete>                          backward-kill-sexp",
+            "C-M-<end>                             end-of-defun",
+            "C-M-<home>                            beginning-of-defun",
+            "C-M-<down>                            down-list",
+            "C-M-<up>*                             backward-up-list",
+            "C-M-<right>*                          forward-sexp",
+            "C-M-<left>*                           backward-sexp",
+            "S-<delete>                            kill-region",
+            "C-<backspace>                         backward-kill-word",
+            "C-<delete>                            kill-word",
+            "C-<left>                              left-word",
+            "C-<right>                             right-word",
+            "M-<left>                              left-word",
+            "M-<right>                             right-word",
+            "<mouse-movement>                      ignore-preserving-kill-region",
+            "<touch-end>                           ignore",
+            "<deletechar>                          delete-forward-char",
+            "<deleteline>                          kill-line",
+            "<insertline>                          open-line",
+            "<open>                                find-file",
+            "<again>                               repeat-complex-command",
+            "<redo>                                repeat-complex-command",
+            "<undo>                                undo",
+            "<cut>                                 kill-region",
+            "<paste>                               yank",
+            "<copy>                                kill-ring-save",
+            "S-<insertchar>                        yank",
+            "C-<insertchar>                        kill-ring-save",
+            "<insertchar>                          overwrite-mode",
+            "S-<insert>                            yank",
+            "C-<insert>                            kill-ring-save",
+            "<insert>                              overwrite-mode",
+            "<execute>                             execute-extended-command",
+            "M-<begin>                             beginning-of-buffer-other-window",
+            "<begin>                               beginning-of-buffer",
+            "M-<end>                               end-of-buffer-other-window",
+            "C-<end>                               end-of-buffer",
+            "<end>                                 move-end-of-line",
+            "M-<prior>                             scroll-other-window-down",
+            "M-<next>                              scroll-other-window",
+            "C-<next>                              scroll-left",
+            "C-<prior>                             scroll-right",
+            "C-<down>*                             forward-paragraph",
+            "C-<up>*                               backward-paragraph",
+            "<next>                                scroll-up-command",
+            "<prior>                               scroll-down-command",
+            "<down>                                next-line",
+            "<right>                               right-char",
+            "<up>                                  previous-line",
+            "<left>                                left-char",
+            "M-<home>                              beginning-of-buffer-other-window",
+            "C-<home>                              beginning-of-buffer",
+            "<home>                                move-beginning-of-line",
+            "C-S-<backspace>                       kill-whole-line",
+            "<Scroll_Lock>                         scroll-lock-mode",
+            "<find>                                search-forward",
+            "<menu>                                execute-extended-command",
+            "C-SPC                                 set-mark-command",
+            "<XF86Back>                            previous-buffer",
+            "<XF86Forward>                         next-buffer",
+            "C-?                                   undo-redo",
+            "C-/                                   undo",
+            "<make-frame-visible>                  ignore",
+            "<iconify-frame>                       ignore",
+            "<delete-frame>                        handle-delete-frame",
+            "<select-window>                       handle-select-window",
+            "<switch-frame>                        handle-switch-frame",
+            "menu-item                             Lisp-Interaction",
+            "<menu-bar> <mouse-1>                  menu-bar-open-mouse",
+            "<menu-bar> <help-menu>                Help",
+            "<menu-bar> <file>                     File",
+            "<menu-bar> <edit>                     Edit",
+            "<menu-bar> <options>                  Options",
+            "<menu-bar> <buffer>                   Buffers",
+            "<menu-bar> <tools>                    Tools",
+            "C-c C-b                               elisp-byte-compile-buffer",
+            "C-c C-e                               elisp-eval-region-or-buffer",
+            "C-c M-g                               magit-file-dispatch",
+            "C-M-i                                 completion-at-point",
+            "C-M-q                                 indent-pp-sexp",
+            "C-M-x                                 eval-defun",
+            "M-q                                   prog-fill-reindent-defun",
+            "C-M-@                                 mark-sexp",
+            "C-M-a                                 beginning-of-defun",
+            "C-M-b*                                backward-sexp",
+            "C-M-c                                 exit-recursive-edit",
+            "C-M-d                                 down-list",
+            "C-M-e                                 end-of-defun",
+            "C-M-f*                                forward-sexp",
+            "C-M-h                                 mark-defun",
+            "C-M-j                                 default-indent-new-line",
+            "C-M-k                                 kill-sexp",
+            "C-M-l                                 reposition-window",
+            "C-M-n*                                forward-list",
+            "C-M-o                                 split-line",
+            "C-M-p*                                backward-list",
+            "C-M-r                                 isearch-backward-regexp",
+            "C-M-s                                 isearch-forward-regexp",
+            "C-M-t*                                transpose-sexps",
+            "C-M-u*                                backward-up-list",
+            "C-M-v                                 scroll-other-window",
+            "C-M-w                                 append-next-kill",
+            "C-M-\\                                 indent-region",
+            "C-M-_                                 undo-redo",
+            "M-SPC                                 cycle-spacing",
+            "M-!                                   shell-command",
+            "M-$                                   ispell-word",
+            "M-%                                   query-replace",
+            "M-&                                   async-shell-command",
+            "M-'                                   abbrev-prefix-mark",
+            "M-(                                   insert-parentheses",
+            "M-)                                   move-past-close-and-reindent",
+            "M-,                                   xref-go-back",
+            "M-.                                   xref-find-definitions",
+            "M-/                                   dabbrev-expand",
+            "M-:                                   eval-expression",
+            "M-;                                   comment-dwim",
+            "M-<                                   beginning-of-buffer",
+            "M-=                                   count-words-region",
+            "M->                                   end-of-buffer",
+            "M-?                                   xref-find-references",
+            "M-@                                   mark-word",
+            "M-X                                   execute-extended-command-for-buffer",
+            "M-\\                                   delete-horizontal-space",
+            "M-^                                   delete-indentation",
+            "M-`                                   tmm-menubar",
+            "M-a*                                  backward-sentence",
+            "M-b                                   backward-word",
+            "M-c                                   capitalize-word",
+            "M-d                                   kill-word",
+            "M-e*                                  forward-sentence",
+            "M-f                                   forward-word",
+            "M-h                                   mark-paragraph",
+            "M-i                                   tab-to-tab-stop",
+            "M-j                                   default-indent-new-line",
+            "M-k                                   kill-sentence",
+            "M-l                                   downcase-word",
+            "M-m                                   back-to-indentation",
+            "M-r                                   move-to-window-line-top-bottom",
+            "M-t                                   transpose-words",
+            "M-u                                   upcase-word",
+            "M-v                                   scroll-down-command",
+            "M-w                                   kill-ring-save",
+            "M-x                                   execute-extended-command",
+            "M-y                                   yank-pop",
+            "M-z                                   zap-to-char",
+            "M-{*                                  backward-paragraph",
+            "M-|                                   shell-command-on-region",
+            "M-}*                                  forward-paragraph",
+            "M-~                                   not-modified",
+            "M-DEL                                 backward-kill-word",
+            "C-M-%                                 query-replace-regexp",
+            "ESC <f10>                             toggle-frame-maximized",
+            "C-M-.                                 xref-find-apropos",
+            "C-M-,                                 xref-go-forward",
+            "C-M-/                                 dabbrev-completion",
+            "C-M-S-l                               recenter-other-window",
+            "ESC C-<backspace>                     backward-kill-sexp",
+            "ESC C-<delete>                        backward-kill-sexp",
+            "C-M-SPC                               mark-sexp",
+            "ESC C-<end>                           end-of-defun",
+            "ESC C-<home>                          beginning-of-defun",
+            "ESC C-<down>                          down-list",
+            "ESC C-<up>*                           backward-up-list",
+            "ESC C-<right>*                        forward-sexp",
+            "ESC C-<left>*                         backward-sexp",
+            "ESC <left>                            backward-word",
+            "ESC <right>                           forward-word",
+            "ESC <begin>                           beginning-of-buffer-other-window",
+            "ESC <end>                             end-of-buffer-other-window",
+            "C-M-S-v                               scroll-other-window-down",
+            "ESC <prior>                           scroll-other-window-down",
+            "ESC <next>                            scroll-other-window",
+            "ESC <home>                            beginning-of-buffer-other-window",
+            "ESC M-:                               eval-expression",
+            "ESC ESC ESC                           keyboard-escape-quit",
+            "M-g i                                 imenu",
+            "M-g TAB                               move-to-column",
+            "M-g p                                 previous-error",
+            "M-g n                                 next-error",
+            "M-g g                                 goto-line",
+            "M-g c                                 goto-char",
+            "M-g M-p                               previous-error",
+            "M-g M-n                               next-error",
+            "M-g M-g                               goto-line",
+            "M-s .                                 isearch-forward-symbol-at-point",
+            "M-s _                                 isearch-forward-symbol",
+            "M-s w                                 isearch-forward-word",
+            "M-s o                                 occur",
+            "M-s h w                               hi-lock-write-interactive-patterns",
+            "M-s h f                               hi-lock-find-patterns",
+            "M-s h u                               unhighlight-regexp",
+            "M-s h .                               highlight-symbol-at-point",
+            "M-s h l                               highlight-lines-matching-regexp",
+            "M-s h p                               highlight-phrase",
+            "M-s h r                               highlight-regexp",
+            "M-s M-.                               isearch-forward-thing-at-point",
+            "M-s M-w                               eww-search-words",
+            "C-h B                                 embark-bindings",
+            "C-h q                                 help-quit",
+            "C-h x                                 describe-command",
+            "C-h w                                 where-is",
+            "C-h v                                 describe-variable",
+            "C-h t                                 help-with-tutorial",
+            "C-h s                                 describe-syntax",
+            "C-h R                                 info-display-manual",
+            "C-h r                                 info-emacs-manual",
+            "C-h P                                 describe-package",
+            "C-h p                                 finder-by-keyword",
+            "C-h n                                 view-emacs-news",
+            "C-h o                                 describe-symbol",
+            "C-h m                                 describe-mode",
+            "C-h l                                 view-lossage",
+            "C-h k                                 describe-key",
+            "C-h i                                 info",
+            "C-h u                                 apropos-user-option",
+            "C-h h                                 view-hello-file",
+            "C-h g                                 describe-gnu-project",
+            "C-h f                                 describe-function",
+            "C-h e                                 view-echo-area-messages",
+            "C-h d                                 apropos-documentation",
+            "C-h c                                 describe-key-briefly",
+            "C-h b                                 describe-bindings",
+            "C-h a                                 apropos-command",
+            "C-h S                                 info-lookup-symbol",
+            "C-h L                                 describe-language-environment",
+            "C-h K                                 Info-goto-emacs-key-command-node",
+            "C-h I                                 describe-input-method",
+            "C-h F                                 Info-goto-emacs-command-node",
+            "C-h C                                 describe-coding-system",
+            "C-h C-\\                               describe-input-method",
+            "C-h C-w                               describe-no-warranty",
+            "C-h C-t                               view-emacs-todo",
+            "C-h C-s                               search-forward-help-for-help",
+            "C-h C-q                               help-quick-toggle",
+            "C-h C-p                               view-emacs-problems",
+            "C-h C-o                               describe-distribution",
+            "C-h C-n                               view-emacs-news",
+            "C-h RET                               view-order-manuals",
+            "C-h C-f                               view-emacs-FAQ",
+            "C-h C-e                               view-external-packages",
+            "C-h C-d                               view-emacs-debugging",
+            "C-h C-c                               describe-copying",
+            "C-h C-a                               about-emacs",
+            "C-h ?                                 help-for-help",
+            "C-h .                                 display-local-help",
+            "C-h <f1>                              help-for-help",
+            "C-h <help>                            help-for-help",
+            "C-h C-h                               help-for-help",
+            "C-h 4 s                               help-find-source",
+            "C-h 4 i                               info-other-window",
+            "C-x C-@                               pop-global-mark",
+            "C-x C-b                               list-buffers",
+            "C-x C-c                               save-buffers-kill-terminal",
+            "C-x C-d                               list-directory",
+            "C-x C-e                               eval-last-sexp",
+            "C-x C-f                               find-file",
+            "C-x TAB                               indent-rigidly",
+            "C-x C-j                               dired-jump",
+            "C-x C-l                               downcase-region",
+            "C-x C-n                               set-goal-column",
+            "C-x C-o                               delete-blank-lines",
+            "C-x C-p                               mark-page",
+            "C-x C-q                               read-only-mode",
+            "C-x C-r                               find-file-read-only",
+            "C-x C-s                               save-buffer",
+            "C-x C-t                               transpose-lines",
+            "C-x C-u                               upcase-region",
+            "C-x C-v                               find-alternate-file",
+            "C-x C-w                               write-file",
+            "C-x C-x                               exchange-point-and-mark",
+            "C-x C-z                               suspend-frame",
+            "C-x SPC                               rectangle-mark-mode",
+            "C-x $                                 set-selective-display",
+            "C-x '                                 expand-abbrev",
+            "C-x (                                 kmacro-start-macro",
+            "C-x )                                 kmacro-end-macro",
+            "C-x *                                 calc-dispatch",
+            "C-x +                                 balance-windows",
+            "C-x -                                 shrink-window-if-larger-than-buffer",
+            "C-x .                                 set-fill-prefix",
+            "C-x 0                                 delete-window",
+            "C-x 1                                 delete-other-windows",
+            "C-x 2                                 split-window-below",
+            "C-x 3                                 split-window-right",
+            "C-x ;                                 comment-set-column",
+            "C-x <                                 scroll-left",
+            "C-x =                                 what-cursor-position",
+            "C-x >                                 scroll-right",
+            "C-x O                                 other-window-backward",
+            "C-x [                                 backward-page",
+            "C-x \\                                 activate-transient-input-method",
+            "C-x ]                                 forward-page",
+            "C-x ^                                 enlarge-window",
+            "C-x `                                 next-error",
+            "C-x b                                 switch-to-buffer",
+            "C-x d                                 dired",
+            "C-x e                                 kmacro-end-and-call-macro",
+            "C-x f                                 set-fill-column",
+            "C-x g                                 magit-status",
+            "C-x h                                 mark-whole-buffer",
+            "C-x i                                 insert-file",
+            "C-x k                                 kill-buffer",
+            "C-x l                                 count-lines-page",
+            "C-x m                                 compose-mail",
+            "C-x o                                 other-window",
+            "C-x q                                 kbd-macro-query",
+            "C-x s                                 save-some-buffers",
+            "C-x u                                 undo",
+            "C-x z                                 repeat",
+            "C-x {                                 shrink-window-horizontally",
+            "C-x }                                 enlarge-window-horizontally",
+            "C-x DEL                               backward-kill-sentence",
+            "C-x C-0                               text-scale-adjust",
+            "C-x C-=                               text-scale-adjust",
+            "C-x C--                               text-scale-adjust",
+            "C-x C-+                               text-scale-adjust",
+            "C-x C-;                               comment-line",
+            "C-x C-SPC                             pop-global-mark",
+            "C-x C-<left>                          previous-buffer",
+            "C-x <left>                            previous-buffer",
+            "C-x C-<right>                         next-buffer",
+            "C-x <right>                           next-buffer",
+            "C-x C-k x                             kmacro-to-register",
+            "C-x C-k n                             kmacro-name-last-macro",
+            "C-x C-k b                             kmacro-bind-to-key",
+            "C-x C-k SPC                           kmacro-step-edit-macro",
+            "C-x C-k l                             kmacro-edit-lossage",
+            "C-x C-k e                             edit-kbd-macro",
+            "C-x C-k RET                           kmacro-edit-macro",
+            "C-x C-k C-e                           kmacro-edit-macro-repeat",
+            "C-x C-k C-a                           kmacro-add-counter",
+            "C-x C-k TAB                           kmacro-insert-counter",
+            "C-x C-k C-c                           kmacro-set-counter",
+            "C-x C-k C-f                           kmacro-set-format",
+            "C-x C-k C-l                           kmacro-call-ring-2nd-repeat",
+            "C-x C-k C-t                           kmacro-swap-ring",
+            "C-x C-k C-d                           kmacro-delete-ring-head",
+            "C-x C-k C-v                           kmacro-view-macro-repeat",
+            "C-x C-k C-p                           kmacro-cycle-ring-previous",
+            "C-x C-k C-n                           kmacro-cycle-ring-next",
+            "C-x C-k d                             kmacro-redisplay",
+            "C-x C-k q                             kbd-macro-query",
+            "C-x C-k r                             apply-macro-to-region-lines",
+            "C-x C-k C-k                           kmacro-end-or-call-macro-repeat",
+            "C-x C-k C-s                           kmacro-start-macro",
+            "C-x C-k s                             kmacro-start-macro",
+            "C-x C-k C-q >                         kmacro-quit-counter-greater",
+            "C-x C-k C-q <                         kmacro-quit-counter-less",
+            "C-x C-k C-q =                         kmacro-quit-counter-equal",
+            "C-x C-k C-r s                         kmacro-reg-save-counter",
+            "C-x C-k C-r l                         kmacro-reg-load-counter",
+            "C-x C-k C-r a >                       kmacro-reg-add-counter-greater",
+            "C-x C-k C-r a <                       kmacro-reg-add-counter-less",
+            "C-x C-k C-r a =                       kmacro-reg-add-counter-equal",
+            "C-x RET l                             set-language-environment",
+            "C-x RET c                             universal-coding-system-argument",
+            "C-x RET C-\\                           set-input-method",
+            "C-x RET X                             set-next-selection-coding-system",
+            "C-x RET x                             set-selection-coding-system",
+            "C-x RET p                             set-buffer-process-coding-system",
+            "C-x RET k                             set-keyboard-coding-system",
+            "C-x RET t                             set-terminal-coding-system",
+            "C-x RET F                             set-file-name-coding-system",
+            "C-x RET r                             revert-buffer-with-coding-system",
+            "C-x RET f                             set-buffer-file-coding-system",
+            "C-x M-g                               magit-dispatch",
+            "C-x C-M-0                             global-text-scale-adjust",
+            "C-x C-M--                             global-text-scale-adjust",
+            "C-x C-M-=                             global-text-scale-adjust",
+            "C-x C-M-+                             global-text-scale-adjust",
+            "C-x M-:                               repeat-complex-command",
+            "C-x ESC ESC                           repeat-complex-command",
+            "C-x 4 .                               xref-find-definitions-other-window",
+            "C-x 4 p                               project-other-window-command",
+            "C-x 4 d                               dired-other-window",
+            "C-x 4 C-o                             display-buffer",
+            "C-x 4 b                               switch-to-buffer-other-window",
+            "C-x 4 C-f                             find-file-other-window",
+            "C-x 4 r                               find-file-read-only-other-window",
+            "C-x 4 f                               find-file-other-window",
+            "C-x 4 4                               other-window-prefix",
+            "C-x 4 1                               same-window-prefix",
+            "C-x 4 0                               kill-buffer-and-window",
+            "C-x 4 c                               clone-indirect-buffer-other-window",
+            "C-x 4 a                               add-change-log-entry-other-window",
+            "C-x 4 C-j                             dired-jump-other-window",
+            "C-x 4 m                               compose-mail-other-window",
+            "C-x 5 u                               undelete-frame",
+            "C-x 5 c                               clone-frame",
+            "C-x 5 5                               other-frame-prefix",
+            "C-x 5 o                               other-frame",
+            "C-x 5 0                               delete-frame",
+            "C-x 5 1                               delete-other-frames",
+            "C-x 5 2                               make-frame-command",
+            "C-x 5 .                               xref-find-definitions-other-frame",
+            "C-x 5 p                               project-other-frame-command",
+            "C-x 5 d                               dired-other-frame",
+            "C-x 5 C-o                             display-buffer-other-frame",
+            "C-x 5 r                               find-file-read-only-other-frame",
+            "C-x 5 C-f                             find-file-other-frame",
+            "C-x 5 f                               find-file-other-frame",
+            "C-x 5 b                               switch-to-buffer-other-frame",
+            "C-x 5 m                               compose-mail-other-frame",
+            "C-x 6 s                               2C-split",
+            "C-x 6 b                               2C-associate-buffer",
+            "C-x 6 <f2>                            2C-two-columns",
+            "C-x 6 2                               2C-two-columns",
+            "C-x 8 RET                             insert-char",
+            "C-x 8 e 0                             emoji-zoom-reset",
+            "C-x 8 e -                             emoji-zoom-decrease",
+            "C-x 8 e +                             emoji-zoom-increase",
+            "C-x 8 e l                             emoji-list",
+            "C-x 8 e r                             emoji-recent",
+            "C-x 8 e d                             emoji-describe",
+            "C-x 8 e s                             emoji-search",
+            "C-x 8 e i                             emoji-insert",
+            "C-x 8 e e                             emoji-insert",
+            "C-x a n                               expand-jump-to-next-slot",
+            "C-x a p                               expand-jump-to-previous-slot",
+            "C-x a '                               expand-abbrev",
+            "C-x a e                               expand-abbrev",
+            "C-x a -                               inverse-add-global-abbrev",
+            "C-x a +                               add-mode-abbrev",
+            "C-x a g                               add-global-abbrev",
+            "C-x a C-a                             add-mode-abbrev",
+            "C-x a l                               add-mode-abbrev",
+            "C-x a i l                             inverse-add-mode-abbrev",
+            "C-x a i g                             inverse-add-global-abbrev",
+            "C-x n p                               narrow-to-page",
+            "C-x n d                               narrow-to-defun",
+            "C-x n g                               goto-line-relative",
+            "C-x n w                               widen",
+            "C-x n n                               narrow-to-region",
+            "C-x p C-b                             project-list-buffers",
+            "C-x p o                               project-any-command",
+            "C-x p x                               project-execute-extended-command",
+            "C-x p r                               project-query-replace-regexp",
+            "C-x p G                               project-or-external-find-regexp",
+            "C-x p g                               project-find-regexp",
+            "C-x p p                               project-switch-project",
+            "C-x p k                               project-kill-buffers",
+            "C-x p e                               project-eshell",
+            "C-x p c                               project-compile",
+            "C-x p v                               project-vc-dir",
+            "C-x p D                               project-dired",
+            "C-x p d                               project-find-dir",
+            "C-x p s                               project-shell",
+            "C-x p b                               project-switch-to-buffer",
+            "C-x p F                               project-or-external-find-file",
+            "C-x p f                               project-find-file",
+            "C-x p &                               project-async-shell-command",
+            "C-x p !                               project-shell-command",
+            "C-x p C-x s                           project-save-some-buffers",
+            "C-x r l                               bookmark-bmenu-list",
+            "C-x r M                               bookmark-set-no-overwrite",
+            "C-x r m                               bookmark-set",
+            "C-x r b                               bookmark-jump",
+            "C-x r B                               buffer-to-register",
+            "C-x r F                               file-to-register",
+            "C-x r f                               frameset-to-register",
+            "C-x r w                               window-configuration-to-register",
+            "C-x r +                               increment-register",
+            "C-x r n                               number-to-register",
+            "C-x r r                               copy-rectangle-to-register",
+            "C-x r g                               insert-register",
+            "C-x r i                               insert-register",
+            "C-x r x                               copy-to-register",
+            "C-x r s                               copy-to-register",
+            "C-x r j                               jump-to-register",
+            "C-x r SPC                             point-to-register",
+            "C-x r C-SPC                           point-to-register",
+            "C-x r C-@                             point-to-register",
+            "C-x r N                               rectangle-number-lines",
+            "C-x r t                               string-rectangle",
+            "C-x r o                               open-rectangle",
+            "C-x r y                               yank-rectangle",
+            "C-x r d                               delete-rectangle",
+            "C-x r k                               kill-rectangle",
+            "C-x r c                               clear-rectangle",
+            "C-x r M-w                             copy-rectangle-as-kill",
+            "C-x t t                               other-tab-prefix",
+            "C-x t C-r                             find-file-read-only-other-tab",
+            "C-x t C-f                             find-file-other-tab",
+            "C-x t f                               find-file-other-tab",
+            "C-x t b                               switch-to-buffer-other-tab",
+            "C-x t RET                             tab-switch",
+            "C-x t r                               tab-rename",
+            "C-x t G                               tab-group",
+            "C-x t M                               tab-move-to",
+            "C-x t m                               tab-move",
+            "C-x t O                               tab-previous",
+            "C-x t o                               tab-next",
+            "C-x t u                               tab-undo",
+            "C-x t 0                               tab-close",
+            "C-x t 1                               tab-close-other",
+            "C-x t 2                               tab-new",
+            "C-x t N                               tab-new-to",
+            "C-x t n                               tab-duplicate",
+            "C-x t p                               project-other-tab-command",
+            "C-x t d                               dired-other-tab",
+            "C-x t ^ f                             tab-detach",
+            "C-x v !                               vc-edit-next-command",
+            "C-x v x                               vc-delete-file",
+            "C-x v R                               vc-rename-file",
+            "C-x v ~                               vc-revision-other-window",
+            "C-x v D                               vc-root-diff",
+            "C-x v =                               vc-diff",
+            "C-x v P                               vc-push",
+            "C-x v +                               vc-update",
+            "C-x v v                               vc-next-action",
+            "C-x v @                               vc-revert",
+            "C-x v u                               vc-revert",
+            "C-x v s                               vc-create-tag",
+            "C-x v r                               vc-retrieve-tag",
+            "C-x v m                               vc-merge",
+            "C-x v O                               vc-root-log-outgoing",
+            "C-x v I                               vc-root-log-incoming",
+            "C-x v L                               vc-print-root-log",
+            "C-x v l                               vc-print-log",
+            "C-x v i                               vc-register",
+            "C-x v h                               vc-region-history",
+            "C-x v G                               vc-ignore",
+            "C-x v g                               vc-annotate",
+            "C-x v d                               vc-dir",
+            "C-x v a                               vc-update-change-log",
+            "C-x v w A                             vc-apply-root-to-other-working-tree",
+            "C-x v w a                             vc-apply-to-other-working-tree",
+            "C-x v w R                             vc-move-working-tree",
+            "C-x v w x                             vc-delete-working-tree",
+            "C-x v w s                             vc-working-tree-switch-project",
+            "C-x v w k                             vc-kill-other-working-tree-buffers",
+            "C-x v w w                             vc-switch-working-tree",
+            "C-x v w c                             vc-add-working-tree",
+            "C-x v E D                             vc-root-diff-outgoing-and-edited",
+            "C-x v E =                             vc-diff-outgoing-and-edited",
+            "C-x v E L                             vc-root-log-outgoing",
+            "C-x v T D                             vc-root-diff-unintegrated",
+            "C-x v T =                             vc-diff-unintegrated",
+            "C-x v T L                             vc-root-log-unintegrated",
+            "C-x v T l                             vc-log-unintegrated",
+            "C-x v T R D                           vc-root-diff-remote-unintegrated",
+            "C-x v T R =                           vc-diff-remote-unintegrated",
+            "C-x v T R L                           vc-root-log-remote-unintegrated",
+            "C-x v T R l                           vc-log-remote-unintegrated",
+            "C-x v M D                             vc-diff-mergebase",
+            "C-x v M L                             vc-log-mergebase",
+            "C-x v b s                             vc-switch-branch",
+            "C-x v b L                             vc-print-root-branch-log",
+            "C-x v b l                             vc-print-fileset-branch-log",
+            "C-x v b c                             vc-create-branch",
+            "C-x w t                               window-layout-transpose",
+            "C-x w q                               quit-window",
+            "C-x w 0                               delete-windows-on",
+            "C-x w -                               fit-window-to-buffer",
+            "C-x w d                               toggle-window-dedicated",
+            "C-x w s                               window-toggle-side-windows",
+            "C-x w 3                               split-root-window-right",
+            "C-x w 2                               split-root-window-below",
+            "C-x w f <down>                        window-layout-flip-topdown",
+            "C-x w f <up>                          window-layout-flip-topdown",
+            "C-x w f <right>                       window-layout-flip-leftright",
+            "C-x w f <left>                        window-layout-flip-leftright",
+            "C-x w r <right>                       window-layout-rotate-clockwise",
+            "C-x w r <left>                        window-layout-rotate-anticlockwise",
+            "C-x w o <right>                       rotate-windows",
+            "C-x w o <left>                        rotate-windows-back",
+            "C-x w ^ t                             tab-window-detach",
+            "C-x w ^ f                             tear-off-window",
+            "C-x x @                               tramp-revert-buffer-with-sudo",
+            "C-x x t                               toggle-truncate-lines",
+            "C-x x i                               insert-buffer",
+            "C-x x n                               clone-buffer",
+            "C-x x u                               rename-uniquely",
+            "C-x x r                               rename-buffer",
+            "C-x x g                               revert-buffer-quick",
+            "C-x x f                               font-lock-update",
+            "<right-fringe> <wheel-right>          mwheel-scroll",
+            "<right-fringe> <wheel-left>           mwheel-scroll",
+            "<right-fringe> <wheel-up>             mwheel-scroll",
+            "<right-fringe> <wheel-down>           mwheel-scroll",
+            "<right-fringe> <mouse-7>              mwheel-scroll",
+            "<right-fringe> <mouse-6>              mwheel-scroll",
+            "<right-fringe> <mouse-5>              mwheel-scroll",
+            "<right-fringe> <mouse-4>              mwheel-scroll",
+            "<left-fringe> <wheel-right>           mwheel-scroll",
+            "<left-fringe> <wheel-left>            mwheel-scroll",
+            "<left-fringe> <wheel-up>              mwheel-scroll",
+            "<left-fringe> <wheel-down>            mwheel-scroll",
+            "<left-fringe> <mouse-7>               mwheel-scroll",
+            "<left-fringe> <mouse-6>               mwheel-scroll",
+            "<left-fringe> <mouse-5>               mwheel-scroll",
+            "<left-fringe> <mouse-4>               mwheel-scroll",
+            "<right-margin> <wheel-right>          mwheel-scroll",
+            "<right-margin> <wheel-left>           mwheel-scroll",
+            "<right-margin> <wheel-up>             mwheel-scroll",
+            "<right-margin> <wheel-down>           mwheel-scroll",
+            "<right-margin> <mouse-7>              mwheel-scroll",
+            "<right-margin> <mouse-6>              mwheel-scroll",
+            "<right-margin> <mouse-5>              mwheel-scroll",
+            "<right-margin> <mouse-4>              mwheel-scroll",
+            "<left-margin> <wheel-right>           mwheel-scroll",
+            "<left-margin> <wheel-left>            mwheel-scroll",
+            "<left-margin> <wheel-up>              mwheel-scroll",
+            "<left-margin> <wheel-down>            mwheel-scroll",
+            "<left-margin> <mouse-7>               mwheel-scroll",
+            "<left-margin> <mouse-6>               mwheel-scroll",
+            "<left-margin> <mouse-5>               mwheel-scroll",
+            "<left-margin> <mouse-4>               mwheel-scroll",
+            "<bottom-left-corner> <mouse-1>        ignore",
+            "<bottom-left-corner> <down-mouse-1>   mouse-drag-bottom-left-corner",
+            "<bottom-edge> <mouse-1>               ignore",
+            "<bottom-edge> <down-mouse-1>          mouse-drag-bottom-edge",
+            "<bottom-right-corner> <mouse-1>       ignore",
+            "<bottom-right-corner> <down-mouse-1>  mouse-drag-bottom-right-corner",
+            "<right-edge> <mouse-1>                ignore",
+            "<right-edge> <down-mouse-1>           mouse-drag-right-edge",
+            "<top-right-corner> <mouse-1>          ignore",
+            "<top-right-corner> <down-mouse-1>     mouse-drag-top-right-corner",
+            "<top-edge> <mouse-1>                  ignore",
+            "<top-edge> <down-mouse-1>             mouse-drag-top-edge",
+            "<top-left-corner> <mouse-1>           ignore",
+            "<top-left-corner> <down-mouse-1>      mouse-drag-top-left-corner",
+            "<left-edge> <mouse-1>                 ignore",
+            "<left-edge> <down-mouse-1>            mouse-drag-left-edge",
+            "<bottom-divider> C-<mouse-2>          mouse-split-window-horizontally",
+            "<bottom-divider> <mouse-1>            ignore",
+            "<bottom-divider> <down-mouse-1>       mouse-drag-mode-line",
+            "<right-divider> C-<mouse-2>           mouse-split-window-vertically",
+            "<right-divider> <mouse-1>             ignore",
+            "<right-divider> <down-mouse-1>        mouse-drag-vertical-line",
+            "<vertical-line> C-<mouse-2>           mouse-split-window-vertically",
+            "<vertical-line> <mouse-1>             mouse-select-window",
+            "<vertical-line> <down-mouse-1>        mouse-drag-vertical-line",
+            "<horizontal-scroll-bar> <wheel-right> mwheel-scroll",
+            "<horizontal-scroll-bar> <wheel-left>  mwheel-scroll",
+            "<horizontal-scroll-bar> <wheel-up>    mwheel-scroll",
+            "<horizontal-scroll-bar> <wheel-down>  mwheel-scroll",
+            "<horizontal-scroll-bar> <mouse-7>     mwheel-scroll",
+            "<horizontal-scroll-bar> <mouse-6>     mwheel-scroll",
+            "<horizontal-scroll-bar> <mouse-5>     mwheel-scroll",
+            "<horizontal-scroll-bar> <mouse-4>     mwheel-scroll",
+            "<horizontal-scroll-bar> <mouse-1>     scroll-bar-toolkit-horizontal-scroll",
+            "<horizontal-scroll-bar> C-<mouse-2>   mouse-split-window-horizontally",
+            "<vertical-scroll-bar> <wheel-right>   mwheel-scroll",
+            "<vertical-scroll-bar> <wheel-left>    mwheel-scroll",
+            "<vertical-scroll-bar> <wheel-up>      mwheel-scroll",
+            "<vertical-scroll-bar> <wheel-down>    mwheel-scroll",
+            "<vertical-scroll-bar> <mouse-7>       mwheel-scroll",
+            "<vertical-scroll-bar> <mouse-6>       mwheel-scroll",
+            "<vertical-scroll-bar> <mouse-5>       mwheel-scroll",
+            "<vertical-scroll-bar> <mouse-4>       mwheel-scroll",
+            "<vertical-scroll-bar> <mouse-1>       scroll-bar-toolkit-scroll",
+            "<vertical-scroll-bar> C-<mouse-2>     mouse-split-window-vertically",
+            "<mode-line> <wheel-right>             mwheel-scroll",
+            "<mode-line> <wheel-left>              mwheel-scroll",
+            "<mode-line> <wheel-up>                mwheel-scroll",
+            "<mode-line> <wheel-down>              mwheel-scroll",
+            "<mode-line> <mouse-7>                 mwheel-scroll",
+            "<mode-line> <mouse-6>                 mwheel-scroll",
+            "<mode-line> <mouse-5>                 mwheel-scroll",
+            "<mode-line> <mouse-4>                 mwheel-scroll",
+            "<mode-line> C-<mouse-2>               mouse-split-window-horizontally",
+            "<mode-line> <mouse-3>                 mouse-delete-window",
+            "<mode-line> <mouse-2>                 mouse-delete-other-windows",
+            "<mode-line> <mouse-1>                 mouse-select-window",
+            "<mode-line> <down-mouse-1>            mouse-drag-mode-line",
+            "<tab-line> <mouse-1>                  mouse-select-window",
+            "<tab-line> <down-mouse-1>             mouse-drag-tab-line",
+            "<header-line> <wheel-right>           mwheel-scroll",
+            "<header-line> <wheel-left>            mwheel-scroll",
+            "<header-line> <wheel-up>              mwheel-scroll",
+            "<header-line> <wheel-down>            mwheel-scroll",
+            "<header-line> <mouse-7>               mwheel-scroll",
+            "<header-line> <mouse-6>               mwheel-scroll",
+            "<header-line> <mouse-5>               mwheel-scroll",
+            "<header-line> <mouse-4>               mwheel-scroll",
+            "<header-line> <mouse-1>               mouse-select-window",
+            "<header-line> <down-mouse-1>          mouse-drag-header-line",
+            "<f1> B                                embark-bindings",
+            "<f1> q                                help-quit",
+            "<f1> x                                describe-command",
+            "<f1> w                                where-is",
+            "<f1> v                                describe-variable",
+            "<f1> t                                help-with-tutorial",
+            "<f1> s                                describe-syntax",
+            "<f1> R                                info-display-manual",
+            "<f1> r                                info-emacs-manual",
+            "<f1> P                                describe-package",
+            "<f1> p                                finder-by-keyword",
+            "<f1> n                                view-emacs-news",
+            "<f1> o                                describe-symbol",
+            "<f1> m                                describe-mode",
+            "<f1> l                                view-lossage",
+            "<f1> k                                describe-key",
+            "<f1> i                                info",
+            "<f1> u                                apropos-user-option",
+            "<f1> h                                view-hello-file",
+            "<f1> g                                describe-gnu-project",
+            "<f1> f                                describe-function",
+            "<f1> e                                view-echo-area-messages",
+            "<f1> d                                apropos-documentation",
+            "<f1> c                                describe-key-briefly",
+            "<f1> b                                describe-bindings",
+            "<f1> a                                apropos-command",
+            "<f1> S                                info-lookup-symbol",
+            "<f1> L                                describe-language-environment",
+            "<f1> K                                Info-goto-emacs-key-command-node",
+            "<f1> I                                describe-input-method",
+            "<f1> F                                Info-goto-emacs-command-node",
+            "<f1> C                                describe-coding-system",
+            "<f1> C-\\                              describe-input-method",
+            "<f1> C-w                              describe-no-warranty",
+            "<f1> C-t                              view-emacs-todo",
+            "<f1> C-s                              search-forward-help-for-help",
+            "<f1> C-q                              help-quick-toggle",
+            "<f1> C-p                              view-emacs-problems",
+            "<f1> C-o                              describe-distribution",
+            "<f1> C-n                              view-emacs-news",
+            "<f1> RET                              view-order-manuals",
+            "<f1> C-f                              view-emacs-FAQ",
+            "<f1> C-e                              view-external-packages",
+            "<f1> C-d                              view-emacs-debugging",
+            "<f1> C-c                              describe-copying",
+            "<f1> C-a                              about-emacs",
+            "<f1> ?                                help-for-help",
+            "<f1> .                                display-local-help",
+            "<f1> <f1>                             help-for-help",
+            "<f1> <help>                           help-for-help",
+            "<f1> C-h                              help-for-help",
+            "<f1> 4 s                              help-find-source",
+            "<f1> 4 i                              info-other-window",
+            "<help> B                              embark-bindings",
+            "<help> q                              help-quit",
+            "<help> x                              describe-command",
+            "<help> w                              where-is",
+            "<help> v                              describe-variable",
+            "<help> t                              help-with-tutorial",
+            "<help> s                              describe-syntax",
+            "<help> R                              info-display-manual",
+            "<help> r                              info-emacs-manual",
+            "<help> P                              describe-package",
+            "<help> p                              finder-by-keyword",
+            "<help> n                              view-emacs-news",
+            "<help> o                              describe-symbol",
+            "<help> m                              describe-mode",
+            "<help> l                              view-lossage",
+            "<help> k                              describe-key",
+            "<help> i                              info",
+            "<help> u                              apropos-user-option",
+            "<help> h                              view-hello-file",
+            "<help> g                              describe-gnu-project",
+            "<help> f                              describe-function",
+            "<help> e                              view-echo-area-messages",
+            "<help> d                              apropos-documentation",
+            "<help> c                              describe-key-briefly",
+            "<help> b                              describe-bindings",
+            "<help> a                              apropos-command",
+            "<help> S                              info-lookup-symbol",
+            "<help> L                              describe-language-environment",
+            "<help> K                              Info-goto-emacs-key-command-node",
+            "<help> I                              describe-input-method",
+            "<help> F                              Info-goto-emacs-command-node",
+            "<help> C                              describe-coding-system",
+            "<help> C-\\                            describe-input-method",
+            "<help> C-w                            describe-no-warranty",
+            "<help> C-t                            view-emacs-todo",
+            "<help> C-s                            search-forward-help-for-help",
+            "<help> C-q                            help-quick-toggle",
+            "<help> C-p                            view-emacs-problems",
+            "<help> C-o                            describe-distribution",
+            "<help> C-n                            view-emacs-news",
+            "<help> RET                            view-order-manuals",
+            "<help> C-f                            view-emacs-FAQ",
+            "<help> C-e                            view-external-packages",
+            "<help> C-d                            view-emacs-debugging",
+            "<help> C-c                            describe-copying",
+            "<help> C-a                            about-emacs",
+            "<help> ?                              help-for-help",
+            "<help> .                              display-local-help",
+            "<help> <f1>                           help-for-help",
+            "<help> <help>                         help-for-help",
+            "<help> C-h                            help-for-help",
+            "<help> 4 s                            help-find-source",
+            "<help> 4 i                            info-other-window",
+            "<f2> s                                2C-split",
+            "<f2> b                                2C-associate-buffer",
+            "<f2> <f2>                             2C-two-columns",
+            "<f2> 2                                2C-two-columns",
+            "C-<down-mouse-2> <fc>                 Face",
+            "C-<down-mouse-2> <fg>                 Foreground Color",
+            "C-<down-mouse-2> <bg>                 Background Color",
+            "C-<down-mouse-2> <sp>                 Special Properties",
+            "C-<down-mouse-2> <ju>                 Justification",
+            "C-<down-mouse-2> <in>                 Indentation",
+            "menu-item                             Remove Face Properties",
+            "menu-item                             Remove Text Properties",
+            "C-<down-mouse-2> <dp>                 Describe Properties",
+            "C-<down-mouse-2> <df>                 Display Faces",
+            "C-<down-mouse-2> <dc>                 Display Colors"
+          ],
+          "index": 0
+        },
+        "bindings": [
+          {
+            "key": "d",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "r",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "h",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "E",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "e",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "RET",
+            "command": "vertico-exit"
+          }
+        ],
+        "buffers": [
+          " *Minibuf-1*",
+          "*scratch*",
+          " *Minibuf-0*",
+          "*Messages*",
+          " *Echo Area 0*",
+          " *Echo Area 1*",
+          "*Async-native-compile-log*",
+          " *work*"
+        ],
+        "buffer": {
+          "name": " *Minibuf-1*",
+          "mode": "minibuffer-mode",
+          "point": 10,
+          "text": "Command: "
+        }
+      }
+    ]
+  },
+  {
+    "name": "record-embark-m14--ripgrep-export",
+    "outcome": "quit",
+    "error": null,
+    "files": [
+      "grep-project"
+    ],
+    "snapshots": [
+      {
+        "label": "ripgrep-candidates",
+        "message": null,
+        "minibuffer": {
+          "prompt": "Ripgrep (…/4/grep-project): ",
+          "contents": "#needle",
+          "candidates": [],
+          "index": -1
+        },
+        "bindings": [
+          {
+            "key": "d",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "r",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "h",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "E",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "e",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "RET",
+            "command": "vertico-exit"
+          }
+        ],
+        "buffers": [
+          " *Minibuf-1*",
+          "*scratch*",
+          " *Minibuf-0*",
+          "*Messages*",
+          " *Echo Area 0*",
+          " *Echo Area 1*",
+          "*Async-native-compile-log*",
+          " *consult-async*",
+          " *consult-async-stderr*"
+        ],
+        "buffer": {
+          "name": " *Minibuf-1*",
+          "mode": "minibuffer-mode",
+          "point": 36,
+          "text": "Ripgrep (…/4/grep-project): #needle"
+        }
+      },
+      {
+        "label": "ripgrep-action-menu",
+        "message": null,
+        "minibuffer": {
+          "prompt": "Ripgrep (…/4/grep-project): ",
+          "contents": "#needle",
+          "candidates": [
+            "beta.txt:1:beta needle",
+            "alpha.txt:1:alpha needle"
+          ],
+          "index": 0
+        },
+        "bindings": [
+          {
+            "key": "d",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "r",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "h",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "E",
+            "command": "embark-export"
+          },
+          {
+            "key": "e",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "RET",
+            "command": "embark-consult-goto-grep"
+          }
+        ],
+        "buffers": [
+          " *Minibuf-1*",
+          "*scratch*",
+          " *Minibuf-0*",
+          "*Messages*",
+          " *Echo Area 0*",
+          " *Echo Area 1*",
+          "*Async-native-compile-log*",
+          " *consult-async*",
+          " *consult-async-stderr*",
+          " *code-conversion-work*",
+          " Preview:beta.txt"
+        ],
+        "buffer": {
+          "name": " *Minibuf-1*",
+          "mode": "minibuffer-mode",
+          "point": 36,
+          "text": "Ripgrep (…/4/grep-project): #needle"
+        }
+      },
+      {
+        "label": "after-ripgrep-export",
+        "message": null,
+        "minibuffer": null,
+        "bindings": [
+          {
+            "key": "d",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "r",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "h",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "E",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "e",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "RET",
+            "command": "newline"
+          }
+        ],
+        "buffers": [
+          "*Embark Export: nil - #needle*",
+          "*scratch*",
+          " *Minibuf-1*",
+          " *Minibuf-0*",
+          "*Messages*",
+          " *Echo Area 0*",
+          " *Echo Area 1*",
+          "*Async-native-compile-log*",
+          " *consult-async*",
+          " *code-conversion-work*"
+        ],
+        "buffer": {
+          "name": "*Embark Export: nil - #needle*",
+          "mode": "grep-mode",
+          "point": 1,
+          "text": "Exported grep results:\n\nbeta.txt:1:beta needle\nalpha.txt:1:alpha needle\n"
+        }
+      }
+    ]
+  },
+  {
+    "name": "record-embark-m14--buffer-export",
+    "outcome": "quit",
+    "error": null,
+    "files": [],
+    "snapshots": [
+      {
+        "label": "buffer-candidates",
+        "message": null,
+        "minibuffer": {
+          "prompt": "Switch to: ",
+          "contents": "",
+          "candidates": [
+            "m14 export beta",
+            "*scratch*",
+            "*Messages*",
+            "m14 export alpha"
+          ],
+          "index": 0
+        },
+        "bindings": [
+          {
+            "key": "d",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "r",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "h",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "E",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "e",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "RET",
+            "command": "vertico-exit"
+          }
+        ],
+        "buffers": [
+          " *Minibuf-1*",
+          "m14 export alpha",
+          "m14 export beta",
+          "*scratch*",
+          " *Minibuf-0*",
+          "*Messages*",
+          " *Echo Area 0*",
+          " *Echo Area 1*",
+          "*Async-native-compile-log*"
+        ],
+        "buffer": {
+          "name": " *Minibuf-1*",
+          "mode": "minibuffer-mode",
+          "point": 12,
+          "text": "Switch to: "
+        }
+      },
+      {
+        "label": "buffer-action-menu",
+        "message": null,
+        "minibuffer": {
+          "prompt": "Switch to: ",
+          "contents": "",
+          "candidates": [
+            "m14 export beta",
+            "*scratch*",
+            "*Messages*",
+            "m14 export alpha"
+          ],
+          "index": 0
+        },
+        "bindings": [
+          {
+            "key": "d",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "r",
+            "command": "embark-rename-buffer"
+          },
+          {
+            "key": "h",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "E",
+            "command": "embark-export"
+          },
+          {
+            "key": "e",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "RET",
+            "command": "switch-to-buffer"
+          }
+        ],
+        "buffers": [
+          " *Minibuf-1*",
+          "m14 export alpha",
+          "m14 export beta",
+          "*scratch*",
+          " *Minibuf-0*",
+          "*Messages*",
+          " *Echo Area 0*",
+          " *Echo Area 1*",
+          "*Async-native-compile-log*"
+        ],
+        "buffer": {
+          "name": " *Minibuf-1*",
+          "mode": "minibuffer-mode",
+          "point": 12,
+          "text": "Switch to: "
+        }
+      },
+      {
+        "label": "after-buffer-export",
+        "message": null,
+        "minibuffer": null,
+        "bindings": [
+          {
+            "key": "d",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "r",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "h",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "E",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "e",
+            "command": "self-insert-command"
+          },
+          {
+            "key": "RET",
+            "command": "newline"
+          }
+        ],
+        "buffers": [
+          "*Embark Export: nil - *",
+          "m14 export alpha",
+          "m14 export beta",
+          " *Minibuf-1*",
+          "*scratch*",
+          " *Minibuf-0*",
+          "*Messages*",
+          " *Echo Area 0*",
+          " *Echo Area 1*",
+          "*Async-native-compile-log*"
+        ],
+        "buffer": {
+          "name": "*Embark Export: nil - *",
+          "mode": "ibuffer-mode",
+          "point": 149,
+          "text": " MRL Name                    Size Mode             Filename/Process\n --- ----                    ---- ----             ----------------\n[ Default ]\n *   m14 export beta            5 Fundamental      \n *   m14 export alpha           6 Fundamental      \n     *scratch*                  0 Lisp Interaction \n *%  *Messages*               359 Messages         \n\n     4 buffers                370                  No files, no processes"
+        }
+      }
+    ]
+  }
+]
