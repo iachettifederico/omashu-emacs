@@ -42,3 +42,9 @@ user's elpa are the oracle. Clocking and export to other file types are MAYBE: o
 - L4 (parent): the T3 recording shows ob-org execution failing with "Wrong type argument: consp, nil" in batch, likely
   a recorder-environment artifact (M14 L15: fallback artifacts do not set behavior). T5 re-records the org-block case
   with a fixed recorder before implementing it; the other babel, org-modern and export cases stand.
+- L5 (parent): re-recorded properly (org-babel-execute-src-block with point in the body), ob-org still fails with
+  "Wrong type argument: consp, nil" in this Org version, so it is real but useless. The user lists Org as an
+  executable language, so the editor follows ob-org's documented defaults (org-babel-default-header-args:org =
+  :results "raw silent"): the value is the block body, shown in the echo area, nothing inserted.
+- L6 (parent): batch htmlize has no colors (bold/italic only). The recording fixes the HTML structure; span colors
+  come from the editor's doom-one faces, as a GUI export would produce them (`color: #rrggbb;` before the weight).
