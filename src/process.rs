@@ -142,6 +142,9 @@ impl ProcessManager {
     }
 
     pub fn live_count(&self) -> usize { self.children.len() }
+
+    /// Whether a particular explicitly spawned child is still owned by this manager.
+    pub fn is_live(&self, id: ProcessId) -> bool { self.children.contains_key(&id) }
 }
 
 impl Default for ProcessManager { fn default() -> Self { Self::new() } }

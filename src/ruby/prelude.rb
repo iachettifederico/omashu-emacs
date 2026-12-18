@@ -41,6 +41,7 @@ module Editor
     raise ArgumentError, "buffer-local default must be a scalar, string, symbol, or array" unless __local_scalar?(value) || value.is_a?(Proc)
     @local_defaults ||= {}
     @local_defaults[name.to_s] = value
+    __host("rspec_screencasts_root", value.to_s) if name.to_s == "rspec_screencasts_root"
   end
 
   def self.setq_local(name, value)

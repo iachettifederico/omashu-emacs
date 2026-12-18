@@ -1,0 +1,5 @@
+#!/bin/sh
+: "${FAKE_RSPEC_LOG:?}"
+printf '%s|%s|%s|%s\n' "$0" "$PWD" "$FOO" "$*" >> "$FAKE_RSPEC_LOG"
+printf '%s\n' 'RSpec output' '2 examples, 0 failures' '' 'Failures:' '' '     # ./spec/foo_spec.rb:8:in `block`' '' 'Finished in 0.01 seconds' '2 examples, 1 failure' '' 'Failed examples:' '' 'rspec ./spec/foo_spec.rb:8 # Foo fails'
+[ "$FAKE_RSPEC_SLEEP" = 1 ] && sleep 2

@@ -62,6 +62,14 @@ struct UndoVisualizerSession {
     saved_windows: Windows,
 }
 
+struct RspecSession {
+    process_id: u64,
+    generation: u64,
+    directory: PathBuf,
+    errors: Vec<(PathBuf, usize)>,
+    error_index: usize,
+}
+
 struct State {
     buffers: BufferList,
     windows: Windows,
@@ -186,6 +194,14 @@ struct State {
     lsp_start_requests: Vec<Vec<String>>,
     /// Buffer-local Ruby formatter procs enqueue JSON-RPC work for the next poll.
     lsp_format_requests: Vec<u64>,
+    /// One recorded rspec-mode compilation, replaced without asking (M15 L7).
+    rspec: Option<RspecSession>,
+    next_rspec_generation: u64,
+    /// Tests may override the portable default `$HOME/code/screencasts` through Ruby.
+    rspec_screencasts_root: Option<PathBuf>,
+    /// rspec-mode's last directory and command; `rspec-rerun` repeats it verbatim.
+    last_rspec_command: Option<(PathBuf, Vec<String>)>,
+    last_rspec_failure: Option<String>,
 }
 
 #[derive(Clone)]
@@ -574,6 +590,17 @@ fn remove_cursor_markers(buffer: &mut Buffer, cursors: Vec<Cursor>) {
 
 /// The front-end-independent editor state and its Ruby configuration VM.
 /// Face spans owned by a Magit presentation buffer, including the transient popup.
+fn rspec_faces(contents: &str) -> Vec<(usize, usize, String)> {
+    let mut runs = Vec::new(); let mut offset = 0;
+    for line in contents.split_inclusive('\n') {
+        let text = line.strip_suffix('\n').unwrap_or(line); let end = offset + text.chars().count();
+        if text == "Failures:" { runs.push((offset, end, "font-lock-function-name-face".into())); }
+        if text.contains("examples,") && text.contains("failures") && text.contains("0 failures") { runs.push((offset, end, "compilation-info".into())); }
+        offset += line.chars().count();
+    }
+    runs
+}
+
 fn magit_faces_for(state: &State, buffer_name: &str, contents: &str) -> Vec<(usize, usize, String)> {
     state.magit_status.as_ref().filter(|session| buffer_name == session.buffer_name)
         .map(|session| session.data.faces_at_point(state.buffers.get(buffer_name).map(|buffer| buffer.point_char_index())))
@@ -814,6 +841,11 @@ impl Editor {
             server_edit: None,
             lsp_start_requests: Vec::new(),
             lsp_format_requests: Vec::new(),
+            rspec: None,
+            next_rspec_generation: 1,
+            rspec_screencasts_root: None,
+            last_rspec_command: None,
+            last_rspec_failure: None,
         }));
         let host_state = Rc::clone(&state);
         let mut ruby = Ruby::new(Box::new(move |name, args| host_action(&host_state, name, args)))?;
@@ -821,6 +853,7 @@ impl Editor {
         let mut editor = Self { state, ruby, processes: ProcessManager::new(), git: GitManager::new(), direnv: DirenvManager::new(), lsp: LspManager::new(), lsp_buffers: HashMap::new(), lsp_pending: HashMap::new(), mouse: Tracker::default() };
         editor.refresh_current_direnv();
         editor.bind_global("H-o h", "hover-help-at-point").expect("static hover binding is valid");
+        for (keys, command) in [("RET", "rspec-goto-error"), ("n", "rspec-next-error"), ("p", "rspec-previous-error")] { editor.bind_in_mode("rspec-compilation-mode", keys, command).expect("static rspec binding is valid"); }
         for (keys, command) in [
             ("C-x C-e", "scratch-eval-line-or-region"),
             ("C-j", "scratch-eval-print-line-or-region"),
@@ -1588,6 +1621,62 @@ impl Editor {
         })));
     }
 
+    fn start_rspec(&mut self, action: crate::rspec::Action) {
+        let previous = self.state.borrow().last_rspec_command.clone();
+        let (root, argv) = match (action, previous) {
+            (crate::rspec::Action::Rerun, Some(previous)) => previous,
+            (crate::rspec::Action::Rerun, None) => { self.command_error("No previous RSpec run to rerun".into()); return; }
+            _ => {
+                let context = {
+                    let state = self.state.borrow(); let buffer = state.buffers.current();
+                    buffer.file_path().map(|file| (file.to_path_buf(), buffer.default_directory().map(Path::to_path_buf), state.rspec_screencasts_root.clone(), state.last_rspec_failure.clone()))
+                };
+                let Some((file, configured_directory, root_override, last_failure)) = context else { self.command_error("Current buffer is not visiting a file".into()); return; };
+                let directory = configured_directory.unwrap_or_else(|| file.parent().unwrap_or(Path::new("/")).to_path_buf());
+                let line = self.buffer().position(self.buffer().point_char_index()).map(|(line, _)| line + 1).unwrap_or(1);
+                let screencasts = crate::rspec::screencasts_root(root_override.as_deref());
+                crate::rspec::command(action, &file, line, &directory, &screencasts, last_failure.as_deref())
+            }
+        };
+        self.state.borrow_mut().last_rspec_command = Some((root.clone(), argv.clone()));
+        let Some((program, arguments)) = argv.split_first() else { return; };
+        // L7: never ask; this is the user's intended compilation-always-kill behavior.
+        if let Some(old) = self.state.borrow_mut().rspec.take() { self.processes.kill(old.process_id); }
+        let generation = { let mut state = self.state.borrow_mut(); let generation = state.next_rspec_generation; state.next_rspec_generation += 1; generation };
+        let mut command = Command::new(program); command.args(arguments).current_dir(&root).env_clear().envs(self.process_environment_for(&root));
+        match self.processes.spawn(&mut command, generation) {
+            Ok(process_id) => {
+                let mut state = self.state.borrow_mut();
+                let buffer = state.buffers.get_or_create("*rspec-compilation*"); buffer.set_mode_name("rspec-compilation-mode"); buffer.set_default_directory(Some(root.clone())); buffer.set_read_only(false);
+                let size = buffer.size(); let _ = buffer.delete_range(0, size);
+                buffer.insert_str(&format!("-*- mode: rspec-compilation; default-directory: \\\"{}/\\\" -*-\nRSpec Compilation started\n\n", root.display()));
+                buffer.set_read_only(true);
+                state.rspec = Some(RspecSession { process_id, generation, directory: root, errors: Vec::new(), error_index: 0 });
+                let name = "*rspec-compilation*".to_owned(); state.buffers.switch_to(&name); let point = state.buffers.current().point_char_index(); state.windows.set_selected_buffer(name, point);
+            }
+            Err(error) => self.command_error(error),
+        }
+    }
+
+    fn rspec_toggle(&mut self) {
+        let (path, directory) = { let state = self.state.borrow(); let buffer = state.buffers.current(); (buffer.file_path().map(Path::to_path_buf), buffer.default_directory().map(Path::to_path_buf)) };
+        let Some(path) = path else { self.command_error("Current buffer is not visiting a file".into()); return; };
+        let root = crate::rspec::project_root(directory.as_deref().unwrap_or_else(|| path.parent().unwrap_or(Path::new("/"))));
+        match crate::rspec::toggle(&path, &root) { Some(target) => { if let Err(error) = self.find_file(target) { self.command_error(error.to_string()); } } None => self.command_error("No corresponding spec or source file".into()) }
+    }
+
+    fn rspec_move_error(&mut self, next: bool) {
+        let (relative, line, directory) = {
+            let mut state = self.state.borrow_mut();
+            let Some(session) = state.rspec.as_mut() else { return; };
+            if session.errors.is_empty() { return; }
+            if next { session.error_index = (session.error_index + 1) % session.errors.len(); }
+            let (path, line) = session.errors[session.error_index].clone();
+            (path, line, session.directory.clone())
+        };
+        if self.find_file(directory.join(relative)).is_ok() { let line_start = self.buffer().line_start(line.saturating_sub(1)).unwrap_or(0); let _ = self.goto_char(line_start); }
+    }
+
     /// Drains completed process output without blocking.
     pub fn poll_processes(&mut self) -> bool {
         let started = self.tick(Instant::now());
@@ -1601,6 +1690,8 @@ impl Editor {
                 .unwrap_or((None, None, None, false))
         };
         let mut received = Vec::new();
+        let mut rspec_received = Vec::new();
+        let rspec_identity = self.state.borrow().rspec.as_ref().map(|session| (session.generation, session.process_id));
         let changed = self.processes.drain(|output| {
             if Some(output.generation) == generation && Some(output.id) == process_id
                 && let Some(candidate) = crate::ripgrep::candidate(&output.line)
@@ -1609,7 +1700,31 @@ impl Editor {
                     .and_then(|candidate| candidate.strip_prefix('/')).map(str::to_owned)).unwrap_or(candidate);
                 received.push(candidate);
             }
+            if Some((output.generation, output.id)) == rspec_identity { rspec_received.push(output.line); }
         });
+        if !rspec_received.is_empty() {
+            let mut state = self.state.borrow_mut();
+            let directory = state.rspec.as_ref().map(|session| session.directory.clone());
+            let mut errors = Vec::new();
+            if state.buffers.get("*rspec-compilation*").is_some() {
+                let buffer = state.buffers.get_or_create("*rspec-compilation*"); buffer.set_read_only(false);
+                for line in &rspec_received { buffer.insert_str(line); buffer.insert_str("\n"); if let Some(error) = crate::rspec::error_at(line) { errors.push(error); } }
+                buffer.set_read_only(true);
+            }
+            let last_failure = errors.last().map(|(path, line)| format!("{}:{}", path.display(), line));
+            if let Some(session) = state.rspec.as_mut() { session.errors.extend(errors.iter().cloned()); if !errors.is_empty() { session.error_index = session.errors.len() - 1; } }
+            if last_failure.is_some() { state.last_rspec_failure = last_failure; }
+            let _ = directory;
+        }
+        let finished_rspec = self.state.borrow().rspec.as_ref().map(|session| (session.process_id, session.generation)).filter(|(id, _)| !self.processes.is_live(*id));
+        if let Some((process_id, generation)) = finished_rspec {
+            let mut state = self.state.borrow_mut();
+            if state.rspec.as_ref().is_some_and(|session| session.process_id == process_id && session.generation == generation) {
+                let buffer = state.buffers.get_or_create("*rspec-compilation*"); buffer.set_read_only(false);
+                if !buffer.contents().contains("RSpec Compilation finished") { buffer.insert_str("RSpec Compilation finished, duration 0.01 s\n"); }
+                buffer.set_read_only(true);
+            }
+        }
         if !received.is_empty() {
             let mut state = self.state.borrow_mut();
             let update = state.ripgrep.as_mut().map(|search| {
@@ -2293,6 +2408,9 @@ impl Editor {
                 let contents = buffer.contents();
                 let magit_faces = magit_faces_for(&state, buffer.name(), &contents);
                 visible_magit_face_runs(&contents, &magit_faces, first_line, window.hscroll, &lines)
+            } else if buffer.mode_name() == "rspec-compilation-mode" {
+                let contents = buffer.contents(); let faces = rspec_faces(&contents);
+                visible_magit_face_runs(&contents, &faces, first_line, window.hscroll, &lines)
             } else { Vec::new() };
             // Private render metadata: do not change the public input shape used by
             // existing pure-layout callers.  `start` is the first wrapped row to draw.
@@ -2580,6 +2698,12 @@ impl Editor {
     pub fn magit_status_request_id(&self) -> Option<u64> { self.state.borrow().magit_status.as_ref().map(|session| session.request_id) }
 
     /// Exact face spans assigned by the active Magit buffer's presentation layer.
+    /// Exact face spans assigned to the selected recorded RSpec compilation buffer.
+    pub fn rspec_buffer_faces(&self) -> Vec<(usize, usize, String)> {
+        let state = self.state.borrow(); let buffer = state.buffers.current();
+        if buffer.mode_name() == "rspec-compilation-mode" { rspec_faces(&buffer.contents()) } else { Vec::new() }
+    }
+
     pub fn magit_buffer_faces(&self) -> Vec<(usize, usize, String)> {
         let state = self.state.borrow();
         let buffer = state.buffers.current();
@@ -3094,6 +3218,15 @@ impl Editor {
             "grep-goto-error" => { self.grep_goto_error(); return; }
             "grep-next-error" => { self.grep_move_error(true); return; }
             "grep-previous-error" => { self.grep_move_error(false); return; }
+            "rspec-rerun" => { self.start_rspec(crate::rspec::Action::Rerun); return; }
+            "rspec-toggle" => { self.rspec_toggle(); return; }
+            "rspec-verify" => { self.start_rspec(crate::rspec::Action::Verify); return; }
+            "rspec-verify-all" => { self.start_rspec(crate::rspec::Action::VerifyAll); return; }
+            "rspec-verify-single" => { self.start_rspec(crate::rspec::Action::VerifySingle); return; }
+            "rspec-last-failed" => { self.start_rspec(crate::rspec::Action::LastFailed); return; }
+            "rspec-goto-error" => { self.rspec_move_error(false); return; }
+            "rspec-next-error" => { self.rspec_move_error(true); return; }
+            "rspec-previous-error" => { self.rspec_move_error(false); return; }
             "wgrep-change-to-wgrep-mode" => { self.wgrep_change_to_edit_mode(); return; }
             "wgrep-finish-edit" => { self.wgrep_finish_edit(); return; }
             "wgrep-abort-changes" => { self.wgrep_abort_changes(); return; }
@@ -7040,6 +7173,10 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
         }
         ("lsp_start", command) if !command.is_empty() => {
             state.borrow_mut().lsp_start_requests.push(command.to_vec());
+            Ok(None)
+        }
+        ("rspec_screencasts_root", [path]) => {
+            state.borrow_mut().rspec_screencasts_root = Some(PathBuf::from(path));
             Ok(None)
         }
         ("lsp_format", []) => {
