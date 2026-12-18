@@ -48,3 +48,9 @@ user's elpa are the oracle. Clocking and export to other file types are MAYBE: o
   :results "raw silent"): the value is the block body, shown in the echo area, nothing inserted.
 - L6 (parent): batch htmlize has no colors (bold/italic only). The recording fixes the HTML structure; span colors
   come from the editor's doom-one faces, as a GUI export would produce them (`color: #rrggbb;` before the weight).
+- L7 (T1 oracle): `<s TAB` does not expand under the user's config (org-tempo not loaded), so the editor does not add
+  it; templates come from `C-c C-,` (org-insert-structure-template). Startup visibility is showeverything; TAB cycles
+  FOLDED -> CHILDREN -> SUBTREE, S-TAB OVERVIEW -> CONTENTS -> SHOW ALL, as recorded.
+- L8 (T1 oracle): faces recorded (93 runs). Frameless batch resolves inherited org faces as unspecified-fg, so the
+  recording keeps the face NAMES per run plus the doom-one palette; the editor maps names to doom-one colors through
+  src/theme.rs (same approach as L6).
