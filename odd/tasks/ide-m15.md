@@ -60,3 +60,10 @@ behavior where it exists (port-from-emacs); external tools are replaced by stand
   compilation buffers) are recorded from real Emacs with stand-ins where the tool itself is not needed.
 - L3 (parent): order: T1 (env) and T2 (buffer-local state) first, since T3-T7 run processes in the buffer's
   environment and the LSP formatter plugs into the format chain.
+- L4 (T3): no Emacs recording captures LSP wire behavior; the oracle is the LSP spec. Real Emacs records only the
+  user-visible parts (the server command fiachetti/eglot-live-typing-contact builds, the mode-line indicator, how
+  completion/formatting/hover results show). Tests drive a scripted fake server in Ruby (system ruby).
+- L5 (correction to L2): LiveTyping is installed at the config default ~/ai/livetyping (exe/live-typing), with a
+  fixture project ~/ai/live_typing_lsp_fixture. The command is the user's fiachetti/eglot-live-typing-contact:
+  ruby <LIVETYPING_HOME or ~/ai/livetyping>/exe/live-typing --root <project-root> lsp, for ruby-mode and ruby-ts-mode
+  (eglot-ensure). Deterministic tests use the fake server; one ignored smoke test runs real LiveTyping read-only.
