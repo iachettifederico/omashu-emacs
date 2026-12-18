@@ -1,6 +1,6 @@
 {
   "recording": "snippets-m15",
-  "mode": "ruby-mode",
+  "mode": "ruby-ts-mode",
   "expand_by_key_backtab": {
     "expanded": true,
     "after_expand": {
@@ -9,39 +9,133 @@
       "active_field": 1,
       "snippet_active": true
     },
-    "after_typing_field_1": {
-      "text": "def greet\n  \nend",
-      "point": 9,
-      "active_field": 1,
-      "snippet_active": true
-    },
-    "after_tab": {
+    "after_typing_field_1": [
+      {
+        "text": "def g\n  \nend",
+        "point": 5,
+        "active_field": 1,
+        "snippet_active": true
+      },
+      {
+        "text": "def gr\n  \nend",
+        "point": 6,
+        "active_field": 1,
+        "snippet_active": true
+      },
+      {
+        "text": "def gre\n  \nend",
+        "point": 7,
+        "active_field": 1,
+        "snippet_active": true
+      },
+      {
+        "text": "def gree\n  \nend",
+        "point": 8,
+        "active_field": 1,
+        "snippet_active": true
+      },
+      {
+        "text": "def greet\n  \nend",
+        "point": 9,
+        "active_field": 1,
+        "snippet_active": true
+      }
+    ],
+    "field_steps": [
+      {
+        "text": "def greet\n  \nend",
+        "point": 12,
+        "active_field": null,
+        "snippet_active": false
+      }
+    ],
+    "final_tabstop": {
       "text": "def greet\n  \nend",
       "point": 12,
-      "active_field": 1,
-      "snippet_active": true
+      "active_field": null,
+      "snippet_active": false
     },
-    "after_exit_at_final_tabstop": {
+    "after_exit": {
       "text": "def greet\n  \nend",
       "point": 12,
-      "active_field": 1,
-      "snippet_active": true
+      "active_field": null,
+      "snippet_active": false
+    },
+    "tab_after_exit": {
+      "yas_tab_binding": null,
+      "command": "indent-for-tab-command",
+      "after": {
+        "text": "def greet\n  \nend",
+        "point": 12,
+        "active_field": null,
+        "snippet_active": false
+      }
     }
   },
-  "elisp_expression": {
-    "snippet": "ruby-ts-mode/cf.yasnippet",
-    "expanded_text": " *Temp*"
-  },
-  "transform": {
+  "mirrors_and_transform": {
     "snippet": "ruby-ts-mode/blocks/do.yasnippet",
-    "expanded_text": "do |v|\n  \nend"
+    "after_expand": {
+      "text": "do |v|\n  \n  end",
+      "point": 4,
+      "active_field": 1,
+      "snippet_active": true
+    },
+    "after_each_typed_character": [
+      {
+        "text": "do |a|\n  \n  end",
+        "point": 5,
+        "active_field": 1,
+        "snippet_active": true
+      },
+      {
+        "text": "do |ab|\n  \n  end",
+        "point": 6,
+        "active_field": 1,
+        "snippet_active": true
+      },
+      {
+        "text": "do |abc|\n  \n  end",
+        "point": 7,
+        "active_field": 1,
+        "snippet_active": true
+      }
+    ],
+    "after_next_field": {
+      "text": "do |abc|\n  \n  end",
+      "point": 11,
+      "active_field": null,
+      "snippet_active": false
+    }
+  },
+  "file_name_expression": {
+    "snippet": "ruby-ts-mode/cf.yasnippet",
+    "visited_file": "<PROJECT>/app/models/user_profile.rb",
+    "expanded_text": "UserProfile"
+  },
+  "yas_choose_value": {
+    "snippet": "fundamental-mode/shebang.yasnippet",
+    "prompt": "Choose: ",
+    "choices": [
+      "/usr/bin/env ruby",
+      "/bin/bash",
+      "/bin/sh"
+    ],
+    "expanded_text": "#!/usr/bin/env ruby\n"
+  },
+  "void_jeg2_camelize": {
+    "snippet": "ruby-ts-mode/tests/class test.yasnippet",
+    "message": null,
+    "error": null,
+    "inserted_text": "class Symbol’s function definition is void: jeg2/camelize < MiniTest::Unit::TestCase\n  \nend"
   },
   "insert_snippet_control_tab": {
     "prompt": "Choose a snippet: ",
     "candidate_names": [
       "do",
       "def",
+      "class test",
       "Lorem ipsum",
+      "Shebang Line",
       "Camel Case File Name"
     ]
   },
@@ -50,7 +144,7 @@
     "message": null
   },
   "parent_mode": {
-    "mode": "ruby-mode",
+    "mode": "ruby-ts-mode",
     "key": "lorem",
     "expanded": true,
     "text_length": 446

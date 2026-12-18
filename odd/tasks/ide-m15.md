@@ -80,3 +80,6 @@ behavior where it exists (port-from-emacs); external tools are replaced by stand
   file-name-sans-extension, downcase, capitalize, replace-regexp-in-string (Emacs regexp subset), length, >, if, let,
   or, yas-text/text, yas-choose-value (completing read), and the user's jeg2/camelize. The editor implements exactly
   that subset; anything else inserts nothing and reports the expression. No general elisp interpreter.
+- L9 (T6): jeg2/camelize is not defined anywhere in the user's config (only the ruby-ts-mode "class test" snippet
+  calls it), so it is a void function in their Emacs too. The editor reports it like any unsupported expression; no
+  invented definition. Mention it to the user at the end.
