@@ -1,0 +1,44 @@
+# M16 Org
+
+Ports the user's `§ org-mode` config (`~/.emacs.d/Readme.org:941-1061`) to the editor. The editor has no Org mode
+yet, so the base mode is built first, limited to what the five TODO entries need. Recordings from real Emacs with the
+user's elpa are the oracle. Clocking and export to other file types are MAYBE: out of scope.
+
+## Specs
+
+- S1 Base Org mode (prerequisite of every entry): `.org` files open in org-mode; headings, TODO keywords, emphasis,
+  links, lists and blocks get the doom-one faces (`doom-themes-org-config`, Readme.org:106-113); TAB / S-TAB cycle
+  folding as Org's defaults do; `C-c C-c` on a src block evaluates it (S4).
+- S2 Block templates (features.org): "shortcuts for src, quote, verse, comment, example, export and center blocks."
+  Exact alist (Readme.org:943-963): `-` src, `q` quote, `v` verse, `r` src ruby, `l` src emacs-lisp, `s` src sh,
+  `C` comment, `e` example, `h` export html, `a` export ascii, `c` center, `E` export. Interaction as Org's
+  `C-c C-,` (org-insert-structure-template) records it.
+- S3 Org eye candy: `org-modern` with its defaults, hooked on org-mode (Readme.org:981-987).
+- S4 Org Babel (features.org): "native fontification in src blocks; execute Ruby, Emacs Lisp, Org and Mermaid (via
+  =mmdc=). Mermaid runs without confirmation; others ask." Confirm function: `(not (member lang '("mermaid")))`.
+- S5 Shot macros (features.org): "renumber ={{{shot(N)}}}= macros in order; insert a new one and renumber." Logic of
+  `fiachetti/populate-org-shots` / `fiachetti/insert-and-populate-org-shots` (Readme.org:1007-1036).
+- S6 HTML export highlighting: `htmlize` (Readme.org:1038-1042), i.e. Org's HTML export (`C-c C-e h h`) colors src
+  blocks with htmlize's output.
+
+## Tasks
+
+- T1 S1, S2, S5 oracle: Org core (faces, folding cycles), templates, shot macros. Recording-only worker.
+- T2 S1 base Org mode + S2 templates + S5 shot macros, against T1. Worker.
+- T3 S3, S4, S6 oracle: org-modern display, babel per language (results, confirm prompt, fake mmdc), HTML export.
+- T4 S3 org-modern rendering. Worker.
+- T5 S4 Babel. Worker.
+- T6 S6 HTML export + htmlize. Worker.
+- T7 Verify, features.org, HANDOFF, push.
+
+## Log
+
+- L1 (user, 2026-12-17): "finish everything! don't ask me, just finish every single feature marked for implementing.
+  Ignore the maybes and the dropped ones"
+- L2 (parent): No Org mode exists (explore handoff); the base mode is scoped to what S2-S6 depend on. No per-face
+  height or variable pitch in the renderer; the user's config sets none for Org, so none is added.
+- L3 (parent): `mmdc` is not installed on this machine. Babel's mermaid path is tested with a fake `mmdc`; tell the
+  user to install mermaid-cli for real diagrams. Recordings use the user's elpa (org-modern, ob-mermaid, htmlize).
+- L4 (parent): the T3 recording shows ob-org execution failing with "Wrong type argument: consp, nil" in batch, likely
+  a recorder-environment artifact (M14 L15: fallback artifacts do not set behavior). T5 re-records the org-block case
+  with a fixed recorder before implementing it; the other babel, org-modern and export cases stand.
