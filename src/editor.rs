@@ -168,6 +168,7 @@ struct State {
     ruby_command_waiting_for_minibuffer: bool,
     ruby_command_dispatch: bool,
     ruby_key_read: Option<RubyKeyRead>,
+    org_export_dispatcher: Option<OrgExportDispatcher>,
     ripgrep: Option<RipgrepSearch>,
     /// Original text and writable fields while an Embark grep export is in wgrep.
     wgrep: Option<crate::wgrep::Session>,
@@ -516,6 +517,9 @@ struct RubyKeyRead {
     keys: Vec<Key>,
     dispatcher: Dispatcher,
 }
+
+#[derive(Clone, Copy)]
+enum OrgExportDispatcher { Export, Html }
 
 #[derive(Clone)]
 enum ConsultBufferSource {
@@ -890,6 +894,7 @@ impl Editor {
             ruby_command_waiting_for_minibuffer: false,
             ruby_command_dispatch: false,
             ruby_key_read: None,
+            org_export_dispatcher: None,
             ripgrep: None,
             wgrep: None,
             next_ripgrep_generation: 1,
@@ -973,6 +978,9 @@ impl Editor {
         let key = crate::keys::translate_hyper(key);
         let hover_before = { let state = self.state.borrow(); (state.buffers.current().id(), state.buffers.current().point_char_index(), state.buffers.current().revision()) };
         let keyboard_quit = key.to_string() == "C-g";
+        if self.handle_org_export_dispatcher(&key) {
+            return;
+        }
         if self.handle_ruby_key_read(key.clone()) {
             return;
         }
@@ -1780,30 +1788,57 @@ impl Editor {
 
     /// S6 divergence: native export identifies itself as my-emacs rather than Emacs.
     fn start_org_export_dispatcher(&mut self) {
-        self.read("Export (h h: HTML file, h H: HTML buffer): ", MinibufferKind::String, |editor, choice| {
-            let Some(choice) = choice else { return; };
-            let (source, path, title, author) = {
-                let buffer = editor.buffer();
-                let source = buffer.contents();
-                let metadata = crate::org_export::metadata_from_org(&source, "my-emacs 0.1.0");
-                (source, buffer.file_path().map(Path::to_path_buf), metadata.title, metadata.author)
-            };
-            let html = crate::org_export::full(&source, crate::org_export::Metadata { title, author, generator: "my-emacs 0.1.0".into() });
-            match choice.as_str() {
-                "h h" => {
-                    let Some(path) = path else { editor.command_error("Current buffer is not visiting a file".into()); return; };
-                    let output = path.with_extension("html");
-                    match fs::write(&output, html) { Ok(()) => editor.state.borrow_mut().echo_message = format!("Wrote {}", output.display()), Err(error) => editor.command_error(error.to_string()) }
-                }
-                "h H" => {
-                    let name = "*Org HTML Export*";
-                    let mut state = editor.state.borrow_mut();
-                    let buffer = state.buffers.get_or_create(name); buffer.set_read_only(false); let size = buffer.size(); let _ = buffer.delete_range(0, size); buffer.insert_str(&html); let _ = buffer.set_point(0); buffer.set_read_only(true);
-                    state.buffers.switch_to(name); state.windows.set_selected_buffer(name, 0);
-                }
-                _ => editor.command_error("Unknown Org export".into()),
+        let mut state = self.state.borrow_mut();
+        state.org_export_dispatcher = Some(OrgExportDispatcher::Export);
+        state.echo_message = "Export: [h] HTML".into();
+    }
+
+    fn handle_org_export_dispatcher(&mut self, key: &Key) -> bool {
+        let stage = self.state.borrow().org_export_dispatcher;
+        let Some(stage) = stage else { return false; };
+        let choice = key.to_string();
+        match (stage, choice.as_str()) {
+            (_, "C-g") => {
+                let mut state = self.state.borrow_mut();
+                state.org_export_dispatcher = None;
+                state.echo_message = "Quit".into();
             }
-        });
+            (OrgExportDispatcher::Export, "h") => {
+                let mut state = self.state.borrow_mut();
+                state.org_export_dispatcher = Some(OrgExportDispatcher::Html);
+                state.echo_message = "HTML: [h] to file  [H] to buffer".into();
+            }
+            (OrgExportDispatcher::Html, "h" | "H") => {
+                self.state.borrow_mut().org_export_dispatcher = None;
+                self.export_org_html(choice == "H");
+            }
+            _ => {
+                let mut state = self.state.borrow_mut();
+                state.org_export_dispatcher = None;
+                state.echo_message = "Quit".into();
+            }
+        }
+        true
+    }
+
+    fn export_org_html(&mut self, buffer_output: bool) {
+        let (source, path, title, author) = {
+            let buffer = self.buffer();
+            let source = buffer.contents();
+            let metadata = crate::org_export::metadata_from_org(&source, "my-emacs 0.1.0");
+            (source, buffer.file_path().map(Path::to_path_buf), metadata.title, metadata.author)
+        };
+        let html = crate::org_export::full(&source, crate::org_export::Metadata { title, author, generator: "my-emacs 0.1.0".into() });
+        if buffer_output {
+            let name = "*Org HTML Export*";
+            let mut state = self.state.borrow_mut();
+            let buffer = state.buffers.get_or_create(name); buffer.set_read_only(false); let size = buffer.size(); let _ = buffer.delete_range(0, size); buffer.insert_str(&html); let _ = buffer.set_point(0); buffer.set_read_only(true);
+            state.buffers.switch_to(name); state.windows.set_selected_buffer(name, 0);
+        } else {
+            let Some(path) = path else { self.command_error("Current buffer is not visiting a file".into()); return; };
+            let output = path.with_extension("html");
+            match fs::write(&output, html) { Ok(()) => self.state.borrow_mut().echo_message = format!("Wrote {}", output.display()), Err(error) => self.command_error(error.to_string()) }
+        }
     }
 
     fn start_org_babel(&mut self) {

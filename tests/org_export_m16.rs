@@ -58,23 +58,48 @@ fn full_document_replays_the_recorded_wrapper() {
     assert_eq!(normalized, expected, "{}", unified(&expected, &actual));
 }
 
-#[test]
-fn org_export_dispatcher_writes_or_shows_html_and_cancels() {
+fn press(editor: &mut Editor, keys: &str) {
+    for key in keys.split_whitespace() { editor.handle_key(key.parse::<Key>().unwrap()); }
+}
+
+fn export_editor() -> (tempfile::TempDir, std::path::PathBuf, Editor) {
     let directory = tempdir().unwrap();
     let path = directory.path().join("export.org");
     fs::write(&path, SOURCE).unwrap();
-    let mut editor = Editor::new(Buffer::open(&path).unwrap()).unwrap();
-    for key in ["C-c", "C-e", "h", "SPC", "h", "RET"] { editor.handle_key(key.parse::<Key>().unwrap()); }
+    let editor = Editor::new(Buffer::open(&path).unwrap()).unwrap();
+    (directory, path, editor)
+}
+
+#[test]
+fn org_export_dispatcher_writes_html_on_single_keys() {
+    let (_directory, path, mut editor) = export_editor();
+    press(&mut editor, "C-c C-e");
+    assert_eq!(editor.echo_message(), "Export: [h] HTML");
+    press(&mut editor, "h");
+    assert_eq!(editor.echo_message(), "HTML: [h] to file  [H] to buffer");
+    press(&mut editor, "h");
     let output = path.with_extension("html");
     assert!(output.exists());
     assert!(fs::read_to_string(&output).unwrap().contains("<div id=\"content\" class=\"content\">"));
     assert_eq!(editor.echo_message(), format!("Wrote {}", output.display()));
-    for key in ["C-c", "C-e", "h", "SPC", "H", "RET"] { editor.handle_key(key.parse::<Key>().unwrap()); }
+}
+
+#[test]
+fn org_export_dispatcher_shows_html_buffer_on_single_keys() {
+    let (_directory, _path, mut editor) = export_editor();
+    press(&mut editor, "C-c C-e h H");
     assert_eq!(editor.buffer().name(), "*Org HTML Export*");
     assert!(editor.buffer().contents().contains("<html xmlns=\"http://www.w3.org/1999/xhtml\""));
-    editor.switch_to_buffer("export.org");
-    for key in ["C-c", "C-e", "C-g"] { editor.handle_key(key.parse::<Key>().unwrap()); }
-    assert_eq!(editor.echo_message(), "Quit");
+}
+
+#[test]
+fn org_export_dispatcher_cancels_on_quit_or_unbound_key() {
+    for keys in ["C-c C-e C-g", "C-c C-e x"] {
+        let (_directory, path, mut editor) = export_editor();
+        press(&mut editor, keys);
+        assert_eq!(editor.echo_message(), "Quit");
+        assert!(!path.with_extension("html").exists());
+    }
 }
 
 #[test]
