@@ -1,0 +1,64 @@
+{
+  "recording": "snippets-m15",
+  "mode": "ruby-mode",
+  "expand_by_key_backtab": {
+    "expanded": true,
+    "after_expand": {
+      "text": "def method_name\n  \nend",
+      "point": 4,
+      "active_field": 1,
+      "snippet_active": true
+    },
+    "after_typing_field_1": {
+      "text": "def greet\n  \nend",
+      "point": 9,
+      "active_field": 1,
+      "snippet_active": true
+    },
+    "after_tab": {
+      "text": "def greet\n  \nend",
+      "point": 12,
+      "active_field": 1,
+      "snippet_active": true
+    },
+    "after_exit_at_final_tabstop": {
+      "text": "def greet\n  \nend",
+      "point": 12,
+      "active_field": 1,
+      "snippet_active": true
+    }
+  },
+  "elisp_expression": {
+    "snippet": "ruby-ts-mode/cf.yasnippet",
+    "expanded_text": " *Temp*"
+  },
+  "transform": {
+    "snippet": "ruby-ts-mode/blocks/do.yasnippet",
+    "expanded_text": "do |v|\n  \nend"
+  },
+  "insert_snippet_control_tab": {
+    "prompt": "Choose a snippet: ",
+    "candidate_names": [
+      "do",
+      "def",
+      "Lorem ipsum",
+      "Camel Case File Name"
+    ]
+  },
+  "no_snippet_backtab": {
+    "expanded": false,
+    "message": null
+  },
+  "parent_mode": {
+    "mode": "ruby-mode",
+    "key": "lorem",
+    "expanded": true,
+    "text_length": 446
+  },
+  "text_mode_parent": {
+    "mode": "text-mode",
+    "key": "lorem",
+    "expanded": true,
+    "text_length": 446
+  }
+}

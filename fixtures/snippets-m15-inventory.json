@@ -1,0 +1,3647 @@
+{
+  "recording": "snippets-m15-inventory",
+  "snippets": [
+    {
+      "mode": "adoc-mode",
+      "file": "adoc-mode/shotn.yasnippet",
+      "headers": {
+        "key": "shotn",
+        "name": "shotn"
+      },
+      "features": []
+    },
+    {
+      "mode": "adoc-mode",
+      "file": "adoc-mode/src.yasnippet",
+      "headers": {
+        "key": "src",
+        "name": "Source Block"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "dockerfile-mode",
+      "file": "dockerfile-mode/dc.yasnippet",
+      "headers": {
+        "key": "dc",
+        "name": "Docker compose"
+      },
+      "features": [
+        "fields"
+      ]
+    },
+    {
+      "mode": "emacs-lisp-mode",
+      "file": "emacs-lisp-mode/autoload.yasnippet",
+      "headers": {
+        "key": "auto",
+        "name": "autoload"
+      },
+      "features": []
+    },
+    {
+      "mode": "emacs-lisp-mode",
+      "file": "emacs-lisp-mode/dirlocals.yasnippet",
+      "headers": {
+        "key": "dirlocals",
+        "name": "Directory Locals"
+      },
+      "features": [
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "emacs-lisp-mode",
+      "file": "emacs-lisp-mode/gsk.yasnippet",
+      "headers": {
+        "key": "gsk",
+        "name": "fdx/global-set-key"
+      },
+      "features": [
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "emacs-lisp-mode",
+      "file": "emacs-lisp-mode/require.yasnippet",
+      "headers": {
+        "key": "req",
+        "name": "require"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "emacs-lisp-mode",
+      "file": "emacs-lisp-mode/usep.yasnippet",
+      "headers": {
+        "key": "usep",
+        "name": "use-package"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "fundamental-mode",
+      "file": "fundamental-mode/lorem.yasnippet",
+      "headers": {
+        "key": "lorem",
+        "name": "Lorem ipsum"
+      },
+      "features": []
+    },
+    {
+      "mode": "fundamental-mode",
+      "file": "fundamental-mode/shebang.yasnippet",
+      "headers": {
+        "key": "shebang",
+        "name": "Shebang Line"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "haml-mode",
+      "file": "haml-mode/form_for.yasnippet",
+      "headers": null,
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "haml-mode",
+      "file": "haml-mode/handlebars.yasnippet",
+      "headers": {
+        "key": "bi",
+        "name": "Handlebars"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "haml-mode",
+      "file": "haml-mode/html.yasnippet",
+      "headers": {
+        "key": "html",
+        "name": "HTML Skeleton"
+      },
+      "features": []
+    },
+    {
+      "mode": "haml-mode",
+      "file": "haml-mode/layout.yasnippet",
+      "headers": {
+        "key": "layout",
+        "name": "Haml Layout"
+      },
+      "features": []
+    },
+    {
+      "mode": "haml-mode",
+      "file": "haml-mode/present-collection.yasnippet",
+      "headers": null,
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "nested_fields",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "haml-mode",
+      "file": "haml-mode/present.yasnippet",
+      "headers": null,
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "nested_fields",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "haml-mode",
+      "file": "haml-mode/simple_form.yasnippet",
+      "headers": null,
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "haml-mode",
+      "file": "haml-mode/table.yasnippet",
+      "headers": {
+        "key": "table",
+        "name": "Table"
+      },
+      "features": [
+        "fields",
+        "default_fields",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "html-mode",
+      "file": "html-mode/handlebars.yasnippet",
+      "headers": {
+        "key": "bi",
+        "name": "Handlebars"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "html-mode",
+      "file": "html-mode/html.yasnippet",
+      "headers": {
+        "key": "html",
+        "name": "HTML Skeleton"
+      },
+      "features": []
+    },
+    {
+      "mode": "js-ts-mode",
+      "file": "js-ts-mode/debug/ap.yasnippet",
+      "headers": {
+        "key": "ap",
+        "name": "ap"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "js-ts-mode",
+      "file": "js-ts-mode/debug/dc.yasnippet",
+      "headers": {
+        "key": "dc",
+        "name": "Debug"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "js-ts-mode",
+      "file": "js-ts-mode/debug/dg.yasnippet",
+      "headers": {
+        "key": "dg",
+        "name": "Debug 2"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "js-ts-mode",
+      "file": "js-ts-mode/declarations/ap.yasnippet",
+      "headers": {
+        "key": "af",
+        "name": "function"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "js-ts-mode",
+      "file": "js-ts-mode/declarations/ctrl.yasnippet",
+      "headers": {
+        "key": "ctrl",
+        "name": "Stimulus controller"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "js-ts-mode",
+      "file": "js-ts-mode/declarations/f.yasnippet",
+      "headers": {
+        "key": "f",
+        "name": "function"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "makefile-mode",
+      "file": "makefile-mode/task.yasnippet",
+      "headers": {
+        "key": "task",
+        "name": "Makefile Task"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "markdown-mode",
+      "file": "markdown-mode/browser.yasnippet",
+      "headers": {
+        "key": "browser",
+        "name": "#+BEGIN_SRC browser"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "markdown-mode",
+      "file": "markdown-mode/lucid.yasnippet",
+      "headers": {
+        "key": "lucid",
+        "name": "Lucid Screencasts Layout"
+      },
+      "features": [
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "markdown-mode",
+      "file": "markdown-mode/screencast.yasnippet",
+      "headers": {
+        "key": "screencast",
+        "name": "Screencast Layout"
+      },
+      "features": [
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "markdown-mode",
+      "file": "markdown-mode/shotn.yasnippet",
+      "headers": {
+        "key": "shotn",
+        "name": "{{{shot(1n}}}"
+      },
+      "features": []
+    },
+    {
+      "mode": "markdown-mode",
+      "file": "markdown-mode/taken.yasnippet",
+      "headers": {
+        "key": "taken",
+        "name": "{{{take(n}}}"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "org-mode",
+      "file": "org-mode/rubytapas/browser.yasnippet",
+      "headers": {
+        "key": "browser",
+        "name": "#+BEGIN_SRC browser"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "org-mode",
+      "file": "org-mode/rubytapas/lucid.yasnippet",
+      "headers": {
+        "key": "lucid",
+        "name": "Lucid Screencasts Layout"
+      },
+      "features": [
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "org-mode",
+      "file": "org-mode/rubytapas/screencast.yasnippet",
+      "headers": {
+        "key": "screencast",
+        "name": "Screencast Layout"
+      },
+      "features": [
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "org-mode",
+      "file": "org-mode/rubytapas/shotn.yasnippet",
+      "headers": {
+        "key": "shotn",
+        "name": "{{{shot(1n}}}"
+      },
+      "features": []
+    },
+    {
+      "mode": "org-mode",
+      "file": "org-mode/rubytapas/taken.yasnippet",
+      "headers": {
+        "key": "taken",
+        "name": "{{{take(n}}}"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "org-mode",
+      "file": "org-mode/10steps.yasnippet",
+      "headers": {
+        "key": "10steps",
+        "name": "10 steps to learn anything quickly"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "org-mode",
+      "file": "org-mode/bash_src.yasnippet",
+      "headers": {
+        "key": "<bash",
+        "name": "Bash source code"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "org-mode",
+      "file": "org-mode/keyword.yasnippet",
+      "headers": {
+        "key": "=",
+        "name": "Keyword"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "org-mode",
+      "file": "org-mode/keyword_method.yasnippet",
+      "headers": {
+        "key": "==",
+        "name": "Keyword method"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "org-mode",
+      "file": "org-mode/layout.yasnippet",
+      "headers": {
+        "key": "layout",
+        "name": "Org Mode Basic Layout"
+      },
+      "features": [
+        "fields",
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "org-mode",
+      "file": "org-mode/safari.yasnippet",
+      "headers": {
+        "key": "safari",
+        "name": "Safari"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "org-mode",
+      "file": "org-mode/showall.yasnippet",
+      "headers": {
+        "key": "showall",
+        "name": "Show All"
+      },
+      "features": []
+    },
+    {
+      "mode": "org-mode",
+      "file": "org-mode/startup.yasnippet",
+      "headers": {
+        "key": "startup",
+        "name": "#+STARTUP"
+      },
+      "features": [
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "org-mode",
+      "file": "org-mode/title.yasnippet",
+      "headers": {
+        "key": "title",
+        "name": "#+TITLE"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "rhtml-mode",
+      "file": "rhtml-mode/else.yasnippet",
+      "headers": {
+        "key": "else",
+        "name": "ERB else"
+      },
+      "features": []
+    },
+    {
+      "mode": "rhtml-mode",
+      "file": "rhtml-mode/end.yasnippet",
+      "headers": {
+        "key": "end",
+        "name": "ERB end"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "rhtml-mode",
+      "file": "rhtml-mode/handlebars.yasnippet",
+      "headers": {
+        "key": "bi",
+        "name": "Handlebars"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "rhtml-mode",
+      "file": "rhtml-mode/html.yasnippet",
+      "headers": {
+        "key": "html",
+        "name": "HTML Skeleton"
+      },
+      "features": []
+    },
+    {
+      "mode": "rhtml-mode",
+      "file": "rhtml-mode/if.yasnippet",
+      "headers": {
+        "key": "if",
+        "name": "ERB if"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "rhtml-mode",
+      "file": "rhtml-mode/ife.yasnippet",
+      "headers": {
+        "key": "ife",
+        "name": "ERB if else"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "rhtml-mode",
+      "file": "rhtml-mode/r.yasnippet",
+      "headers": {
+        "key": "-",
+        "name": "<% ... %>"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "rhtml-mode",
+      "file": "rhtml-mode/rr.yasnippet",
+      "headers": {
+        "key": "=",
+        "name": "<%= ... %>"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "rjsx-mode",
+      "file": "rjsx-mode/component.yasnippet",
+      "headers": {
+        "key": "component",
+        "name": "React Component"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "rjsx-mode",
+      "file": "rjsx-mode/constructor.yasnippet",
+      "headers": {
+        "key": "constructor",
+        "name": "React Constructor"
+      },
+      "features": [
+        "fields",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "rjsx-mode",
+      "file": "rjsx-mode/import.yasnippet",
+      "headers": {
+        "key": "import",
+        "name": "Jsx Import"
+      },
+      "features": [
+        "fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/blocks/do-bracket.yasnippet",
+      "headers": {
+        "key": "doo",
+        "name": "doo"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/blocks/do.yasnippet",
+      "headers": {
+        "key": "do",
+        "name": "do"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/blocks/lambda.yasnippet",
+      "headers": {
+        "key": "lam",
+        "name": "lambda"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/concurrency/Fiber.new.yasnippet",
+      "headers": {
+        "key": "Fiber",
+        "name": "Fiber.new"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/concurrency/Thread.new.yasnippet",
+      "headers": {
+        "key": "Thread",
+        "name": "Thread.new"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/concurrency/at_exit.yasnippet",
+      "headers": {
+        "key": "ate",
+        "name": "at_exit"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/concurrency/fork.yasnippet",
+      "headers": {
+        "key": "for",
+        "name": "fork"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/concurrency/trap.yasnippet",
+      "headers": {
+        "key": "tra",
+        "name": "trap"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "nested_fields",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/debug/ap.yasnippet",
+      "headers": {
+        "key": "ap",
+        "name": "ap"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/debug/debug.yasnippet",
+      "headers": {
+        "key": "debug",
+        "name": "binding.break"
+      },
+      "features": []
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/debug/dg.yasnippet",
+      "headers": {
+        "key": "dg",
+        "name": "Debug"
+      },
+      "features": []
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/debug/dgb.yasnippet",
+      "headers": {
+        "key": "dgb",
+        "name": "Debug Blue"
+      },
+      "features": []
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/debug/dgc.yasnippet",
+      "headers": {
+        "key": "dgc",
+        "name": "Debug No color"
+      },
+      "features": []
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/debug/dgg.yasnippet",
+      "headers": {
+        "key": "dgg",
+        "name": "Debug Green"
+      },
+      "features": []
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/debug/dgp.yasnippet",
+      "headers": {
+        "key": "dgp",
+        "name": "Debug Purple"
+      },
+      "features": []
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/debug/dgr.yasnippet",
+      "headers": {
+        "key": "dgr",
+        "name": "Debug Red"
+      },
+      "features": []
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/debug/dgy.yasnippet",
+      "headers": {
+        "key": "dgy",
+        "name": "Debug Yellow"
+      },
+      "features": []
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/debug/pry.yasnippet",
+      "headers": {
+        "key": "pry",
+        "name": "binding.pry"
+      },
+      "features": []
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/Result Marker.yasnippet",
+      "headers": {
+        "key": "#",
+        "name": "Result Marker"
+      },
+      "features": []
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/alias.yasnippet",
+      "headers": {
+        "key": "alias",
+        "name": "alias"
+      },
+      "features": [
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/alias_method.yasnippet",
+      "headers": {
+        "key": "am",
+        "name": "alias_method"
+      },
+      "features": [
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/attr.yasnippet",
+      "headers": {
+        "key": "attr",
+        "name": "Attribute"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/attr_accessor.yasnippet",
+      "headers": {
+        "key": "wr",
+        "name": "attr_accessor"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/attr_reader.yasnippet",
+      "headers": {
+        "key": "r",
+        "name": "attr_reader"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/attr_writer.yasnippet",
+      "headers": {
+        "key": "w",
+        "name": "attr_writer"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/begin.yasnippet",
+      "headers": {
+        "key": "begin",
+        "name": "begin",
+        "expand-env": "((yas/indent-line 'fixed))"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/claa.yasnippet",
+      "headers": {
+        "key": "claa",
+        "name": "A snippet"
+      },
+      "features": [
+        "fields",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/claaa.yasnippet",
+      "headers": {
+        "key": "claaa",
+        "name": "Snippet Name"
+      },
+      "features": [
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/class.yasnippet",
+      "headers": null,
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/class_name.yasnippet",
+      "headers": null,
+      "features": [
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/component.yasnippet",
+      "headers": null,
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/ctor.yasnippet",
+      "headers": {
+        "key": "ctor",
+        "name": "def initialize(...)"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/def initialize.yasnippet",
+      "headers": {
+        "key": "init",
+        "name": "def initialize"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/def method_missing.yasnippet",
+      "headers": {
+        "key": "defmm",
+        "name": "def method_missing"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/def self.yasnippet",
+      "headers": {
+        "key": "defs",
+        "name": "def self"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/def.yasnippet",
+      "headers": {
+        "key": "def",
+        "name": "def"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/define_method.yasnippet",
+      "headers": {
+        "key": "defm",
+        "name": "define_method"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "nested_fields",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/defraise.yasnippet",
+      "headers": {
+        "key": "defraise",
+        "name": "def raise subclass responsibility"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/defsp.yasnippet",
+      "headers": {
+        "key": "defsp",
+        "name": "def self private"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/dry_struct.yasnippet",
+      "headers": null,
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/elsif.yasnippet",
+      "headers": {
+        "key": "elsif",
+        "name": "elsif"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/encoding.yasnippet",
+      "headers": {
+        "key": "enc",
+        "name": "Encoding"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/factory.yasnippet",
+      "headers": {
+        "key": "factory",
+        "name": "Factory"
+      },
+      "features": [
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/fform.yasnippet",
+      "headers": null,
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/if... else.yasnippet",
+      "headers": {
+        "key": "ife",
+        "name": "if... else"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/if.yasnippet",
+      "headers": {
+        "key": "if",
+        "name": "if"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/menu.yasnippet",
+      "headers": null,
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/module.yasnippet",
+      "headers": {
+        "key": "mod",
+        "name": "module"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/openstruct.yasnippet",
+      "headers": {
+        "key": "os",
+        "name": "OpenStruct.new"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/policy.yasnippet",
+      "headers": {
+        "key": "policy",
+        "name": "Policy"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/presenter.yasnippet",
+      "headers": null,
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/require.yasnippet",
+      "headers": {
+        "key": "req",
+        "name": "require"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/require_relative.yasnippet",
+      "headers": {
+        "key": "reqr",
+        "name": "require_relative"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/struct.yasnippet",
+      "headers": {
+        "key": "struct",
+        "name": "Strucu.new(args) do ..."
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/unless.yasnippet",
+      "headers": {
+        "key": "unless",
+        "name": "unless"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/until.yasnippet",
+      "headers": {
+        "key": "until",
+        "name": "until"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/declarations/while.yasnippet",
+      "headers": {
+        "key": "while",
+        "name": "while"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/dotenv/dotenv.yasnippet",
+      "headers": {
+        "key": "db",
+        "name": "db"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/gemfile/bundler_inline.yasnippet",
+      "headers": {
+        "key": "bundler_inline",
+        "name": "Bundler inline"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/gemfile/gem.yasnippet",
+      "headers": {
+        "key": "gem",
+        "name": "gem"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/gemfile/gemfile.yasnippet",
+      "headers": {
+        "key": "gemfile",
+        "name": "Gemfile"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/gemfile/gemfile_rails.yasnippet",
+      "headers": {
+        "key": "gemfile_rails",
+        "name": "Rails Gemfile"
+      },
+      "features": []
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/hanami/action.yasnippet",
+      "headers": {
+        "key": "haction",
+        "name": "Hanami Action"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/hanami/slice.yasnippet",
+      "headers": {
+        "key": "slice",
+        "name": "Route Slice"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/hanami/view.yasnippet",
+      "headers": {
+        "key": "hview",
+        "name": "Hanami View"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/hashes/Hash.new.yasnippet",
+      "headers": {
+        "key": "Hash",
+        "name": "Hash.new"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/hashes/delete.yasnippet",
+      "headers": {
+        "key": "del",
+        "name": "delete"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/hashes/fetch.yasnippet",
+      "headers": {
+        "key": "fet",
+        "name": "fetch"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/io/directory.yasnippet",
+      "headers": {
+        "key": "dir",
+        "name": "directory"
+      },
+      "features": []
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/io/foreach.yasnippet",
+      "headers": {
+        "key": "for",
+        "name": "foreach"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "nested_fields",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/io/open.yasnippet",
+      "headers": {
+        "key": "ope",
+        "name": "open"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "nested_fields",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/io/relative_path.yasnippet",
+      "headers": {
+        "key": "relp",
+        "name": "relative_path"
+      },
+      "features": [
+        "default_fields",
+        "nested_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/Array.new.yasnippet",
+      "headers": {
+        "key": "Array",
+        "name": "Array.new"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/all?.yasnippet",
+      "headers": {
+        "key": "all",
+        "name": "all?"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/any?.yasnippet",
+      "headers": {
+        "key": "any",
+        "name": "any?"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/bsearch.yasnippet",
+      "headers": {
+        "key": "bse",
+        "name": "bsearch"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/bytes.yasnippet",
+      "headers": {
+        "key": "byt",
+        "name": "bytes"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/chars.yasnippet",
+      "headers": {
+        "key": "cha",
+        "name": "chars"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/chunk.yasnippet",
+      "headers": {
+        "key": "chu",
+        "name": "chunk"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/codepoints.yasnippet",
+      "headers": {
+        "key": "cod",
+        "name": "codepoints"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/collect.yasnippet",
+      "headers": {
+        "key": "col",
+        "name": "collect"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/collect_concat.yasnippet",
+      "headers": {
+        "key": "colc",
+        "name": "collect_concat"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/count.yasnippet",
+      "headers": {
+        "key": "cou",
+        "name": "count"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/cycle.yasnippet",
+      "headers": {
+        "key": "cyc",
+        "name": "cycle"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/delete_if.yasnippet",
+      "headers": {
+        "key": "deli",
+        "name": "delete_if"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/detect.yasnippet",
+      "headers": {
+        "key": "det",
+        "name": "detect"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/downto.yasnippet",
+      "headers": {
+        "key": "dow",
+        "name": "downto"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/drop_while.yasnippet",
+      "headers": {
+        "key": "drow",
+        "name": "drop_while"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/each.yasnippet",
+      "headers": {
+        "key": "ea",
+        "name": "each"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/each_byte.yasnippet",
+      "headers": {
+        "key": "eab",
+        "name": "each_byte"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/each_char.yasnippet",
+      "headers": {
+        "key": "eac",
+        "name": "each_char"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/each_codepoint.yasnippet",
+      "headers": {
+        "key": "eac",
+        "name": "each_codepoint"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/each_cons.yasnippet",
+      "headers": {
+        "key": "eac",
+        "name": "each_cons"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/each_entry.yasnippet",
+      "headers": {
+        "key": "eae",
+        "name": "each_entry"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/each_index.yasnippet",
+      "headers": {
+        "key": "eai",
+        "name": "each_index"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/each_key.yasnippet",
+      "headers": {
+        "key": "eak",
+        "name": "each_key"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/each_line.yasnippet",
+      "headers": {
+        "key": "eal",
+        "name": "each_line"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "nested_fields",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/each_pair.yasnippet",
+      "headers": {
+        "key": "eap",
+        "name": "each_pair"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/each_slice.yasnippet",
+      "headers": {
+        "key": "eas",
+        "name": "each_slice"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/each_value.yasnippet",
+      "headers": {
+        "key": "eav",
+        "name": "each_value"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/each_with_index.yasnippet",
+      "headers": {
+        "key": "eawi",
+        "name": "each_with_index"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/each_with_object.yasnippet",
+      "headers": {
+        "key": "eawo",
+        "name": "each_with_object"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/fill.yasnippet",
+      "headers": {
+        "key": "fil",
+        "name": "fill"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/find.yasnippet",
+      "headers": {
+        "key": "fin",
+        "name": "find"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/find_all.yasnippet",
+      "headers": {
+        "key": "fina",
+        "name": "find_all"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/find_index.yasnippet",
+      "headers": {
+        "key": "fini",
+        "name": "find_index"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/flat_map.yasnippet",
+      "headers": {
+        "key": "flam",
+        "name": "flat_map"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/grep.yasnippet",
+      "headers": {
+        "key": "gre",
+        "name": "grep"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "nested_fields",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/group_by.yasnippet",
+      "headers": {
+        "key": "grob",
+        "name": "group_by"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/gsub.yasnippet",
+      "headers": {
+        "key": "gsu",
+        "name": "gsub"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "nested_fields",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/inject.yasnippet",
+      "headers": {
+        "key": "inj",
+        "name": "inject"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/keep_if.yasnippet",
+      "headers": {
+        "key": "keei",
+        "name": "keep_if"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/lines.yasnippet",
+      "headers": {
+        "key": "lin",
+        "name": "lines"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "nested_fields",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/loop.yasnippet",
+      "headers": {
+        "key": "loo",
+        "name": "loop"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/map.yasnippet",
+      "headers": {
+        "key": "map",
+        "name": "map"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/max.yasnippet",
+      "headers": {
+        "key": "max",
+        "name": "max"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/max_by.yasnippet",
+      "headers": {
+        "key": "maxb",
+        "name": "max_by"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/min.yasnippet",
+      "headers": {
+        "key": "min",
+        "name": "min"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/min_by.yasnippet",
+      "headers": {
+        "key": "minb",
+        "name": "min_by"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/minmax.yasnippet",
+      "headers": {
+        "key": "min",
+        "name": "minmax"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/minmax_by.yasnippet",
+      "headers": {
+        "key": "minb",
+        "name": "minmax_by"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/none?.yasnippet",
+      "headers": {
+        "key": "non",
+        "name": "none?"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/one?.yasnippet",
+      "headers": {
+        "key": "one",
+        "name": "one?"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/partition.yasnippet",
+      "headers": {
+        "key": "par",
+        "name": "partition"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/reduce.yasnippet",
+      "headers": {
+        "key": "red",
+        "name": "reduce"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/reject.yasnippet",
+      "headers": {
+        "key": "rej",
+        "name": "reject"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/reverse_each.yasnippet",
+      "headers": {
+        "key": "reve",
+        "name": "reverse_each"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/scan.yasnippet",
+      "headers": {
+        "key": "sca",
+        "name": "scan"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "nested_fields",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/select.yasnippet",
+      "headers": {
+        "key": "sel",
+        "name": "select"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/slice_before.yasnippet",
+      "headers": {
+        "key": "slib",
+        "name": "slice_before"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/sort.yasnippet",
+      "headers": {
+        "key": "sor",
+        "name": "sort"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/sort_by.yasnippet",
+      "headers": {
+        "key": "sorb",
+        "name": "sort_by"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/step.yasnippet",
+      "headers": {
+        "key": "ste",
+        "name": "step"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/sub.yasnippet",
+      "headers": {
+        "key": "sub",
+        "name": "sub"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "nested_fields",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/take_while.yasnippet",
+      "headers": {
+        "key": "takw",
+        "name": "take_while"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/tap.yasnippet",
+      "headers": {
+        "key": "tap",
+        "name": "tap"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/times.yasnippet",
+      "headers": {
+        "key": "tim",
+        "name": "times"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/upto.yasnippet",
+      "headers": {
+        "key": "upt",
+        "name": "upto"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/with_index.yasnippet",
+      "headers": {
+        "key": "wi",
+        "name": "with_index"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/with_object.yasnippet",
+      "headers": {
+        "key": "wo",
+        "name": "with_object"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/iterators/zip.yasnippet",
+      "headers": {
+        "key": "zip",
+        "name": "zip"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/loader/for_gem.yasnippet",
+      "headers": {
+        "key": "for_gem",
+        "name": "Zeitwerk for_gem"
+      },
+      "features": []
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rails/ar_g.yasnippet",
+      "headers": {
+        "key": "ar_g",
+        "name": "ActiveRecord Getter"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rails/ar_gs.yasnippet",
+      "headers": {
+        "key": "ar_gs",
+        "name": "ActiveRecord Getter and Setter"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rails/ar_s.yasnippet",
+      "headers": {
+        "key": "ar_s",
+        "name": "ActiveRecord Setter"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rails/ar_sg.yasnippet",
+      "headers": {
+        "key": "ar_sg",
+        "name": "ActiveRecord Setter and Getter"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rails/controller.yasnippet",
+      "headers": null,
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rails/defh.yasnippet",
+      "headers": {
+        "key": "defh",
+        "name": "Helper Method"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rails/log.yasnippet",
+      "headers": {
+        "key": "log",
+        "name": "Print to the Rails logger"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rails/model.yasnippet",
+      "headers": null,
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rake/file.yasnippet",
+      "headers": {
+        "key": "fil",
+        "name": "file"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rake/namespace.yasnippet",
+      "headers": {
+        "key": "nam",
+        "name": "namespace"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rake/rule.yasnippet",
+      "headers": {
+        "key": "rul",
+        "name": "rule"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "nested_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rake/task.yasnippet",
+      "headers": {
+        "key": "tas",
+        "name": "task"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "nested_fields",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/roda/is.yasnippet",
+      "headers": {
+        "key": "is",
+        "name": "Roda is"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/roda/load_directory.yasnippet",
+      "headers": {
+        "key": "rload",
+        "name": "Roda Load Directory"
+      },
+      "features": [
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/roda/on.yasnippet",
+      "headers": {
+        "key": "on",
+        "name": "Roda on"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/roda/plugin.yasnippet",
+      "headers": {
+        "key": "plugin",
+        "name": "Roda Plugin"
+      },
+      "features": [
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/roda/roda.yasnippet",
+      "headers": {
+        "key": "roda",
+        "name": "Roda App"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/rspec-given/And.yasnippet",
+      "headers": {
+        "key": "And",
+        "name": "And { }"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/rspec-given/Given.yasnippet",
+      "headers": {
+        "key": "Given",
+        "name": "Given { }"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/rspec-given/Given_arg.yasnippet",
+      "headers": {
+        "key": "Givenn",
+        "name": "Given(:arg) { }"
+      },
+      "features": [
+        "fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/rspec-given/Given_bang.yasnippet",
+      "headers": {
+        "key": "Given!",
+        "name": "Given! { }"
+      },
+      "features": [
+        "fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/rspec-given/Then.yasnippet",
+      "headers": {
+        "key": "Then",
+        "name": "Then { }"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/rspec-given/When.yasnippet",
+      "headers": {
+        "key": "When",
+        "name": "When { }"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/rspec-given/When_arg.yasnippet",
+      "headers": {
+        "key": "Whenn",
+        "name": "When(:arg) { }"
+      },
+      "features": [
+        "fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/rspec-given/and.yasnippet",
+      "headers": {
+        "key": "and",
+        "name": "And { } (lower case)"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/rspec-given/given.yasnippet",
+      "headers": {
+        "key": "given",
+        "name": "Given { } (lower case)"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/rspec-given/given_arg.yasnippet",
+      "headers": {
+        "key": "givenn",
+        "name": "Given(:arg) { } (lower case)"
+      },
+      "features": [
+        "fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/rspec-given/given_bang.yasnippet",
+      "headers": {
+        "key": "given!",
+        "name": "Given! { } (lower case)"
+      },
+      "features": [
+        "fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/rspec-given/then.yasnippet",
+      "headers": {
+        "key": "then",
+        "name": "Then { } (lower case)"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/rspec-given/when.yasnippet",
+      "headers": {
+        "key": "when",
+        "name": "When { } (lower case)"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/rspec-given/when_arg.yasnippet",
+      "headers": {
+        "key": "whenn",
+        "name": "When(:arg) { } (lower case)"
+      },
+      "features": [
+        "fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/context.yasnippet",
+      "headers": {
+        "key": "ctx",
+        "name": "context"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/describe.yasnippet",
+      "headers": {
+        "key": "desc",
+        "name": "describe"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/expect.yasnippet",
+      "headers": {
+        "key": "ex",
+        "name": "Expect"
+      },
+      "features": [
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/expect_error.yasnippet",
+      "headers": {
+        "key": "exb",
+        "name": "Expect to raise error"
+      },
+      "features": [
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/expect_raise_argument_error.yasnippet",
+      "headers": {
+        "key": "exrarg",
+        "name": "Expect to raise ArgumentError"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/fit.yasnippet",
+      "headers": {
+        "key": "fit",
+        "name": "fit"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/it.yasnippet",
+      "headers": {
+        "key": "it",
+        "name": "it"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/itt.yasnippet",
+      "headers": {
+        "key": "itt",
+        "name": "itt"
+      },
+      "features": [
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/let.yasnippet",
+      "headers": {
+        "key": "let",
+        "name": "let"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/let_bang.yasnippet",
+      "headers": {
+        "key": "let!",
+        "name": "let!"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/rspec.yasnippet",
+      "headers": {
+        "key": "rspec",
+        "name": "Rspec spec"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/rspecrails",
+      "headers": {
+        "key": "rspecrails",
+        "name": "Rspec Rails spec"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/tdd_rspec.yasnippet",
+      "headers": {
+        "key": "tdd_rspec",
+        "name": "RSpec file for 10 Pines TDD"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/rspec-mode/todo.yasnippet",
+      "headers": {
+        "key": "todo",
+        "name": "todo"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/tests/#matest.yasnippet#",
+      "headers": {
+        "key": "matest",
+        "name": "Matest File"
+      },
+      "features": [
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/tests/before.yasnippet",
+      "headers": {
+        "key": "bef",
+        "name": "before"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/tests/class test.yasnippet",
+      "headers": {
+        "key": "clat",
+        "name": "class test",
+        "expand-env": "((yas/indent-line 'fixed) (yas/wrap-around-region 'nil))"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/tests/expect_include.yasnippet",
+      "headers": {
+        "key": "expecti",
+        "name": "Expect to include"
+      },
+      "features": [
+        "fields",
+        "default_fields",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/tests/expect_include_no_count.yasnippet",
+      "headers": {
+        "key": "expectii",
+        "name": "Expect to include (no count)"
+      },
+      "features": [
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/tests/factory_girl_build.yasnippet",
+      "headers": {
+        "key": "fgb",
+        "name": "Factory Girl build"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/tests/factory_girl_create.yasnippet",
+      "headers": {
+        "key": "fgc",
+        "name": "Factory Girl create"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/tests/ips.yasnippet",
+      "headers": {
+        "key": "ips",
+        "name": "Benchmark Ips"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/tests/matest.yasnippet",
+      "headers": {
+        "key": "matest",
+        "name": "Matest File"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/tests/matest_roda.yasnippet",
+      "headers": {
+        "key": "matest_roda",
+        "name": "Matest File for Roda"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/tests/pending.yasnippet",
+      "headers": {
+        "key": "pen",
+        "name": "pending"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/tests/rep.yasnippet",
+      "headers": {
+        "key": "rep",
+        "name": "x.report"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/tests/scope.yasnippet",
+      "headers": {
+        "key": "scope",
+        "name": "Scope"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/tests/skip.yasnippet",
+      "headers": {
+        "key": "ski",
+        "name": "skip"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/tests/spec.yasnippet",
+      "headers": null,
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/tests/specify.yasnippet",
+      "headers": {
+        "key": "specify",
+        "name": "specify"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/tests/subject.yasnippet",
+      "headers": {
+        "key": "sub",
+        "name": "subject"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "transforms",
+        "elisp_expressions",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/tests/test.yasnippet",
+      "headers": {
+        "key": "tes",
+        "name": "test"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/tests/xit.yasnippet",
+      "headers": {
+        "key": "xit",
+        "name": "xit"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/tools/amazing_print.yasnippet",
+      "headers": {
+        "key": "AP",
+        "name": "require awesome_print"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/tools/simplecov.yasnippet",
+      "headers": {
+        "key": "simplecov",
+        "name": "SimpleCov"
+      },
+      "features": []
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/cf.yasnippet",
+      "headers": {
+        "key": "cf",
+        "name": "Camel Case File Name"
+      },
+      "features": [
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/dbg.yasnippet",
+      "headers": {
+        "key": "dbg",
+        "name": "Debug"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "mirrors"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/expand_path.yasnippet",
+      "headers": {
+        "key": "expand_path",
+        "name": "Espand path"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields"
+      ]
+    },
+    {
+      "mode": "ruby-ts-mode",
+      "file": "ruby-ts-mode/frozen_string.yasnippet",
+      "headers": {
+        "key": "frozen_string",
+        "name": "Frozen string literal comment"
+      },
+      "features": []
+    },
+    {
+      "mode": "slim-mode",
+      "file": "slim-mode/dc.yasnippet",
+      "headers": {
+        "key": "dc",
+        "name": "Debug 2"
+      },
+      "features": []
+    },
+    {
+      "mode": "slim-mode",
+      "file": "slim-mode/dg.yasnippet",
+      "headers": {
+        "key": "dg",
+        "name": "Debug"
+      },
+      "features": []
+    },
+    {
+      "mode": "slim-mode",
+      "file": "slim-mode/layout.yasnippet",
+      "headers": {
+        "key": "layout",
+        "name": "Slim Layout",
+        "expand-env": "((yas-indent-line 'fixed))"
+      },
+      "features": []
+    },
+    {
+      "mode": "snippet-mode",
+      "file": "snippet-mode/yas.yasnippet",
+      "headers": {
+        "key": "yas",
+        "name": "YAYnippet"
+      },
+      "features": [
+        "fields",
+        "final_tabstop",
+        "default_fields",
+        "elisp_expressions"
+      ]
+    },
+    {
+      "mode": "web-mode",
+      "file": "web-mode/each.yasnippet",
+      "headers": {
+        "key": "each",
+        "name": "ERB each"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "web-mode",
+      "file": "web-mode/else.yasnippet",
+      "headers": {
+        "key": "else",
+        "name": "ERB else"
+      },
+      "features": []
+    },
+    {
+      "mode": "web-mode",
+      "file": "web-mode/end.yasnippet",
+      "headers": {
+        "key": "end",
+        "name": "ERB end"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "web-mode",
+      "file": "web-mode/handlebars.yasnippet",
+      "headers": {
+        "key": "bi",
+        "name": "Handlebars"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "web-mode",
+      "file": "web-mode/html.yasnippet",
+      "headers": {
+        "key": "html",
+        "name": "HTML Skeleton"
+      },
+      "features": []
+    },
+    {
+      "mode": "web-mode",
+      "file": "web-mode/if.yasnippet",
+      "headers": {
+        "key": "if",
+        "name": "ERB if"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "web-mode",
+      "file": "web-mode/ife.yasnippet",
+      "headers": {
+        "key": "ife",
+        "name": "ERB if else"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "web-mode",
+      "file": "web-mode/r.yasnippet",
+      "headers": {
+        "key": "-",
+        "name": "<% ... %>"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "web-mode",
+      "file": "web-mode/rr.yasnippet",
+      "headers": {
+        "key": "=",
+        "name": "<%= ... %>"
+      },
+      "features": [
+        "fields",
+        "final_tabstop"
+      ]
+    },
+    {
+      "mode": "yaml-mode",
+      "file": "yaml-mode/db.yasnippet",
+      "headers": {
+        "key": "db",
+        "name": "Database Config file",
+        "expand-env": "((yas-indent-line 'fixed))"
+      },
+      "features": []
+    },
+    {
+      "mode": "yaml-mode",
+      "file": "yaml-mode/dc-pg.yasnippet",
+      "headers": {
+        "key": "dc-pg",
+        "name": "Docker compose postgres database",
+        "expand-env": "((yas-indent-line 'fixed))"
+      },
+      "features": []
+    },
+    {
+      "mode": "yaml-mode",
+      "file": "yaml-mode/dc-redis.yasnippet",
+      "headers": {
+        "key": "dc-redis",
+        "name": "Docker compose redis",
+        "expand-env": "((yas-indent-line 'fixed))"
+      },
+      "features": []
+    },
+    {
+      "mode": "yaml-mode",
+      "file": "yaml-mode/dc.yasnippet",
+      "headers": {
+        "key": "dc",
+        "name": "Docker compose",
+        "expand-env": "((yas-indent-line 'fixed))"
+      },
+      "features": [
+        "fields"
+      ]
+    }
+  ],
+  "parent_modes": [
+    {
+      "mode": "ruby-ts-mode/",
+      "parents": [
+        "fundamental-mode"
+      ]
+    },
+    {
+      "mode": "text-mode/",
+      "parents": [
+        "fundamental-mode"
+      ]
+    }
+  ],
+  "distinct_elisp_expressions": [
+    "yas/choose-value '(\"/usr/bin/env ruby\" \"/bin/bash\" \"/bin/sh\"",
+    "if (> (length yas-text",
+    "replace-regexp-in-string \"\\@\" \"\" yas-text",
+    "(let ((fn (capitalize (file-name-nondirectory\n                                 (file-name-sans-extension\n                 (or (buffer-file-name)\n                     (buffer-name (current-buffer))))))))\n       (replace-regexp-in-string \"-\" \" - \" (replace-regexp-in-string \"\\[_*\\]\" \" \" fn)))",
+    "yas/choose-value '(\"t\" \"nil\"",
+    "yas/choose-value '(\"info\" \"overview\" \"content\" \"showall\" \"nil\"",
+    "yas/choose-value '(\"<link rel='stylesheet' type='text/css' href='css/style.css' />\" \"<style></style>\" \"\"",
+    "yas-choose-value '(\"overview\" \"content\" \"showall\" \"showeverything\"",
+    "if (> (length text",
+    "(let ((fn (capitalize (file-name-nondirectory\n                                 (file-name-sans-extension\n                 (or (buffer-file-name)\n                     (buffer-name (current-buffer))))))))\n       (replace-regexp-in-string \"\\[_*\\]\" \"\" fn))",
+    "(file-name-nondirectory\n            (file-name-sans-extension\n             (or (buffer-file-name)\n                 (buffer-name (current-buffer)))))",
+    "(let ((fn (capitalize (file-name-nondirectory\n                                 (file-name-sans-extension\n                 (or (buffer-file-name)\n                     (buffer-name (current-buffer))))))))\n       (replace-regexp-in-string \"_\" \"\" fn))",
+    "(downcase (file-name-nondirectory (file-name-sans-extension (buffer-file-name))))",
+    "(let ((fn (capitalize (file-name-nondirectory\n                                 (file-name-sans-extension\n                        (or (buffer-file-name)\n                     (buffer-name (current-buffer))))))))(replace-regexp-in-string \"_spec.rb\\$\" \"\" \"\")}",
+    "(jeg2/camelize (file-name-nondirectory (file-name-sans-extension (buffer-file-name))))",
+    "(replace-regexp-in-string \"_spec.rb\\$\" \"\" (buffer-name (current-buffer)))",
+    "(file-name-nondirectory (file-name-sans-extension\n                 (or (buffer-file-name)\n                     (buffer-name (current-buffer)))))"
+  ]
+}

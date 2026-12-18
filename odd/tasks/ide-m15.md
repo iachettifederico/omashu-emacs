@@ -75,3 +75,8 @@ behavior where it exists (port-from-emacs); external tools are replaced by stand
   "A compilation process is running; kill it?" prompt (likely the setting not applying in the recorder). The user's
   features.org says "kills old compilation before rerunning", which is why the setting exists, so the editor kills
   the old run without a prompt.
+- L8 (T6): the user has 286 snippets (fields 231, mirrors 62, transforms 44, embedded elisp 76 using 17 distinct
+  expressions). All 17 fit a closed subset: buffer-file-name, buffer-name, file-name-nondirectory,
+  file-name-sans-extension, downcase, capitalize, replace-regexp-in-string (Emacs regexp subset), length, >, if, let,
+  or, yas-text/text, yas-choose-value (completing read), and the user's jeg2/camelize. The editor implements exactly
+  that subset; anything else inserts nothing and reports the expression. No general elisp interpreter.
