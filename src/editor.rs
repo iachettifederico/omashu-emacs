@@ -132,6 +132,9 @@ struct State {
     previous_echo_message: String,
     last_command_error: Option<String>,
     ruby_commands: Vec<String>,
+    advised_commands: HashSet<String>,
+    global_minor_modes: HashMap<String, bool>,
+    after_init_ran: bool,
     winner_enabled: bool,
     winner_history: Vec<Windows>,
     winner_index: usize,
@@ -592,6 +595,7 @@ fn multiple_cursor_run_once(name: &str) -> bool {
 }
 
 fn record_current_place(state: &mut State) {
+    if !state.global_minor_modes.get("save-place-mode").copied().unwrap_or(true) { return; }
     let name = state.buffers.current().name().to_owned();
     if let Some(listing) = state.dired_listings.get(&name) {
         let filename = listing.entry_on_line(state.buffers.current().point().0).map(|entry| listing.directory.join(&entry.name));
@@ -603,6 +607,7 @@ fn record_current_place(state: &mut State) {
 }
 
 fn record_all_places(state: &mut State) {
+    if !state.global_minor_modes.get("save-place-mode").copied().unwrap_or(true) { return; }
     for (path, point) in state.buffers.file_places() { crate::save_place::record(&mut state.saved_places, &path, point); }
     for (name, listing) in &state.dired_listings {
         if let Some(buffer) = state.buffers.get(name) {
@@ -868,6 +873,9 @@ impl Editor {
             previous_echo_message: String::new(),
             last_command_error: None,
             ruby_commands: Vec::new(),
+            advised_commands: HashSet::new(),
+            global_minor_modes: HashMap::new(),
+            after_init_ran: false,
             winner_enabled: false,
             winner_history: Vec::new(),
             winner_index: 0,
@@ -1052,7 +1060,8 @@ impl Editor {
                 if self.current_multiple_cursor_count() == 0 {
                     self.record_edit(amalgamate, |editor| {
                         let mut state = editor.state.borrow_mut();
-                        crate::electric::self_insert(state.buffers.current_mut(), character);
+                        if state.global_minor_modes.get("electric-pair-mode").copied().unwrap_or(true) { crate::electric::self_insert(state.buffers.current_mut(), character); }
+                        else { state.buffers.current_mut().insert_str(&character.to_string()); }
                         state.buffers.current_mut().deactivate_mark();
                         state.last_command_was_kill = false;
                     });
@@ -1556,7 +1565,7 @@ impl Editor {
 
     /// Runs pending deadline work once. Front ends call this when their timer expires.
     pub fn tick(&mut self, now: Instant) -> bool {
-        let which_key = self.show_due_which_key(now);
+        let which_key = if self.state.borrow().global_minor_modes.get("which-key-mode").copied().unwrap_or(true) { self.show_due_which_key(now) } else { false };
         let corfu = self.show_due_corfu(now);
         let hover = self.show_due_hover(now);
         let started = self.start_due_ripgrep(now);
@@ -1572,7 +1581,7 @@ impl Editor {
             state.dired_listings.iter_mut().filter_map(|(name, listing)| listing.auto_revert_due(now).then(|| name.clone())).collect::<Vec<_>>()
         };
         for name in &due { self.refresh_dired_listing(name, false); }
-        let reverted = self.auto_revert_file_buffers(now);
+        let reverted = if self.state.borrow().global_minor_modes.get("global-auto-revert-mode").copied().unwrap_or(true) { self.auto_revert_file_buffers(now) } else { false };
         let editor_opened = self.open_ready_magit_editor();
         which_key || corfu || hover || started || publish_primary || !due.is_empty() || reverted || editor_opened
     }
@@ -2423,9 +2432,18 @@ impl Editor {
     pub fn load_init(&mut self, path: impl AsRef<Path>) {
         let path = path.as_ref();
         match fs::read_to_string(path) {
-            Ok(source) => self.eval(&source, &path.display().to_string()),
+            Ok(source) => {
+                self.eval(&source, &path.display().to_string());
+                self.run_after_init_hook();
+            }
             Err(error) => self.state.borrow_mut().echo_message = format!("could not load {}: {error}", path.display()),
         }
+    }
+
+    fn run_after_init_hook(&mut self) {
+        if self.state.borrow().after_init_ran { return; }
+        self.state.borrow_mut().after_init_ran = true;
+        if let Err(error) = self.ruby.eval("Editor.__run_hooks(:after_init)", "<after-init>") { self.command_error(error); }
     }
 
     /// Loads a default init file, silently ignoring a missing file.
@@ -2436,6 +2454,7 @@ impl Editor {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => self.state.borrow_mut().echo_message = format!("could not load {}: {error}", path.display()),
         }
+        self.run_after_init_hook();
     }
 
     /// Returns the default XDG configuration location for `init.rb`.
@@ -2786,7 +2805,7 @@ impl Editor {
             // Syntax is queried only for source lines that can contribute rows to this
             // viewport.  The metadata stays private, like the wrap source above, so
             // pure WindowRenderInput constructors retain their stable shape.
-            let indent_bars = buffer.indent_bar_lines(first_line, first_line + source_lines.len(), window.point.saturating_sub(1));
+            let indent_bars = if state.global_minor_modes.get("indent-bars-mode").copied().unwrap_or(true) { buffer.indent_bar_lines(first_line, first_line + source_lines.len(), window.point.saturating_sub(1)) } else { Vec::new() };
             face_runs.extend(indent_bars.into_iter().filter(|line| !line.levels.is_empty()).map(|line| FaceRun {
                 line: line.line - first_line, start: 0, end: 0, face: crate::indent_bars::metadata(&line.levels, line.current),
             }));
@@ -2831,7 +2850,7 @@ impl Editor {
             let buffer = state.buffers.get(&snapshot.buffer)?;
             let body_rows = layout.rows.len().saturating_sub(1);
             let mut highlights = buffer.highlights(layout.top_line, layout.top_line + body_rows);
-            if let Some(range) = crate::show_paren::matching_delimiter(buffer.rope(), buffer.point_char_index())
+            if state.global_minor_modes.get("show-paren-mode").copied().unwrap_or(true) && let Some(range) = crate::show_paren::matching_delimiter(buffer.rope(), buffer.point_char_index())
                 && let (Ok((line, start)), Ok((end_line, end))) = (buffer.position(range.start), buffer.position(range.end))
                 && line == end_line
             {
@@ -3620,6 +3639,13 @@ impl Editor {
     }
 
     fn run_command(&mut self, name: &str) {
+        if !self.state.borrow().ruby_command_dispatch && self.state.borrow().advised_commands.contains(name) {
+            match self.ruby.run_command(name) {
+                Ok(()) => self.process_ruby_request(),
+                Err(error) => self.command_error(error),
+            }
+            return;
+        }
         if name == "envrc-reload" { self.reload_direnv(); return; }
         if name == "envrc-allow" { self.allow_direnv(); return; }
         if name == "exit-multiple-cursors" {
@@ -3862,7 +3888,7 @@ impl Editor {
         let builtin = {
             let mut state = self.state.borrow_mut();
             let deleting = matches!(name, "delete-backward-char" | "delete-forward-char") && state.buffers.current().region().is_some();
-            let electric_handled = !deleting && match name {
+            let electric_handled = state.global_minor_modes.get("electric-pair-mode").copied().unwrap_or(true) && !deleting && match name {
                 "delete-backward-char" => crate::electric::delete_backward(state.buffers.current_mut()),
                 "newline" => crate::electric::newline_between_pairs(state.buffers.current_mut()),
                 _ => false,
@@ -7720,6 +7746,12 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
             if !state.ruby_commands.contains(command) { state.ruby_commands.push(command.clone()); }
             Ok(None)
         }
+        ("advice", [command]) => { state.borrow_mut().advised_commands.insert(command.clone()); Ok(None) }
+        ("global_minor_mode", [name]) => Ok(Some(state.borrow().global_minor_modes.get(name).copied().unwrap_or(false).to_string())),
+        ("global_minor_mode", [name, enabled]) => {
+            state.borrow_mut().global_minor_modes.insert(name.clone(), enabled == "true");
+            Ok(None)
+        }
         ("run_command", [command]) => {
             let state_ref = state.borrow();
             let known = crate::keys::command_names().iter().any(|name| name == command)
@@ -7797,8 +7829,8 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
 fn find_file_in_state(state: &mut State, path: &Path) -> io::Result<()> {
     let was_visited = state.buffers.visits_file(path);
     state.buffers.find_file(path)?;
-    if !was_visited { restore_current_place(state); }
-    if let Some(directory) = &state.data_directory {
+    if !was_visited && state.global_minor_modes.get("save-place-mode").copied().unwrap_or(true) { restore_current_place(state); }
+    if state.global_minor_modes.get("recentf-mode").copied().unwrap_or(true) && let Some(directory) = &state.data_directory {
         let path = state.buffers.current().file_path().expect("find_file selects a file buffer").to_path_buf();
         crate::recentf::record(&mut state.recent_files, &path);
         crate::recentf::write(&directory.join("recentf"), &state.recent_files);

@@ -72,6 +72,12 @@ Run `scripts/install-desktop.sh` after updating the editor to build committed HE
 - Review worker diffs for: logic fitted to recorded shapes, `&str` slicing by char index, byte/char
   mixing, per-keystroke O(buffer) work, formatting churn, recorders left in `/tmp`, weakened tests.
 
+## Ruby API notes
+
+- Global minor modes: `Editor.define_global_minor_mode(:focus_mode, lighter: " Focus") { |on| ... }` registers an M-x toggle; query it with `Editor.global_minor_mode?(:focus_mode)`.
+- `Editor.add_hook(:after_init) { ... }` runs once after `init.rb` finishes, before the startup file opens.
+- Wrap commands with `handle = Editor.advise(:"forward-char", :around) { |original, *args| original.call(*args) }`, then remove it with `Editor.remove_advice(:"forward-char", handle)`.
+
 ## Open items
 
 - PRIMARY end-to-end check not yet run on the desktop: with no editor instance open, run

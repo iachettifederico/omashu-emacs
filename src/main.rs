@@ -14,7 +14,8 @@ fn main() -> ExitCode {
 
 fn run() -> Result<(), String> {
     let (path, init, test_socket, test_window_size) = parse_args(env::args().skip(1))?;
-    let mut editor = open_startup_editor(path.as_deref())?;
+    // Init (and its after-init hook) runs before an initial file is visited, as in Emacs.
+    let mut editor = open_startup_editor(None)?;
     // The editor's own data (backups, files-buffers-m12 L2) lives in ~/.my-emacs.
     if let Some(directory) = my_emacs::backup::default_data_directory() { editor.set_data_directory(directory); }
     match init {
@@ -24,6 +25,10 @@ fn run() -> Result<(), String> {
                 editor.load_default_init(path);
             }
         }
+    }
+    if let Some(path) = &path {
+        if path.is_dir() { editor.dired(path); }
+        else { editor.find_file(path).map_err(|error| format!("could not open {}: {error}", path.display()))?; }
     }
     // Without a file (e.g. the desktop launcher) the window starts in *scratch*.
     let file_name = match &path {

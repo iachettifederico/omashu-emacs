@@ -84,6 +84,68 @@ module Editor
     (@hooks && @hooks[event.to_sym] || []).each(&:call)
   end
 
+  def self.define_global_minor_mode(name, lighter: "", &block)
+    raise ArgumentError, "Editor.define_global_minor_mode requires a block" unless block
+    name = name.to_s.tr("_", "-")
+    @global_minor_modes ||= {}
+    @global_minor_modes[name] = { lighter: lighter, toggle: block }
+    __host("command", name)
+    block
+  end
+
+  def self.global_minor_mode?(name)
+    __host("global_minor_mode", name.to_s.tr("_", "-")) == "true"
+  end
+
+  def self.__set_global_minor_mode(name, value)
+    __host("global_minor_mode", name.to_s.tr("_", "-"), value ? "true" : "false")
+  end
+
+  def self.__toggle_global_minor_mode(name)
+    name = name.to_s
+    mode = @global_minor_modes && @global_minor_modes[name]
+    raise NameError, "Unknown command: #{name}" unless mode
+    enabled = !global_minor_mode?(name)
+    __set_global_minor_mode(name, enabled)
+    mode[:toggle].call(enabled)
+    stem = name.end_with?("-mode") ? name[0, name.length - 5] : name
+    pretty = stem.split("-").map(&:capitalize).join("-")
+    message "#{pretty} mode #{enabled ? "enabled" : "disabled"} globally"
+  end
+
+  def self.advise(name, kind, &block)
+    raise ArgumentError, "Editor.advise requires a block" unless block
+    raise ArgumentError, "advice kind must be :before, :after, or :around" unless [:before, :after, :around].include?(kind.to_sym)
+    @advice ||= {}
+    @advice_next_handle ||= 0
+    @advice_next_handle += 1
+    name = name.to_s
+    (@advice[name] ||= []) << [@advice_next_handle, kind.to_sym, block]
+    __host("advice", name)
+    @advice_next_handle
+  end
+
+  def self.remove_advice(name, handle)
+    name = name.to_s
+    @advice[name]&.reject! { |entry| entry[0] == handle }
+  end
+
+  def self.__call_advised(name)
+    advice = @advice && @advice[name] || []
+    original = if (command = COMMANDS[name])
+      proc { |*args| command.call }
+    else
+      proc { |*args| __host("run_command", name); Fiber.yield }
+    end
+    advice.select { |entry| entry[1] == :before }.each { |entry| entry[2].call }
+    advice.select { |entry| entry[1] == :around }.reverse_each do |entry|
+      previous = original
+      original = proc { |*args| entry[2].call(previous, *args) }
+    end
+    original.call
+    advice.select { |entry| entry[1] == :after }.each { |entry| entry[2].call }
+  end
+
   def self.command(name, &block)
     raise ArgumentError, "Editor.command requires a block" unless block
     name = name.to_s
@@ -242,9 +304,17 @@ module Editor
 
   def self.__start_command(name)
     command = COMMANDS[name]
-    raise NameError, "Unknown command: #{name}" unless command
+    raise NameError, "Unknown command: #{name}" unless command || (@advice && @advice[name]) || (@global_minor_modes && @global_minor_modes[name])
     @waiting_fibers ||= []
-    fiber = Fiber.new { command.call }
+    fiber = Fiber.new do
+      if @global_minor_modes && @global_minor_modes[name]
+        __toggle_global_minor_mode(name)
+      elsif @advice && @advice[name] && !@advice[name].empty?
+        __call_advised(name)
+      else
+        command.call
+      end
+    end
     @waiting_fibers << fiber
     fiber.resume
     @waiting_fibers.pop unless fiber.alive?

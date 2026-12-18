@@ -82,6 +82,7 @@ impl Ruby {
         self.eval(include_str!("runtime/org_templates.rb"), "<my-emacs runtime/org_templates.rb>")?;
         self.eval(include_str!("runtime/org_shots.rb"), "<my-emacs runtime/org_shots.rb>")?;
         self.eval(include_str!("runtime/org_modern.rb"), "<my-emacs runtime/org_modern.rb>")?;
+        self.eval(include_str!("runtime/global_minor_modes.rb"), "<my-emacs runtime/global_minor_modes.rb>")?;
         self.eval(include_str!("runtime/engine_entries.rb"), "<my-emacs runtime/engine_entries.rb>").map(|_| ())
     }
 
