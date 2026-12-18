@@ -802,6 +802,12 @@ impl Buffer {
         self.modified
     }
 
+    /// Whether the backing file's metadata differs from the version this buffer read or saved.
+    /// Wgrep uses this supersession guard before changing an already-open file buffer.
+    pub(crate) fn file_changed_since_read(&self) -> bool {
+        self.path.as_deref().is_some_and(|path| file_stamp(path) != self.file_stamp)
+    }
+
     /// Reverts an unmodified visiting buffer only after its metadata changed.
     /// The caller controls polling frequency, so this never blocks key handling.
     pub(crate) fn auto_revert_if_changed(&mut self) -> io::Result<bool> {

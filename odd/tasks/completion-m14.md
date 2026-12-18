@@ -101,3 +101,15 @@ with the user's config records the expected behavior (port-from-emacs); MAYBE en
   without an indent function; the user's TAB is M12's recorded indentation, which stays authoritative. The corfu
   fact is "TAB is not bound in the popup", so the replay asserts that TAB with the popup open closes it (if corfu does)
   and produces exactly the buffer the editor's own TAB produces without a popup.
+- L16 (T8 closing verify of f531ea7..208c5c8, source-level; the verifier could not run tests): HIGH: wgrep checks only
+  the edited line, then saves the whole open buffer, so an external change to another line of that file is overwritten
+  (editor.rs ~3541-3562); consult-buffer/imenu preview indexes the unfiltered sources with the filtered index
+  (editor.rs ~2503). MEDIUM: CRLF lines always look stale; wgrep reports counts without names and counts before the save
+  succeeds; consult-find re-enumerates the project synchronously per keystroke; the real C-x C-f still adds ./ ../
+  (the replays used another entry path); file "partial completion" is a subsequence match; the mouse replay dropped
+  exact state checks for all clicked cases, not just the four L11 ones; corfu walks the current word before its cap.
+  Parent decision: wgrep refuses a file whose disk content changed since its buffer was read (names reported), first.
+- L17 (T8): wgrep safety fixed (open files whose disk content changed are skipped and named; CRLF kept; failures
+  named; changed counted after the save). window_word_wrap actual_window_wraps_continuations_and_draws_two_cell_tabs
+  ("right padding strip has no overflowing text pixels") flaked a second time (L22), passed 3/3 on rerun: tracked as
+  its own item to diagnose before M14 closes.

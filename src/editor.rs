@@ -3524,28 +3524,37 @@ impl Editor {
         };
         let mut grouped: HashMap<PathBuf, Vec<crate::wgrep::Edit>> = HashMap::new();
         for edit in edits { grouped.entry(edit.path.clone()).or_default().push(edit); }
-        let file_count = grouped.len();
         let mut done = 0;
-        let mut unapplied = 0;
+        let mut rejected = Vec::new();
+        let mut applied = Vec::new();
         for (path, mut file_edits) in grouped {
             file_edits.sort_by_key(|edit| std::cmp::Reverse(edit.line));
-            let mut changed_file = false;
-            let mut file_unapplied = 0;
+            let was_open = self.state.borrow().buffers.visits_file(&path);
+            let mut file_applied = Vec::new();
+            let mut save_failed = false;
             {
                 let mut state = self.state.borrow_mut();
-                let result = state.buffers.find_file(&path).map_err(|error| error.to_string());
-                match result {
+                match state.buffers.find_file(&path) {
+                    Ok(buffer) if was_open && buffer.file_changed_since_read() => {
+                        rejected.extend(file_edits.iter().map(|edit| format!("{}:{}", edit.name, edit.line)));
+                    }
                     Ok(buffer) => {
+                        let mut changed_file = false;
                         for edit in file_edits {
+                            if edit.conflict {
+                                rejected.push(format!("{}:{} (conflicting edits)", edit.name, edit.line));
+                                continue;
+                            }
                             let line = edit.line.saturating_sub(1);
-                            let disk_matches = fs::read_to_string(&path).ok().and_then(|contents| contents.lines().nth(line).map(str::to_owned)).as_deref() == Some(&edit.old);
-                            if !disk_matches || buffer.line_text(line).as_deref() != Some(&edit.old) {
-                                file_unapplied += 1;
+                            let buffer_old = buffer.line_text(line);
+                            if buffer_old.as_deref().map(|text| text.trim_end_matches('\r')) != Some(edit.old.trim_end_matches('\r')) {
+                                rejected.push(format!("{}:{}", edit.name, edit.line));
                                 continue;
                             }
                             let start = buffer.line_start(line).expect("existing target line has start");
                             match edit.new {
-                                Some(new) => {
+                                Some(mut new) => {
+                                    if buffer_old.is_some_and(|old| old.ends_with('\r')) && !new.ends_with('\r') { new.push('\r'); }
                                     let end = buffer.line_end_at(start).expect("target line end exists");
                                     let _ = buffer.delete_range(start, end);
                                     let _ = buffer.set_point(start);
@@ -3557,29 +3566,37 @@ impl Editor {
                                 }
                             }
                             changed_file = true;
-                            done += 1;
+                            file_applied.push((edit.name, edit.line));
                         }
-                        if changed_file && buffer.save().is_err() { file_unapplied += 1; }
+                        if changed_file && buffer.save().is_err() {
+                            save_failed = true;
+                            rejected.extend(file_applied.iter().map(|(name, line)| format!("{name}:{line} (save failed)")));
+                        }
                     }
-                    Err(_) => file_unapplied += file_edits.len(),
+                    Err(_) => rejected.extend(file_edits.iter().map(|edit| format!("{}:{}", edit.name, edit.line))),
                 }
             }
-            unapplied += file_unapplied;
+            if !save_failed {
+                done += file_applied.len();
+                applied.extend(file_applied);
+            }
         }
         let mut state = self.state.borrow_mut();
         let _ = state.buffers.switch_to(&grep_name);
-        if let Some(session) = state.wgrep.take() { let _ = session; }
-        state.buffers.current_mut().set_read_only(true);
-        state.echo_message = if unapplied == 0 {
+        let grep_contents = state.buffers.current().contents();
+        if let Some(session) = state.wgrep.as_mut() { session.mark_applied(&applied, &grep_contents); }
+        let finished = rejected.is_empty();
+        if finished { state.wgrep.take(); }
+        state.buffers.current_mut().set_read_only(finished);
+        state.echo_message = if rejected.is_empty() {
             format!("Successfully finished. ({done} changed)")
-        } else if unapplied == 1 {
-            format!("There is an unapplied change. ({done} changed)")
+        } else if rejected.len() == 1 {
+            format!("There is an unapplied change in {}. ({done} changed)", rejected[0])
         } else {
-            format!("There are {unapplied} unapplied changes. ({done} changed)")
+            format!("There are {} unapplied changes in {}. ({done} changed)", rejected.len(), rejected.join(", "))
         };
-        let _ = file_count;
         drop(state);
-        self.restore_grep_navigation_bindings();
+        if finished { self.restore_grep_navigation_bindings(); }
     }
 
     fn restore_grep_navigation_bindings(&mut self) {

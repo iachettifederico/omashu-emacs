@@ -105,6 +105,42 @@ fn rejects_a_line_changed_on_disk_since_export() {
     replace_result(&mut editor, 0, "alpha needle", "alpha changed");
     fs::write(root.path().join("alpha.txt"), "disk changed\nalpha spare\n").unwrap();
     press(&mut editor, "C-c C-c");
-    assert_eq!(editor.echo_message(), "There is an unapplied change. (0 changed)");
+    assert_eq!(editor.echo_message(), "There is an unapplied change in alpha.txt:1. (0 changed)");
     assert_eq!(fs::read_to_string(root.path().join("alpha.txt")).unwrap(), "disk changed\nalpha spare\n");
+}
+
+#[test]
+fn rejects_an_open_file_changed_on_an_unedited_disk_line() {
+    let (mut editor, root) = export();
+    let export_name = editor.buffer().name().to_owned();
+    editor.find_file(root.path().join("alpha.txt")).unwrap();
+    assert!(editor.switch_to_buffer(&export_name));
+    enter_wgrep(&mut editor);
+    replace_result(&mut editor, 0, "alpha needle", "alpha changed");
+    fs::write(root.path().join("alpha.txt"), "alpha needle\ndisk spare\n").unwrap();
+    press(&mut editor, "C-c C-c");
+    assert_eq!(editor.echo_message(), "There is an unapplied change in alpha.txt:1. (0 changed)");
+    assert_eq!(fs::read_to_string(root.path().join("alpha.txt")).unwrap(), "alpha needle\ndisk spare\n");
+}
+
+#[test]
+fn saves_crlf_wgrep_edits_with_crlf_line_endings() {
+    let (_editor, root) = export();
+    fs::write(root.path().join("alpha.txt"), "alpha needle\r\nalpha spare\r\n").unwrap();
+    // Re-export after creating the CRLF fixture so ripgrep and wgrep retain its line ending.
+    let mut editor = Editor::new(Buffer::new()).unwrap();
+    editor.set_current_default_directory(root.path().to_path_buf());
+    press(&mut editor, "C-c r"); type_text(&mut editor, "needle");
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < deadline {
+        editor.poll_processes();
+        if editor.minibuffer().is_some_and(|view| view.candidates.len() == 2) { break; }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    press(&mut editor, "C-. E");
+    enter_wgrep(&mut editor);
+    replace_result(&mut editor, 0, "alpha needle", "alpha changed");
+    press(&mut editor, "C-c C-c");
+    assert_eq!(editor.echo_message(), "Successfully finished. (1 changed)");
+    assert_eq!(fs::read(root.path().join("alpha.txt")).unwrap(), b"alpha changed\r\nalpha spare\r\n");
 }
