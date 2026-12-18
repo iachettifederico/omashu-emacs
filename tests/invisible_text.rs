@@ -133,11 +133,13 @@ fn undo_recomputes_org_link_ranges() {
 fn mouse_hit_testing_uses_projected_wrapped_rows() {
     let mut editor = Editor::new(org_buffer("x [[target][d]] after-link-wrap")).unwrap();
     editor.set_frame_size(10, 6);
-    assert_eq!(editor.mouse_hit_test(MousePosition::cell(7, 1), true), Some(16));
+    // Displayed rows are "x d " / "after-" / ... behind a 4-column gutter: column 7 is text column 2, the
+    // visible description `d` at source 12; the first cell of the continuation row is `a` at source 16.
+    assert_eq!(editor.mouse_hit_test(MousePosition::cell(7, 1), true), Some(12));
     assert_eq!(editor.mouse_hit_test(MousePosition::cell(5, 2), true), Some(16));
     editor.handle_mouse(MouseEvent::new(MouseEventKind::Down, MousePosition::cell(7, 1), Default::default(), Duration::ZERO));
     editor.handle_mouse(MouseEvent::new(MouseEventKind::Up, MousePosition::cell(7, 1), Default::default(), Duration::from_millis(1)));
-    assert_eq!(editor.buffer().point_char_index(), 16);
+    assert_eq!(editor.buffer().point_char_index(), 12);
 }
 
 #[test]
@@ -163,9 +165,29 @@ fn plain_render_input_and_layout_remain_identity() {
     buffer.set_point(4).unwrap();
     let editor = Editor::new(buffer).unwrap();
     let bottom = bottom_area_layout(8, "", None);
-    let frame = layout_frame_windows(20, 8, &bottom, editor.render_window_inputs(20, bottom.buffer_rows));
+    let inputs = editor.render_window_inputs(20, bottom.buffer_rows);
+    assert!(!inputs[0].face_runs.iter().any(|run| run.face.starts_with("__invisible_")), "plain buffers keep the pre-invisibility render path");
+    let frame = layout_frame_windows(20, 8, &bottom, inputs);
     let window = &frame.windows[0];
     assert_eq!(&window.rows[..2], ["alpha", "beta"]);
     assert_eq!(window.cursor.map(|(row, column, _)| (row, column)), Some((window.edges[1], window.gutter_columns + 4)));
     assert_eq!(window.region.iter().map(|s| (s.row, s.start_col, s.end_col)).collect::<Vec<_>>(), vec![(window.edges[1], window.gutter_columns + 1, window.gutter_columns + 4)]);
+}
+
+#[test]
+fn hidden_link_target_uses_display_rows_for_visual_motion_and_scrolling() {
+    let mut editor = Editor::new(org_buffer(&format!("[[https://example.test/{}][description]] displayed text that wraps across several visual lines after the description", "x".repeat(300)))).unwrap();
+    editor.set_frame_size(44, 5);
+    editor.goto_char(0).unwrap();
+    let bottom = bottom_area_layout(5, "", None);
+    let rendered = layout_frame_windows(44, 5, &bottom, editor.render_window_inputs(44, bottom.buffer_rows));
+    let displayed_rows = rendered.windows[0].visible_rows.len();
+    assert!(displayed_rows >= 2, "description and trailing text wrap at width 40");
+    editor.handle_key("C-n".parse::<Key>().unwrap());
+    assert_eq!(editor.visual_cursor_cell()[1], 1, "C-n steps to the second displayed row, not through hidden target source");
+    let point = editor.buffer().point_char_index();
+    let window = &layout_frame_windows(44, 5, &bottom, editor.render_window_inputs(44, bottom.buffer_rows)).windows[0];
+    assert!(window.visible_rows.iter().any(|row| row.source_start <= point && point <= row.source_end), "scrolling keeps point in a rendered display row");
+    editor.handle_key("C-p".parse::<Key>().unwrap());
+    assert_eq!(editor.visual_cursor_cell()[1], 0);
 }

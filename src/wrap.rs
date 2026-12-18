@@ -62,9 +62,11 @@ impl WrapLayout {
     }
 }
 
-fn advance(column: usize, character: char) -> usize {
+pub(crate) fn advance_column(column: usize, character: char) -> usize {
     if character == '\t' { (column / 2 + 1) * 2 } else { column + 1 }
 }
+
+fn advance(column: usize, character: char) -> usize { advance_column(column, character) }
 
 /// Whether a known wrapped-row boundary continues an overlong token.  Literal
 /// spaces attach to the preceding word; every other whitespace scalar (tabs,
@@ -88,8 +90,12 @@ pub fn display_width(text: &str, start: usize, end: usize) -> usize {
 /// invalidating as inserts and deletes.
 #[derive(Default)]
 pub struct RowIndex {
-    key: Option<(u64, u64, usize, usize)>,
+    key: Option<(u64, u64, usize, usize, usize)>,
     rows: Vec<Row>,
+    /// Projected rows and scalar map are populated only for buffers with
+    /// invisible ranges; plain buffers keep the original lazy checkpoint path.
+    display_rows: Vec<Row>,
+    projection: Option<(String, Vec<usize>)>,
     length: usize,
 }
 
@@ -97,16 +103,27 @@ impl RowIndex {
     pub fn new() -> Self { Self::default() }
 
     fn prepare(&mut self, buffer: &crate::buffer::Buffer, line: usize, width: usize) -> bool {
-        let key = (buffer.id(), buffer.revision(), line, width.max(1));
+        let range_key = buffer.invisible_ranges().iter().fold(0usize, |key, range| key.wrapping_add(range.start).wrapping_add(range.end));
+        let key = (buffer.id(), buffer.revision(), line, width.max(1), range_key);
         let Some(length) = buffer.line_char_len(line) else { return false; };
         if self.key.as_ref() != Some(&key) {
             self.key = Some(key);
             self.rows.clear();
+            self.display_rows.clear();
+            self.projection = None;
             self.length = length;
+            if let Some(projected) = buffer.display_line(line) {
+                let line_start = buffer.line_start(line).expect("indexed line exists");
+                let map = projected.source_offsets.into_iter().map(|source| source - line_start).collect::<Vec<_>>();
+                self.display_rows = WrapLayout::new(&projected.text, width).rows().to_vec();
+                self.rows = self.display_rows.iter().map(|row| Row {
+                    start: map[row.start], end: map[row.end], width: row.width,
+                }).collect();
+                self.projection = Some((projected.text, map));
             // Small lines get the exact authoritative layout in one pass. This
             // avoids carrying token state between bounded windows; large lines
             // retain the lazy checkpoint path below.
-            if length <= 8_192
+            } else if length <= 8_192
                 && let Some((text, _)) = buffer.line_slice(line, 0..length) {
                 self.rows = WrapLayout::new(&text, width).rows().to_vec();
             }
@@ -115,6 +132,7 @@ impl RowIndex {
     }
 
     fn extend_to(&mut self, buffer: &crate::buffer::Buffer, line: usize, width: usize, row: usize) {
+        if self.projection.is_some() { return; }
         while self.rows.len() <= row {
             let source = self.rows.last().map_or(0, |last| last.end);
             if source >= self.length && !(self.rows.is_empty() && self.length == 0) { break; }
@@ -146,6 +164,11 @@ impl RowIndex {
     /// a later row's start belongs to that later row, matching `WrapLayout`.
     pub fn row_containing(&mut self, buffer: &crate::buffer::Buffer, line: usize, width: usize, offset: usize) -> Option<(usize, Row)> {
         if !self.prepare(buffer, line, width) { return None; }
+        if let Some((_, map)) = &self.projection {
+            let display = map.partition_point(|source| *source < offset.min(self.length)).min(map.len().saturating_sub(1));
+            let number = self.display_rows.partition_point(|row| row.start <= display).saturating_sub(1);
+            return self.rows.get(number).copied().map(|row| (number, row));
+        }
         let offset = offset.min(self.length);
         while self.rows.last().is_none_or(|last| last.end < offset || (last.end == offset && last.end < self.length)) { let next = self.rows.len(); self.extend_to(buffer, line, width, next); if self.rows.len() <= next { break; } }
         let number = self.rows.partition_point(|row| row.start <= offset).saturating_sub(1);
@@ -162,6 +185,11 @@ impl RowIndex {
 
     /// Finds a source boundary in one indexed row at a display column.
     pub fn source_at(&mut self, buffer: &crate::buffer::Buffer, line: usize, width: usize, number: usize, column: usize) -> Option<usize> {
+        self.prepare(buffer, line, width);
+        if let Some((text, map)) = &self.projection {
+            let row = *self.display_rows.get(number)?;
+            return Some(map[row_source_at(text, row, column)]);
+        }
         let row = self.row_start(buffer, line, width, number)?;
         let (text, _) = buffer.line_slice(line, row.start..row.end)?;
         Some(row.start + row_source_at(&text, Row { start: 0, end: row.end - row.start, width: row.width }, column))

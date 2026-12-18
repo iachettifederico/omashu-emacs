@@ -303,23 +303,17 @@ impl Buffer {
     }
 
     pub(crate) fn visible_text(&self, start: usize, end: usize) -> String {
-        self.visible_projection(start, end).map_or_else(|| self.text.slice(start..end).chars().collect(), |(text, _)| text)
+        self.visible_projection(start, end).map_or_else(|| self.text.slice(start..end).chars().collect(), |line| line.text)
     }
 
     /// Projects a source range and returns the source boundary for each drawn
     /// scalar plus the true source end. Plain buffers retain the identity path.
-    pub(crate) fn visible_projection(&self, start: usize, end: usize) -> Option<(String, Vec<usize>)> {
-        if self.invisible.is_empty() { return None; }
-        let mut text = String::new();
-        let mut columns = Vec::new();
-        for index in start..end {
-            if !self.is_invisible(index) {
-                columns.push(index);
-                text.push(self.text.char(index));
-            }
-        }
-        columns.push(end);
-        Some((text, columns))
+    pub(crate) fn visible_projection(&self, start: usize, end: usize) -> Option<crate::invisible::DisplayLine> {
+        (!self.invisible.is_empty()).then(|| invisible::display_line(&self.text, &self.invisible, start, end))
+    }
+
+    pub(crate) fn display_line(&self, line: usize) -> Option<crate::invisible::DisplayLine> {
+        self.visible_projection(self.line_start(line)?, self.line_end_char(line))
     }
 
     fn is_invisible(&self, index: usize) -> bool { self.invisible.iter().any(|range| range.start <= index && index < range.end) }

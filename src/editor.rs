@@ -703,6 +703,26 @@ fn keep_window_point_visible(state: &mut State, window: &WindowSnapshot) {
     let point = buffer.position(window.point.saturating_sub(1)).unwrap_or((0, 0));
     let width = window_text_width(state, window);
 
+    // Invisible ranges change the geometry from source scalars to projected
+    // display scalars. RowIndex owns that mapping while the plain path below
+    // remains the original bounded suffix layout.
+    if !buffer.invisible_ranges().is_empty() {
+        let State { row_index, .. } = state;
+        let current = row_index.row_containing(buffer, top, width, window.wrap_source).expect("window start is a projected row boundary");
+        if point.0 == top {
+            let target = row_index.row_containing(buffer, point.0, width, point.1).expect("point is in projected row");
+            let distance = target.0.saturating_sub(current.0);
+            if distance < body_rows { return; }
+            let shift = distance + 1 - body_rows;
+            let row = row_index.row_start(buffer, top, width, current.0 + shift).expect("projected row exists");
+            state.windows.set_top_screen_row_source(window.id, top, current.0 + shift, row.start);
+            return;
+        }
+        let target = row_index.row_containing(buffer, point.0, width, point.1).expect("point is in projected row");
+        state.windows.set_top_screen_row_source(window.id, point.0, target.0, target.1.start);
+        return;
+    }
+
     // A retained source boundary is authoritative for the current first row.
     // Materialize just enough following text to cover the viewport plus one
     // look-ahead row.  `IncrementalRows` remains the sole wrapping algorithm.
@@ -1345,8 +1365,8 @@ impl Editor {
             let remaining_rows = body_rows.saturating_sub(screen_row);
             let limit = text_width.saturating_mul(remaining_rows.saturating_add(2)).saturating_add(2);
             let line_start = buffer.line_start(line)?;
-            let (text, source_map) = if let Some((text, map)) = buffer.visible_projection(line_start + start, line_start + start.saturating_add(limit).min(length)) {
-                (text, Some(map))
+            let (text, source_map) = if let Some(projected) = buffer.visible_projection(line_start + start, line_start + start.saturating_add(limit).min(length)) {
+                (projected.text, Some(projected.source_offsets))
             } else {
                 (buffer.line_slice(line, start..start.saturating_add(limit).min(length))?.0, None)
             };
@@ -2323,7 +2343,13 @@ impl Editor {
     /// lays out only the current logical line in `visual_move`.
     pub fn visual_cell_at(&self, position: usize) -> [usize; 2] {
         let state = self.state.borrow();
-        let layout = crate::wrap::WrapLayout::new(&state.buffers.current().contents(), state.word_wrap_width);
+        let buffer = state.buffers.current();
+        if let Some(projected) = buffer.display_line(buffer.line_index_at(position).unwrap_or(0)) {
+            let display = projected.source_offsets.partition_point(|source| *source < position).min(projected.source_offsets.len().saturating_sub(1));
+            let cell = crate::wrap::WrapLayout::new(&projected.text, state.word_wrap_width).position(display);
+            return [cell.column, cell.row];
+        }
+        let layout = crate::wrap::WrapLayout::new(&buffer.contents(), state.word_wrap_width);
         let cell = layout.position(position);
         [cell.column, cell.row]
     }
@@ -2356,8 +2382,13 @@ impl Editor {
             let start = buffer.line_start(line).unwrap_or(0);
             let offset = point.saturating_sub(start);
             let Some((row_number, row)) = row_index.row_containing(buffer, line, width, offset) else { return; };
-            let (prefix, _) = buffer.line_slice(line, row.start..offset.min(row.end)).expect("point is in indexed row");
-            let goal = previous_goal.unwrap_or(crate::wrap::display_width(&prefix, 0, prefix.chars().count()));
+            let goal = previous_goal.unwrap_or_else(|| buffer.display_line(line).map_or_else(|| {
+                let (prefix, _) = buffer.line_slice(line, row.start..offset.min(row.end)).expect("point is in indexed row");
+                crate::wrap::display_width(&prefix, 0, prefix.chars().count())
+            }, |projected| {
+                let display = projected.source_offsets.partition_point(|source| *source < point).min(projected.cell_columns.len().saturating_sub(1));
+                projected.cell_columns[display]
+            }));
             let target_row = if down { row_number.saturating_add(1) } else { row_number.saturating_sub(1) };
             let target = if target_row != row_number { row_index.source_at(buffer, line, width, target_row, goal).map(|source| start + source) } else { None };
             (target, goal)
@@ -2477,8 +2508,8 @@ impl Editor {
                 // a long hidden target before a short description still belongs here.
                 let end = if buffer.invisible_ranges().is_empty() { start.saturating_add(slice_limit).min(length) } else { length };
                 let line_start = buffer.line_start(line)?;
-                let (text, map) = if let Some((text, map)) = buffer.visible_projection(line_start + start, line_start + end) {
-                    (text, Some(map.into_iter().map(|offset| offset - line_start).collect::<Vec<_>>()))
+                let (text, map) = if let Some(projected) = buffer.visible_projection(line_start + start, line_start + end) {
+                    (projected.text, Some(projected.source_offsets.into_iter().map(|offset| offset - line_start).collect::<Vec<_>>()))
                 } else {
                     (buffer.line_slice(line, start..end).expect("line slice is valid").0, None)
                 };

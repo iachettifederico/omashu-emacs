@@ -15,6 +15,33 @@ impl InvisibleRange {
     pub fn new(start: usize, end: usize) -> Self { Self { start, end, ellipsis: None } }
 }
 
+/// One logical source line projected through its display-only invisible ranges.
+/// `source_offsets` maps each displayed scalar boundary back to a source scalar;
+/// `cell_columns` gives its corresponding display-cell column.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DisplayLine {
+    pub text: String,
+    pub source_offsets: Vec<usize>,
+    pub cell_columns: Vec<usize>,
+}
+
+pub fn display_line(text: &ropey::Rope, ranges: &[InvisibleRange], start: usize, end: usize) -> DisplayLine {
+    let mut projected = String::new();
+    let mut source_offsets = Vec::new();
+    let mut cell_columns = vec![0];
+    let mut column = 0;
+    for source in start..end {
+        if ranges.iter().any(|range| range.start <= source && source < range.end) { continue; }
+        source_offsets.push(source);
+        let character = text.char(source);
+        projected.push(character);
+        column = crate::wrap::advance_column(column, character);
+        cell_columns.push(column);
+    }
+    source_offsets.push(end);
+    DisplayLine { text: projected, source_offsets, cell_columns }
+}
+
 pub fn normalize(mut ranges: Vec<InvisibleRange>, size: usize) -> Vec<InvisibleRange> {
     ranges.retain(|range| range.start < range.end && range.start < size);
     for range in &mut ranges { range.end = range.end.min(size); }
