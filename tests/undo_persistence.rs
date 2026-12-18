@@ -1,6 +1,6 @@
 use std::{fs, str::FromStr};
 
-use my_emacs::{buffer::Buffer, buffers::BufferList, editor::Editor, keys::{Key, KeyBase}, undo_persist};
+use omashu_emacs::{buffer::Buffer, buffers::BufferList, editor::Editor, keys::{Key, KeyBase}, undo_persist};
 use serde_json::Value;
 use tempfile::tempdir;
 

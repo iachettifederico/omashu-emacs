@@ -1,6 +1,6 @@
 use std::str::FromStr;
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
 
 fn press(editor: &mut Editor, keys: &str) {
     for key in keys.split_whitespace() {
@@ -58,7 +58,7 @@ fn winner_and_user_window_keys_report_recorded_messages() {
 
 #[test]
 fn window_layout_scales_split_proportions_and_enforces_minimums() {
-    use my_emacs::windows::{Axis, Windows};
+    use omashu_emacs::windows::{Axis, Windows};
 
     let mut editor = Editor::new(Buffer::new()).unwrap();
     press(&mut editor, "C-x 3");

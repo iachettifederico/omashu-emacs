@@ -1,6 +1,6 @@
 use std::{fs, path::Path, str::FromStr};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
 use serde_json::Value;
 
 fn press(editor: &mut Editor, keys: &str) { for key in keys.split(' ') { editor.handle_key(Key::from_str(key).unwrap()); } }

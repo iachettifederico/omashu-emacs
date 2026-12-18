@@ -1,6 +1,6 @@
 use std::{fs, path::Path, str::FromStr, time::{Duration, Instant}};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 use serde_json::Value;
 
 fn create_editor(path: &Path) -> Editor { Editor::new(Buffer::open(path).unwrap()).unwrap() }

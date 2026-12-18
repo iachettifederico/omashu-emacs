@@ -3,7 +3,7 @@
 
 use std::fs;
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
 
 #[test]
 fn missing_ripgrep_is_an_echo_area_error() {

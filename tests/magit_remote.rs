@@ -1,7 +1,7 @@
 mod support;
 
 use std::{fs, process::Command, str::FromStr, thread, time::{Duration, Instant}};
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 use serde_json::Value;
 use support::git_repo::MagitReplayRepo;
 
@@ -30,7 +30,7 @@ fn strip_ansi(text: &str) -> String {
     output
 }
 /// Compares every face run (start, end, face) with the recording, not just their count.
-fn assert_faces(faces: &[my_emacs::transient::FaceRun], transient: &Value, context: &str) {
+fn assert_faces(faces: &[omashu_emacs::transient::FaceRun], transient: &Value, context: &str) {
     let actual: Vec<(u64, u64, String)> = faces.iter().map(|run| (run.start as u64, run.end as u64, run.face.to_string())).collect();
     let expected: Vec<(u64, u64, String)> = transient["faces"].as_array().expect("recorded faces").iter().map(|run| {
         (run[0].as_u64().unwrap(), run[1].as_u64().unwrap(), run[2].as_str().unwrap().to_owned())
@@ -63,7 +63,7 @@ fn open_status(repository: &MagitReplayRepo) -> Editor {
     editor.set_process_environment(repository.environment());
     for key_name in ["C-c", "g"] { key(&mut editor, key_name); }
     let request = editor.magit_status_request_id().expect("request");
-    for (name, arguments) in my_emacs::editor::MAGIT_STATUS_READS.iter().copied() {
+    for (name, arguments) in omashu_emacs::editor::MAGIT_STATUS_READS.iter().copied() {
         // Every read the editor issues, with git's real stdout (failing reads print nothing).
         let output = optional_git_output(repository, arguments);
         editor.deliver_magit_status_result(request, name, output);

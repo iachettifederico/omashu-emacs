@@ -1,4 +1,4 @@
-use my_emacs::{buffer::Buffer, editor::Editor};
+use omashu_emacs::{buffer::Buffer, editor::Editor};
 
 #[test]
 fn ruby_buffer_proxy_exposes_position_region_line_and_local_text_operations() {

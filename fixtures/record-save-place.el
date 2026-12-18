@@ -11,12 +11,12 @@
 
 (defconst save-place-record--home
   (or (getenv "HOME") (error "record-save-place.el requires an isolated HOME")))
-(setq user-emacs-directory (file-name-as-directory (expand-file-name ".my-emacs" save-place-record--home)))
+(setq user-emacs-directory (file-name-as-directory (expand-file-name ".omashu-emacs" save-place-record--home)))
 (make-directory user-emacs-directory t)
 (setq save-place-file (expand-file-name "places" user-emacs-directory))
 (defconst save-place-record--root
   (progn (make-directory ".cache" t)
-         (make-temp-file (expand-file-name ".cache/my-emacs-save-place-" default-directory) t)))
+         (make-temp-file (expand-file-name ".cache/omashu-emacs-save-place-" default-directory) t)))
 
 (defun save-place-record--reset ()
   (setq save-place-alist nil save-place-loaded t)

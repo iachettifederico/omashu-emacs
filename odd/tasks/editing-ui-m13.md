@@ -1,7 +1,7 @@
 # Milestone 13: editing and interface
 
 Finish every remaining editing / interface / engine entry of `features.org` (L1), with real Emacs as the
-oracle (port-from-emacs). Branch `feat/editing-ui-m13`. Editor data lives in `~/.my-emacs` (M12 L2); library
+oracle (port-from-emacs). Branch `feat/editing-ui-m13`. Editor data lives in `~/.omashu-emacs` (M12 L2); library
 editors never touch `$HOME` (M12 L6). Completion (M14), IDE (M15) and Org (M16) follow in their own milestones.
 
 ## Specs
@@ -19,7 +19,7 @@ Quotes are from `features.org` (the user's inventory) unless marked otherwise.
 - S3 Dead characters: "dead-key input for accented characters." (`iso-transl`: the `C-x 8` compose prefix and
   dead keys.)
 - S4 Undo tree remainder: "persistence to disk, C-x u visualizer, 20-char self-insert amalgamation limit";
-  "history persisted in =~/.emacs.d/undo= (kept out of project repos)" -> `~/.my-emacs/undo` (M12 L2).
+  "history persisted in =~/.emacs.d/undo= (kept out of project repos)" -> `~/.omashu-emacs/undo` (M12 L2).
 - S5 Ruby path <-> constant: "=foo/bar_baz= <-> =Foo::BarBaz= on region or symbol at point." Keys (Ruby):
   "=H-o n= path -> constant; =H-o p= constant -> path." (`fiachetti/ruby-path-to-constant`,
   `fiachetti/ruby-constant-to-path`.)
@@ -31,7 +31,7 @@ Quotes are from `features.org` (the user's inventory) unless marked otherwise.
 - S9 Font size adjust: "change default font size in 0.5 pt steps." Keys: "=H-[= increase; =H-]= decrease."
 - S10 Which-key: "after 0.4 s idle on a prefix, show possible continuations (alphabetical, descriptions up to
   60 chars, as many columns as fit)."
-- S11 Bookmarks: "=H-0= jump to bookmark (consult); =H-)= set bookmark." Stored in `~/.my-emacs`.
+- S11 Bookmarks: "=H-0= jump to bookmark (consult); =H-)= set bookmark." Stored in `~/.omashu-emacs`.
 - S12 Edit as sudo: "reopen the current file with root privileges (no custom key)." (`sudo-edit`.)
 - S13 Major modes and file associations: "=.js=/=.jsx= -> =js-ts-mode=; =.html=/=.html.erb= -> web-mode;
   Makefile, YAML, Nix, Dockerfile and Ledger journal associations."
@@ -164,10 +164,10 @@ Quotes are from `features.org` (the user's inventory) unless marked otherwise.
   bounds not enforced when H-[ composes with C-wheel (editor.rs:1059, render.rs:102); sudo reopen drops buffer-name
   uniqueness (buffer.rs:240, buffers.rs:60); C-q restores the node but not the preferred redo branch (buffer.rs:765,
   undo.rs:89); which-key omits continuations that are prefixes with only deeper bindings (keys.rs:228).
-- L25 (user report): the desktop launcher failed because my-emacs required a file argument; with no file it now
+- L25 (user report): the desktop launcher failed because omashu-emacs required a file argument; with no file it now
   starts in *scratch* (src/main.rs), tested by unit tests and a real no-argument launch on workspace 2.
 - L26 (user launcher): a second instance while one already owns the server socket now opens without a server and
-  echoes "Unable to start the my-emacs server: another my-emacs is already running it" (Emacs warns and continues
+  echoes "Unable to start the omashu-emacs server: another omashu-emacs is already running it" (Emacs warns and continues
   too); verified by a unit test and two simultaneous no-file launches on workspace 2.
 - L27 (user, while closing): installing the launcher clobbered the binary through an old symlink (fixed, 14f6f06);
   opening features.org crashed the renderer: the rectangle vertex buffer was fixed at 4096 vertices (now grows,

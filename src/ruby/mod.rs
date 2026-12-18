@@ -65,25 +65,25 @@ impl Ruby {
         let vm = unsafe { ruby_open((&mut *host) as *mut Host as *mut c_void, host_callback) };
         let vm = NonNull::new(vm).ok_or_else(|| "failed to open mruby VM".to_owned())?;
         let mut ruby = Self { vm, host, _not_send: PhantomData };
-        ruby.eval(include_str!("prelude.rb"), "<my-emacs prelude>")?;
+        ruby.eval(include_str!("prelude.rb"), "<omashu-emacs prelude>")?;
         Ok(ruby)
     }
 
     /// Loads the editor-owned Ruby commands after the host state exists and before init.rb.
     pub fn load_editing_runtime(&mut self) -> Result<(), String> {
-        self.eval(include_str!("runtime/editing.rb"), "<my-emacs runtime/editing.rb>")?;
-        self.eval(include_str!("runtime/ruby_paths.rb"), "<my-emacs runtime/ruby_paths.rb>")?;
-        self.eval(include_str!("runtime/formatting.rb"), "<my-emacs runtime/formatting.rb>")?;
-        self.eval(include_str!("runtime/lsp.rb"), "<my-emacs runtime/lsp.rb>")?;
-        self.eval(include_str!("runtime/dead_characters.rb"), "<my-emacs runtime/dead_characters.rb>")?;
-        self.eval(include_str!("runtime/define_key.rb"), "<my-emacs runtime/define_key.rb>")?;
-        self.eval(include_str!("runtime/bookmarks.rb"), "<my-emacs runtime/bookmarks.rb>")?;
-        self.eval(include_str!("runtime/sudo_edit.rb"), "<my-emacs runtime/sudo_edit.rb>")?;
-        self.eval(include_str!("runtime/org_templates.rb"), "<my-emacs runtime/org_templates.rb>")?;
-        self.eval(include_str!("runtime/org_shots.rb"), "<my-emacs runtime/org_shots.rb>")?;
-        self.eval(include_str!("runtime/org_modern.rb"), "<my-emacs runtime/org_modern.rb>")?;
-        self.eval(include_str!("runtime/global_minor_modes.rb"), "<my-emacs runtime/global_minor_modes.rb>")?;
-        self.eval(include_str!("runtime/engine_entries.rb"), "<my-emacs runtime/engine_entries.rb>").map(|_| ())
+        self.eval(include_str!("runtime/editing.rb"), "<omashu-emacs runtime/editing.rb>")?;
+        self.eval(include_str!("runtime/ruby_paths.rb"), "<omashu-emacs runtime/ruby_paths.rb>")?;
+        self.eval(include_str!("runtime/formatting.rb"), "<omashu-emacs runtime/formatting.rb>")?;
+        self.eval(include_str!("runtime/lsp.rb"), "<omashu-emacs runtime/lsp.rb>")?;
+        self.eval(include_str!("runtime/dead_characters.rb"), "<omashu-emacs runtime/dead_characters.rb>")?;
+        self.eval(include_str!("runtime/define_key.rb"), "<omashu-emacs runtime/define_key.rb>")?;
+        self.eval(include_str!("runtime/bookmarks.rb"), "<omashu-emacs runtime/bookmarks.rb>")?;
+        self.eval(include_str!("runtime/sudo_edit.rb"), "<omashu-emacs runtime/sudo_edit.rb>")?;
+        self.eval(include_str!("runtime/org_templates.rb"), "<omashu-emacs runtime/org_templates.rb>")?;
+        self.eval(include_str!("runtime/org_shots.rb"), "<omashu-emacs runtime/org_shots.rb>")?;
+        self.eval(include_str!("runtime/org_modern.rb"), "<omashu-emacs runtime/org_modern.rb>")?;
+        self.eval(include_str!("runtime/global_minor_modes.rb"), "<omashu-emacs runtime/global_minor_modes.rb>")?;
+        self.eval(include_str!("runtime/engine_entries.rb"), "<omashu-emacs runtime/engine_entries.rb>").map(|_| ())
     }
 
     pub fn eval(&mut self, code: &str, filename: &str) -> Result<String, String> {

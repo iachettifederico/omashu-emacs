@@ -1,6 +1,6 @@
 //! Regression probes from the milestone 8 independent verify (odd/tasks/syntax-langs-m8.md L5).
 
-use my_emacs::{buffer::Buffer, theme::capture_face};
+use omashu_emacs::{buffer::Buffer, theme::capture_face};
 
 fn open(name: &str, text: &str) -> Buffer {
     let dir = tempfile::tempdir().unwrap();

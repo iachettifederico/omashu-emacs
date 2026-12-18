@@ -1,6 +1,6 @@
 use std::fs;
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key, org_export::{body_only, full, ExportOptions, Metadata}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key, org_export::{body_only, full, ExportOptions, Metadata}};
 use serde_json::Value;
 use tempfile::tempdir;
 

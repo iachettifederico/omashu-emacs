@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key, which_key::{Binding, Popup}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key, which_key::{Binding, Popup}};
 
 fn press(editor: &mut Editor, notation: &str) { editor.handle_key(notation.parse::<Key>().unwrap()); }
 

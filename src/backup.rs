@@ -8,7 +8,7 @@ static TEMPFILE_COUNTER: AtomicUsize = AtomicUsize::new(0);
 
 /// The default data directory specified for this editor.
 pub fn default_data_directory() -> Option<PathBuf> {
-    std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".my-emacs"))
+    std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".omashu-emacs"))
 }
 
 /// Copies `source` into the next numbered backup, retaining two oldest and six newest versions.
@@ -58,7 +58,7 @@ fn versions(directory: &Path, stem: &str) -> io::Result<Vec<(usize, PathBuf)>> {
 /// replaced rather than opened and followed.
 fn copy_atomically(source: &Path, destination: &Path) -> io::Result<()> {
     let directory = destination.parent().unwrap_or_else(|| Path::new("."));
-    let temporary = directory.join(format!(".my-emacs-backup-{}-{}.tmp", std::process::id(), TEMPFILE_COUNTER.fetch_add(1, Ordering::Relaxed)));
+    let temporary = directory.join(format!(".omashu-emacs-backup-{}-{}.tmp", std::process::id(), TEMPFILE_COUNTER.fetch_add(1, Ordering::Relaxed)));
     let result = (|| -> io::Result<()> {
         let mut input = fs::File::open(source)?;
         let permissions = input.metadata()?.permissions();

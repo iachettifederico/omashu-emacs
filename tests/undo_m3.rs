@@ -2,7 +2,7 @@ mod support;
 
 use std::str::FromStr;
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
 use support::oracle;
 
 fn key(notation: &str) -> Key { Key::from_str(notation).expect("valid key") }

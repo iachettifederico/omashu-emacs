@@ -1,4 +1,4 @@
-use my_emacs::{
+use omashu_emacs::{
     minibuffer::{CandidateLine, MinibufferView},
     render::{background_rectangles, background_rectangles_with_fake_cursors, bottom_area_layout, layout_frame_windows, BackgroundRectangle, CursorStyle, FakeCursorRenderInput, RegionSegment, WindowRenderInput},
 };
@@ -104,7 +104,7 @@ fn mode_line_format_is_exact_for_clean_and_modified_buffers() {
 // Highlights are now rectangles built by cell_rect; pin that one row is exactly one line.
 #[test]
 fn cell_rect_covers_exactly_its_rows() {
-    use my_emacs::render::cell_rect;
+    use omashu_emacs::render::cell_rect;
     let (_, top, _, bottom) = cell_rect(3..4, 0..80, 10.0);
     let (_, next_top, _, _) = cell_rect(4..5, 0..80, 10.0);
     assert_eq!(next_top, bottom, "consecutive rows touch but never overlap");
@@ -210,9 +210,9 @@ fn line_number_survives_tab_aware_horizontal_scroll() {
         id: 1, edges: [0, 0, 20, 4], buffer_name: "x".into(), first_line: 0, line_count: 1,
         lines: vec!["ab\tc".into()], dired_decorations: vec![],
         face_runs: vec![
-            my_emacs::render::FaceRun { line: usize::MAX, start: 0, end: 4, face: "__word_wrap_start".into() },
-            my_emacs::render::FaceRun { line: 0, start: 0, end: 0, face: "__word_wrap_source:ab\tc".into() },
-            my_emacs::render::FaceRun { line: 0, start: 0, end: 0, face: "__word_wrap_source_offset".into() },
+            omashu_emacs::render::FaceRun { line: usize::MAX, start: 0, end: 4, face: "__word_wrap_start".into() },
+            omashu_emacs::render::FaceRun { line: 0, start: 0, end: 0, face: "__word_wrap_source:ab\tc".into() },
+            omashu_emacs::render::FaceRun { line: 0, start: 0, end: 0, face: "__word_wrap_source_offset".into() },
         ],
         point: (0, 3), region: None, selected: true, modified: false,
     }]);

@@ -1,6 +1,6 @@
 use std::{fs, path::{Path, PathBuf}, str::FromStr, sync::Mutex};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
 use tempfile::tempdir;
 
 static ENV_LOCK: Mutex<()> = Mutex::new(());

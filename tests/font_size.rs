@@ -1,4 +1,4 @@
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key, render::{MAX_FONT_SIZE, MIN_FONT_SIZE}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key, render::{MAX_FONT_SIZE, MIN_FONT_SIZE}};
 
 fn press(editor: &mut Editor, notation: &str) { editor.handle_key(notation.parse::<Key>().unwrap()); }
 
@@ -31,7 +31,7 @@ fn font_size_is_bounded_and_repeated_steps_round_trip_without_drift() {
 #[test]
 fn combined_default_and_wheel_scaling_stays_within_render_bounds() {
     use std::time::Duration;
-    use my_emacs::{keys::Modifiers, mouse::{MousePosition, WheelDirection, WheelEvent}};
+    use omashu_emacs::{keys::Modifiers, mouse::{MousePosition, WheelDirection, WheelEvent}};
 
     let mut editor = Editor::new(Buffer::new()).unwrap();
     for _ in 0..200 { press(&mut editor, "H-["); }
@@ -45,7 +45,7 @@ fn combined_default_and_wheel_scaling_stays_within_render_bounds() {
 #[test]
 fn default_font_size_composes_with_control_wheel_scaling() {
     use std::time::Duration;
-    use my_emacs::{keys::Modifiers, mouse::{MousePosition, WheelDirection, WheelEvent}};
+    use omashu_emacs::{keys::Modifiers, mouse::{MousePosition, WheelDirection, WheelEvent}};
 
     let mut editor = Editor::new(Buffer::new()).unwrap();
     press(&mut editor, "H-[");

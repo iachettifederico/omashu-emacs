@@ -114,7 +114,7 @@ commands that use it. Builds on milestone 1 (odd/tasks/editor-core-m1.md). Branc
   ac65c1d test-first: (1) render.rs appended the minibuffer rows right after the visible buffer lines, so a
   short buffer pulled it up while cursor and highlight used the bottom rows; compose_screen_lines now
   pads the buffer area to its full height. Earlier layout tests checked the bottom rows alone, never the
-  composed screen. (2) find-file joined "./" and "../" literally ("/tmp/my-emacs-try/./../../../././dev/");
+  composed screen. (2) find-file joined "./" and "../" literally ("/tmp/omashu-emacs-try/./../../../././dev/");
   normalize_directory resolves them like expand-file-name ("/dev/"). 81/81, clippy clean, smoke 124.
 - L15 (user, 2026-12-10, screenshot): "now I see the highlighted row, but a highlight right below".
   Cause: highlight and cursor are drawn with full-block glyphs taller than LINE_HEIGHT, so they bled

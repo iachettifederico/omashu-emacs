@@ -1,5 +1,5 @@
 use std::{ffi::OsString, fs, path::{Path, PathBuf}, process::Command, sync::{Mutex, OnceLock}, thread, time::{Duration, Instant}};
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key, process::{ProcessCompletion, ProcessManager}, sib};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key, process::{ProcessCompletion, ProcessManager}, sib};
 use serde_json::Value;
 use tempfile::tempdir;
 

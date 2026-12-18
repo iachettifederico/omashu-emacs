@@ -2,7 +2,7 @@ mod support;
 
 use std::time::{Duration, Instant};
 
-use my_emacs::{buffer::Buffer, editor::Editor};
+use omashu_emacs::{buffer::Buffer, editor::Editor};
 use support::oracle;
 
 const EXPAND_BOUND: Duration = Duration::from_secs(2);

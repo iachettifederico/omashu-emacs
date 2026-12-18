@@ -42,7 +42,7 @@ pub(crate) fn save(directory: Option<&Path>, path: &Path, contents: &str, histor
         content_hash: content_hash(contents),
         history: history.clone(),
     }).map_err(io::Error::other)?;
-    let temporary = directory.join(format!(".my-emacs-undo-{}-{}.tmp", std::process::id(), TEMPFILE_COUNTER.fetch_add(1, Ordering::Relaxed)));
+    let temporary = directory.join(format!(".omashu-emacs-undo-{}-{}.tmp", std::process::id(), TEMPFILE_COUNTER.fetch_add(1, Ordering::Relaxed)));
     let result = (|| -> io::Result<()> {
         let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&temporary)?;
         use std::io::Write;

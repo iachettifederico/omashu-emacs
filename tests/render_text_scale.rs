@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use glyphon::FontSystem;
-use my_emacs::{
+use omashu_emacs::{
     buffer::Buffer,
     editor::Editor,
     keys::Modifiers,

@@ -1,10 +1,10 @@
 use std::{fs, os::unix::fs::{MetadataExt, PermissionsExt}, path::Path, str::FromStr};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 use serde_json::Value;
 
 fn press(editor: &mut Editor, keys: &str) { for key in keys.split(' ') { editor.handle_key(Key::from_str(key).unwrap()); } }
-fn type_text(editor: &mut Editor, text: &str) { for character in text.chars() { editor.handle_key(Key::named(if character == '\n' { my_emacs::keys::KeyBase::Return } else { my_emacs::keys::KeyBase::Char(character) })); } }
+fn type_text(editor: &mut Editor, text: &str) { for character in text.chars() { editor.handle_key(Key::named(if character == '\n' { omashu_emacs::keys::KeyBase::Return } else { omashu_emacs::keys::KeyBase::Char(character) })); } }
 fn fixture() -> Vec<Value> { serde_json::from_str(include_str!("../fixtures/backups.json")).unwrap() }
 fn files(directory: &Path) -> Vec<(String, String)> {
     let mut files = fs::read_dir(directory).unwrap().map(|entry| { let path = entry.unwrap().path(); (path.file_name().unwrap().to_string_lossy().into_owned(), fs::read_to_string(path).unwrap()) }).collect::<Vec<_>>();
@@ -75,10 +75,10 @@ fn editors_created_by_the_library_make_no_backups_until_a_data_directory_is_set(
     let home = tempfile::tempdir().unwrap();
     let file = root.path().join("plain.txt");
     std::fs::write(&file, "before\n").unwrap();
-    // A library editor must never pick $HOME on its own (only main.rs sets ~/.my-emacs).
+    // A library editor must never pick $HOME on its own (only main.rs sets ~/.omashu-emacs).
     let old_home = std::env::var_os("HOME");
     unsafe { std::env::set_var("HOME", home.path()); }
-    let mut editor = my_emacs::editor::Editor::new(my_emacs::buffer::Buffer::open(&file).unwrap()).unwrap();
+    let mut editor = omashu_emacs::editor::Editor::new(omashu_emacs::buffer::Buffer::open(&file).unwrap()).unwrap();
     unsafe { match old_home { Some(value) => std::env::set_var("HOME", value), None => std::env::remove_var("HOME") } }
     for name in ["x", "C-x", "C-s"] { editor.handle_key(std::str::FromStr::from_str(name).unwrap()); }
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "xbefore\n");

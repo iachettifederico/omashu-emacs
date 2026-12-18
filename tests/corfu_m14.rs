@@ -1,6 +1,6 @@
 use std::{fs, str::FromStr, time::Instant};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 use serde_json::Value;
 
 const POINT: char = '▮';
@@ -24,7 +24,7 @@ fn editor_with(before: &str, mode: &str) -> Editor {
 }
 
 fn open_popup(editor: &mut Editor) {
-    for character in "alp".chars() { editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char(character))); }
+    for character in "alp".chars() { editor.handle_key(Key::named(omashu_emacs::keys::KeyBase::Char(character))); }
     let deadline = editor.next_deadline().expect("Corfu auto popup deadline");
     assert!(editor.tick(deadline));
 }

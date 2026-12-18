@@ -1,6 +1,6 @@
 use std::str::FromStr;
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 
 fn key(notation: &str) -> Key { Key::from_str(notation).expect("valid key") }
 fn press(editor: &mut Editor, keys: &str) {

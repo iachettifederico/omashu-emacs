@@ -1,11 +1,11 @@
 use std::{fs, path::{Path, PathBuf}};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 use serde_json::Value;
 
 fn recordings() -> Value { serde_json::from_str(include_str!("../fixtures/bookmarks.json")).unwrap() }
 fn press(editor: &mut Editor, keys: &str) { for key in keys.split_whitespace() { editor.handle_key(key.parse::<Key>().unwrap()); } }
-fn type_text(editor: &mut Editor, text: &str) { for character in text.chars() { editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char(character))); } }
+fn type_text(editor: &mut Editor, text: &str) { for character in text.chars() { editor.handle_key(Key::named(omashu_emacs::keys::KeyBase::Char(character))); } }
 fn file(root: &Path, name: &str) -> PathBuf {
     let path = root.join(name);
     fs::write(&path, "alpha\nbeta\ngamma\n").unwrap();

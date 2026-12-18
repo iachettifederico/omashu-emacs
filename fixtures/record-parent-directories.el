@@ -5,7 +5,7 @@
 (require 'json)
 (require 'seq)
 
-(defconst parent-directories-record--root (make-temp-file "my-emacs-parent-directories-" t))
+(defconst parent-directories-record--root (make-temp-file "omashu-emacs-parent-directories-" t))
 (defconst parent-directories-record--fixtures (file-name-directory (or load-file-name buffer-file-name)))
 (load (expand-file-name "parent-directories-support.el" parent-directories-record--fixtures) nil nil t)
 

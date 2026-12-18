@@ -2,7 +2,7 @@ mod support;
 
 use std::{fs, str::FromStr, thread, time::{Duration, Instant}};
 
-use my_emacs::{
+use omashu_emacs::{
     buffer::Buffer,
     editor::Editor,
     keys::Key,

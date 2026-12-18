@@ -4,7 +4,7 @@ mod git_repo;
 use std::{fs, str::FromStr, thread, time::{Duration, Instant}};
 
 use git_repo::GitRepo;
-use my_emacs::{buffer::Buffer, editor::Editor, git::{GitCommand, GitCommandKind, GitManager}, keys::Key};
+use omashu_emacs::{buffer::Buffer, editor::Editor, git::{GitCommand, GitCommandKind, GitManager}, keys::Key};
 
 fn command(repo: &GitRepo, arguments: &[&str]) -> GitCommand {
     GitCommand::new(repo.root(), arguments.iter().map(ToString::to_string).collect(), GitCommandKind::Mutation)

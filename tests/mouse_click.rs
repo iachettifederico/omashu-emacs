@@ -2,7 +2,7 @@ mod support;
 
 use std::time::Duration;
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Modifiers, mouse::{MouseEvent, MouseEventKind, MousePosition}, render::pixel_to_cell};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Modifiers, mouse::{MouseEvent, MouseEventKind, MousePosition}, render::pixel_to_cell};
 use support::oracle;
 
 #[test]

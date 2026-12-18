@@ -1,4 +1,4 @@
-use my_emacs::{
+use omashu_emacs::{
     buffer::Buffer,
     editor::Editor,
     render::{region_segments, RegionSegment},

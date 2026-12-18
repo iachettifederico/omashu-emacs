@@ -20,7 +20,7 @@ State of the project when work moved to another computer (2026-12-13), and what 
 | M9 | electric pairs, expand region (granular, syntax-tree based), multiple cursors | `odd/tasks/editing-essentials-m9.md` |
 | M10 | mouse: click/drag, wheel, C-wheel scale, middle/right click, dired/candidate clicks, resize; PRIMARY selection follow-ups | `odd/tasks/mouse-m10.md` |
 | M11 | Magit: status, staging, commit, push/pull/fetch, log/diff, branches, stash, rebase, revert, ignore, transients, faces; C-< / C-> | `odd/tasks/magit-m11.md` |
-| M12 | files and buffers: H-D file commands, parent dirs, backups, auto-revert, save place, Ruby `*scratch*`, indentation, server + `my-emacs-client`, real-window harness | `odd/tasks/files-buffers-m12.md` |
+| M12 | files and buffers: H-D file commands, parent dirs, backups, auto-revert, save place, Ruby `*scratch*`, indentation, server + `omashu-emacs-client`, real-window harness | `odd/tasks/files-buffers-m12.md` |
 | M13 | word wrap (bounded, 1 MB lines), file associations, Ruby path↔constant, Ruby host bridges, H-k, format/reindent, undo persistence + C-x u visualizer, dead keys, M-: and config reload, bookmarks, indent bars, show-paren, y/n everywhere, H-[ / H-] font size, sudo-edit, which-key, desktop launcher | `odd/tasks/editing-ui-m13.md` |
 | M14 | completion on the Ivy-style layout from the user's vertico/orderless/consult config: consult (C-x b, C-c f/r/m), orderless, vertico-directory file prompts, marginalia, embark (act/dwim/bindings/export), wgrep, corfu; Ivy-era oracles re-recorded (L7-L11) | `odd/tasks/completion-m14.md` |
 | M15 | IDE: direnv, buffer-local hooks/state, LiveTyping LSP and hover, RSpec, snippets, Seeing Is Believing, process input and floating window-harness windows | `odd/tasks/ide-m15.md` |
@@ -51,7 +51,7 @@ State of the project when work moved to another computer (2026-12-13), and what 
 
 ## Desktop install
 
-Rerun `scripts/install-desktop.sh` after updating the editor to pick up the new build; it builds committed HEAD in `/tmp` and refreshes the user-local `~/bin/my-emacs` command and desktop-menu entry. The script never builds in this repository's `target/` directory.
+Rerun `scripts/install-desktop.sh` after updating the editor to pick up the new build; it builds committed HEAD in `/tmp` and refreshes the user-local `~/bin/omashu-emacs` command and desktop-menu entry. The script never builds in this repository's `target/` directory.
 
 ## How work is done here
 
@@ -95,5 +95,5 @@ Rerun `scripts/install-desktop.sh` after updating the editor to pick up the new 
 - `jeg2/camelize` is undefined in the user's configuration; the one snippet that calls it reports the void/unsupported expression rather than inventing a definition.
 - Known M13 gaps (see the M13 log): which-key's layout oracle is 80 columns only (L23); `window_word_wrap` flaked once (L22);
   sudo-edit's password protocol was reviewed by the parent because the verifier was blocked (L21).
-- Disk: `/home` is tight (other projects build there too). `cargo clean -p my-emacs` frees the test
+- Disk: `/home` is tight (other projects build there too). `cargo clean -p omashu-emacs` frees the test
   binaries without losing dependencies; desktop installs build in `/tmp`.

@@ -6,7 +6,7 @@
 (require 'seq)
 (require 'vc)
 
-(defconst file-commands-record--root (make-temp-file "my-emacs-file-commands-" t))
+(defconst file-commands-record--root (make-temp-file "omashu-emacs-file-commands-" t))
 (defconst file-commands-record--fixtures (file-name-directory (or load-file-name buffer-file-name)))
 (defvar file-commands-record--current-root nil)
 (load (expand-file-name "file-commands-support.el" file-commands-record--fixtures) nil nil t)

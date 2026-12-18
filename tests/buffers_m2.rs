@@ -1,6 +1,6 @@
 use std::fs;
 
-use my_emacs::{buffer::Buffer, buffers::BufferList};
+use omashu_emacs::{buffer::Buffer, buffers::BufferList};
 use tempfile::tempdir;
 
 #[test]

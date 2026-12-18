@@ -1,6 +1,6 @@
 use std::str::FromStr;
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 
 fn failing_eval(editor: &mut Editor, message: &str) {
     editor.eval(&format!("raise {:?}", message), "windows_echo_area.rb");

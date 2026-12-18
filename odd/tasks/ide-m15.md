@@ -67,7 +67,7 @@ behavior where it exists (port-from-emacs); external tools are replaced by stand
   fixture project ~/ai/live_typing_lsp_fixture. The command is the user's fiachetti/eglot-live-typing-contact:
   ruby <LIVETYPING_HOME or ~/ai/livetyping>/exe/live-typing --root <project-root> lsp, for ruby-mode and ruby-ts-mode
   (eglot-ensure). Deterministic tests use the fake server; one ignored smoke test runs real LiveTyping read-only.
-- L6 (T6): snippets are yasnippet files. The editor reads them from its config dir (~/.config/my-emacs/snippets)
+- L6 (T6): snippets are yasnippet files. The editor reads them from its config dir (~/.config/omashu-emacs/snippets)
   first, then the user's ~/.emacs.d/snippets read-only as a fallback, so existing snippets work without copying. TAB
   never expands (the user's config unbinds it): <backtab> expands, C-<tab> inserts, S-<f7> recompiles. Embedded
   elisp `...` in snippets: support exactly what the user's snippets use (inventoried first).

@@ -7,7 +7,7 @@ module Editor
     return override if override
     # Desktop harnesses opt into the deterministic fixture server; ordinary
     # sessions never set this and retain the user's LiveTyping command.
-    fixture = __env("MY_EMACS_LSP_FAKE")
+    fixture = __env("OMASHU_EMACS_LSP_FAKE")
     return ["ruby", fixture] unless fixture.nil? || fixture.empty?
     home = __env("LIVETYPING_HOME")
     home = __env("HOME").to_s + "/ai/livetyping" if home.nil? || home.empty?

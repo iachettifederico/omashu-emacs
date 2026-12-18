@@ -1,6 +1,6 @@
 use std::fs;
 
-use my_emacs::{
+use omashu_emacs::{
     buffer::Buffer,
     dired::{format_free_space, read_directory},
     editor::Editor,
@@ -64,6 +64,6 @@ fn directory_icons_match_nerd_icons_name_and_kind_rules_once_per_listing() {
     ] {
         let entry_index = listing.entries.iter().filter(|entry| entry.name != ".").position(|entry| entry.name == name).unwrap();
         let decoration = decorations[entry_index + 1].as_ref().unwrap();
-        assert_eq!(my_emacs::icons::icon_for(decoration.icon, name), Some(expected));
+        assert_eq!(omashu_emacs::icons::icon_for(decoration.icon, name), Some(expected));
     }
 }

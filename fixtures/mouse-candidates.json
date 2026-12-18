@@ -78,7 +78,7 @@
       {
         "label": "clicked",
         "buffer": " *Minibuf-1*",
-        "after": "26   Find file: ~/code/my-emacs/.cache/▮\n./\n../\ndired-parent/\nivy-elpa/\nivy-files/\nmc-elpa/\nquit-probe/\nrun/\ndeterminism.diff",
+        "after": "26   Find file: ~/code/omashu-emacs/.cache/▮\n./\n../\ndired-parent/\nivy-elpa/\nivy-files/\nmc-elpa/\nquit-probe/\nrun/\ndeterminism.diff",
         "point": 39,
         "mark": null,
         "active": false,

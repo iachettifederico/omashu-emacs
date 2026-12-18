@@ -1297,7 +1297,7 @@ fn absolute_path(path: &Path) -> io::Result<PathBuf> {
 
 fn temporary_path(directory: &Path) -> PathBuf {
     let sequence = TEMPFILE_COUNTER.fetch_add(1, Ordering::Relaxed);
-    directory.join(format!(".my-emacs-{}-{sequence}.tmp", std::process::id()))
+    directory.join(format!(".omashu-emacs-{}-{sequence}.tmp", std::process::id()))
 }
 
 /// The absolute directory containing `path`: a visited file's `default-directory`.

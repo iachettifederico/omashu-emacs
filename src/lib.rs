@@ -1,4 +1,4 @@
-//! my-emacs core library. Modules are filled in by milestone-1 tasks
+//! omashu-emacs core library. Modules are filled in by milestone-1 tasks
 //! (see odd/tasks/editor-core-m1.md).
 
 pub mod backup; // M12 S4: Emacs-style versioned backups

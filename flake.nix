@@ -1,5 +1,5 @@
 {
-  description = "my-emacs: a personal editor rebuilt from an Emacs configuration";
+  description = "omashu-emacs: a personal editor rebuilt from an Emacs configuration";
 
   # Offered to `nix run`/`nix build` users of this flake (Nix asks before trusting it).
   # NixOS installs configure the cache in nix.settings instead (see the README).
@@ -29,10 +29,10 @@
         fontDirectories = [ pkgs.inconsolata pkgs.nerd-fonts.fira-code ];
       };
       desktopItem = pkgs.makeDesktopItem {
-        name = "my-emacs";
-        desktopName = "My Emacs";
-        comment = "My Emacs editor";
-        exec = "my-emacs %F";
+        name = "omashu-emacs";
+        desktopName = "Omashu Emacs";
+        comment = "Omashu Emacs editor";
+        exec = "omashu-emacs %F";
         terminal = false;
         categories = [ "Development" "TextEditor" ];
         mimeTypes = [
@@ -48,11 +48,11 @@
           "application/json"
           "application/x-yaml"
         ];
-        icon = "my-emacs";
-        startupWMClass = "my-emacs";
+        icon = "omashu-emacs";
+        startupWMClass = "omashu-emacs";
       };
       package = pkgs.rustPlatform.buildRustPackage {
-        pname = "my-emacs";
+        pname = "omashu-emacs";
         version = "0.1.0";
         src = ./.;
         cargoLock.lockFile = ./Cargo.lock;
@@ -93,12 +93,12 @@
         '';
 
         postInstall = ''
-          install -Dm644 ${desktopItem}/share/applications/my-emacs.desktop \
-            $out/share/applications/my-emacs.desktop
+          install -Dm644 ${desktopItem}/share/applications/omashu-emacs.desktop \
+            $out/share/applications/omashu-emacs.desktop
         '';
 
         postFixup = ''
-          for program in $out/bin/my-emacs $out/bin/my-emacs-client; do
+          for program in $out/bin/omashu-emacs $out/bin/omashu-emacs-client; do
             wrapProgram "$program" \
               --prefix LD_LIBRARY_PATH : ${pkgs.lib.makeLibraryPath runtimeLibs}
           done
@@ -114,21 +114,21 @@
 
       packages.${system} = {
         default = package;
-        my-emacs = package;
+        omashu-emacs = package;
       };
 
       apps.${system}.default = {
         type = "app";
-        program = "${package}/bin/my-emacs";
+        program = "${package}/bin/omashu-emacs";
       };
 
       nixosModules = rec {
         default = import ./nix/module.nix { inherit package; };
-        my-emacs = default;
+        omashu-emacs = default;
       };
 
       overlays.default = final: _prev: {
-        my-emacs = self.packages.${final.system}.my-emacs;
+        omashu-emacs = self.packages.${final.system}.omashu-emacs;
       };
 
       checks.${system}.module-eval =
@@ -139,13 +139,13 @@
               self.nixosModules.default
               {
                 system.stateVersion = "25.11";
-                programs.my-emacs.enable = true;
+                programs.omashu-emacs.enable = true;
               }
             ];
           };
         in
         assert builtins.elem package evaluated.config.environment.systemPackages;
-        pkgs.runCommand "my-emacs-module-eval" { } "touch $out";
+        pkgs.runCommand "omashu-emacs-module-eval" { } "touch $out";
 
       formatter.${system} = pkgs.nixfmt;
     };

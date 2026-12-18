@@ -2,7 +2,7 @@
 //! User report (L13): "If I hit space several times, the cursor moves faster than the space".
 
 use glyphon::FontSystem;
-use my_emacs::{render::{glyph_x, glyph_x_with_face, measure_cell_width}, theme::Theme};
+use omashu_emacs::{render::{glyph_x, glyph_x_with_face, measure_cell_width}, theme::Theme};
 
 #[test]
 fn cell_width_matches_the_shaped_advance_of_spaces() {

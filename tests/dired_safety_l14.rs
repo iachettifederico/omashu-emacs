@@ -3,7 +3,7 @@
 
 use std::{fs, path::Path};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
 
 fn press(editor: &mut Editor, notation: &str) { editor.handle_key(notation.parse::<Key>().unwrap()); }
 fn type_text(editor: &mut Editor, text: &str) { for character in text.chars() { editor.handle_key(Key::named(KeyBase::Char(character))); } }
@@ -64,7 +64,7 @@ fn dangling_destination_requires_confirmation() {
 // L14 finding 6: a regular file whose name contains " -> " is not a symlink.
 #[test]
 fn regular_arrow_name_is_not_a_symlink() {
-    let entry = my_emacs::dired::parse_listing_line("-rw-r--r-- 1 user group 1 Jan  2  2026 a -> b").unwrap();
+    let entry = omashu_emacs::dired::parse_listing_line("-rw-r--r-- 1 user group 1 Jan  2  2026 a -> b").unwrap();
     assert_eq!(entry.name, "a -> b");
     assert_eq!(entry.target, None);
 }

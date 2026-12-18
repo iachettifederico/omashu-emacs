@@ -1,6 +1,6 @@
 use std::{path::Path, str::FromStr};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
 
 fn press(editor: &mut Editor, keys: &str) {
     for key in keys.split_whitespace() { editor.handle_key(Key::from_str(key).unwrap()); }
@@ -90,7 +90,7 @@ fn narrow_filters_by_plain_substring_keeps_or_quits_and_refresh_restores_everyth
 // dired-m7 L26 (user): "Change the omit mode to use `.` instead of `H-.`" - `.` is bound only in dired.
 #[test]
 fn dot_toggles_omit_only_in_dired_and_still_types_elsewhere() {
-    let mut editor = my_emacs::editor::Editor::new(my_emacs::buffer::Buffer::new()).unwrap();
-    editor.handle_key(my_emacs::keys::Key::named(my_emacs::keys::KeyBase::Char('.')));
+    let mut editor = omashu_emacs::editor::Editor::new(omashu_emacs::buffer::Buffer::new()).unwrap();
+    editor.handle_key(omashu_emacs::keys::Key::named(omashu_emacs::keys::KeyBase::Char('.')));
     assert_eq!(editor.buffer().contents(), ".", "outside dired `.` self-inserts");
 }

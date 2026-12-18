@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
 
 #[test]
 fn typing_in_a_large_buffer_stays_fast_and_undoes_in_amalgamated_groups() {

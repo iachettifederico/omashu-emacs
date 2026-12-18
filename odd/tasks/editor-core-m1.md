@@ -6,7 +6,7 @@ Engine decisions live in `features.org` › Engine requirements. Porting method:
 ## Specs
 
 - S1: Open a desktop window that shows a file ("a window opens, shows a file").
-  `my-emacs <path>` loads the file into a buffer and draws it with a monospace font.
+  `omashu-emacs <path>` loads the file into a buffer and draws it with a monospace font.
   A missing file opens an empty buffer that is created on save.
 - S2: "lets you type": printable keys insert at point; Return inserts a newline;
   Backspace/Delete remove a character; arrow keys and C-a/C-e/C-f/C-b/C-n/C-p move point.
@@ -14,7 +14,7 @@ Engine decisions live in `features.org` › Engine requirements. Porting method:
 - S3: "and save": C-x C-s and H-s write the buffer to its file and show `Wrote <path>`.
   Writing is atomic (temp file + rename) so a failed save never truncates the file.
 - S4: "loads an `init.rb` that binds a key to a Ruby command".
-  At startup the editor evaluates `$XDG_CONFIG_HOME/my-emacs/init.rb` (or `--init <path>`).
+  At startup the editor evaluates `$XDG_CONFIG_HOME/omashu-emacs/init.rb` (or `--init <path>`).
   Ruby can define a command with a block and bind a key to it, e.g.:
   `Editor.command(:hello) { Editor.insert("hello") }` and `Editor.bind("C-c h", :hello)`.
   Pressing the key runs the block. A Ruby error is shown in the echo area, never crashes the editor.
@@ -27,7 +27,7 @@ Engine decisions live in `features.org` › Engine requirements. Porting method:
   "Buffer modified; C-x C-s to save, or C-x C-c again to quit without saving"; a second consecutive
   C-x C-c exits; any other command cancels. Closing the window still exits.
 - S7: The space bar inserts a space (winit reports it as NamedKey::Space).
-- S8: The window sets Wayland app_id / class "my-emacs" so compositors (Hyprland) can identify it.
+- S8: The window sets Wayland app_id / class "omashu-emacs" so compositors (Hyprland) can identify it.
 
 ## Tasks
 
@@ -72,7 +72,7 @@ Engine decisions live in `features.org` › Engine requirements. Porting method:
 - L7: Slice boundary: commits f6734ec..06cbf08 (T1-T3, ~1000 lines incl. tests) form review slice 1;
   T4-T6 form slice 2. Added `src/render.rs` stub and `pub mod render` for T5.
 - L8: T4/T5 verified by parent: `cargo test` 22/22, clippy clean. S1 visually confirmed from a
-  screenshot: window "my-emacs — Cargo.toml" shows the file text and a block cursor at 1:1.
+  screenshot: window "omashu-emacs — Cargo.toml" shows the file text and a block cursor at 1:1.
   Text looks small on the HiDPI monitor; revisit font scaling with the Font feature.
 - L9: T6 verified by parent: `cargo test` 27/27, clippy clean, borrows released before Ruby calls.
   port-from-emacs oracle not used for M1 (walking skeleton, new Ruby API; Emacs messages pinned by T4 tests).
@@ -86,6 +86,6 @@ Engine decisions live in `features.org` › Engine requirements. Porting method:
 - L11: T8 done inline after the worker stalled 30 min on an outside-worktree permission prompt.
   RED observed (missing `should_quit` / `convert_key`), GREEN: `cargo test` 38/38, clippy clean.
   Extra bug found and fixed: C-g ran `keyboard-quit` through Ruby ("Unknown command"); now echoes "Quit".
-  S8 checked with hyprctl: class my-emacs, title "my-emacs — x.txt", grouped 0, opened on the current workspace.
+  S8 checked with hyprctl: class omashu-emacs, title "omashu-emacs — x.txt", grouped 0, opened on the current workspace.
 - L12 (user, 2026-12-10): "everything works now" — hands-on check of S1-S8 in the real window passed.
   Milestone 1 complete. Review slices: 1 = T1-T3 (f6734ec..06cbf08), 2 = T4-T6 (56af165..1a2030e), 3 = T8 (6d94e49..).

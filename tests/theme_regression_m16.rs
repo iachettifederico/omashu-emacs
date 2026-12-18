@@ -1,4 +1,4 @@
-use my_emacs::theme::Theme;
+use omashu_emacs::theme::Theme;
 
 #[test]
 fn ordinary_ruby_faces_keep_the_recorded_shared_theme_colors() {

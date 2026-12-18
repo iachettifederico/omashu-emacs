@@ -24,7 +24,7 @@ pub fn record(entries: &mut Vec<PathBuf>, path: &Path) {
 pub fn write(file: &Path, entries: &[PathBuf]) {
     let Some(directory) = file.parent() else { return; };
     if fs::create_dir_all(directory).is_err() { return; }
-    let temporary = directory.join(format!(".my-emacs-recentf-{}-{}.tmp", std::process::id(), TEMPFILE_COUNTER.fetch_add(1, Ordering::Relaxed)));
+    let temporary = directory.join(format!(".omashu-emacs-recentf-{}-{}.tmp", std::process::id(), TEMPFILE_COUNTER.fetch_add(1, Ordering::Relaxed)));
     let Ok(mut output) = OpenOptions::new().write(true).create_new(true).open(&temporary) else { return; };
     let result = (|| -> std::io::Result<()> {
         output.write_all(serde_json::to_string(entries).expect("paths serialize").as_bytes())?;

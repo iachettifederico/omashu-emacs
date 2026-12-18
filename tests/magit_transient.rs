@@ -2,7 +2,7 @@ mod support;
 
 use std::{fs, process::Command, str::FromStr};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 use serde_json::Value;
 use support::git_repo::MagitReplayRepo;
 
@@ -25,7 +25,7 @@ fn open_status(repository: &MagitReplayRepo) -> Editor {
     let mut editor = Editor::new(buffer).expect("editor");
     for key in ["C-c", "g"] { editor.handle_key(Key::from_str(key).expect("recorded key")); }
     let request_id = editor.magit_status_request_id().expect("status request id");
-    for (key, arguments) in my_emacs::editor::MAGIT_STATUS_READS.iter().copied() {
+    for (key, arguments) in omashu_emacs::editor::MAGIT_STATUS_READS.iter().copied() {
         // Every read the editor issues, with git's real stdout (failing reads print nothing).
         let output = optional_git_output(repository, arguments);
         editor.deliver_magit_status_result(request_id, key, output);
@@ -114,7 +114,7 @@ fn branch_transient_uses_the_context_remote_name_for_config_choices() {
         ("push-remote".to_owned(), "upstream".to_owned()),
         ("push-default".to_owned(), "upstream".to_owned()),
     ]);
-    let popup = my_emacs::transient::Active::new(my_emacs::transient::branch_menu("main", &values)).render();
+    let popup = omashu_emacs::transient::Active::new(omashu_emacs::transient::branch_menu("main", &values)).render();
     assert!(popup.contains("branch.main.pushRemote [upstream]"), "branch remote choice comes from context: {popup}");
     assert!(popup.contains("remote.pushDefault [upstream]"), "repository remote choice comes from context: {popup}");
     assert!(!popup.contains("[origin]"), "fixture remote must not be fitted: {popup}");
@@ -129,7 +129,7 @@ fn commit_all_infix_toggles_argument_and_face() {
     key(&mut editor, "c");
     let (text, before) = editor.transient_popup().unwrap();
     let all = text.find("(--all)").map(|byte| text[..byte].chars().count() + 1).expect("--all shown");
-    let face_at = |faces: &[my_emacs::transient::FaceRun]| faces.iter().find(|run| run.start == all).map(|run| run.face);
+    let face_at = |faces: &[omashu_emacs::transient::FaceRun]| faces.iter().find(|run| run.start == all).map(|run| run.face);
     assert_eq!(face_at(&before), Some("transient-inactive-argument"));
     key(&mut editor, "-");
     assert_eq!(editor.transient_popup().unwrap().1, before, "a pending - changes nothing yet");

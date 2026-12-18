@@ -1,6 +1,6 @@
 use std::fs;
 
-use my_emacs::{
+use omashu_emacs::{
     buffer::Buffer,
     editor::Editor,
     render::{bottom_area_layout, indent_bar_layouts, layout_frame_windows, FaceRun},
@@ -39,7 +39,7 @@ fn javascript_guides_follow_blocks_and_hscroll_without_entering_the_gutter() {
     let mut editor = code_editor("js", text, text.find("very_long").unwrap());
     editor.set_frame_size(20, 8);
     // Shift-wheel is the editor's horizontal scroll gesture.
-    editor.handle_wheel(my_emacs::mouse::WheelEvent::new(my_emacs::mouse::WheelDirection::Down, my_emacs::mouse::MousePosition::cell(8, 1), my_emacs::keys::Modifiers { shift: true, ..Default::default() }, std::time::Duration::ZERO));
+    editor.handle_wheel(omashu_emacs::mouse::WheelEvent::new(omashu_emacs::mouse::WheelDirection::Down, omashu_emacs::mouse::MousePosition::cell(8, 1), omashu_emacs::keys::Modifiers { shift: true, ..Default::default() }, std::time::Duration::ZERO));
     let actual = bars(&editor, 20, 8);
     assert!(actual.iter().any(|(_, _, current)| *current), "point's innermost JS guide is highlighted: {actual:?}");
     let bottom = bottom_area_layout(8, "", None);
@@ -57,7 +57,7 @@ fn plain_text_and_unannotated_layout_inputs_have_no_guides() {
     assert!(bars(&editor, 20, 8).is_empty());
 
     let bottom = bottom_area_layout(6, "", None);
-    let frame = layout_frame_windows(20, 6, &bottom, vec![my_emacs::render::WindowRenderInput {
+    let frame = layout_frame_windows(20, 6, &bottom, vec![omashu_emacs::render::WindowRenderInput {
         id: 1, edges: [0, 0, 20, 5], buffer_name: "plain".into(), first_line: 0, line_count: 1,
         lines: vec!["  text".into()], dired_decorations: vec![], face_runs: vec![FaceRun { line: usize::MAX, start: 0, end: 0, face: "__word_wrap_start".into() }],
         point: (0, 0), region: None, selected: true, modified: false,

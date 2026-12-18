@@ -1,6 +1,6 @@
 use std::{process::Command, time::{Duration, Instant}};
 
-use my_emacs::process::ProcessManager;
+use omashu_emacs::process::ProcessManager;
 
 fn drain_until(manager: &mut ProcessManager, predicate: impl Fn(&ProcessManager, &[String]) -> bool) -> Vec<String> {
     let deadline = Instant::now() + Duration::from_secs(3);
@@ -58,7 +58,7 @@ fn dropping_the_manager_kills_and_reaps_running_children() {
     use std::{process::Command, thread, time::{Duration, Instant}};
     let directory = tempfile::tempdir().unwrap();
     let pid_file = directory.path().join("pid");
-    let mut manager = my_emacs::process::ProcessManager::new();
+    let mut manager = omashu_emacs::process::ProcessManager::new();
     let mut command = Command::new("sh");
     command.arg("-c").arg(format!("echo $$ > '{}'; exec sleep 30", pid_file.display()));
     manager.spawn(&mut command, 1).unwrap();

@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 
 fn org(text: &str) -> Editor {
     let mut buffer = Buffer::new();
@@ -12,7 +12,7 @@ fn org(text: &str) -> Editor {
 }
 
 fn press(editor: &mut Editor, key: &str) { editor.handle_key(key.parse::<Key>().unwrap()); }
-fn toggle_org_modern(editor: &mut Editor) { press(editor, "M-x"); for character in "org-modern-mode".chars() { editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char(character))); } press(editor, "RET"); }
+fn toggle_org_modern(editor: &mut Editor) { press(editor, "M-x"); for character in "org-modern-mode".chars() { editor.handle_key(Key::named(omashu_emacs::keys::KeyBase::Char(character))); } press(editor, "RET"); }
 
 #[test]
 fn recorded_org_modern_replacements_and_faces_replay() {

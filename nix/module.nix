@@ -2,16 +2,16 @@
 { config, lib, ... }:
 
 let
-  cfg = config.programs.my-emacs;
+  cfg = config.programs.omashu-emacs;
 in
 {
-  options.programs.my-emacs = {
-    enable = lib.mkEnableOption "My Emacs editor";
+  options.programs.omashu-emacs = {
+    enable = lib.mkEnableOption "Omashu Emacs editor";
 
     package = lib.mkOption {
       type = lib.types.package;
       default = package;
-      description = "The my-emacs package to install.";
+      description = "The omashu-emacs package to install.";
     };
   };
 

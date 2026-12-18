@@ -1,6 +1,6 @@
 use std::{fs, str::FromStr};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 use tempfile::tempdir;
 
 fn key(notation: &str) -> Key { Key::from_str(notation).unwrap() }
@@ -16,7 +16,7 @@ fn global_minor_modes_toggle_from_ruby_and_m_x_with_emacs_messages() {
     assert_eq!(editor.echo_message(), "M16-Probe mode enabled globally");
 
     editor.handle_key(key("M-x"));
-    for character in "m16-probe-mode".chars() { editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char(character))); }
+    for character in "m16-probe-mode".chars() { editor.handle_key(Key::named(omashu_emacs::keys::KeyBase::Char(character))); }
     editor.handle_key(key("RET"));
     assert_eq!(editor.eval_result("[Editor.global_minor_mode?(:m16_probe_mode), EVENTS].inspect", "m16.rb"), Ok("\"[false, [true, false]]\"".into()));
     assert_eq!(editor.echo_message(), "M16-Probe mode disabled globally");

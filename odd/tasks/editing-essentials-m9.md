@@ -100,7 +100,7 @@ Builds on main (M1-M8). Branch: feat/editing-essentials-m9.
   active, like Emacs's function-key translation. Suite exit 0, 237 passed, 2 ignored; smoke 124.
 - L7 (user, 2026-12-12, hands-on check): "C-M-s- should be translated to H-" (screenshot: "C-M-s-E is
   undefined"); "C-<right> and C-<left> should jump by word"; "Expand region almost almost works as I expect,
-  but, for example in the /tmp/my-emacs-try/demo.rb file if I position myself on line 9 over the `title`
+  but, for example in the /tmp/omashu-emacs-try/demo.rb file if I position myself on line 9 over the `title`
   local and hit H-e it highlights `title`, but if I press it again it highlight the entire method. I'd expect
   to first highlight `title`, then `@title = title` then the method content and then the entire method.
   On line 14, if I stand over `upcase` (the method call) first it higlights `upcase`, then `title.upcase`,

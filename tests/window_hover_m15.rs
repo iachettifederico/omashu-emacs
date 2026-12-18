@@ -10,7 +10,7 @@ use support::window_harness::Harness;
 fn actual_window_hover_popup_is_near_point_and_bounded() {
     let directory = tempfile::tempdir().unwrap(); let file = directory.path().join("hover.rb"); let screenshot = directory.path().join("hover.png");
     fs::write(&file, "String\n").unwrap();
-    unsafe { std::env::set_var("MY_EMACS_LSP_FAKE", std::env::current_dir().unwrap().join("tests/support/fake_lsp_server.rb")); std::env::set_var("FAKE_LSP_HOVER", "1"); std::env::set_var("FAKE_LSP_HOVER_TEXT", "String#upcase → String"); std::env::set_var("FAKE_LSP_LOG", directory.path().join("lsp.log")); }
+    unsafe { std::env::set_var("OMASHU_EMACS_LSP_FAKE", std::env::current_dir().unwrap().join("tests/support/fake_lsp_server.rb")); std::env::set_var("FAKE_LSP_HOVER", "1"); std::env::set_var("FAKE_LSP_HOVER_TEXT", "String#upcase → String"); std::env::set_var("FAKE_LSP_LOG", directory.path().join("lsp.log")); }
     let mut harness = Harness::launch_sized(&file, 900, 650).unwrap();
     // The test-only environment makes the Ruby lifecycle hook select the fake
     // server, never the user's LiveTyping checkout.  Wait for initialization,

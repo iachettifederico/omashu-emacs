@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 
 #[test]
 fn duplicate_line_on_a_large_buffer_stays_within_a_generous_bound() {

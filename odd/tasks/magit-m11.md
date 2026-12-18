@@ -123,7 +123,7 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   openai/gpt-5.6-terra); rerun after the user re-authenticated.
 - L10: T6b runs 1-3 (worker): run 1 lost to a machine restart; run 2 had no cargo (tools only run via
   `devenv shell --`) and then the parent's handoff wrongly asked for `cargo fmt`, which reformatted 102 files
-  (HANDOFF.md:54 forbids rustfmt on existing files); the parent backed up to /tmp/my-emacs-t6b-backup and
+  (HANDOFF.md:54 forbids rustfmt on existing files); the parent backed up to /tmp/omashu-emacs-t6b-backup and
   restored HEAD; run 3 stopped without changes. The parent re-applied the worker's semantic diff (rustfmt
   HEAD's file to a temp copy, then diff) and fixed C-c C-c: the commit buffer was displayed but never made
   the current buffer (typed text went to status as Magit commands), point was left at the end of the
@@ -233,7 +233,7 @@ Builds on main (M1-M10 and follow-ups). Branch: feat/magit-m11.
   Tests go through the render and key-conversion boundaries. The `Name: ` prompt itself was not reproduced
   headlessly; pending the user's re-check on a fresh build.
 - L22: the `Name: ` prompt is explained, and it is not an editor bug. The user runs the GUI with
-  `--init /tmp/my-emacs-try/init.rb`, a milestone-2 demo file whose line 12 is `Editor.bind("C-c g", :greet)` (greet
+  `--init /tmp/omashu-emacs-try/init.rb`, a milestone-2 demo file whose line 12 is `Editor.bind("C-c g", :greet)` (greet
   calls `Editor.read_string("Name: ")`). User bindings override the built-in C-c g → magit-status. So C-c already
   reached the editor as `C-c`; L21's Wayland U+0003 change was not the cause of this report. It stays as a
   harmless hardening (control-character text is never a logical key), but L21's causal claim is withdrawn.

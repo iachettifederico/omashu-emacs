@@ -1,5 +1,5 @@
 //! Pure S5 parser and L8 evaluator coverage; no user configuration is read.
-use my_emacs::{elisp_subset::{self, Context, Error, Value}, snippets};
+use omashu_emacs::{elisp_subset::{self, Context, Error, Value}, snippets};
 
 fn context<'a>(yas_text: &'a str) -> Context<'a> {
     Context { file_name: Some("app/models/user_profile.rb"), buffer_name: "user_profile.rb", yas_text }

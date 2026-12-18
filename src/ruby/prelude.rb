@@ -31,7 +31,7 @@ module Editor
   # source, so strings, symbols, scalars, and recursively scalar arrays survive
   # buffer selection. Procs cannot cross the host boundary; their Buffer entry is
   # a sentinel while the callable stays in this VM under the Buffer's unique id.
-  LOCAL_PROC = "__my_emacs_local_proc__"
+  LOCAL_PROC = "__omashu_emacs_local_proc__"
 
   def self.__local_scalar?(value)
     value.nil? || value == true || value == false || value.is_a?(Numeric) || value.is_a?(String) || value.is_a?(Symbol) || (value.is_a?(Array) && value.all? { |item| __local_scalar?(item) })

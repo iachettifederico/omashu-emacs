@@ -2,7 +2,7 @@ mod support;
 
 use std::{fs, process::Command, str::FromStr};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key, theme::{Rgb, Theme}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key, theme::{Rgb, Theme}};
 use serde_json::Value;
 use support::git_repo::MagitReplayRepo;
 
@@ -22,13 +22,13 @@ fn open_status(repository: &MagitReplayRepo) -> Editor {
     let mut editor = Editor::new(buffer).expect("editor");
     for key in ["C-c", "g"] { editor.handle_key(Key::from_str(key).expect("status key")); }
     let request_id = editor.magit_status_request_id().expect("status request");
-    for (key, arguments) in my_emacs::editor::MAGIT_STATUS_READS.iter().copied() {
+    for (key, arguments) in omashu_emacs::editor::MAGIT_STATUS_READS.iter().copied() {
         editor.deliver_magit_status_result(request_id, key, optional_git_output(repository, arguments));
     }
     editor
 }
 
-fn face_for(inputs: &[my_emacs::render::WindowRenderInput], needle: &str) -> String {
+fn face_for(inputs: &[omashu_emacs::render::WindowRenderInput], needle: &str) -> String {
     inputs.iter().find_map(|input| {
         input.lines.iter().enumerate().find_map(|(line, text)| {
             let start = text.find(needle)?;

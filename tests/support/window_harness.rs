@@ -16,8 +16,8 @@ impl Harness {
     pub fn launch_sized(file: &Path, width: u32, height: u32) -> Result<Self, String> {
         let directory = tempfile::tempdir().map_err(|error| error.to_string())?;
         std::fs::set_permissions(directory.path(), Permissions::from_mode(0o700)).map_err(|error| error.to_string())?;
-        let socket = directory.path().join("server.sock"); let pid_file = directory.path().join("my-emacs.pid");
-        let binary = std::env::var("CARGO_BIN_EXE_my-emacs").map_err(|_| "cargo did not provide the my-emacs binary".to_owned())?;
+        let socket = directory.path().join("server.sock"); let pid_file = directory.path().join("omashu-emacs.pid");
+        let binary = std::env::var("CARGO_BIN_EXE_omashu-emacs").map_err(|_| "cargo did not provide the omashu-emacs binary".to_owned())?;
         let log = directory.path().join("editor.log");
         let root = std::env::current_dir().map_err(|error| error.to_string())?;
         let command = format!("[workspace 2 silent; float; size {width} {height}] cd {} && devenv shell -- {binary} --test-server {} --test-window-size {}x{} {} > {} 2>&1", shell_quote(&root), shell_quote(&socket), width, height, shell_quote(file), shell_quote(&log));

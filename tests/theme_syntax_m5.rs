@@ -1,4 +1,4 @@
-use my_emacs::{
+use omashu_emacs::{
     render::{build_line_spans, StyledRun},
     theme::{capture_face, capture_face_for_language, Theme},
 };
@@ -114,13 +114,13 @@ fn span_builder_joins_adjacent_faces_and_leaves_unhighlighted_lines_default() {
 // The selected candidate uses the theme's own ivy-current-match face, and must stay readable.
 #[test]
 fn selected_candidate_uses_ivy_current_match_with_readable_contrast() {
-    use my_emacs::theme::Theme;
+    use omashu_emacs::theme::Theme;
     let theme = Theme::load();
     let (background, foreground) = theme.candidate_selection();
     assert_eq!(background.hex(), "#2257a0", "ivy-current-match background from fixtures/theme.json");
     assert_eq!(foreground.hex(), "#f6f3e8", "no ivy-current-match foreground: default text color");
 
-    fn luminance(color: my_emacs::theme::Rgb) -> f64 {
+    fn luminance(color: omashu_emacs::theme::Rgb) -> f64 {
         let channel = |value: u8| {
             let c = f64::from(value) / 255.0;
             if c <= 0.03928 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }

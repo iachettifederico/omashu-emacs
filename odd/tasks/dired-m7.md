@@ -85,7 +85,7 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
 - L8: T3 listing (b7b5c4b): C-x d; `ls -aBhl --group-directories-first` via reader thread + timeout; two
   materialized text forms (details hidden / shown) so no hidden columns exist in drawn text and the cursor
   cannot drift; omit on by default; 3 listing replays GREEN, 17 navigation/operation cases skipped
-  (T4/T5/T6). 10,000-entry directory well under the bound (whole test 0.38 s). Parent: `my-emacs <dir>`
+  (T4/T5/T6). 10,000-entry directory well under the bound (whole test 0.38 s). Parent: `omashu-emacs <dir>`
   opens dired (Editor::dired, main.rs). 169 passed, 2 ignored; smoke 124 for a dir and a file.
 - L9: T4 (ff8b54a): 10 dired recordings replay (listing + navigation + refresh); auto-revert polls the
   directory mtime at most once a second on tick and re-lists only on change. Parent fix: the worker
@@ -134,7 +134,7 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
 - L16 (user, 2026-12-11, hands-on): "it's very slow, the icons are on the right and there's no
   highlighting on the current file". Parent measurements (release unless noted): dired keypress 7.7 µs,
   frame layout 16 µs, shaping 40 lines with icons 0.38 ms (4.3 ms debug), 0 redraws while idle
-  (opt-in MY_EMACS_FRAME_STATS=1 counter added) - no redraw loop, cause still unknown. Findings:
+  (opt-in OMASHU_EMACS_FRAME_STATS=1 counter added) - no redraw loop, cause still unknown. Findings:
   icons are placed at decoration.name.start, likely in details-shown coordinates; current-line
   highlight is the user's global-hl-line-mode (features.org Interface tweaks), never implemented;
   Editor::next_deadline ignores dired auto-revert, so in the real window auto-revert never runs.
@@ -142,7 +142,7 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
 - L17: T10 (ac2d7f1): icons were placed using details-shown coordinates (hidden view now uses the
   materialized name range: icon at column 2, name at 4; tested with details and a split window);
   selected-window current-line rectangle (global-hl-line-mode); next_deadline includes dired
-  auto-revert; MY_EMACS_FRAME_STATS=1 prints per-phase averages/maxima. Parent fix: the worker
+  auto-revert; OMASHU_EMACS_FRAME_STATS=1 prints per-phase averages/maxima. Parent fix: the worker
   hand-wrote hl-line "#1c1f24" into theme.json (the recorder never produced hl-line: the face only
   exists once the hl-line library is loaded). Recorder now loads hl-line; the real recording is
   #121212, and line-number-current-line gains background #121212 (doom-ir-black inherits it when
@@ -179,7 +179,7 @@ operations. Builds on main (M1-M6). Branch: feat/dired-m7. Porting method: port-
 - L24 (user, 2026-12-11): "if we're on dired and I hit C-x C-f, it should start looking from the directory
   we have in dired". Fixed in 7d70a33: current_directory() (Emacs default-directory) prefers the dired
   buffer's directory, so C-x C-f, C-x 4 f, C-x d, H-f project root and H-G ripgrep all start there.
-  RED: prompt showed "Find file: ~/code/my-emacs/".
+  RED: prompt showed "Find file: ~/code/omashu-emacs/".
 - L25 (user, 2026-12-11): "wouldn't be a better solution to set the current directory when we open dired?"
   then "yes, please". Done in deb76f8: Buffer::default_directory (Emacs's buffer-local default-directory) is
   set when a buffer is created (file: its directory; dired: the directory shown) and inherited by new

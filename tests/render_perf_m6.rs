@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use my_emacs::{
+use omashu_emacs::{
     buffer::Buffer,
     editor::Editor,
     render::{bottom_area_layout, layout_frame_windows},

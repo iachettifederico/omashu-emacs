@@ -2,7 +2,7 @@ mod support;
 
 use std::{fs, path::Path};
 
-use my_emacs::theme::{Rgb, Theme};
+use omashu_emacs::theme::{Rgb, Theme};
 use support::window_harness::Harness;
 
 fn blend(foreground: Rgb, background: Rgb, opacity: f32) -> [u8; 4] {

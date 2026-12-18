@@ -1,4 +1,4 @@
-use my_emacs::render::convert_key;
+use omashu_emacs::render::convert_key;
 use winit::keyboard::{Key as WinitKey, ModifiersState, NamedKey, SmolStr};
 
 fn convert(logical: WinitKey, text: Option<&str>, modifiers: ModifiersState) -> Option<String> {

@@ -4,7 +4,7 @@
 (require 'undo-tree)
 (setq undo-tree-auto-save-history t)
 (global-undo-tree-mode 1)
-(let* ((root (make-temp-file "my-emacs-undo-persistence-" t))
+(let* ((root (make-temp-file "omashu-emacs-undo-persistence-" t))
        (undo-dir (expand-file-name "undo" root))
        (file (expand-file-name "nested/note.txt" root))
        (output (expand-file-name "undo-persistence.json" (file-name-directory load-file-name)))

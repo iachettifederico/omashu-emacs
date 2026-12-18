@@ -7,10 +7,10 @@
 
 (defconst revert-point-record--home
   (or (getenv "HOME") (error "record-revert-point.el requires an isolated HOME")))
-(defconst revert-point-record--data (expand-file-name ".my-emacs" revert-point-record--home))
+(defconst revert-point-record--data (expand-file-name ".omashu-emacs" revert-point-record--home))
 (setq user-emacs-directory (file-name-as-directory revert-point-record--data))
 (make-directory user-emacs-directory t)
-(defconst revert-point-record--root (make-temp-file "my-emacs-revert-point-" t))
+(defconst revert-point-record--root (make-temp-file "omashu-emacs-revert-point-" t))
 
 (defun revert-point-record--position (text needle offset)
   "Return the one-based position OFFSET characters into NEEDLE in TEXT."

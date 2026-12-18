@@ -6,7 +6,7 @@ module Editor
     home = __env("HOME")
     directory = home + "/.config" if (directory.nil? || directory.empty?) && !home.nil?
     raise UserError, "could not reload config: HOME is not set" if directory.nil? || directory.empty?
-    directory + "/my-emacs/init.rb"
+    directory + "/omashu-emacs/init.rb"
   end
 
   command(:eval_expression) do

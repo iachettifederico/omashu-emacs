@@ -3,7 +3,7 @@
 
 use std::{fs, str::FromStr};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::{translate_hyper, Key}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::{translate_hyper, Key}};
 use tempfile::tempdir;
 
 fn key(notation: &str) -> Key {

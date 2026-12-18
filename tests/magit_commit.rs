@@ -1,6 +1,6 @@
 mod support;
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key, render::{bottom_area_layout, layout_frame_windows}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key, render::{bottom_area_layout, layout_frame_windows}};
 use serde_json::Value;
 use std::{
     fs,

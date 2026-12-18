@@ -69,7 +69,7 @@ pub fn write(file: &Path, entries: &mut Vec<Place>) {
     entries.retain(|entry| !matches!(entry, Place::File { path, .. } if !path.is_file()));
     let Some(directory) = file.parent() else { return; };
     if fs::create_dir_all(directory).is_err() { return; }
-    let temporary = directory.join(format!(".my-emacs-places-{}-{}.tmp", std::process::id(), TEMPFILE_COUNTER.fetch_add(1, Ordering::Relaxed)));
+    let temporary = directory.join(format!(".omashu-emacs-places-{}-{}.tmp", std::process::id(), TEMPFILE_COUNTER.fetch_add(1, Ordering::Relaxed)));
     let Ok(mut output) = OpenOptions::new().write(true).create_new(true).open(&temporary) else { return; };
     let result = (|| -> std::io::Result<()> {
         for entry in entries.iter() { writeln!(output, "{}", encode(entry)?)?; }

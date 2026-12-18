@@ -1,6 +1,6 @@
 use std::{fs, str::FromStr};
 
-use my_emacs::{
+use omashu_emacs::{
     buffer::Buffer,
     keys::{
         default_global_keymap, run_builtin, self_insert, DispatchOutcome, Dispatcher, Key,
@@ -152,8 +152,8 @@ fn named_key_constructor_is_frontend_independent() {
 // editing-essentials-m9 L7 (user): "C-<right> and C-<left> should jump by word" (Emacs: right-word, left-word).
 #[test]
 fn control_arrows_move_by_word() {
-    let mut editor = my_emacs::editor::Editor::new(my_emacs::buffer::Buffer::new()).unwrap();
-    for character in "one two".chars() { editor.handle_key(my_emacs::keys::Key::named(my_emacs::keys::KeyBase::Char(character))); }
+    let mut editor = omashu_emacs::editor::Editor::new(omashu_emacs::buffer::Buffer::new()).unwrap();
+    for character in "one two".chars() { editor.handle_key(omashu_emacs::keys::Key::named(omashu_emacs::keys::KeyBase::Char(character))); }
     editor.handle_key("C-<left>".parse().unwrap());
     assert_eq!(editor.buffer().point_char_index(), 4);
     editor.handle_key("C-<left>".parse().unwrap());

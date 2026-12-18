@@ -1,6 +1,6 @@
 use std::str::FromStr;
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
 
 fn key(notation: &str) -> Key { Key::from_str(notation).unwrap() }
 fn press(editor: &mut Editor, keys: &str) { for key_name in keys.split(' ') { editor.handle_key(key(key_name)); } }

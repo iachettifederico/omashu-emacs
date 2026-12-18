@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -142,15 +142,15 @@ fn wrap_layout_suffixes_match_remaining_rows_at_true_row_starts() {
                     _ => line.push_str("abcdef"),
                 }
             }
-            let layout = my_emacs::wrap::WrapLayout::new(&line, width);
+            let layout = omashu_emacs::wrap::WrapLayout::new(&line, width);
             let rows = layout.rows().to_vec();
             for (number, row) in rows.iter().enumerate() {
                 let suffix = line.chars().skip(row.start).collect::<String>();
                 let scalars = line.chars().collect::<Vec<_>>();
                 let continuing = row.start > 0 && row.start < scalars.len()
-                    && my_emacs::wrap::continues_overlong(scalars[row.start - 1], scalars[row.start]);
-                let actual = my_emacs::wrap::WrapLayout::continuing(&suffix, width, continuing).rows().iter()
-                    .map(|suffix_row| my_emacs::wrap::Row {
+                    && omashu_emacs::wrap::continues_overlong(scalars[row.start - 1], scalars[row.start]);
+                let actual = omashu_emacs::wrap::WrapLayout::continuing(&suffix, width, continuing).rows().iter()
+                    .map(|suffix_row| omashu_emacs::wrap::Row {
                         start: suffix_row.start + row.start,
                         end: suffix_row.end + row.start,
                         width: suffix_row.width,
@@ -172,8 +172,8 @@ fn row_index_matches_wrap_layout_and_invalidates_after_same_length_edit() {
         }
         let mut buffer = Buffer::new();
         buffer.insert_str(&line);
-        let expected = my_emacs::wrap::WrapLayout::new(&line, width).rows().to_vec();
-        let mut index = my_emacs::wrap::RowIndex::new();
+        let expected = omashu_emacs::wrap::WrapLayout::new(&line, width).rows().to_vec();
+        let mut index = omashu_emacs::wrap::RowIndex::new();
         for (number, row) in expected.iter().enumerate() {
             assert_eq!(index.row_start(&buffer, 0, width, number), Some(*row), "width {width}, row {number}");
             assert_eq!(index.row_containing(&buffer, 0, width, row.start).map(|(_, found)| found), Some(*row));
@@ -183,7 +183,7 @@ fn row_index_matches_wrap_layout_and_invalidates_after_same_length_edit() {
         buffer.delete_forward();
         buffer.insert_str("y");
         let changed = buffer.line_text(0).unwrap();
-        let changed_expected = my_emacs::wrap::WrapLayout::new(&changed, width).rows().to_vec();
+        let changed_expected = omashu_emacs::wrap::WrapLayout::new(&changed, width).rows().to_vec();
         assert_eq!(index.row_start(&buffer, 0, width, 1), changed_expected.get(1).copied(), "same-length edit invalidates cached rows");
     }
 }
@@ -197,9 +197,9 @@ fn row_index_does_not_alias_distinct_same_named_buffers() {
     assert_eq!(first.name(), second.name());
     assert_eq!(first.revision(), second.revision());
 
-    let mut index = my_emacs::wrap::RowIndex::new();
-    assert_eq!(index.row_start(&first, 0, 4, 0), Some(my_emacs::wrap::Row { start: 0, end: 4, width: 4 }));
-    assert_eq!(index.row_start(&second, 0, 4, 0), Some(my_emacs::wrap::Row { start: 0, end: 3, width: 3 }));
+    let mut index = omashu_emacs::wrap::RowIndex::new();
+    assert_eq!(index.row_start(&first, 0, 4, 0), Some(omashu_emacs::wrap::Row { start: 0, end: 4, width: 4 }));
+    assert_eq!(index.row_start(&second, 0, 4, 0), Some(omashu_emacs::wrap::Row { start: 0, end: 3, width: 3 }));
 }
 
 #[test]
@@ -219,10 +219,10 @@ fn row_index_matches_layout_beyond_8192_scalars_with_out_of_order_queries() {
             }
         }
         for width in [8, 16, 76, 100] {
-            let expected = my_emacs::wrap::WrapLayout::new(&line, width).rows().to_vec();
+            let expected = omashu_emacs::wrap::WrapLayout::new(&line, width).rows().to_vec();
             let mut buffer = Buffer::new();
             buffer.insert_str(&line);
-            let mut index = my_emacs::wrap::RowIndex::new();
+            let mut index = omashu_emacs::wrap::RowIndex::new();
             let middle = expected.len() / 2;
             let order = [expected.len() - 1, middle, middle / 2, 0, middle + 1];
             for number in order {
@@ -247,8 +247,8 @@ fn literal_tabs_take_two_cells_and_narrow_split_uses_its_text_width() {
 }
 
 fn assert_incremental_matches_layout(text: &str, width: usize) {
-    let expected = my_emacs::wrap::WrapLayout::new(text, width).rows().to_vec();
-    let actual = my_emacs::wrap::IncrementalRows::new(text, width).collect::<Vec<_>>();
+    let expected = omashu_emacs::wrap::WrapLayout::new(text, width).rows().to_vec();
+    let actual = omashu_emacs::wrap::IncrementalRows::new(text, width).collect::<Vec<_>>();
     assert_eq!(actual, expected, "width {width}, text {text:?}");
 }
 
@@ -303,7 +303,7 @@ fn crlf_whitespace_wraps_without_hanging() {
         let text = text.to_owned();
         let worker_text = text.clone();
         let worker = thread::spawn(move || {
-            let layout = my_emacs::wrap::WrapLayout::new(&worker_text, 2);
+            let layout = omashu_emacs::wrap::WrapLayout::new(&worker_text, 2);
             done.send(layout.rows().to_vec()).expect("test receiver remains available");
         });
         let rows = result.recv_timeout(Duration::from_millis(250)).expect("CR whitespace must not leave the layout loop stuck");
@@ -334,7 +334,7 @@ fn incremental_rows_match_layout_beyond_the_bounded_window() {
 
 #[test]
 fn redraw_setter_preserves_known_wrap_source_boundary() {
-    let mut windows = my_emacs::windows::Windows::new("scratch", 0);
+    let mut windows = omashu_emacs::windows::Windows::new("scratch", 0);
     windows.set_top_screen_row_source(0, 7, 3, 200);
     windows.set_top_screen_row(0, 7, 3);
     let snapshot = windows.snapshots(80, 24).pop().expect("sole window");

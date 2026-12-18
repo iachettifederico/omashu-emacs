@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
 
 const EDIT_BOUND: Duration = Duration::from_secs(2);
 const HIGHLIGHT_BOUND: Duration = Duration::from_millis(20);

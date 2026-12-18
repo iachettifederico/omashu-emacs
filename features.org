@@ -163,7 +163,7 @@ Core capabilities the features below implicitly depend on. Build these first.
    - Does: no line truncation; wrap at word boundaries.
 
 ** DONE Save place
-   - Done in milestone 12 (odd/tasks/files-buffers-m12.md): file positions and Dired selections in ~/.my-emacs/places.
+   - Done in milestone 12 (odd/tasks/files-buffers-m12.md): file positions and Dired selections in ~/.omashu-emacs/places.
    - Source: § Configurations / Files
    - Does: reopening a file restores the last cursor position.
 
@@ -398,7 +398,7 @@ easier to understand. The current packages work well; ivy/swiper felt simpler.
    - Does: visiting a path whose directory doesn't exist creates it.
 
 ** DONE Backups
-   - Done in milestone 12 (odd/tasks/files-buffers-m12.md): ~/.my-emacs/backup-files; saves stay atomic and
+   - Done in milestone 12 (odd/tasks/files-buffers-m12.md): ~/.omashu-emacs/backup-files; saves stay atomic and
      keep symlinks (user L5).
    - Source: § Backup files
    - Does: versioned backups in =~/.emacs.d/backup-files=, by copying;
@@ -432,8 +432,8 @@ scratch buffer should be ruby so we can add on-the-fly configurations/tests
      unless copied into the config.
 
 ** DONE Emacs server
-   - Done in milestone 12 (S12): `my-emacs-client [-n] [+LINE[:COL]] FILE`, `-e RUBY`; C-x # finishes a buffer.
-   - Milestone 12 (odd/tasks/files-buffers-m12.md, S12): editor server + my-emacs-client.
+   - Done in milestone 12 (S12): `omashu-emacs-client [-n] [+LINE[:COL]] FILE`, `-e RUBY`; C-x # finishes a buffer.
+   - Milestone 12 (odd/tasks/files-buffers-m12.md, S12): editor server + omashu-emacs-client.
 
    - Source: § Initial configuration / Start the Emacs server
    - Does: =emacsclient= opens files in the running instance.

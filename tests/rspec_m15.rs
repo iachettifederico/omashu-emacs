@@ -1,6 +1,6 @@
 //! S4 replay: every expectation is read from fixtures/rspec-m15.json; paths and timestamps are normalized only for temporary roots.
 use std::{ffi::OsString, fs, path::{Path, PathBuf}, sync::{Mutex, OnceLock}, thread, time::{Duration, Instant}};
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 use serde_json::Value;
 use tempfile::tempdir;
 

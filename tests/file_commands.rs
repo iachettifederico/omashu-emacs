@@ -2,7 +2,7 @@ mod support;
 
 use std::{fs, os::unix::fs::PermissionsExt, path::Path, process::Command, str::FromStr};
 
-use my_emacs::{buffer::Buffer, clipboard::InMemoryClipboard, editor::Editor, keys::{Key, KeyBase}};
+use omashu_emacs::{buffer::Buffer, clipboard::InMemoryClipboard, editor::Editor, keys::{Key, KeyBase}};
 use serde_json::Value;
 
 fn press(editor: &mut Editor, keys: &str) { for key in keys.split(' ') { editor.handle_key(Key::from_str(key).unwrap()); } }
@@ -101,7 +101,7 @@ fn chmod_accepts_user_approved_octal_755() {
 
 #[test]
 fn user_errors_raised_before_any_prompt_echo_without_the_class_name() {
-    let mut editor = my_emacs::editor::Editor::new(my_emacs::buffer::Buffer::new()).unwrap();
+    let mut editor = omashu_emacs::editor::Editor::new(omashu_emacs::buffer::Buffer::new()).unwrap();
     editor.eval("Editor.command(:fail_plainly) { raise Editor::UserError, 'Plain failure' }\nEditor.bind('C-c f', :fail_plainly)", "test.rb");
     for name in ["C-c", "f"] { editor.handle_key(std::str::FromStr::from_str(name).unwrap()); }
     assert_eq!(editor.echo_message(), "Plain failure");

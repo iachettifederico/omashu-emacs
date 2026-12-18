@@ -1,4 +1,4 @@
-use my_emacs::ruby::Ruby;
+use omashu_emacs::ruby::Ruby;
 use std::sync::{Arc, Mutex};
 
 type Events = Arc<Mutex<Vec<(String, Vec<String>)>>>;

@@ -1007,38 +1007,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "my-emacs"
-version = "0.1.0"
-dependencies = [
- "arboard",
- "cc",
- "glyphon",
- "libc",
- "png",
- "pollster",
- "regex",
- "ropey",
- "serde",
- "serde_json",
- "streaming-iterator",
- "tempfile",
- "tree-sitter",
- "tree-sitter-css",
- "tree-sitter-embedded-template",
- "tree-sitter-html",
- "tree-sitter-javascript",
- "tree-sitter-json",
- "tree-sitter-make",
- "tree-sitter-md",
- "tree-sitter-nix",
- "tree-sitter-ruby",
- "tree-sitter-rust",
- "tree-sitter-yaml",
- "wgpu",
- "winit",
-]
-
-[[package]]
 name = "naga"
 version = "30.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1441,6 +1409,38 @@ dependencies = [
  "objc2 0.5.3",
  "objc2-core-location",
  "objc2-foundation 0.2.2",
+]
+
+[[package]]
+name = "omashu-emacs"
+version = "0.1.0"
+dependencies = [
+ "arboard",
+ "cc",
+ "glyphon",
+ "libc",
+ "png",
+ "pollster",
+ "regex",
+ "ropey",
+ "serde",
+ "serde_json",
+ "streaming-iterator",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-css",
+ "tree-sitter-embedded-template",
+ "tree-sitter-html",
+ "tree-sitter-javascript",
+ "tree-sitter-json",
+ "tree-sitter-make",
+ "tree-sitter-md",
+ "tree-sitter-nix",
+ "tree-sitter-ruby",
+ "tree-sitter-rust",
+ "tree-sitter-yaml",
+ "wgpu",
+ "winit",
 ]
 
 [[package]]

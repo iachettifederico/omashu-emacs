@@ -1,6 +1,6 @@
 use std::{fs, os::unix::fs::PermissionsExt, str::FromStr};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 
 fn press(editor: &mut Editor, keys: &str) { for key in keys.split_whitespace() { editor.handle_key(Key::from_str(key).unwrap()); } }
 fn answer(editor: &mut Editor, text: &str) { for key in ["DEL"; 64] { editor.handle_key(Key::from_str(key).unwrap()); } for character in text.chars() { editor.handle_key(Key::from_str(&character.to_string()).unwrap()); } press(editor, "RET"); }

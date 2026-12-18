@@ -1,4 +1,4 @@
-use my_emacs::{dired::{face_ranges, read_directory, EntryKind}, theme::Theme};
+use omashu_emacs::{dired::{face_ranges, read_directory, EntryKind}, theme::Theme};
 
 #[test]
 fn visible_dired_decorations_classify_entries_and_detail_faces() {

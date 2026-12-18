@@ -2,7 +2,7 @@
 
 use std::{fs, io::Read, os::unix::{fs::{MetadataExt, PermissionsExt}, net::UnixListener}, process::{Command, Stdio}, sync::Arc, thread, time::Duration};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key, server::{ensure_safe_directory, Server}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key, server::{ensure_safe_directory, Server}};
 use serde_json::Value;
 use tempfile::tempdir;
 
@@ -16,7 +16,7 @@ fn drain_until(server: &mut Server, editor: &mut Editor, child: &mut std::proces
 }
 
 fn client(runtime: &std::path::Path, args: &[&str]) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_my-emacs-client"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_omashu-emacs-client"));
     command.args(args).env("XDG_RUNTIME_DIR", runtime).stdout(Stdio::piped()).stderr(Stdio::piped());
     command
 }
@@ -36,7 +36,7 @@ fn assert_client(case: &Value, actual: (i32, String, String)) {
     assert_eq!(actual.0, case["client"]["exit"].as_i64().unwrap() as i32, "{} exit", case["name"]);
     assert_eq!(actual.1, case["client"]["stdout"].as_str().unwrap(), "{} stdout", case["name"]);
     let expected = case["client"]["stderr"].as_str().unwrap()
-        .replace("/nix/store/z1lriay0j8fl7icy1gaxm7msx132ka7y-emacs-pgtk-31.1/bin/emacsclient", "my-emacs-client");
+        .replace("/nix/store/z1lriay0j8fl7icy1gaxm7msx132ka7y-emacs-pgtk-31.1/bin/emacsclient", "omashu-emacs-client");
     assert_eq!(actual.2, expected, "{} stderr", case["name"]);
 }
 
@@ -65,7 +65,7 @@ fn replay_server_fixture_through_real_server_and_client() {
     let cases: Vec<Value> = serde_json::from_str(include_str!("../fixtures/server.json")).unwrap();
     let temp = tempdir().unwrap();
     let runtime = temp.path().join("runtime");
-    let socket_dir = runtime.join("my-emacs");
+    let socket_dir = runtime.join("omashu-emacs");
     let mut server = Server::start_in(&socket_dir, Arc::new(|| {})).unwrap();
     let mut editor = Editor::new(Buffer::new()).unwrap();
     let file = |name: &str| { let path = temp.path().join(name); fs::write(&path, "one\ntwo\nthree\n").unwrap(); path };
@@ -169,7 +169,7 @@ fn client_path_aliases_release_the_already_visited_symlink_buffer() {
 
     let temp = tempdir().unwrap();
     let runtime = temp.path().join("runtime");
-    let socket_dir = runtime.join("my-emacs");
+    let socket_dir = runtime.join("omashu-emacs");
     let mut server = Server::start_in(&socket_dir, Arc::new(|| {})).unwrap();
     let directory = temp.path().join("files"); fs::create_dir(&directory).unwrap();
     let file = directory.join("visited.txt"); fs::write(&file, "visited\n").unwrap();

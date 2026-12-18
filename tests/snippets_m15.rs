@@ -1,6 +1,6 @@
 //! S5 replay: snippets are loaded only from fixture directories, never the user's home.
 use std::{fs, path::Path};
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key, theme::Theme};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key, theme::Theme};
 use tempfile::tempdir;
 
 fn press(editor: &mut Editor, keys: &str) { for key in keys.split_whitespace() { editor.handle_key(key.parse::<Key>().unwrap()); } }

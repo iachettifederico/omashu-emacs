@@ -1,5 +1,5 @@
 use std::{ffi::OsString, fs, path::Path, thread, time::{Duration, Instant}};
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 use tempfile::tempdir;
 
 fn press(editor: &mut Editor, keys: &str) { for key in keys.split_whitespace() { editor.handle_key(key.parse::<Key>().unwrap()); } }

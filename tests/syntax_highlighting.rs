@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use my_emacs::{buffer::Buffer, syntax::{language_for_path, Language}};
+use omashu_emacs::{buffer::Buffer, syntax::{language_for_path, Language}};
 
 #[test]
 fn detects_every_supported_file_name_and_leaves_others_plain() {

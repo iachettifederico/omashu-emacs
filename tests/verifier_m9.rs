@@ -1,6 +1,6 @@
 use std::str::FromStr;
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
 
 #[test]
 fn electric_openers_do_not_continue_after_a_read_only_rejection() {

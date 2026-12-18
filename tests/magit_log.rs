@@ -5,7 +5,7 @@ mod magit_faces;
 use std::{fs, process::Command, str::FromStr, thread, time::{Duration, Instant}};
 use magit_faces::without_l38_hunk_body_faces;
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key, magit::RevisionData};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key, magit::RevisionData};
 use serde_json::Value;
 use support::git_repo::MagitReplayRepo;
 
@@ -201,7 +201,7 @@ fn graph_continuations_align_to_the_actual_abbreviated_hash_width() {
     // A deeper graph can retain a repository-specific 12-character abbreviation;
     // continuation rows align after that hash, not after the fixture's seven.
     let output = "* 0123456789ab\x0cHEAD -> refs/heads/main\x0cauthor\x0cdate\x0cmerge\n|\\  \n| * fedcba987654\x0crefs/heads/side\x0cauthor\x0cdate\x0cside\n";
-    let (mut document, _) = my_emacs::magit::LogData { output: output.into() }.document();
+    let (mut document, _) = omashu_emacs::magit::LogData { output: output.into() }.document();
     let rendered = document.render();
     assert!(rendered.contains("             |\\  \n"), "continuation must follow the 12-character hash column: {rendered}");
 }

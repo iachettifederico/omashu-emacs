@@ -1,5 +1,5 @@
 use std::{fs, path::Path, sync::{Mutex, OnceLock}, thread, time::{Duration, Instant}};
-use my_emacs::{buffer::Buffer, editor::Editor, hover};
+use omashu_emacs::{buffer::Buffer, editor::Editor, hover};
 
 fn environment_lock() -> std::sync::MutexGuard<'static, ()> { static LOCK: OnceLock<Mutex<()>> = OnceLock::new(); LOCK.get_or_init(|| Mutex::new(())).lock().unwrap_or_else(|error| error.into_inner()) }
 

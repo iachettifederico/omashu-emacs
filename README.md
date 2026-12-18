@@ -1,8 +1,8 @@
-# My Emacs
+# Omashu Emacs
 
-[![CI](https://github.com/iachettifederico/my-emacs/actions/workflows/ci.yml/badge.svg)](https://github.com/iachettifederico/my-emacs/actions/workflows/ci.yml)
+[![CI](https://github.com/iachettifederico/omashu-emacs/actions/workflows/ci.yml/badge.svg)](https://github.com/iachettifederico/omashu-emacs/actions/workflows/ci.yml)
 
-My Emacs is a personal editor rebuilt from its user's Emacs configuration: a Rust
+Omashu Emacs is a personal editor rebuilt from its user's Emacs configuration: a Rust
 core, mruby (Ruby) configuration, and a desktop window first.
 
 ## Features
@@ -11,7 +11,7 @@ The feature inventory in [`features.org`](features.org) records the completed
 editor work: buffers and editing, splits and layout history, Ivy-style
 minibuffer completion, files and persistent state, tree-sitter highlighting,
 Dired, Magit, completion and navigation, IDE support, Org, and a server with
-`my-emacs-client`. The desktop UI includes mouse support, word wrap, themes,
+`omashu-emacs-client`. The desktop UI includes mouse support, word wrap, themes,
 fonts, and configurable Ruby commands.
 
 ## Install on NixOS
@@ -40,7 +40,7 @@ The following recipe is self-contained for a NixOS flake configuration.
 1. Add this input to the `inputs` set in your system flake:
 
    ```nix
-   my-emacs.url = "github:iachettifederico/my-emacs";
+   omashu-emacs.url = "github:iachettifederico/omashu-emacs";
    ```
 
    Do **not** add `inputs.nixpkgs.follows = "nixpkgs"` to this input. The cache
@@ -56,18 +56,18 @@ The following recipe is self-contained for a NixOS flake configuration.
      system = "x86_64-linux";
      specialArgs = { inherit inputs; };
      modules = [
-       inputs.my-emacs.nixosModules.default
+       inputs.omashu-emacs.nixosModules.default
        ({ ... }: {
-         programs.my-emacs = {
+         programs.omashu-emacs = {
            enable = true;
-           # package = pkgs.my-emacs; # optional package override
+           # package = pkgs.omashu-emacs; # optional package override
          };
        })
      ];
    };
    ```
 
-   `programs.my-emacs.enable` installs the package. It makes no other system
+   `programs.omashu-emacs.enable` installs the package. It makes no other system
    changes.
 
 3. Rebuild and switch to the configuration (replace `hostname` and the flake
@@ -77,18 +77,18 @@ The following recipe is self-contained for a NixOS flake configuration.
    sudo nixos-rebuild switch --flake /path/to/config#hostname
    ```
 
-4. Launch **My Emacs** from the desktop launcher or run `my-emacs` from a
-   terminal. `my-emacs --help` prints its usage before the graphical frontend
+4. Launch **Omashu Emacs** from the desktop launcher or run `omashu-emacs` from a
+   terminal. `omashu-emacs --help` prints its usage before the graphical frontend
    initializes.
 
 ### Checklist for agents installing this
 
 0. Cachix substituter and public key from step 0 configured and active (rebuilt once).
-1. Flake input `my-emacs` added **without** `inputs.nixpkgs.follows`.
-2. `inputs.my-emacs.nixosModules.default` imported and
-   `programs.my-emacs.enable = true;` set.
+1. Flake input `omashu-emacs` added **without** `inputs.nixpkgs.follows`.
+2. `inputs.omashu-emacs.nixosModules.default` imported and
+   `programs.omashu-emacs.enable = true;` set.
 3. `nixos-rebuild switch --flake ...` succeeded.
-4. The **My Emacs** desktop launcher opens the editor, and `my-emacs --help`
+4. The **Omashu Emacs** desktop launcher opens the editor, and `omashu-emacs --help`
    prints its usage.
 
 ### Try it without installing
@@ -96,18 +96,18 @@ The following recipe is self-contained for a NixOS flake configuration.
 On a Nix-enabled Linux system, build and run the packaged application directly:
 
 ```sh
-nix run github:iachettifederico/my-emacs
+nix run github:iachettifederico/omashu-emacs
 ```
 
-The package wraps the editor and `my-emacs-client` with the Wayland, X11, Vulkan,
+The package wraps the editor and `omashu-emacs-client` with the Wayland, X11, Vulkan,
 and OpenGL runtime libraries that winit and wgpu load dynamically.
 
 ## Configuration
 
 The editor loads its user configuration from
-`$XDG_CONFIG_HOME/my-emacs/init.rb` (or the corresponding XDG default when that
+`$XDG_CONFIG_HOME/omashu-emacs/init.rb` (or the corresponding XDG default when that
 variable is unset). Its editor data, including backups and saved state, lives
-in `~/.my-emacs`. Pass `--init PATH` to load a different configuration file.
+in `~/.omashu-emacs`. Pass `--init PATH` to load a different configuration file.
 
 ## Development
 

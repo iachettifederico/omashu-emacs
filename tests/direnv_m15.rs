@@ -2,7 +2,7 @@ use std::{fs, path::{Path, PathBuf}, sync::{Mutex, OnceLock}, thread, time::{Dur
 
 fn environment_lock() -> std::sync::MutexGuard<'static, ()> { static LOCK: OnceLock<Mutex<()>> = OnceLock::new(); LOCK.get_or_init(|| Mutex::new(())).lock().unwrap() }
 
-use my_emacs::{buffer::Buffer, editor::Editor};
+use omashu_emacs::{buffer::Buffer, editor::Editor};
 use tempfile::tempdir;
 
 fn fake(root: &Path, json: &str, slow: bool, blocked: bool) -> PathBuf {
@@ -54,10 +54,10 @@ fn process_environment_is_resolved_by_spawn_directory_and_mode_line_shows_lighte
 
     let outside = temp.path().join("outside.rb"); fs::write(&outside, "x\n").unwrap();
     assert_eq!(editor.process_environment_for(outside.parent().unwrap()).iter().find_map(|(key, value)| (key == "FOO").then(|| value.to_string_lossy().into_owned())), None);
-    let bottom = my_emacs::render::bottom_area_layout(24, "", None);
-    assert!(my_emacs::render::layout_frame_windows(80, 24, &bottom, editor.render_window_inputs(80, 24)).windows[0].rows.last().unwrap().contains("envrc[on]"));
+    let bottom = omashu_emacs::render::bottom_area_layout(24, "", None);
+    assert!(omashu_emacs::render::layout_frame_windows(80, 24, &bottom, editor.render_window_inputs(80, 24)).windows[0].rows.last().unwrap().contains("envrc[on]"));
     editor.find_file(&outside).unwrap();
-    assert!(my_emacs::render::layout_frame_windows(80, 24, &bottom, editor.render_window_inputs(80, 24)).windows[0].rows.last().unwrap().contains("envrc[none]"));
+    assert!(omashu_emacs::render::layout_frame_windows(80, 24, &bottom, editor.render_window_inputs(80, 24)).windows[0].rows.last().unwrap().contains("envrc[none]"));
 }
 
 #[test]
@@ -66,12 +66,12 @@ fn blocked_and_missing_direnv_match_recording() {
     let temp = tempdir().unwrap(); let file = project(temp.path(), "blocked"); let _log = fake(temp.path(), r#"{"FOO":"bar"}"#, false, true);
     let mut editor = Editor::new(Buffer::open(&file).unwrap()).unwrap(); wait(&mut editor);
     assert_eq!(editor.direnv_lighter(), " envrc[denied]"); assert_eq!(editor.echo_message(), "direnv: denied");
-    let bottom = my_emacs::render::bottom_area_layout(24, "", None);
-    assert!(my_emacs::render::layout_frame_windows(80, 24, &bottom, editor.render_window_inputs(80, 24)).windows[0].rows.last().unwrap().contains("envrc[denied]"));
+    let bottom = omashu_emacs::render::bottom_area_layout(24, "", None);
+    assert!(omashu_emacs::render::layout_frame_windows(80, 24, &bottom, editor.render_window_inputs(80, 24)).windows[0].rows.last().unwrap().contains("envrc[denied]"));
     unsafe { std::env::set_var("FAKE_DIRENV_BLOCKED", "0"); }
     editor.allow_direnv(); wait(&mut editor);
     assert_eq!(editor.direnv_lighter(), " envrc[on]");
-    assert!(my_emacs::render::layout_frame_windows(80, 24, &bottom, editor.render_window_inputs(80, 24)).windows[0].rows.last().unwrap().contains("envrc[on]"));
+    assert!(omashu_emacs::render::layout_frame_windows(80, 24, &bottom, editor.render_window_inputs(80, 24)).windows[0].rows.last().unwrap().contains("envrc[on]"));
     assert!(fs::read_to_string(_log).unwrap().lines().any(|line| line.starts_with("allow ")));
     unsafe { std::env::set_var("PATH", "/no-such-dir"); }
     editor.reload_direnv(); wait(&mut editor);

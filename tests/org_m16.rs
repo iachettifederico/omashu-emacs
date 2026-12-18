@@ -1,4 +1,4 @@
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key, render::{bottom_area_layout, layout_frame_windows}, theme::Theme};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key, render::{bottom_area_layout, layout_frame_windows}, theme::Theme};
 use tempfile::tempdir;
 
 fn org(source: &str) -> Buffer {

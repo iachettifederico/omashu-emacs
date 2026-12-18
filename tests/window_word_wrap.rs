@@ -4,7 +4,7 @@ use std::{fs, time::{Duration, Instant}};
 
 use serde_json::Value;
 use support::window_harness::Harness;
-use my_emacs::{
+use omashu_emacs::{
     buffer::Buffer,
     editor::Editor,
     keys::Modifiers,
@@ -260,7 +260,7 @@ fn actual_window_registers_ruby_commands_and_translates_hyper_keys() {
     harness.wait_idle().unwrap();
     let scratch = harness.state().unwrap();
     assert_eq!(scratch.buffer, "*scratch*");
-    assert_eq!(scratch.contents, my_emacs::buffer::INITIAL_SCRATCH_MESSAGE);
+    assert_eq!(scratch.contents, omashu_emacs::buffer::INITIAL_SCRATCH_MESSAGE);
     harness.type_text("1 + 2").unwrap();
     harness.press("C-x C-e").unwrap();
     harness.wait_idle().unwrap();

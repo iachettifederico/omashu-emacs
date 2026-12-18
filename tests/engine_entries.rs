@@ -1,6 +1,6 @@
 use std::{fs, str::FromStr};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
 use serde::Deserialize;
 use tempfile::tempdir;
 
@@ -65,7 +65,7 @@ fn meta_colon_evaluates_ruby_with_the_recorded_emacs_inspect_shapes() {
 #[test]
 fn reload_config_rereads_xdg_init_without_duplicate_bindings_or_hooks() {
     let config_home = tempdir().expect("temporary XDG config home");
-    let init = config_home.path().join("my-emacs/init.rb");
+    let init = config_home.path().join("omashu-emacs/init.rb");
     fs::create_dir_all(init.parent().unwrap()).unwrap();
     fs::write(&init, "Editor.command(:reload_probe) { Editor.insert('once') }\nEditor.bind('C-c r', :reload_probe)\n").unwrap();
     // SAFETY: this dedicated test binary has no other test that reads XDG_CONFIG_HOME.

@@ -1,4 +1,4 @@
-use my_emacs::icons::{icon_for, DiredIcon};
+use omashu_emacs::icons::{icon_for, DiredIcon};
 
 #[test]
 fn nerd_icons_dired_choices_are_recorded_for_fixture_kinds() {

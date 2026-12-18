@@ -1137,7 +1137,7 @@ impl ApplicationHandler<ProcessWake> for EditorApplication {
 }
 
 /// Wayland app_id and X11 class of the editor window.
-pub const APP_ID: &str = "my-emacs";
+pub const APP_ID: &str = "omashu-emacs";
 
 /// Converts a pressed winit event into the editor's platform-independent key.
 fn winit_key(input: &KeyEvent, modifiers: ModifiersState) -> Option<Key> {
@@ -1632,9 +1632,9 @@ impl WindowState {
             wgpu::CurrentSurfaceTexture::Validation => return Err("GPU surface validation failed".to_owned()),
         };
         let view = frame.texture.create_view(&TextureViewDescriptor::default());
-        let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("my-emacs render") });
+        let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("omashu-emacs render") });
         {
-            let mut pass = encoder.begin_render_pass(&RenderPassDescriptor { label: Some("my-emacs text"), color_attachments: &[Some(RenderPassColorAttachment { view: &view, depth_slice: None, resolve_target: None, ops: Operations { load: LoadOp::Clear(clear_color(self.theme.face("default").background.expect("default has background"), surface_is_srgb)), store: wgpu::StoreOp::Store } })], depth_stencil_attachment: None, timestamp_writes: None, occlusion_query_set: None, multiview_mask: None });
+            let mut pass = encoder.begin_render_pass(&RenderPassDescriptor { label: Some("omashu-emacs text"), color_attachments: &[Some(RenderPassColorAttachment { view: &view, depth_slice: None, resolve_target: None, ops: Operations { load: LoadOp::Clear(clear_color(self.theme.face("default").background.expect("default has background"), surface_is_srgb)), store: wgpu::StoreOp::Store } })], depth_stencil_attachment: None, timestamp_writes: None, occlusion_query_set: None, multiview_mask: None });
             pass.set_scissor_rect(padding, padding, clip_right.saturating_sub(padding), clip_bottom.saturating_sub(padding));
             self.region_renderer.render(&mut pass);
             self.text_renderer.render(&self.atlas, &self.viewport, &mut pass).map_err(|error| format!("could not render text: {error}"))?;
@@ -1719,7 +1719,7 @@ mod tests {
     }
 }
 
-/// Opt-in frame statistics (`MY_EMACS_FRAME_STATS=1`). The disabled path performs no
+/// Opt-in frame statistics (`OMASHU_EMACS_FRAME_STATS=1`). The disabled path performs no
 /// timing, allocation, locking, or output; it only takes a cached boolean branch.
 mod frame_stats {
     use std::{sync::{Mutex, OnceLock}, time::{Duration, Instant}};
@@ -1735,7 +1735,7 @@ mod frame_stats {
     static STATS: Mutex<Option<Stats>> = Mutex::new(None);
     static ENABLED: OnceLock<bool> = OnceLock::new();
 
-    fn enabled() -> bool { *ENABLED.get_or_init(|| std::env::var_os("MY_EMACS_FRAME_STATS").as_deref() == Some(std::ffi::OsStr::new("1"))) }
+    fn enabled() -> bool { *ENABLED.get_or_init(|| std::env::var_os("OMASHU_EMACS_FRAME_STATS").as_deref() == Some(std::ffi::OsStr::new("1"))) }
     fn index(phase: Phase) -> usize { match phase { Phase::LayoutInputs => 0, Phase::Highlights => 1, Phase::RichText => 2, Phase::Shaping => 3, Phase::Prepare => 4, Phase::SubmitPresent => 5 } }
 
     pub(super) fn begin() -> Option<Frame> { enabled().then(|| Frame { phases: [PhaseStats::default(); PHASES], spans: 0, discarded: Vec::new() }) }

@@ -1,4 +1,4 @@
-use my_emacs::render::{
+use omashu_emacs::render::{
     background_rectangles_with_fake_cursors, layout_frame_windows, BackgroundRectangle,
     BottomAreaLayout, FakeCursorRenderInput, WindowRenderInput,
 };

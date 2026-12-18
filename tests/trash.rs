@@ -1,6 +1,6 @@
 use std::{fs, path::Path};
 
-use my_emacs::trash::move_to_trash;
+use omashu_emacs::trash::move_to_trash;
 use tempfile::tempdir;
 
 fn trash_root(data_home: &Path) -> std::path::PathBuf { data_home.join("Trash") }

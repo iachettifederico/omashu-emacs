@@ -1,4 +1,4 @@
-use my_emacs::ripgrep::{build_arguments, split_input};
+use omashu_emacs::ripgrep::{build_arguments, split_input};
 
 #[test]
 fn consult_input_splits_async_pattern_options_and_local_filter() {

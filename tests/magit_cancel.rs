@@ -2,7 +2,7 @@ mod support;
 
 use std::{fs, str::FromStr, thread, time::{Duration, Instant}};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 use support::git_repo::GitRepo;
 
 fn key(editor: &mut Editor, notation: &str) {

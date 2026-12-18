@@ -1,6 +1,6 @@
 use std::{fs, path::Path};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
 use serde_json::Value;
 use tempfile::tempdir;
 

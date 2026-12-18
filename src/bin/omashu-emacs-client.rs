@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 const MAX_REPLY_BYTES: u64 = 1024 * 1024;
 const SERVER_REPLY_TIMEOUT: Duration = Duration::from_secs(30);
-const TIMEOUT_ENV: &str = "MY_EMACS_CLIENT_TIMEOUT_MS";
+const TIMEOUT_ENV: &str = "OMASHU_EMACS_CLIENT_TIMEOUT_MS";
 
 #[derive(Serialize)]
 #[serde(tag = "command", rename_all = "lowercase")]
@@ -38,7 +38,7 @@ fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 if position.is_some() { return Err("only one +LINE[:COL] position may be given".into()); }
                 position = Some(parse_position(value)?);
             }
-            value if value.starts_with('-') => return Err(format!("unknown option: {value}\nusage: my-emacs-client [-n] [+LINE[:COL]] FILE... | my-emacs-client -e EXPR")),
+            value if value.starts_with('-') => return Err(format!("unknown option: {value}\nusage: omashu-emacs-client [-n] [+LINE[:COL]] FILE... | omashu-emacs-client -e EXPR")),
             value => files.push(PathBuf::from(value)),
         }
     }
@@ -46,7 +46,7 @@ fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         if !files.is_empty() || position.is_some() { return Err("-e cannot be combined with file arguments or positions".into()); }
         return print_result(send(&Request::Eval { code }, false)?);
     }
-    if files.is_empty() { return Err("missing file path\nusage: my-emacs-client [-n] [+LINE[:COL]] FILE... | my-emacs-client -e EXPR".into()); }
+    if files.is_empty() { return Err("missing file path\nusage: omashu-emacs-client [-n] [+LINE[:COL]] FILE... | omashu-emacs-client -e EXPR".into()); }
     let cwd = env::current_dir().map_err(|error| format!("could not determine current directory: {error}"))?;
     for file in files {
         let file = if file.is_relative() { cwd.join(file) } else { file };
@@ -70,11 +70,11 @@ fn reply_timeout() -> Duration {
 }
 
 fn send(request: &Request, wait_for_server_edit: bool) -> Result<Reply, String> {
-    let path = my_emacs::server::runtime_directory().join("server");
+    let path = omashu_emacs::server::runtime_directory().join("server");
     let mut stream = UnixStream::connect(&path).map_err(|_| concat!(
-        "my-emacs-client: can't find socket; have you started the server?\n",
-        "my-emacs-client: To start the server in Emacs, type \"M-x server-start\".\n",
-        "my-emacs-client: error executing alternate editor \"vim\"\n",
+        "omashu-emacs-client: can't find socket; have you started the server?\n",
+        "omashu-emacs-client: To start the server in Emacs, type \"M-x server-start\".\n",
+        "omashu-emacs-client: error executing alternate editor \"vim\"\n",
     ).to_owned())?;
     // A waiting client has no reply deadline: server-edit is controlled by the
     // user.  Eval and -n requests retain the bounded server-reply timeout.

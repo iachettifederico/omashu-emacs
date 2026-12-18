@@ -2,12 +2,12 @@
 
 use std::{fs, io::{BufRead, BufReader, Write}, os::unix::{fs::{symlink, PermissionsExt}, net::{UnixListener, UnixStream}}, process::{Command, Stdio}, sync::Arc, thread, time::Duration};
 
-use my_emacs::{buffer::Buffer, editor::Editor, server::{ensure_safe_directory, Server}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, server::{ensure_safe_directory, Server}};
 use serde_json::Value;
 use tempfile::tempdir;
 
 fn client(runtime: &std::path::Path, args: &[&str]) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_my-emacs-client"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_omashu-emacs-client"));
     command.args(args).env("XDG_RUNTIME_DIR", runtime).stdout(Stdio::piped()).stderr(Stdio::piped());
     command
 }
@@ -68,10 +68,10 @@ fn oversized_request_gets_error_and_server_keeps_serving() {
 #[test]
 fn client_times_out_for_a_no_wait_reply_at_the_configured_timeout() {
     let temp = tempdir().unwrap();
-    let runtime = temp.path().join("runtime"); let socket_dir = runtime.join("my-emacs"); fs::create_dir_all(&socket_dir).unwrap();
+    let runtime = temp.path().join("runtime"); let socket_dir = runtime.join("omashu-emacs"); fs::create_dir_all(&socket_dir).unwrap();
     let listener = UnixListener::bind(socket_dir.join("server")).unwrap();
     let reader = thread::spawn(move || { let (stream, _) = listener.accept().unwrap(); let mut line = String::new(); BufReader::new(stream).read_line(&mut line).unwrap(); });
-    let mut child = client(&runtime, &["-n", "file.rs"]).env("MY_EMACS_CLIENT_TIMEOUT_MS", "50").spawn().unwrap();
+    let mut child = client(&runtime, &["-n", "file.rs"]).env("OMASHU_EMACS_CLIENT_TIMEOUT_MS", "50").spawn().unwrap();
     let status = wait_for_exit(&mut child, Duration::from_millis(500));
     reader.join().unwrap();
     assert!(!status.success());
@@ -79,11 +79,11 @@ fn client_times_out_for_a_no_wait_reply_at_the_configured_timeout() {
 
 #[test]
 fn waiting_client_outlives_reply_timeout_until_server_edit() {
-    let temp = tempdir().unwrap(); let runtime = temp.path().join("runtime"); let socket_dir = runtime.join("my-emacs");
+    let temp = tempdir().unwrap(); let runtime = temp.path().join("runtime"); let socket_dir = runtime.join("omashu-emacs");
     let mut server = Server::start_in(&socket_dir, Arc::new(|| {})).unwrap();
     let path = temp.path().join("waiting.txt"); fs::write(&path, "waiting\n").unwrap();
     let mut editor = Editor::new(Buffer::new()).unwrap();
-    let mut child = client(&runtime, &[path.to_str().unwrap()]).env("MY_EMACS_CLIENT_TIMEOUT_MS", "50").spawn().unwrap();
+    let mut child = client(&runtime, &[path.to_str().unwrap()]).env("OMASHU_EMACS_CLIENT_TIMEOUT_MS", "50").spawn().unwrap();
     for _ in 0..100 { server.drain(&mut editor); if editor.buffer().name() == "waiting.txt" { break; } thread::sleep(Duration::from_millis(2)); }
     thread::sleep(Duration::from_millis(150));
     assert!(child.try_wait().unwrap().is_none(), "waiting client timed out before server-edit");
@@ -102,7 +102,7 @@ fn client_rejects_eval_with_position_or_file_arguments() {
 
 #[test]
 fn client_sends_file_paths_absolute_to_its_working_directory() {
-    let temp = tempdir().unwrap(); let runtime = temp.path().join("runtime"); let socket_dir = runtime.join("my-emacs"); fs::create_dir_all(&socket_dir).unwrap();
+    let temp = tempdir().unwrap(); let runtime = temp.path().join("runtime"); let socket_dir = runtime.join("omashu-emacs"); fs::create_dir_all(&socket_dir).unwrap();
     let socket = socket_dir.join("server"); let listener = UnixListener::bind(&socket).unwrap(); let cwd = temp.path().join("client-cwd"); fs::create_dir(&cwd).unwrap();
     let receiver = thread::spawn(move || { let (stream, _) = listener.accept().unwrap(); let mut line = String::new(); let mut reader = BufReader::new(stream); reader.read_line(&mut line).unwrap(); let mut stream = reader.into_inner(); stream.write_all(b"{\"ok\":true,\"result\":\"\"}\n").unwrap(); serde_json::from_str::<Value>(&line).unwrap() });
     let output = client(&runtime, &["-n", "relative.rb"]).current_dir(&cwd).output().unwrap();

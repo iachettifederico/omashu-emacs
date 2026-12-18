@@ -4,9 +4,9 @@ mod git_repo;
 use std::{fs, thread, time::{Duration, Instant}};
 
 use git_repo::GitRepo;
-use my_emacs::{buffer::Buffer, editor::Editor, git::{GitCommand, GitCommandKind, GitManager}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, git::{GitCommand, GitCommandKind, GitManager}};
 
-fn poll_until(manager: &mut GitManager, count: usize) -> Vec<my_emacs::git::GitCompletion> {
+fn poll_until(manager: &mut GitManager, count: usize) -> Vec<omashu_emacs::git::GitCompletion> {
     let deadline = Instant::now() + Duration::from_secs(3);
     let mut completed = Vec::new();
     while Instant::now() < deadline {

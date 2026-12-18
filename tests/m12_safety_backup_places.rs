@@ -1,6 +1,6 @@
 use std::{fs, path::Path};
 
-use my_emacs::{backup, save_place::{self, Place}};
+use omashu_emacs::{backup, save_place::{self, Place}};
 
 fn contents(directory: &Path) -> Vec<(String, Vec<u8>)> {
     let mut files = fs::read_dir(directory).unwrap().map(|entry| {

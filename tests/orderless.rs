@@ -1,4 +1,4 @@
-use my_emacs::completion::{Completion, CompletionStyle, MatchRange};
+use omashu_emacs::completion::{Completion, CompletionStyle, MatchRange};
 use serde_json::Value;
 use std::fs;
 

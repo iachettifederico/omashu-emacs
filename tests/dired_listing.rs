@@ -1,6 +1,6 @@
 use std::{fs, str::FromStr, time::{Duration, Instant}};
 
-use my_emacs::{dired::{parse_listing_line, read_directory}, keys::{Key, KeyBase}};
+use omashu_emacs::{dired::{parse_listing_line, read_directory}, keys::{Key, KeyBase}};
 
 #[test]
 fn parses_names_with_spaces_unicode_and_symlink_targets() {
@@ -23,12 +23,12 @@ fn lists_ten_thousand_entries_within_generous_bound() {
     assert!(started.elapsed() < Duration::from_secs(10), "listing took {:?}", started.elapsed());
 }
 
-// dired-m7 L8: `my-emacs <directory>` opens dired like `emacs <directory>`; the binary uses Editor::dired.
+// dired-m7 L8: `omashu-emacs <directory>` opens dired like `emacs <directory>`; the binary uses Editor::dired.
 #[test]
 fn editor_dired_opens_a_read_only_dired_buffer() {
     let directory = tempfile::tempdir().unwrap();
     std::fs::write(directory.path().join("file.txt"), "x").unwrap();
-    let mut editor = my_emacs::editor::Editor::new(my_emacs::buffer::Buffer::new()).unwrap();
+    let mut editor = omashu_emacs::editor::Editor::new(omashu_emacs::buffer::Buffer::new()).unwrap();
     editor.dired(directory.path());
     assert_eq!(editor.buffer().mode_name(), "dired-mode");
     let text = editor.buffer().contents();
@@ -39,7 +39,7 @@ fn editor_dired_opens_a_read_only_dired_buffer() {
 fn find_file_opens_a_directory_in_dired() {
     let directory = tempfile::tempdir().unwrap();
     std::fs::write(directory.path().join("file.txt"), "x").unwrap();
-    let mut editor = my_emacs::editor::Editor::new(my_emacs::buffer::Buffer::new()).unwrap();
+    let mut editor = omashu_emacs::editor::Editor::new(omashu_emacs::buffer::Buffer::new()).unwrap();
     editor.handle_key(Key::from_str("C-x").unwrap());
     editor.handle_key(Key::from_str("C-f").unwrap());
     for character in directory.path().to_string_lossy().chars() { editor.handle_key(Key::named(KeyBase::Char(character))); }
@@ -52,7 +52,7 @@ fn find_file_opens_a_directory_in_dired() {
 #[test]
 fn dired_next_deadline_wakes_for_an_open_dired_auto_revert_check() {
     let directory = tempfile::tempdir().unwrap();
-    let mut editor = my_emacs::editor::Editor::new(my_emacs::buffer::Buffer::new()).unwrap();
+    let mut editor = omashu_emacs::editor::Editor::new(omashu_emacs::buffer::Buffer::new()).unwrap();
     editor.dired(directory.path());
 
     let deadline = editor.next_deadline().expect("open dired needs an auto-revert wakeup");
@@ -64,7 +64,7 @@ fn dired_next_deadline_wakes_for_an_open_dired_auto_revert_check() {
 fn dired_auto_revert_rereads_changed_directory_without_moving_point() {
     let directory = tempfile::tempdir().unwrap();
     std::fs::write(directory.path().join("kept.txt"), "kept\n").unwrap();
-    let mut editor = my_emacs::editor::Editor::new(my_emacs::buffer::Buffer::new()).unwrap();
+    let mut editor = omashu_emacs::editor::Editor::new(omashu_emacs::buffer::Buffer::new()).unwrap();
     editor.dired(directory.path());
     assert!(editor.buffer().line_text(editor.buffer().point().0).unwrap().contains("kept.txt"));
 
@@ -85,7 +85,7 @@ fn commands_in_dired_start_from_the_dired_directory() {
     let shown = root.path().join("shown");
     std::fs::create_dir(&shown).unwrap();
     std::fs::write(shown.join("inside.txt"), "x").unwrap();
-    let mut editor = my_emacs::editor::Editor::new(my_emacs::buffer::Buffer::new()).unwrap();
+    let mut editor = omashu_emacs::editor::Editor::new(omashu_emacs::buffer::Buffer::new()).unwrap();
     editor.dired(&shown);
 
     editor.handle_key("C-x".parse().unwrap());

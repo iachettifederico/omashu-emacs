@@ -1,6 +1,6 @@
 use std::{fs, time::{Duration, SystemTime}};
 
-use my_emacs::{
+use omashu_emacs::{
     buffer::Buffer,
     editor::Editor,
     keys::{Key, KeyBase},

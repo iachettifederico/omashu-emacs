@@ -1,12 +1,12 @@
 use std::{env, fs, path::PathBuf, process::ExitCode, sync::Arc};
 
-use my_emacs::{buffer::Buffer, editor::Editor, render::run_window_with_server_size, server::Server};
+use omashu_emacs::{buffer::Buffer, editor::Editor, render::run_window_with_server_size, server::Server};
 
 fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("my-emacs: {error}");
+            eprintln!("omashu-emacs: {error}");
             ExitCode::FAILURE
         }
     }
@@ -16,8 +16,8 @@ fn run() -> Result<(), String> {
     let (path, init, test_socket, test_window_size) = parse_args(env::args().skip(1))?;
     // Init (and its after-init hook) runs before an initial file is visited, as in Emacs.
     let mut editor = open_startup_editor(None)?;
-    // The editor's own data (backups, files-buffers-m12 L2) lives in ~/.my-emacs.
-    if let Some(directory) = my_emacs::backup::default_data_directory() { editor.set_data_directory(directory); }
+    // The editor's own data (backups, files-buffers-m12 L2) lives in ~/.omashu-emacs.
+    if let Some(directory) = omashu_emacs::backup::default_data_directory() { editor.set_data_directory(directory); }
     match init {
         Some(path) => editor.load_init(path),
         None => {
@@ -40,15 +40,15 @@ fn run() -> Result<(), String> {
         Some(path) => Some(Server::start_test_at(path, Arc::new(|| {}))?),
         None => start_default_server(&mut editor, || Server::start_default(Arc::new(|| {}))),
     };
-    let pid_file = test_socket.as_ref().and(server.as_ref()).map(|server| server.socket_path().parent().expect("socket always has parent").join("my-emacs.pid"));
+    let pid_file = test_socket.as_ref().and(server.as_ref()).map(|server| server.socket_path().parent().expect("socket always has parent").join("omashu-emacs.pid"));
     if let Some(pid_file) = &pid_file { fs::write(pid_file, std::process::id().to_string()).map_err(|error| format!("could not write test server PID: {error}"))?; }
-    let result = run_window_with_server_size(editor, format!("my-emacs — {file_name}"), server, test_window_size);
+    let result = run_window_with_server_size(editor, format!("omashu-emacs — {file_name}"), server, test_window_size);
     if let Some(pid_file) = pid_file { let _ = fs::remove_file(pid_file); }
     result
 }
 
-/// Echoed when another my-emacs already owns the server socket.
-const SERVER_ALREADY_RUNNING: &str = "Unable to start the my-emacs server: another my-emacs is already running it";
+/// Echoed when another omashu-emacs already owns the server socket.
+const SERVER_ALREADY_RUNNING: &str = "Unable to start the omashu-emacs server: another omashu-emacs is already running it";
 
 /// Like Emacs's `server-start` with a live server elsewhere, a second instance
 /// still opens, without a server, and says why.  Other failures are reported too.
@@ -56,7 +56,7 @@ fn start_default_server(editor: &mut Editor, start: impl FnOnce() -> Result<Serv
     match start() {
         Ok(server) => Some(server),
         Err(error) => {
-            let message = if error.contains("already running") { SERVER_ALREADY_RUNNING.to_owned() } else { format!("Unable to start the my-emacs server: {error}") };
+            let message = if error.contains("already running") { SERVER_ALREADY_RUNNING.to_owned() } else { format!("Unable to start the omashu-emacs server: {error}") };
             eprintln!("{message}");
             editor.eval(&format!("Editor.message({message:?})"), "<startup>");
             None
@@ -89,22 +89,22 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<StartupArgs, String>
     let mut args = args.peekable();
     while let Some(argument) = args.next() {
         if argument == "--init" {
-            let value = args.next().ok_or_else(|| "--init requires a path\nusage: my-emacs [--init <path>] [--test-server <socket-path>] [<file>]".to_owned())?;
+            let value = args.next().ok_or_else(|| "--init requires a path\nusage: omashu-emacs [--init <path>] [--test-server <socket-path>] [<file>]".to_owned())?;
             if init.replace(PathBuf::from(value)).is_some() {
-                return Err("--init may only be given once\nusage: my-emacs [--init <path>] [--test-server <socket-path>] [<file>]".to_owned());
+                return Err("--init may only be given once\nusage: omashu-emacs [--init <path>] [--test-server <socket-path>] [<file>]".to_owned());
             }
         } else if argument == "--test-server" {
-            let value = args.next().ok_or_else(|| "--test-server requires a socket path\nusage: my-emacs [--init <path>] [--test-server <socket-path>] [--test-window-size <width>x<height>] [<file>]".to_owned())?;
+            let value = args.next().ok_or_else(|| "--test-server requires a socket path\nusage: omashu-emacs [--init <path>] [--test-server <socket-path>] [--test-window-size <width>x<height>] [<file>]".to_owned())?;
             if test_socket.replace(PathBuf::from(value)).is_some() {
-                return Err("--test-server may only be given once\nusage: my-emacs [--init <path>] [--test-server <socket-path>] [--test-window-size <width>x<height>] [<file>]".to_owned());
+                return Err("--test-server may only be given once\nusage: omashu-emacs [--init <path>] [--test-server <socket-path>] [--test-window-size <width>x<height>] [<file>]".to_owned());
             }
         } else if argument == "--test-window-size" {
-            let value = args.next().ok_or_else(|| "--test-window-size requires <width>x<height>\nusage: my-emacs [--init <path>] [--test-server <socket-path>] [--test-window-size <width>x<height>] [<file>]".to_owned())?;
+            let value = args.next().ok_or_else(|| "--test-window-size requires <width>x<height>\nusage: omashu-emacs [--init <path>] [--test-server <socket-path>] [--test-window-size <width>x<height>] [<file>]".to_owned())?;
             if test_window_size.replace(parse_window_size(&value)?).is_some() { return Err("--test-window-size may only be given once".to_owned()); }
         } else if argument.starts_with('-') {
-            return Err(format!("unknown option: {argument}\nusage: my-emacs [--init <path>] [--test-server <socket-path>] [<file>]"));
+            return Err(format!("unknown option: {argument}\nusage: omashu-emacs [--init <path>] [--test-server <socket-path>] [<file>]"));
         } else if path.replace(PathBuf::from(argument)).is_some() {
-            return Err("expected exactly one file path\nusage: my-emacs [--init <path>] [<file>]".to_owned());
+            return Err("expected exactly one file path\nusage: omashu-emacs [--init <path>] [<file>]".to_owned());
         }
     }
     Ok((path, init, test_socket, test_window_size))

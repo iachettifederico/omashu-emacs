@@ -3,7 +3,7 @@
 
 use std::{fs, path::Path};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
 
 fn press(editor: &mut Editor, keys: &str) { for key in keys.split(' ') { editor.handle_key(key.parse().unwrap()); } }
 fn type_text(editor: &mut Editor, text: &str) { for character in text.chars() { editor.handle_key(Key::named(KeyBase::Char(character))); } }

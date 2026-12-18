@@ -1,4 +1,4 @@
-use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
 
 fn ruby_buffer(source: &str) -> Buffer {
     let directory = tempfile::tempdir().unwrap();

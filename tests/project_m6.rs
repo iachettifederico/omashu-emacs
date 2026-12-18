@@ -1,6 +1,6 @@
 use std::{fs, process::Command};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 use tempfile::tempdir;
 
 fn key(notation: &str) -> Key { notation.parse().expect("static key") }
@@ -39,7 +39,7 @@ fn project_find_file_replays_recorded_listing_and_opens_selection() {
     assert_eq!(view.candidates.iter().map(|line| line.text.as_str()).collect::<Vec<_>>(), ["README.md", ".gitignore", "src/beta.txt", "src/alpha.txt", "untracked.txt", "nested/deep/gamma.txt"]); // M14 L8: vertico-sort-history-length-alpha (fixtures/consult.json)
     assert!(view.candidates[0].selected);
 
-    for character in "src/alpha".chars() { editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char(character))); }
+    for character in "src/alpha".chars() { editor.handle_key(Key::named(omashu_emacs::keys::KeyBase::Char(character))); }
     editor.handle_key(key("RET"));
     assert_eq!(editor.buffer().contents(), "alpha needle\n");
 }
@@ -67,7 +67,7 @@ fn consult_line_previews_selection_and_quit_restores_point() {
 #[test]
 fn project_root_is_shared_by_nested_files() {
     let (_temporary, root) = fixture_project();
-    assert_eq!(my_emacs::project::root_from_directory(&root.join("nested/deep")), Some(root));
+    assert_eq!(omashu_emacs::project::root_from_directory(&root.join("nested/deep")), Some(root));
 }
 
 #[test]
@@ -112,7 +112,7 @@ fn project_files_lists_projects_larger_than_a_pipe_buffer() {
     for index in 0..3000 {
         std::fs::write(directory.join(format!("file_number_{index:05}.rb")), "").unwrap();
     }
-    let files = my_emacs::project::files(root.path()).expect("large listings must not time out");
+    let files = omashu_emacs::project::files(root.path()).expect("large listings must not time out");
     assert_eq!(files.len(), 3000);
     assert!(files.iter().map(|file| file.len() + 1).sum::<usize>() > 64 * 1024, "listing exceeds a pipe buffer");
 }

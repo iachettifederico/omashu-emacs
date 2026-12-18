@@ -88,7 +88,7 @@ impl Server {
                     Ok(key) if wait => { if !self.waiting.contains_key(&key) { self.waiting_order.push_back(key.clone()); } self.waiting.entry(key).or_default().push(pending.reply); }
                     Ok(_) => { let _ = pending.reply.send(Reply::ok("")); } Err(error) => { let _ = pending.reply.send(Reply::error(error)); }
                 },
-                Request::Eval { code } => { let reply = editor.eval_result(&code, "<my-emacs-client>").map(Reply::ok).unwrap_or_else(|error| Reply::error(error.strip_prefix("RuntimeError: ").unwrap_or(&error))); let _ = pending.reply.send(reply); },
+                Request::Eval { code } => { let reply = editor.eval_result(&code, "<omashu-emacs-client>").map(Reply::ok).unwrap_or_else(|error| Reply::error(error.strip_prefix("RuntimeError: ").unwrap_or(&error))); let _ = pending.reply.send(reply); },
                 Request::Keys { keys } => self.test_or_reject(TestRequest::Keys { keys, reply: pending.reply }),
                 Request::WaitIdle => self.test_or_reject(TestRequest::WaitIdle { reply: pending.reply }),
                 Request::State => self.test_or_reject(TestRequest::State { reply: pending.reply }),
@@ -132,7 +132,7 @@ fn bind_socket(path: &Path) -> Result<UnixListener, String> {
             let uid = current_uid()?;
             if metadata.uid() != uid { return Err(format!("refusing to replace socket {} owned by another user", path.display())); }
             match UnixStream::connect(path) {
-                Ok(_) => Err(format!("a my-emacs server is already running at {}", path.display())),
+                Ok(_) => Err(format!("a omashu-emacs server is already running at {}", path.display())),
                 Err(error) if error.kind() == io::ErrorKind::ConnectionRefused => { fs::remove_file(path).map_err(|remove| format!("could not remove stale socket {}: {remove}", path.display()))?; UnixListener::bind(path).map_err(|bind| format!("could not listen on {}: {bind}", path.display())) },
                 Err(error) => Err(format!("could not connect to existing socket {}: {error}", path.display())),
             }
@@ -162,7 +162,7 @@ fn create_private_directory(directory: &Path) -> Result<(), String> {
     }
 }
 fn current_uid() -> Result<u32, String> { fs::metadata("/proc/self").map(|metadata| metadata.uid()).map_err(|error| format!("could not determine current user: {error}")) }
-pub fn runtime_directory() -> PathBuf { std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).map(|path| path.join("my-emacs")).unwrap_or_else(|| PathBuf::from(format!("/tmp/my-emacs-{}", fs::metadata("/proc/self").map(|meta| meta.uid()).unwrap_or(0)))) }
+pub fn runtime_directory() -> PathBuf { std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).map(|path| path.join("omashu-emacs")).unwrap_or_else(|| PathBuf::from(format!("/tmp/omashu-emacs-{}", fs::metadata("/proc/self").map(|meta| meta.uid()).unwrap_or(0)))) }
 
 #[cfg(test)]
 mod tests {

@@ -1,6 +1,6 @@
 use std::str::FromStr;
 
-use my_emacs::{
+use omashu_emacs::{
     buffer::Buffer,
     clipboard::{Clipboard, InMemoryClipboard},
     editor::Editor,
@@ -19,7 +19,7 @@ fn editor_with(clipboard: InMemoryClipboard) -> Editor {
 fn newest_kills_sync_and_external_clipboard_yanks_without_duplicates() {
     let mut clipboard = InMemoryClipboard::new();
     let mut editor = editor_with(clipboard.clone());
-    for key in "one two".chars() { editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char(key))); }
+    for key in "one two".chars() { editor.handle_key(Key::named(omashu_emacs::keys::KeyBase::Char(key))); }
     press(&mut editor, "C-a C-SPC C-f C-f C-f C-w");
     assert_eq!(clipboard.text(), Some("one".into()));
 
@@ -36,7 +36,7 @@ fn append_kills_sync_the_combined_entry() {
     let clipboard = InMemoryClipboard::new();
     let mut editor = editor_with(clipboard.clone());
     for key in "one\ntwo\nthree".chars() {
-        editor.handle_key(Key::named(if key == '\n' { my_emacs::keys::KeyBase::Return } else { my_emacs::keys::KeyBase::Char(key) }));
+        editor.handle_key(Key::named(if key == '\n' { omashu_emacs::keys::KeyBase::Return } else { omashu_emacs::keys::KeyBase::Char(key) }));
     }
     press(&mut editor, "C-p C-p C-a C-f C-f C-f C-k C-k");
     assert_eq!(editor.kill_ring().latest(), Some("\ntwo"));
@@ -52,7 +52,7 @@ impl Clipboard for FailingClipboard {
 #[test]
 fn clipboard_errors_do_not_stop_internal_kill_ring_editing() {
     let mut editor = Editor::with_clipboard(Buffer::new(), Box::new(FailingClipboard)).unwrap();
-    for key in "text".chars() { editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char(key))); }
+    for key in "text".chars() { editor.handle_key(Key::named(omashu_emacs::keys::KeyBase::Char(key))); }
     press(&mut editor, "C-a C-k");
     assert_eq!(editor.kill_ring().latest(), Some("text"));
     assert!(editor.echo_message().contains("Clipboard"));
@@ -80,7 +80,7 @@ fn slow_clipboard_operations_time_out_and_fall_back_to_the_kill_ring() {
 #[test]
 #[ignore = "requires a running Wayland clipboard"]
 fn system_clipboard_round_trip() {
-    let mut clipboard = my_emacs::clipboard::SystemClipboard::new();
-    clipboard.set_text("my-emacs clipboard round trip").unwrap();
-    assert_eq!(clipboard.get_text().unwrap(), "my-emacs clipboard round trip");
+    let mut clipboard = omashu_emacs::clipboard::SystemClipboard::new();
+    clipboard.set_text("omashu-emacs clipboard round trip").unwrap();
+    assert_eq!(clipboard.get_text().unwrap(), "omashu-emacs clipboard round trip");
 }

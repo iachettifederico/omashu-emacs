@@ -14,7 +14,7 @@ fn replays_consult_yank_pop_recordings() {
 
 #[test]
 fn consult_line_previews_the_selected_duplicate_and_quit_restores_point() {
-    use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+    use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key};
     let mut buffer = Buffer::new();
     buffer.insert_str("same\nmiddle\nsame\n");
     buffer.set_point(0).unwrap();
@@ -27,7 +27,7 @@ fn consult_line_previews_the_selected_duplicate_and_quit_restores_point() {
 
 #[test]
 fn consult_yank_pop_picker_previews_cancels_and_accepts_selection() {
-    use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
+    use omashu_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
     let mut editor = Editor::new(Buffer::new()).unwrap();
     editor.kill_ring_mut().kill_new("older");
     editor.kill_ring_mut().kill_new("newer");
@@ -45,7 +45,7 @@ fn consult_yank_pop_picker_previews_cancels_and_accepts_selection() {
 
 #[test]
 fn history_length_alpha_sort_uses_length_then_alphabetical_without_history() {
-    use my_emacs::completion::{Completion, DisplaySort};
+    use omashu_emacs::completion::{Completion, DisplaySort};
     let completion = Completion::with_display_sort(
         vec!["zebra".into(), "beta".into(), "ant".into(), "able".into()],
         DisplaySort::HistoryLengthAlpha(Vec::new()),
@@ -55,7 +55,7 @@ fn history_length_alpha_sort_uses_length_then_alphabetical_without_history() {
 
 #[test]
 fn history_length_alpha_sort_keeps_recent_history_first() {
-    use my_emacs::completion::{Completion, DisplaySort};
+    use omashu_emacs::completion::{Completion, DisplaySort};
     let completion = Completion::with_display_sort(
         vec!["ant".into(), "beta".into(), "zebra".into(), "able".into()],
         DisplaySort::HistoryLengthAlpha(vec!["zebra".into(), "beta".into()]),

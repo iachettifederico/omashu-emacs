@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}, render::{bottom_area_layout, layout_frame_windows}, theme::Theme};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}, render::{bottom_area_layout, layout_frame_windows}, theme::Theme};
 
 fn editor_at(text: &str, point: usize) -> Editor {
     let mut buffer = Buffer::new();
@@ -46,7 +46,7 @@ fn yes_or_no_questions_accept_one_key_and_use_the_configured_suffix() {
     let mut editor = Editor::new(Buffer::new()).unwrap();
     let answer = Rc::new(RefCell::new(None));
     let received = Rc::clone(&answer);
-    editor.read("Continue?", my_emacs::minibuffer::MinibufferKind::YesOrNo, move |_, result| *received.borrow_mut() = result);
+    editor.read("Continue?", omashu_emacs::minibuffer::MinibufferKind::YesOrNo, move |_, result| *received.borrow_mut() = result);
     assert_eq!(editor.minibuffer().unwrap().display_prompt, "Continue? (y or n) ");
     editor.handle_key(Key::named(KeyBase::Char('y')));
     assert_eq!(answer.borrow().as_deref(), Some("y"));

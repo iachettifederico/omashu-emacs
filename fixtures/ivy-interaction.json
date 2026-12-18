@@ -307,9 +307,9 @@
       {
         "label": "initial",
         "prompt": "Find file: ",
-        "display_prompt": "6    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/8/.cache/ivy-files/",
+        "display_prompt": "6    Find file: ~/code/omashu-emacs/.cache/run/ivy-interaction/8/.cache/ivy-files/",
         "contents": "\n./\n../\ndir/\nalpha.txt\nbeta.txt\nquit.txt",
-        "minibuffer_text": "6    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/8/.cache/ivy-files/\n./\n../\ndir/\nalpha.txt\nbeta.txt\nquit.txt",
+        "minibuffer_text": "6    Find file: ~/code/omashu-emacs/.cache/run/ivy-interaction/8/.cache/ivy-files/\n./\n../\ndir/\nalpha.txt\nbeta.txt\nquit.txt",
         "candidate_lines": [
           "./",
           "../",
@@ -325,9 +325,9 @@
       {
         "label": "after-alpha",
         "prompt": "Find file: ",
-        "display_prompt": "1    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/8/.cache/ivy-files/",
+        "display_prompt": "1    Find file: ~/code/omashu-emacs/.cache/run/ivy-interaction/8/.cache/ivy-files/",
         "contents": "alpha\nalpha.txt",
-        "minibuffer_text": "1    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/8/.cache/ivy-files/\nalpha\nalpha.txt",
+        "minibuffer_text": "1    Find file: ~/code/omashu-emacs/.cache/run/ivy-interaction/8/.cache/ivy-files/\nalpha\nalpha.txt",
         "candidate_lines": [
           "alpha.txt"
         ],
@@ -347,9 +347,9 @@
       {
         "label": "before-ret",
         "prompt": "Find file: ",
-        "display_prompt": "1    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/9/.cache/ivy-files/",
+        "display_prompt": "1    Find file: ~/code/omashu-emacs/.cache/run/ivy-interaction/9/.cache/ivy-files/",
         "contents": "dir\ndir/",
-        "minibuffer_text": "1    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/9/.cache/ivy-files/\ndir\ndir/",
+        "minibuffer_text": "1    Find file: ~/code/omashu-emacs/.cache/run/ivy-interaction/9/.cache/ivy-files/\ndir\ndir/",
         "candidate_lines": [
           "dir/"
         ],
@@ -369,9 +369,9 @@
       {
         "label": "before-tab",
         "prompt": "Find file: ",
-        "display_prompt": "1    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/10/.cache/ivy-files/",
+        "display_prompt": "1    Find file: ~/code/omashu-emacs/.cache/run/ivy-interaction/10/.cache/ivy-files/",
         "contents": "dir\ndir/",
-        "minibuffer_text": "1    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/10/.cache/ivy-files/\ndir\ndir/",
+        "minibuffer_text": "1    Find file: ~/code/omashu-emacs/.cache/run/ivy-interaction/10/.cache/ivy-files/\ndir\ndir/",
         "candidate_lines": [
           "dir/"
         ],
@@ -384,7 +384,7 @@
         "prompt": "Find file: ",
         "display_prompt": "3    Find file: ",
         "contents": "\n./\n../\ninside.txt",
-        "minibuffer_text": "3    Find file: \n~/code/my-emacs/.cache/run/ivy-interaction/10/.cache/ivy-files/dir/\n\n./\n../\ninside.txt",
+        "minibuffer_text": "3    Find file: \n~/code/omashu-emacs/.cache/run/ivy-interaction/10/.cache/ivy-files/dir/\n\n./\n../\ninside.txt",
         "candidate_lines": [
           "./",
           "../",
@@ -408,7 +408,7 @@
         "prompt": "Find file: ",
         "display_prompt": "3    Find file: ",
         "contents": "\n./\n../\ninside.txt",
-        "minibuffer_text": "3    Find file: \n~/code/my-emacs/.cache/run/ivy-interaction/11/.cache/ivy-files/dir/\n\n./\n../\ninside.txt",
+        "minibuffer_text": "3    Find file: \n~/code/omashu-emacs/.cache/run/ivy-interaction/11/.cache/ivy-files/dir/\n\n./\n../\ninside.txt",
         "candidate_lines": [
           "./",
           "../",
@@ -421,9 +421,9 @@
       {
         "label": "after-del",
         "prompt": "Find file: ",
-        "display_prompt": "6    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/11/.cache/ivy-files/",
+        "display_prompt": "6    Find file: ~/code/omashu-emacs/.cache/run/ivy-interaction/11/.cache/ivy-files/",
         "contents": "\n./\n../\ndir/\nalpha.txt\nbeta.txt\nquit.txt",
-        "minibuffer_text": "6    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/11/.cache/ivy-files/\n./\n../\ndir/\nalpha.txt\nbeta.txt\nquit.txt",
+        "minibuffer_text": "6    Find file: ~/code/omashu-emacs/.cache/run/ivy-interaction/11/.cache/ivy-files/\n./\n../\ndir/\nalpha.txt\nbeta.txt\nquit.txt",
         "candidate_lines": [
           "./",
           "../",
@@ -450,9 +450,9 @@
       {
         "label": "before-ret",
         "prompt": "Find file: ",
-        "display_prompt": "0    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/12/.cache/ivy-files/",
+        "display_prompt": "0    Find file: ~/code/omashu-emacs/.cache/run/ivy-interaction/12/.cache/ivy-files/",
         "contents": "new-name.txt",
-        "minibuffer_text": "0    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/12/.cache/ivy-files/\nnew-name.txt",
+        "minibuffer_text": "0    Find file: ~/code/omashu-emacs/.cache/run/ivy-interaction/12/.cache/ivy-files/\nnew-name.txt",
         "candidate_lines": [],
         "selected_index": 0,
         "selected": null,
@@ -472,9 +472,9 @@
       {
         "label": "before-c-m-j",
         "prompt": "Find file: ",
-        "display_prompt": "0    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/13/.cache/ivy-files/",
+        "display_prompt": "0    Find file: ~/code/omashu-emacs/.cache/run/ivy-interaction/13/.cache/ivy-files/",
         "contents": "new-name-c-m-j.txt",
-        "minibuffer_text": "0    Find file: ~/code/my-emacs/.cache/run/ivy-interaction/13/.cache/ivy-files/\nnew-name-c-m-j.txt",
+        "minibuffer_text": "0    Find file: ~/code/omashu-emacs/.cache/run/ivy-interaction/13/.cache/ivy-files/\nnew-name-c-m-j.txt",
         "candidate_lines": [],
         "selected_index": 0,
         "selected": null,

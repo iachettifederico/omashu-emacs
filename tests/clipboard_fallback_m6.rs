@@ -20,9 +20,9 @@ fn wayland_fallback_drains_large_paste_and_times_out_nonreading_copy() {
     // SAFETY: this dedicated test binary has exactly one test.
     unsafe { std::env::set_var("PATH", path); }
 
-    let pasted = my_emacs::clipboard::wayland_get_text().expect("large fake wl-paste is drained");
+    let pasted = omashu_emacs::clipboard::wayland_get_text().expect("large fake wl-paste is drained");
     assert!(pasted.len() > 65_536);
     let started = Instant::now();
-    assert_eq!(my_emacs::clipboard::wayland_set_text(&"x".repeat(100_000)).unwrap_err(), "clipboard command timed out");
+    assert_eq!(omashu_emacs::clipboard::wayland_set_text(&"x".repeat(100_000)).unwrap_err(), "clipboard command timed out");
     assert!(started.elapsed() < Duration::from_secs(1), "copy timeout includes blocked stdin writer");
 }

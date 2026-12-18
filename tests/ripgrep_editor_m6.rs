@@ -1,6 +1,6 @@
 use std::{fs, time::{Duration, Instant}};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
 use tempfile::tempdir;
 
 fn key(notation: &str) -> Key { notation.parse().unwrap() }

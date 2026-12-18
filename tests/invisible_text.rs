@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key, mouse::{MouseEvent, MouseEventKind, MousePosition}, render::{bottom_area_layout, layout_frame_windows}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key, mouse::{MouseEvent, MouseEventKind, MousePosition}, render::{bottom_area_layout, layout_frame_windows}};
 
 fn org_buffer(text: &str) -> Buffer {
     let mut buffer = Buffer::new();
@@ -147,9 +147,9 @@ fn hidden_logical_lines_do_not_consume_body_rows() {
     let mut buffer = Buffer::new();
     buffer.insert_str("one\nhide-a\nhide-b\nhide-c\ntwo\n");
     buffer.set_invisible_ranges(vec![
-        my_emacs::invisible::InvisibleRange::new(4, 11),
-        my_emacs::invisible::InvisibleRange::new(11, 18),
-        my_emacs::invisible::InvisibleRange::new(18, 25),
+        omashu_emacs::invisible::InvisibleRange::new(4, 11),
+        omashu_emacs::invisible::InvisibleRange::new(11, 18),
+        omashu_emacs::invisible::InvisibleRange::new(18, 25),
     ]);
     let editor = Editor::new(buffer).unwrap();
     let bottom = bottom_area_layout(6, "", None);
@@ -191,7 +191,7 @@ fn multiple_cursors_normalize_and_paint_through_org_link_projection() {
 
     let bottom = bottom_area_layout(8, "", None);
     let frame = layout_frame_windows(30, 8, &bottom, editor.render_window_inputs(30, bottom.buffer_rows));
-    let rectangles = my_emacs::render::background_rectangles_with_fake_cursors(&frame, &editor.render_fake_cursors(&frame.windows));
+    let rectangles = omashu_emacs::render::background_rectangles_with_fake_cursors(&frame, &editor.render_fake_cursors(&frame.windows));
     assert_eq!(rectangles.iter().filter(|rectangle| rectangle.face == "mc/cursor-face").count(), 1);
 }
 

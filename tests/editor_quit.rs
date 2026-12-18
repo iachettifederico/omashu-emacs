@@ -1,6 +1,6 @@
 use std::{fs, str::FromStr};
 
-use my_emacs::{
+use omashu_emacs::{
     buffer::Buffer,
     editor::Editor,
     keys::{Key, KeyBase, Modifiers},

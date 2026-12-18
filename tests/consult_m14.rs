@@ -1,5 +1,5 @@
 use std::{fs, path::Path, process::Command};
-use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
 use serde_json::Value;
 use tempfile::tempdir;
 
@@ -118,11 +118,11 @@ fn consult_find_and_ripgrep_use_the_project_root() {
     fs::write(root.join("nested/needle.rs"), "fn needle() {}\n").unwrap();
     assert!(Command::new("git").args(["init", "-q"]).arg(&root).status().unwrap().success());
     let mut editor = Editor::new(Buffer::open(root.join("README.md")).unwrap()).unwrap();
-    my_emacs::project::reset_consult_file_enumeration_count();
+    omashu_emacs::project::reset_consult_file_enumeration_count();
     editor.handle_key(key("C-c")); editor.handle_key(key("f"));
     type_text(&mut editor, "needle");
     assert_eq!(editor.minibuffer().unwrap().candidates.iter().map(|c| c.text.as_str()).collect::<Vec<_>>(), ["nested/needle.rs"]);
-    assert_eq!(my_emacs::project::consult_file_enumeration_count(), 1, "opening consult-find enumerates once; filtering is in-memory");
+    assert_eq!(omashu_emacs::project::consult_file_enumeration_count(), 1, "opening consult-find enumerates once; filtering is in-memory");
     editor.handle_key(key("C-g"));
     editor.handle_key(key("C-c")); editor.handle_key(key("r"));
     assert!(editor.minibuffer().unwrap().display_prompt.contains("Ripgrep (Project project): #"));
@@ -191,7 +191,7 @@ fn wait_for_ripgrep(editor: &mut Editor) {
     panic!("consult-ripgrep did not produce candidates");
 }
 
-fn assert_ripgrep_candidates(view: &my_emacs::minibuffer::MinibufferView, snapshot: &Value) {
+fn assert_ripgrep_candidates(view: &omashu_emacs::minibuffer::MinibufferView, snapshot: &Value) {
     let mut actual = view.candidates.iter().map(|candidate| candidate.text.as_str()).collect::<Vec<_>>();
     let mut expected = snapshot["candidates"].as_array().unwrap().iter().map(|candidate| candidate.as_str().unwrap()).collect::<Vec<_>>();
     actual.sort_unstable();

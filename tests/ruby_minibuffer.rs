@@ -1,4 +1,4 @@
-use my_emacs::ruby::Ruby;
+use omashu_emacs::ruby::Ruby;
 
 #[test]
 fn nixpkgs_mruby_includes_fiber() {

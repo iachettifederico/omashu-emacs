@@ -7,7 +7,7 @@ use magit_faces::without_l38_hunk_body_faces;
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 use serde_json::Value;
 use support::git_repo::{GitRepo, MagitReplayRepo};
 

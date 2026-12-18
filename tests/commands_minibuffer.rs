@@ -1,6 +1,6 @@
 use std::{fs, str::FromStr};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
 use tempfile::tempdir;
 
 fn key(notation: &str) -> Key { Key::from_str(notation).unwrap() }
@@ -136,7 +136,7 @@ fn completing_read_tab_completes_without_finishing() {
 
 #[test]
 fn abbreviates_home_directory_like_emacs() {
-    use my_emacs::editor::abbreviate_home;
+    use omashu_emacs::editor::abbreviate_home;
     assert_eq!(abbreviate_home("/home/me/code/x", Some("/home/me")), "~/code/x");
     assert_eq!(abbreviate_home("/home/me", Some("/home/me")), "~");
     assert_eq!(abbreviate_home("/home/meow/x", Some("/home/me")), "/home/meow/x", "only whole path components");
@@ -197,7 +197,7 @@ fn find_file_dot_is_the_initial_selection_and_opens_dired() {
 
 #[test]
 fn find_file_dotdot_at_root_stays_at_root() {
-    use my_emacs::editor::normalize_directory;
+    use omashu_emacs::editor::normalize_directory;
     use std::path::Path;
     assert_eq!(normalize_directory(Path::new("/tmp/a/./../../../././dev")), Path::new("/dev"));
     assert_eq!(normalize_directory(Path::new("/../..")), Path::new("/"));

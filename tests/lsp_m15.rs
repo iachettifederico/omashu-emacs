@@ -2,7 +2,7 @@ use std::{fs, path::Path, sync::{Mutex, OnceLock}, thread, time::{Duration, Inst
 
 fn environment_lock() -> std::sync::MutexGuard<'static, ()> { static LOCK: OnceLock<Mutex<()>> = OnceLock::new(); LOCK.get_or_init(|| Mutex::new(())).lock().unwrap_or_else(|error| error.into_inner()) }
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
 use tempfile::tempdir;
 
 fn wait(editor: &mut Editor, log: &Path, predicate: impl Fn(&[serde_json::Value]) -> bool) {
@@ -130,7 +130,7 @@ fn wgrep_save_notifies_lsp_and_killing_buffers_closes_then_stops_the_server() {
 
 #[test]
 fn lsp_framing_handles_partial_and_multiple_utf8_messages() {
-    use my_emacs::lsp::{decode_frames, encode_message};
+    use omashu_emacs::lsp::{decode_frames, encode_message};
     let first = encode_message(&serde_json::json!({"jsonrpc":"2.0","method":"one","params":"é"})); let second = encode_message(&serde_json::json!({"jsonrpc":"2.0","method":"two"}));
     let mut bytes = first[..7].to_vec(); assert!(decode_frames(&mut bytes).unwrap().is_empty()); bytes.extend_from_slice(&first[7..]); bytes.extend_from_slice(&second);
     assert_eq!(decode_frames(&mut bytes).unwrap().iter().map(|value| value["method"].as_str().unwrap()).collect::<Vec<_>>(), ["one", "two"]);
@@ -143,7 +143,7 @@ fn lsp_completion_replaces_buffer_words_applies_utf16_text_edits_and_drops_stale
     let (_directory, log, mut editor) = setup(2, false, false);
     wait(&mut editor, &log, |logged| logged.iter().any(|message| message["method"] == "textDocument/didOpen"));
     editor.goto_char(0).unwrap();
-    editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char('e'))); editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char('m')));
+    editor.handle_key(Key::named(omashu_emacs::keys::KeyBase::Char('e'))); editor.handle_key(Key::named(omashu_emacs::keys::KeyBase::Char('m')));
     editor.tick(editor.next_deadline().unwrap());
     wait(&mut editor, &log, |logged| logged.iter().any(|message| message["method"] == "textDocument/completion"));
     wait_editor(&mut editor, |editor| editor.corfu_popup().is_some());
@@ -152,9 +152,9 @@ fn lsp_completion_replaces_buffer_words_applies_utf16_text_edits_and_drops_stale
     assert_eq!(editor.buffer().contents(), "emé😀éclair\n", "the UTF-16 textEdit replaces x after multibyte text");
 
     unsafe { std::env::set_var("FAKE_LSP_SLOW_COMPLETION", "1"); }
-    editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char('e'))); editor.tick(editor.next_deadline().unwrap());
+    editor.handle_key(Key::named(omashu_emacs::keys::KeyBase::Char('e'))); editor.tick(editor.next_deadline().unwrap());
     wait(&mut editor, &log, |logged| logged.iter().filter(|message| message["method"] == "textDocument/completion").count() == 2);
-    editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char('x')));
+    editor.handle_key(Key::named(omashu_emacs::keys::KeyBase::Char('x')));
     let deadline = Instant::now() + Duration::from_millis(250); while Instant::now() < deadline { editor.poll_processes(); thread::sleep(Duration::from_millis(5)); }
     assert!(editor.corfu_popup().is_none(), "a response from before an edit is ignored");
 }

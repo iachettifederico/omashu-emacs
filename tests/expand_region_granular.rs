@@ -1,6 +1,6 @@
 use std::{fs, str::FromStr};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 
 const RUBY_DEMO: &str = "# frozen_string_literal: true\n\nmodule Screencasts\n  # Renders an episode title.\n  class Episode < Base\n    attr_reader :title, :number\n\n    def initialize(title, number = 1)\n      @title = title\n      @number = number\n    end\n\n    def to_s\n      \"##{number}: #{title.upcase}\" if number.positive?\n    end\n  end\nend\n\nputs Screencasts::Episode.new(\"Ruby\", 42).to_s unless ENV[\"QUIET\"]\n";
 

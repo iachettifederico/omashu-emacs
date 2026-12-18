@@ -2,7 +2,7 @@ mod support;
 
 use std::{fs, process::Command, str::FromStr};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key, render::convert_key};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key, render::convert_key};
 use serde_json::Value;
 use winit::keyboard::{Key as WinitKey, ModifiersState, SmolStr};
 use support::git_repo::{GitRepo, MagitReplayRepo};
@@ -23,7 +23,7 @@ fn open_status(repository: &MagitReplayRepo) -> Editor {
     let request_id = editor.magit_status_request_id().expect("status request id");
     // The fixture builder is the Git oracle.  Deliver every read through the
     // public completion boundary, including optional config reads that may fail.
-    for (key, arguments) in my_emacs::editor::MAGIT_STATUS_READS.iter().copied() {
+    for (key, arguments) in omashu_emacs::editor::MAGIT_STATUS_READS.iter().copied() {
         // Every read the editor issues, with git's real stdout (failing reads print nothing).
         let output = optional_git_output(repository, arguments);
         editor.deliver_magit_status_result(request_id, key, output);
@@ -45,7 +45,7 @@ fn visible_recording(snapshot: &Value) -> String {
 }
 
 fn deliver_status_from_repository(editor: &mut Editor, repository: &MagitReplayRepo, request_id: u64) {
-    for (key, arguments) in my_emacs::editor::MAGIT_STATUS_READS.iter().copied() {
+    for (key, arguments) in omashu_emacs::editor::MAGIT_STATUS_READS.iter().copied() {
         // Every read the editor issues, with git's real stdout (failing reads print nothing).
         let output = optional_git_output(repository, arguments);
         editor.deliver_magit_status_result(request_id, key, output);
@@ -79,7 +79,7 @@ fn deliver_status(editor: &mut Editor, request_id: u64, subject: &str, file: &st
 fn deliver_status_document(editor: &mut Editor, request_id: u64, status: &str, subject: &str, unstaged_diff: &str, staged_diff: &str) {
     // Every read the editor issues; reads this synthetic status doesn't set print nothing,
     // as git does with no upstream, stash, conflict or rebase in progress.
-    for (key, _) in my_emacs::editor::MAGIT_STATUS_READS {
+    for (key, _) in omashu_emacs::editor::MAGIT_STATUS_READS {
         let output = match *key {
             "status" => status, "subject" => subject, "unstaged-diff" => unstaged_diff, "staged-diff" => staged_diff, _ => "",
         };

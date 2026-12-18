@@ -44,5 +44,5 @@ jobs:
       # Builds the package; its checkPhase runs the default Rust test suite.
       - run: nix build -L .#default
       # --help is parsed before the graphical frontend is initialized.
-      - run: ./result/bin/my-emacs --help 2>&1 | grep -F 'usage: my-emacs'
-      - run: ./result/bin/my-emacs-client 2>&1 | grep -F 'usage: my-emacs-client'
+      - run: ./result/bin/omashu-emacs --help 2>&1 | grep -F 'usage: omashu-emacs'
+      - run: ./result/bin/omashu-emacs-client 2>&1 | grep -F 'usage: omashu-emacs-client'

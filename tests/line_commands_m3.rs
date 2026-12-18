@@ -1,6 +1,6 @@
 mod support;
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 use support::oracle;
 
 #[test]

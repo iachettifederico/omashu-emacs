@@ -337,7 +337,7 @@ fn partial_completion_matches(candidates: &[String], input: &str) -> Vec<(String
 
 /// `partial-completion` matches each path component as a prefix, expanding an
 /// input component across `-`, `.`, and `_` word boundaries.  It deliberately
-/// is not a whole-path subsequence match: `~/c/m-e` means `~/code/my-emacs`,
+/// is not a whole-path subsequence match: `~/c/m-e` means `~/code/omashu-emacs`,
 /// not arbitrary characters scattered through a file name.
 fn partial_completion_ranges(candidate: &str, input: &str) -> Option<Vec<MatchRange>> {
     let candidate_components: Vec<_> = candidate.split('/').collect();

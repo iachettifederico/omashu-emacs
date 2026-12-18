@@ -7,17 +7,17 @@
 
 (defconst backups-record--home
   (or (getenv "HOME") (error "record-backups.el requires an isolated HOME")))
-(defconst backups-record--data (expand-file-name ".my-emacs" backups-record--home))
+(defconst backups-record--data (expand-file-name ".omashu-emacs" backups-record--home))
 (setq user-emacs-directory (file-name-as-directory backups-record--data))
 (make-directory user-emacs-directory t)
 (defconst backups-record--root
   (progn (make-directory ".cache" t)
-         (make-temp-file (expand-file-name ".cache/my-emacs-backups-" default-directory) t)))
+         (make-temp-file (expand-file-name ".cache/omashu-emacs-backups-" default-directory) t)))
 
 (defun backups-record--normalize (value root)
   (if (stringp value)
       (replace-regexp-in-string (regexp-quote root) "<ROOT>"
-                                (replace-regexp-in-string "~/.my-emacs" "<DATA>"
+                                (replace-regexp-in-string "~/.omashu-emacs" "<DATA>"
                                                           (replace-regexp-in-string (regexp-quote backups-record--data) "<DATA>" value t t) t t) t t)
     value))
 

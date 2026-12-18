@@ -1,4 +1,4 @@
-use my_emacs::render::{background_rectangles, FrameWindowLayout, VisibleRow, WindowRenderLayout};
+use omashu_emacs::render::{background_rectangles, FrameWindowLayout, VisibleRow, WindowRenderLayout};
 
 fn window(id: usize, edges: [usize; 4], selected: bool, cursor: Option<(usize, usize)>) -> WindowRenderLayout {
     WindowRenderLayout {
@@ -13,7 +13,7 @@ fn window(id: usize, edges: [usize; 4], selected: bool, cursor: Option<(usize, u
         mode_line_row: edges[3] - 1,
         text_columns: edges[2] - edges[0],
         top_line: 0,
-        cursor: cursor.map(|(row, column)| (row, column, my_emacs::render::CursorStyle::Filled)),
+        cursor: cursor.map(|(row, column)| (row, column, omashu_emacs::render::CursorStyle::Filled)),
         region: vec![],
         selected,
     }
@@ -35,7 +35,7 @@ fn selected_window_gets_a_full_width_hl_line_behind_region_and_text() {
 
     let rectangles = background_rectangles(&frame);
     assert_eq!(rectangles.iter().filter(|rectangle| rectangle.face == "hl-line").collect::<Vec<_>>().as_slice(),
-        &[&my_emacs::render::BackgroundRectangle { row: 3, start_col: 0, end_col: 40, face: "hl-line" }]);
+        &[&omashu_emacs::render::BackgroundRectangle { row: 3, start_col: 0, end_col: 40, face: "hl-line" }]);
     let hl = rectangles.iter().position(|rectangle| rectangle.face == "hl-line").unwrap();
     let cursor = rectangles.iter().position(|rectangle| rectangle.face == "cursor").unwrap();
     assert!(hl < cursor, "the current-line background is behind the cursor and text");

@@ -7,7 +7,7 @@
 
 use std::{fs, path::PathBuf, process::Command, str::FromStr, time::{Duration, Instant}};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 use regex::Regex;
 
 #[derive(Clone, Debug)]
@@ -51,10 +51,10 @@ pub struct Divergence {
 
 /// Converts recorded one-based SGR terminal cells at the replay boundary into the
 /// renderer's shared frame-cell convention (M10 verify finding 1).
-fn terminal_mouse_position(sgr: &regex::Captures<'_>, name: &str) -> Result<my_emacs::mouse::MousePosition, String> {
+fn terminal_mouse_position(sgr: &regex::Captures<'_>, name: &str) -> Result<omashu_emacs::mouse::MousePosition, String> {
     let column = sgr[2].parse().map_err(|error| format!("{name}: SGR column: {error}"))?;
     let row = sgr[3].parse().map_err(|error| format!("{name}: SGR row: {error}"))?;
-    Ok(my_emacs::mouse::MousePosition::terminal_cell(column, row))
+    Ok(omashu_emacs::mouse::MousePosition::terminal_cell(column, row))
 }
 
 impl ReplayReport {
@@ -98,8 +98,8 @@ pub fn replay_mouse() -> Result<ReplayReport, String> {
             for sgr in sgr_re.captures_iter(&bytes) {
                 let code: u8 = sgr[1].parse().map_err(|error| format!("{name}: SGR button: {error}"))?;
                 let position = terminal_mouse_position(&sgr, &name)?;
-                let kind = if &sgr[4] == "m" { my_emacs::mouse::MouseEventKind::Up } else if code & 32 != 0 { my_emacs::mouse::MouseEventKind::Drag } else { my_emacs::mouse::MouseEventKind::Down };
-                editor.handle_mouse_with_gutter(my_emacs::mouse::MouseEvent::new(kind, position, my_emacs::keys::Modifiers::default(), now), gutter);
+                let kind = if &sgr[4] == "m" { omashu_emacs::mouse::MouseEventKind::Up } else if code & 32 != 0 { omashu_emacs::mouse::MouseEventKind::Drag } else { omashu_emacs::mouse::MouseEventKind::Down };
+                editor.handle_mouse_with_gutter(omashu_emacs::mouse::MouseEvent::new(kind, position, omashu_emacs::keys::Modifiers::default(), now), gutter);
             }
         }
         let snapshot = recorded.iter().find(|value| value.get("name").and_then(serde_json::Value::as_str) == Some(&name)).and_then(|value| value.get("snapshots")).and_then(serde_json::Value::as_array).and_then(|items| items.last()).ok_or_else(|| format!("{name}: no recorded snapshot"))?;
@@ -179,7 +179,7 @@ fn replay_mouse_s4(group: &str, targets: bool) -> Result<ReplayReport, String> {
                     if find_file_case && code & 64 == 0 && &sgr[4] == "M"
                         && let Some(view) = editor.minibuffer()
                     {
-                        let layout = my_emacs::render::bottom_area_layout(21, "", Some(&view));
+                        let layout = omashu_emacs::render::bottom_area_layout(21, "", Some(&view));
                         if let Some(row) = position.row.checked_sub(layout.buffer_rows + 1)
                             && let Some(candidate) = view.candidates.get(row)
                         {
@@ -187,11 +187,11 @@ fn replay_mouse_s4(group: &str, targets: bool) -> Result<ReplayReport, String> {
                         }
                     }
                     if !targets && code & 64 != 0 {
-                        let direction = if code & 1 == 0 { my_emacs::mouse::WheelDirection::Up } else { my_emacs::mouse::WheelDirection::Down };
-                        editor.handle_wheel(my_emacs::mouse::WheelEvent::new(direction, position, Default::default(), now));
+                        let direction = if code & 1 == 0 { omashu_emacs::mouse::WheelDirection::Up } else { omashu_emacs::mouse::WheelDirection::Down };
+                        editor.handle_wheel(omashu_emacs::mouse::WheelEvent::new(direction, position, Default::default(), now));
                     } else {
-                        let kind = if &sgr[4] == "m" { my_emacs::mouse::MouseEventKind::Up } else if code & 32 != 0 { my_emacs::mouse::MouseEventKind::Drag } else { my_emacs::mouse::MouseEventKind::Down };
-                        editor.handle_mouse_with_gutter(my_emacs::mouse::MouseEvent::new(kind, position, Default::default(), now), false);
+                        let kind = if &sgr[4] == "m" { omashu_emacs::mouse::MouseEventKind::Up } else if code & 32 != 0 { omashu_emacs::mouse::MouseEventKind::Drag } else { omashu_emacs::mouse::MouseEventKind::Down };
+                        editor.handle_mouse_with_gutter(omashu_emacs::mouse::MouseEvent::new(kind, position, Default::default(), now), false);
                     }
                     if let Some(view) = editor.minibuffer() {
                         let selected = view.candidates.iter().find(|candidate| candidate.selected).map(|candidate| candidate.text.clone());
@@ -306,10 +306,10 @@ pub fn replay_mouse_buttons() -> Result<ReplayReport, String> {
                 now += Duration::from_secs_f64(event[1].parse::<f64>().map_err(|error| error.to_string())?);
                 for sgr in sgr_re.captures_iter(event[2].replace("\\e", "\x1b").as_str()) {
                     let code: u8 = sgr[1].parse().map_err(|error| format!("{name}: SGR button: {error}"))?;
-                    let button = match code & 3 { 1 => my_emacs::mouse::MouseButton::Middle, 2 => my_emacs::mouse::MouseButton::Right, other => return Err(format!("{name}: unsupported SGR button {other}")) };
-                    let kind = if &sgr[4] == "m" { my_emacs::mouse::MouseEventKind::Up } else if code & 32 != 0 { my_emacs::mouse::MouseEventKind::Drag } else { my_emacs::mouse::MouseEventKind::Down };
+                    let button = match code & 3 { 1 => omashu_emacs::mouse::MouseButton::Middle, 2 => omashu_emacs::mouse::MouseButton::Right, other => return Err(format!("{name}: unsupported SGR button {other}")) };
+                    let kind = if &sgr[4] == "m" { omashu_emacs::mouse::MouseEventKind::Up } else if code & 32 != 0 { omashu_emacs::mouse::MouseEventKind::Drag } else { omashu_emacs::mouse::MouseEventKind::Down };
                     let position = terminal_mouse_position(&sgr, &name)?;
-                    editor.handle_mouse_with_gutter(my_emacs::mouse::MouseEvent::with_button(button, kind, position, Default::default(), now), false);
+                    editor.handle_mouse_with_gutter(omashu_emacs::mouse::MouseEvent::with_button(button, kind, position, Default::default(), now), false);
                 }
             }
             let snapshot = expected.get("snapshots").and_then(serde_json::Value::as_array).and_then(|snapshots| snapshots.get(index)).ok_or_else(|| format!("{name}: missing snapshot {index}"))?;
@@ -349,9 +349,9 @@ pub fn replay_mouse_wheel() -> Result<ReplayReport, String> {
                 now += Duration::from_secs_f64(event[1].parse::<f64>().map_err(|error| error.to_string())?);
                 for sgr in sgr_re.captures_iter(event[2].replace("\\e", "\x1b").as_str()) {
                     let code: u8 = sgr[1].parse().map_err(|error| format!("{name}: SGR button: {error}"))?;
-                    let modifiers = my_emacs::keys::Modifiers { ctrl: code & 16 != 0, shift: code & 4 != 0, ..Default::default() };
-                    let direction = if code & 1 == 0 { my_emacs::mouse::WheelDirection::Up } else { my_emacs::mouse::WheelDirection::Down };
-                    editor.handle_wheel(my_emacs::mouse::WheelEvent::new(direction, terminal_mouse_position(&sgr, &name)?, modifiers, now));
+                    let modifiers = omashu_emacs::keys::Modifiers { ctrl: code & 16 != 0, shift: code & 4 != 0, ..Default::default() };
+                    let direction = if code & 1 == 0 { omashu_emacs::mouse::WheelDirection::Up } else { omashu_emacs::mouse::WheelDirection::Down };
+                    editor.handle_wheel(omashu_emacs::mouse::WheelEvent::new(direction, terminal_mouse_position(&sgr, &name)?, modifiers, now));
                 }
             }
             let snapshot = expected.get("snapshots").and_then(serde_json::Value::as_array).and_then(|snapshots| snapshots.get(index)).ok_or_else(|| format!("{name}: missing snapshot {index}"))?;
@@ -419,7 +419,7 @@ pub fn replay_dired() -> Result<ReplayReport, String> {
         let mut editor = Editor::new(Buffer::new())?;
         if name == "listing hidden omit off" { editor.set_dired_omit(false); }
         for key in ["C-x", "d"] { editor.handle_key(Key::from_str(key).unwrap()); }
-        for character in fixture.to_string_lossy().chars() { editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char(character))); }
+        for character in fixture.to_string_lossy().chars() { editor.handle_key(Key::named(omashu_emacs::keys::KeyBase::Char(character))); }
         editor.handle_key(Key::from_str("RET").unwrap());
         if name.contains("opens file") || matches!(name, "mark unmark and unmark all" | "delete flagged confirmation and tree" | "delete at point prompt and result" | "rename prompt and listing" | "copy prompt and result" | "rename existing name error") {
             for _ in 0..4 { editor.handle_key(Key::from_str("n").unwrap()); }
@@ -633,14 +633,14 @@ fn feed_fixture_key(editor: &mut Editor, notation: &str, case: &str) -> Result<(
     if notation.chars().count() == 1 || named || modified {
         editor.handle_key(Key::from_str(notation).map_err(|error| format!("{case}: invalid key {notation}: {error}"))?);
     } else {
-        for character in notation.chars() { editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char(character))); }
+        for character in notation.chars() { editor.handle_key(Key::named(omashu_emacs::keys::KeyBase::Char(character))); }
     }
     Ok(())
 }
 
 fn select_buffer(editor: &mut Editor, name: &str) -> Result<(), String> {
     editor.run_command_by_name("switch-to-buffer")?;
-    for character in name.chars() { editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char(character))); }
+    for character in name.chars() { editor.handle_key(Key::named(omashu_emacs::keys::KeyBase::Char(character))); }
     editor.handle_key(Key::from_str("RET").expect("static return key is valid"));
     Ok(())
 }
@@ -870,7 +870,7 @@ fn replay_undo_cases(cases_source: &str, results_source: &str) -> Result<ReplayR
                 .ok_or_else(|| format!("{name}: action has no :keys"))?.1.trim())?;
             for notation in keys.split_whitespace() {
                 if notation.chars().count() > 1 && !notation.contains('-') && notation != "RET" && notation != "DEL" && notation != "TAB" {
-                    for character in notation.chars() { editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char(character))); }
+                    for character in notation.chars() { editor.handle_key(Key::named(omashu_emacs::keys::KeyBase::Char(character))); }
                 } else {
                     editor.handle_key(Key::from_str(notation).map_err(|error| format!("{name}: invalid key {notation}: {error}"))?);
                 }
@@ -945,7 +945,7 @@ fn replay_consult_cases(cases_source: &str, results_source: &str) -> Result<Repl
         // spec overrides; the intended behavior is asserted by a dedicated test (navigation-m6 L9).
         let diverge = case_fields.iter().find(|(key, _)| key == ":diverge").map(|(_, value)| parse_lisp_string(value)).transpose()?;
         if let Some(reason) = &diverge { report.divergences.push(Divergence { name: name.clone(), reason: reason.clone(), after: String::new(), kill: None, error: None }); }
-        let clipboard = my_emacs::clipboard::InMemoryClipboard::new();
+        let clipboard = omashu_emacs::clipboard::InMemoryClipboard::new();
         let (temporary, mut editor) = if name.contains("consult-ripgrep") {
             let (temporary, root) = consult_project_fixture()?;
             let path = if name.contains("current directory") { root.join("src/alpha.txt") } else { root.join("README.md") };
@@ -1315,7 +1315,7 @@ fn run_action(editor: &mut Editor, action: &Action) -> Result<(), String> {
             Ok(())
         }
         Action::SelfInsert(character) => {
-            editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char(*character)));
+            editor.handle_key(Key::named(omashu_emacs::keys::KeyBase::Char(*character)));
             Ok(())
         }
     }
@@ -1346,7 +1346,7 @@ fn compare_option(mismatches: &mut Vec<String>, case: &str, field: &str, expecte
 
 /// Puts point at the start of the dired entry named `name` (as `dired-goto-file` does), by searching
 /// the listing the editor actually renders rather than assuming its line layout.
-fn dired_goto_name(editor: &mut my_emacs::editor::Editor, name: &str) -> Result<(), String> {
+fn dired_goto_name(editor: &mut omashu_emacs::editor::Editor, name: &str) -> Result<(), String> {
     let contents = editor.buffer().contents();
     let mut line_start = 0;
     for line in contents.split_inclusive('\n') {

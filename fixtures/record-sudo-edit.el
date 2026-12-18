@@ -5,7 +5,7 @@
 
 (require 'json)
 (defconst sudo-edit-record--home (or (getenv "HOME") (error "requires isolated HOME")))
-(setq user-emacs-directory (file-name-as-directory (expand-file-name ".my-emacs" sudo-edit-record--home)))
+(setq user-emacs-directory (file-name-as-directory (expand-file-name ".omashu-emacs" sudo-edit-record--home)))
 (load (or (getenv "SUDO_EDIT_SOURCE") (error "SUDO_EDIT_SOURCE must name sudo-edit.el")) nil nil t)
 
 (let* ((root (make-temp-file "sudo-edit-record-" t))

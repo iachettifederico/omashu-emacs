@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Modifiers, mouse::{MousePosition, WheelDirection, WheelEvent}, render::{minimum_window_size, RenderMetrics, MAX_FONT_SIZE, MIN_FONT_SIZE}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Modifiers, mouse::{MousePosition, WheelDirection, WheelEvent}, render::{minimum_window_size, RenderMetrics, MAX_FONT_SIZE, MIN_FONT_SIZE}};
 
 fn control_wheel(editor: &mut Editor, direction: WheelDirection) {
     editor.handle_wheel(WheelEvent::new(direction, MousePosition::cell(1, 1), Modifiers { ctrl: true, ..Modifiers::default() }, Duration::ZERO));

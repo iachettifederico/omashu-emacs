@@ -7,7 +7,7 @@ use std::{fs, str::FromStr, thread, time::{Duration, Instant}};
 use std::os::unix::fs::{symlink, PermissionsExt};
 use magit_faces::without_l38_hunk_body_faces;
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 use serde_json::Value;
 use support::git_repo::MagitReplayRepo;
 

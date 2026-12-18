@@ -1,6 +1,6 @@
 use std::{fs, path::Path};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
 
 fn fixture() -> tempfile::TempDir {
     let directory = tempfile::tempdir().unwrap();

@@ -1,6 +1,6 @@
 use std::{str::FromStr, time::Duration};
 
-use my_emacs::{
+use omashu_emacs::{
     buffer::Buffer,
     clipboard::InMemoryClipboard,
     editor::Editor,
@@ -88,8 +88,8 @@ fn double_click_publishes_immediately_and_middle_click_yanks_this_editors_primar
     assert_eq!(clipboard.primary_text().as_deref(), Some("alpha"));
 
     let click = MousePosition::cell(7, 1);
-    editor.handle_mouse_with_gutter(MouseEvent::with_button(my_emacs::mouse::MouseButton::Middle, MouseEventKind::Down, click, Default::default(), at + Duration::from_millis(20)), false);
-    editor.handle_mouse_with_gutter(MouseEvent::with_button(my_emacs::mouse::MouseButton::Middle, MouseEventKind::Up, click, Default::default(), at + Duration::from_millis(21)), false);
+    editor.handle_mouse_with_gutter(MouseEvent::with_button(omashu_emacs::mouse::MouseButton::Middle, MouseEventKind::Down, click, Default::default(), at + Duration::from_millis(20)), false);
+    editor.handle_mouse_with_gutter(MouseEvent::with_button(omashu_emacs::mouse::MouseButton::Middle, MouseEventKind::Up, click, Default::default(), at + Duration::from_millis(21)), false);
     assert_eq!(editor.buffer().contents(), "alpha alpha");
 }
 
@@ -99,7 +99,7 @@ fn double_click_publishes_immediately_and_middle_click_yanks_this_editors_primar
 #[test]
 #[ignore = "needs a Wayland session with wl-clipboard"]
 fn keyboard_region_reaches_the_system_primary_selection() {
-    let mut buffer = my_emacs::buffer::Buffer::new();
+    let mut buffer = omashu_emacs::buffer::Buffer::new();
     buffer.insert_str("probe-primary-xyz rest");
     let mut editor = Editor::with_system_clipboard(buffer).unwrap();
     press(&mut editor, "M-<");

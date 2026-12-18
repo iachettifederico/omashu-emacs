@@ -1,6 +1,6 @@
 use std::{fs, path::PathBuf, str::FromStr};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::Key};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::Key};
 use serde_json::Value;
 
 const POINT: char = '▮';
@@ -61,7 +61,7 @@ fn indent_region_is_available_from_m_x() {
     let case = fixture["cases"].as_array().unwrap().iter().find(|case| case["name"] == "ruby indent region").unwrap();
     let mut editor = setup(case);
     editor.handle_key(key("M-x"));
-    for character in "indent-region".chars() { editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char(character))); }
+    for character in "indent-region".chars() { editor.handle_key(Key::named(omashu_emacs::keys::KeyBase::Char(character))); }
     editor.handle_key(key("RET"));
     assert_recorded(&editor, case);
 }
@@ -81,7 +81,7 @@ fn literal_tabs_use_the_recorded_two_column_stops_for_vertical_motion() {
 fn tab_still_completes_an_m_x_minibuffer() {
     let mut editor = Editor::new(Buffer::new()).unwrap();
     editor.handle_key(key("M-x"));
-    for character in "indent-reg".chars() { editor.handle_key(Key::named(my_emacs::keys::KeyBase::Char(character))); }
+    for character in "indent-reg".chars() { editor.handle_key(Key::named(omashu_emacs::keys::KeyBase::Char(character))); }
     editor.handle_key(key("TAB"));
     assert!(editor.minibuffer().expect("completion remains active").display_prompt.ends_with("indent-region"));
 }
@@ -93,7 +93,7 @@ fn tab_still_toggles_a_magit_section() {
     let mut editor = Editor::new(buffer).unwrap();
     editor.run_command_by_name("magit-status").unwrap();
     let request = editor.magit_status_request_id().expect("status request");
-    for (key, _) in my_emacs::editor::MAGIT_STATUS_READS {
+    for (key, _) in omashu_emacs::editor::MAGIT_STATUS_READS {
         let output = match *key {
             "status" => "## main\n M tracked.txt\n",
             "subject" => "subject\n",

@@ -1808,7 +1808,7 @@ impl Editor {
         });
     }
 
-    /// S6 divergence: native export identifies itself as my-emacs rather than Emacs.
+    /// S6 divergence: native export identifies itself as omashu-emacs rather than Emacs.
     fn start_org_export_dispatcher(&mut self) {
         let mut state = self.state.borrow_mut();
         state.org_export_dispatcher = Some(OrgExportDispatcher::Export);
@@ -1847,10 +1847,10 @@ impl Editor {
         let (source, path, title, author) = {
             let buffer = self.buffer();
             let source = buffer.contents();
-            let metadata = crate::org_export::metadata_from_org(&source, "my-emacs 0.1.0");
+            let metadata = crate::org_export::metadata_from_org(&source, "omashu-emacs 0.1.0");
             (source, buffer.file_path().map(Path::to_path_buf), metadata.title, metadata.author)
         };
-        let html = crate::org_export::full(&source, crate::org_export::Metadata { title, author, generator: "my-emacs 0.1.0".into() });
+        let html = crate::org_export::full(&source, crate::org_export::Metadata { title, author, generator: "omashu-emacs 0.1.0".into() });
         if buffer_output {
             let name = "*Org HTML Export*";
             let mut state = self.state.borrow_mut();
@@ -2235,7 +2235,7 @@ impl Editor {
 
     /// Runs lifecycle hooks without letting a configuration error unwind a file visit.
     fn run_ruby_hooks(&mut self, event: &str) {
-        if let Err(error) = self.ruby.eval(&format!("Editor.__run_hooks({event:?})"), "<my-emacs hooks>") {
+        if let Err(error) = self.ruby.eval(&format!("Editor.__run_hooks({event:?})"), "<omashu-emacs hooks>") {
             self.state.borrow_mut().echo_message = error;
         }
     }
@@ -2311,7 +2311,7 @@ impl Editor {
         self.start_lsp_format_requests();
         let events = self.lsp.drain(); let changed = !events.is_empty();
         for (key, message) in events {
-            if message["method"] == "$/my-emacs-crashed" { self.lsp_buffers.retain(|_, buffer| buffer.key != key); self.state.borrow_mut().echo_message = format!("LSP server crashed for {}", key.root.display()); continue; }
+            if message["method"] == "$/omashu-emacs-crashed" { self.lsp_buffers.retain(|_, buffer| buffer.key != key); self.state.borrow_mut().echo_message = format!("LSP server crashed for {}", key.root.display()); continue; }
             if let (Some(id), Some(method)) = (message.get("id").cloned(), message.get("method").and_then(serde_json::Value::as_str)) {
                 let result = match method { "window/workDoneProgress/create" => serde_json::Value::Null, "workspace/configuration" => serde_json::json!([]), _ => serde_json::Value::Null };
                 let _ = self.lsp.respond(&key, id, result); continue;
@@ -2475,7 +2475,7 @@ impl Editor {
         std::env::var_os("XDG_CONFIG_HOME")
             .map(PathBuf::from)
             .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
-            .map(|directory| directory.join("my-emacs/init.rb"))
+            .map(|directory| directory.join("omashu-emacs/init.rb"))
     }
 
     /// Which-key popup rows, rendered above the echo area after its idle delay.
@@ -3002,7 +3002,7 @@ impl Editor {
         }
         if self.lsp_buffers.is_empty() { self.quit_lsp(); }
         // Proc locals are VM-owned, so release their entry as the Buffer dies.
-        if let Err(error) = self.ruby.eval(&format!("Editor.__forget_buffer({killed_id})"), "<my-emacs buffer cleanup>") {
+        if let Err(error) = self.ruby.eval(&format!("Editor.__forget_buffer({killed_id})"), "<omashu-emacs buffer cleanup>") {
             self.state.borrow_mut().echo_message = error;
         }
         true
@@ -4875,17 +4875,17 @@ impl Editor {
         let operation_id = self.next_magit_operation_id();
         static NEXT_SESSION: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let session = NEXT_SESSION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let channel = std::env::temp_dir().join(format!("my-emacs-editor-{}-{session}", std::process::id()));
+        let channel = std::env::temp_dir().join(format!("omashu-emacs-editor-{}-{session}", std::process::id()));
         if let Err(error) = fs::create_dir_all(&channel) { self.command_error(error.to_string()); return; }
-        let editor = String::from("sh -c 'rm -f \"$MY_EMACS_EDITOR_CHANNEL/done\" \"$MY_EMACS_EDITOR_CHANNEL/ready\"; printf %s \"$1\" > \"$MY_EMACS_EDITOR_CHANNEL/ready\"; \
-            while [ ! -e \"$MY_EMACS_EDITOR_CHANNEL/done\" ]; do sleep 0.02; kill -0 \"$MY_EMACS_PID\" 2>/dev/null || exit 1; done; \
-            exit \"$(cat \"$MY_EMACS_EDITOR_CHANNEL/done\")\"' my-emacs-editor");
+        let editor = String::from("sh -c 'rm -f \"$OMASHU_EMACS_EDITOR_CHANNEL/done\" \"$OMASHU_EMACS_EDITOR_CHANNEL/ready\"; printf %s \"$1\" > \"$OMASHU_EMACS_EDITOR_CHANNEL/ready\"; \
+            while [ ! -e \"$OMASHU_EMACS_EDITOR_CHANNEL/done\" ]; do sleep 0.02; kill -0 \"$OMASHU_EMACS_PID\" 2>/dev/null || exit 1; done; \
+            exit \"$(cat \"$OMASHU_EMACS_EDITOR_CHANNEL/done\")\"' omashu-emacs-editor");
         let mut environment: Vec<(std::ffi::OsString, std::ffi::OsString)> = self.process_environment_for(&repository).into_iter()
-            .filter(|(name, _)| name != "GIT_EDITOR" && name != "GIT_SEQUENCE_EDITOR" && name != "MY_EMACS_EDITOR_CHANNEL" && name != "MY_EMACS_PID").collect();
+            .filter(|(name, _)| name != "GIT_EDITOR" && name != "GIT_SEQUENCE_EDITOR" && name != "OMASHU_EMACS_EDITOR_CHANNEL" && name != "OMASHU_EMACS_PID").collect();
         environment.push(("GIT_EDITOR".into(), editor.clone().into()));
         environment.push(("GIT_SEQUENCE_EDITOR".into(), editor.into()));
-        environment.push(("MY_EMACS_EDITOR_CHANNEL".into(), channel.clone().into()));
-        environment.push(("MY_EMACS_PID".into(), std::process::id().to_string().into()));
+        environment.push(("OMASHU_EMACS_EDITOR_CHANNEL".into(), channel.clone().into()));
+        environment.push(("OMASHU_EMACS_PID".into(), std::process::id().to_string().into()));
         let saved_windows = self.state.borrow().windows.clone();
         let waiting_editor = MagitWaitingEditorSession { repository: repository.clone(), saved_windows, channel: channel.clone(), tag: tag.into(), operation_id, file: None, outcome: None };
         if let Err(error) = self.begin_git_workflow(GitCommand::new(repository.clone(), command, crate::git::GitCommandKind::Mutation).with_environment(environment).with_tag(tag), operation_id) {
@@ -5421,7 +5421,7 @@ impl Editor {
         if let Err(error) = fs::create_dir_all(parent) { self.finish_magit_workflow(&repository, operation_id); self.command_error(format!("Write {}: {error}", file.display())); return; }
         static NEXT_IGNORE_TEMP: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let serial = NEXT_IGNORE_TEMP.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let temporary = parent.join(format!(".{}.my-emacs-{}-{serial}", file.file_name().unwrap_or_default().to_string_lossy(), std::process::id()));
+        let temporary = parent.join(format!(".{}.omashu-emacs-{}-{serial}", file.file_name().unwrap_or_default().to_string_lossy(), std::process::id()));
         let mut temporary_file = match fs::OpenOptions::new().write(true).create_new(true).open(&temporary) {
             Ok(file) => file,
             Err(error) => { self.finish_magit_workflow(&repository, operation_id); self.command_error(format!("Write {}: {error}", file.display())); return; }
@@ -7555,7 +7555,7 @@ fn copy_then_link_no_replace(old: &Path, new: &Path) -> io::Result<()> {
     use std::{fs::OpenOptions, sync::atomic::{AtomicUsize, Ordering}};
     static TEMPORARY: AtomicUsize = AtomicUsize::new(0);
     let directory = new.parent().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "destination has no parent directory"))?;
-    let temporary = directory.join(format!(".my-emacs-rename-{}-{}.tmp", std::process::id(), TEMPORARY.fetch_add(1, Ordering::Relaxed)));
+    let temporary = directory.join(format!(".omashu-emacs-rename-{}-{}.tmp", std::process::id(), TEMPORARY.fetch_add(1, Ordering::Relaxed)));
     let result = (|| -> io::Result<()> {
         let mut input = fs::File::open(old)?;
         let permissions = input.metadata()?.permissions();
@@ -7884,7 +7884,7 @@ fn write_data_atomically(directory: &Path, name: &str, contents: &str) -> io::Re
     use std::{io::Write, sync::atomic::{AtomicUsize, Ordering}};
     static TEMPORARY: AtomicUsize = AtomicUsize::new(0);
     fs::create_dir_all(directory)?;
-    let temporary = directory.join(format!(".{name}.my-emacs-{}-{}.tmp", std::process::id(), TEMPORARY.fetch_add(1, Ordering::Relaxed)));
+    let temporary = directory.join(format!(".{name}.omashu-emacs-{}-{}.tmp", std::process::id(), TEMPORARY.fetch_add(1, Ordering::Relaxed)));
     let result = (|| -> io::Result<()> {
         let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&temporary)?;
         file.write_all(contents.as_bytes())?;
@@ -7901,7 +7901,7 @@ fn parse_host_number(value: &str, name: &str) -> Result<usize, String> {
 }
 
 /// ob-mermaid's temporary input file for one Babel run; deleted when the run ends.
-fn mermaid_input_path(generation: u64) -> PathBuf { std::env::temp_dir().join(format!("my-emacs-mermaid-{}-{generation}.mmd", std::process::id())) }
+fn mermaid_input_path(generation: u64) -> PathBuf { std::env::temp_dir().join(format!("omashu-emacs-mermaid-{}-{generation}.mmd", std::process::id())) }
 
 #[cfg(test)]
 mod no_replace_rename_tests {

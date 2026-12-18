@@ -4,10 +4,10 @@
 set -euo pipefail
 unset GIT_EDITOR
 
-root=$(mktemp -d /tmp/my-emacs-server-XXXXXX)
+root=$(mktemp -d /tmp/omashu-emacs-server-XXXXXX)
 home="$root/home"
 socket="$root/socket"
-name="my-emacs-server-fixture-$$"
+name="omashu-emacs-server-fixture-$$"
 ready="$root/ready"
 control="$root/control"
 events="$root/events.jsonl"

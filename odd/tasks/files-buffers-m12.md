@@ -2,7 +2,7 @@
 
 Port the user's files-and-buffers configuration (plus indentation defaults and word wrap) from
 `~/.emacs.d/Readme.org`, with real Emacs as the oracle (port-from-emacs). Branch `feat/files-buffers-m12`.
-Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
+Editor data lives in `~/.omashu-emacs` (L2); `~/.emacs.d` stays read-only.
 
 ## Specs
 
@@ -31,12 +31,12 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
 - S4: Backups. features.org: "versioned backups in =~/.emacs.d/backup-files=, by copying; keep 6 newest and 2
   oldest." Readme.org: `backup-directory-alist` `(("." . "~/.emacs.d/backup-files"))`, `backup-by-copying t`,
   `delete-old-versions t`, `kept-new-versions 6`, `kept-old-versions 2`, `version-control t`.
-  Directory per L2: `~/.my-emacs/backup-files` (Emacs's backup file naming and numbering, recorded).
+  Directory per L2: `~/.omashu-emacs/backup-files` (Emacs's backup file naming and numbering, recorded).
 - S5: Auto-revert. features.org: "global auto-revert when files change on disk." and "Keys: =<f5>= revert
   current buffer." Readme.org: `(global-auto-revert-mode 1)`, `(global-set-key (kbd "<f5>") 'revert-buffer)`.
   Git never blocks the UI analogue: file checks must not block the UI.
 - S6: Save place. features.org: "reopening a file restores the last cursor position." Readme.org:
-  `(save-place-mode 1)`. Data file per L2 under `~/.my-emacs`.
+  `(save-place-mode 1)`. Data file per L2 under `~/.omashu-emacs`.
 - S7: Scratch buffer. features.org (user note): "scratch buffer should be ruby so we can add on-the-fly
   configurations/tests"; "Keys: =C-x C-w= jump to =*scratch*=."; "New behavior: =*scratch*= is a Ruby buffer
   connected to the editor's live mruby VM, like Emacs's lisp-interaction-mode for elisp. You can evaluate the
@@ -64,7 +64,7 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
 | T8 | S8 | worker: indentation defaults | 5024ffa (tab drawing in T9) |
 | T9 | S9 | worker: word wrap | reverted (L26); work on wip/word-wrap 2f3a790 |
 | T11 | S11 | worker: buffer position when switching back (C-x b, other window) | (this commit) |
-| T12 | S12 | worker: editor server + my-emacs-client (after T6, T11) | 35cb24a, a43f0b5 |
+| T12 | S12 | worker: editor server + omashu-emacs-client (after T6, T11) | 35cb24a, a43f0b5 |
 | T13 | S13 | worker: test harness over the server (before T9) | bb75859 |
 | T14 | S2-S4, S6, S12 | workers: fix L17 findings | 51c71f3, 9b7fdec, 17a65f8, (this commit) |
 | T15 | S2, S4, S6, S12 | workers: fix L20 | 2eb3a9a, (this commit) |
@@ -75,7 +75,7 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
 - L1 (user, 2026-12-16): "cmp, then move on to the next feature". Choice offered; user selected "Files and
   buffers (recommended)": save buffer, file commands, create parent dirs, backups, auto-revert, save place,
   scratch buffer.
-- L2 (user, 2026-12-16): data directory: "~/.my-emacs"; Ruby scratch buffer: "Yes, include it"; edit as sudo:
+- L2 (user, 2026-12-16): data directory: "~/.omashu-emacs"; Ruby scratch buffer: "Yes, include it"; edit as sudo:
   "Defer it"; also include: "Indentation defaults", "Word wrap".
 - L3 (explore): H-s and C-x C-s already run save-buffer (src/keys.rs:347,370; Buffer::save src/buffer.rs:575,
   message "Wrote <path>"). No backups, auto-revert, save place or parent-dir creation yet; dired polls mtimes
@@ -89,8 +89,8 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
   save, follow symlinks (replace the target, keep the link) and keep permissions; hard links and single-file bind
   mounts see a new inode (deliberate divergence). Also: the T4 recorder let Emacs fall back to
   ~/.emacs.d/%backup%~ (removed by the parent); recorders must isolate HOME / user-emacs-directory. The
-  unwritable-backup fallback maps to the editor data directory (L2): ~/.my-emacs/%backup%~.
-- L6 (parent review, T4): Editor::new enabled backups to ~/.my-emacs, so the test suite wrote 12 backups of /tmp
+  unwritable-backup fallback maps to the editor data directory (L2): ~/.omashu-emacs/%backup%~.
+- L6 (parent review, T4): Editor::new enabled backups to ~/.omashu-emacs, so the test suite wrote 12 backups of /tmp
   files into the real home; backups now turn on only in main.rs (test pins it); the debris was removed.
 - L7 (user, 2026-12-16): "something we should add is remembering the place in a buffer". Clarified (choice):
   "Both": save place across visits/restarts (S6, T6) AND, within a session, switching back to a buffer (C-x b, or
@@ -106,7 +106,7 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
   $XDG_RUNTIME_DIR), client commands (emacsclient equivalent: open file, wait, -e Ruby) and test commands (keys,
   idle wait, state, wgpu screenshot) enabled only by a test flag. Runs after T6/T11, before T9 (word wrap).
 - S12 (from L9): editor server and client, like Emacs's server + emacsclient (features.org "Emacs server", was
-  MAYBE): the running editor listens on a private Unix socket; `my-emacs-client FILE` opens FILE there and waits
+  MAYBE): the running editor listens on a private Unix socket; `omashu-emacs-client FILE` opens FILE there and waits
   until the user finishes the buffer (Emacs: C-x # server-edit), `-n` no wait, `+LINE[:COL]`, `-e RUBY` evaluates
   in the live VM and prints the result. Behavior recorded from real emacsclient where it applies. Security: socket
   dir 0700, owner-only; refuse other users.
@@ -132,7 +132,7 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
   Undefined), so no indentation command exists; literal tabs render as raw characters. Implementation needs
   src/keys.rs (TAB, indent-region) and src/render.rs (tab stops of width 2 with a source<->display column map);
   it runs after T13 releases those files.
-- L15 (T12/T13): server + my-emacs-client merged (a43f0b5). Window harness: `my-emacs --test-server SOCKET FILE`
+- L15 (T12/T13): server + omashu-emacs-client merged (a43f0b5). Window harness: `omashu-emacs --test-server SOCKET FILE`
   enables keys/wait_idle/state/screenshot; run the window tests with
   `devenv shell -- cargo test --test window_harness -- --ignored` (Hyprland workspace 2). Its first screenshot found
   a real bug: solid fills (cursor, region, hl-line, mode-line, background) were sRGB-encoded twice (cursor drawn
@@ -170,7 +170,7 @@ Editor data lives in `~/.my-emacs` (L2); `~/.emacs.d` stays read-only.
   `!important` loses backup history (decoding `!!!` is ambiguous; every save overwrites version 1) -> match
   backups by encoding this file's own prefix, as Emacs does, never by decoding. Regressions by reading: a
   confirmed overwrite ("rename anyway" y) is refused and the test asserts that; rename no longer updates the
-  window's buffer name; waiting my-emacs-client times out after 30 s; C-x # still saves/kills the CURRENT
+  window's buffer name; waiting omashu-emacs-client times out after 30 s; C-x # still saves/kills the CURRENT
   buffer (pre-existing race). Weak test left: tests/save_place.rs Dired outcomes hard-coded.
 - L21 (T9): word wrap replaces the old truncating renderer (S9 + L19). Three hand-written layout tests in
   tests/render_windows_m4.rs encoded truncation: the two region tests may be updated to the wrap-rule layout

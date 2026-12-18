@@ -40,7 +40,7 @@ Porting method: port-from-emacs (recordings in fixtures/, replayed through tests
 
 - L1 (user, 2026-12-11): "yes and also create a gh private repo and push" — to: "Do you want to merge
   the three branches into main first, then start windows and splits?" Merge and push done (main at
-  32308eb, github.com/iachettifederico/my-emacs, private).
+  32308eb, github.com/iachettifederico/omashu-emacs, private).
 - L2: Parent scope decisions: a minimal per-window mode line is a prerequisite (the editor has none;
   windows are unusable without knowing which is selected). Its exact content is a simple subset, not a
   recorded port of Emacs's mode-line-format; to be refined later with the UI features.

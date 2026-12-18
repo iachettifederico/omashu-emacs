@@ -2,7 +2,7 @@ mod support;
 
 use std::{str::FromStr, time::Instant};
 
-use my_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
+use omashu_emacs::{buffer::Buffer, editor::Editor, keys::{Key, KeyBase}};
 use support::oracle;
 
 fn press(editor: &mut Editor, keys: &str) {

@@ -5,12 +5,12 @@
 (require 'cl-lib)
 
 (defconst auto-revert-record--home (or (getenv "HOME") (error "record-auto-revert.el requires isolated HOME")))
-(defconst auto-revert-record--data (expand-file-name ".my-emacs" auto-revert-record--home))
+(defconst auto-revert-record--data (expand-file-name ".omashu-emacs" auto-revert-record--home))
 (setq user-emacs-directory (file-name-as-directory auto-revert-record--data))
 (make-directory user-emacs-directory t)
 (defconst auto-revert-record--root
   (progn (make-directory ".cache" t)
-         (make-temp-file (expand-file-name ".cache/my-emacs-auto-revert-" default-directory) t)))
+         (make-temp-file (expand-file-name ".cache/omashu-emacs-auto-revert-" default-directory) t)))
 
 (defun auto-revert-record--normalize (value)
   (replace-regexp-in-string (regexp-quote auto-revert-record--root) "<ROOT>" value t t))

@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use my_emacs::buffer::Buffer;
+use omashu_emacs::buffer::Buffer;
 use serde::Deserialize;
 use tempfile::tempdir;
 
