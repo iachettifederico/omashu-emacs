@@ -1656,6 +1656,13 @@ impl Editor {
         self.ruby.eval(code, filename)
     }
 
+    /// Runs lifecycle hooks without letting a configuration error unwind a file visit.
+    fn run_ruby_hooks(&mut self, event: &str) {
+        if let Err(error) = self.ruby.eval(&format!("Editor.__run_hooks({event:?})"), "<my-emacs hooks>") {
+            self.state.borrow_mut().echo_message = error;
+        }
+    }
+
     /// Opens a file for the server, optionally placing point at one-based line and column.
     pub fn server_open(&mut self, path: &Path, line: Option<usize>, column: Option<usize>, wait: bool) -> Result<PathBuf, String> {
         let path = canonical_server_path(path);
@@ -1781,7 +1788,9 @@ impl Editor {
 
     /// Sets the current buffer's major mode, primarily for fixture replay and embedding.
     pub fn set_current_mode_name(&mut self, mode_name: impl Into<String>) {
-        self.state.borrow_mut().buffers.current_mut().set_mode_name(mode_name);
+        let mode_name = mode_name.into();
+        self.state.borrow_mut().buffers.current_mut().set_mode_name(mode_name.clone());
+        self.run_ruby_hooks(&mode_name.replace('-', "_"));
     }
 
     /// Borrows the internal (non-system) kill ring.
@@ -2198,20 +2207,31 @@ impl Editor {
     pub fn find_file(&mut self, path: impl AsRef<Path>) -> io::Result<()> {
         find_file_in_state(&mut self.state.borrow_mut(), path.as_ref())?;
         self.refresh_current_direnv();
+        self.run_ruby_hooks("find_file");
+        let mode = self.state.borrow().buffers.current().mode_name().replace('-', "_");
+        self.run_ruby_hooks(&mode);
         Ok(())
     }
 
     /// Kills the selected buffer and selects the next most-recent buffer.
     /// Embedders use this to close the final file buffer and stop its idle polling.
     pub fn kill_current_buffer(&mut self) -> bool {
-        let mut state = self.state.borrow_mut();
-        record_current_place(&mut state);
-        let killed_name = state.buffers.current().name().to_owned();
-        if !state.buffers.kill_current() { return false; }
-        state.dired_listings.remove(&killed_name);
-        let name = state.buffers.current().name().to_owned();
-        let point = state.buffers.current().point_char_index();
-        state.windows.set_selected_buffer(name, point);
+        let killed_id = {
+            let mut state = self.state.borrow_mut();
+            record_current_place(&mut state);
+            let killed_name = state.buffers.current().name().to_owned();
+            let killed_id = state.buffers.current().id();
+            if !state.buffers.kill_current() { return false; }
+            state.dired_listings.remove(&killed_name);
+            let name = state.buffers.current().name().to_owned();
+            let point = state.buffers.current().point_char_index();
+            state.windows.set_selected_buffer(name, point);
+            killed_id
+        };
+        // Proc locals are VM-owned, so release their entry as the Buffer dies.
+        if let Err(error) = self.ruby.eval(&format!("Editor.__forget_buffer({killed_id})"), "<my-emacs buffer cleanup>") {
+            self.state.borrow_mut().echo_message = error;
+        }
         true
     }
 
@@ -6680,6 +6700,12 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
             let start = parse_host_number(start, "start")?;
             let end = parse_host_number(end, "end")?;
             state.borrow_mut().buffers.current_mut().delete_range(start, end)?;
+            Ok(None)
+        }
+        ("buffer_id", []) => Ok(Some(state.borrow().buffers.current().id().to_string())),
+        ("buffer_local_get", [name]) => Ok(state.borrow().buffers.current().local_variable(name).map(str::to_owned)),
+        ("buffer_local_set", [name, value]) => {
+            state.borrow_mut().buffers.current_mut().set_local_variable(name.clone(), value.clone());
             Ok(None)
         }
         ("buffer_file_path", []) => Ok(Some(state.borrow().buffers.current().file_path().map(|path| path.display().to_string()).unwrap_or_default())),

@@ -27,6 +27,60 @@ module Editor
     def self.delete_region(start, ending); Editor.__host("buffer_delete_region", start.to_i.to_s, ending.to_i.to_s); end
   end
 
+  # Buffer-local scalar values are stored on the native Buffer as Ruby `inspect`
+  # source, so strings, symbols, scalars, and recursively scalar arrays survive
+  # buffer selection. Procs cannot cross the host boundary; their Buffer entry is
+  # a sentinel while the callable stays in this VM under the Buffer's unique id.
+  LOCAL_PROC = "__my_emacs_local_proc__"
+
+  def self.__local_scalar?(value)
+    value.nil? || value == true || value == false || value.is_a?(Numeric) || value.is_a?(String) || value.is_a?(Symbol) || (value.is_a?(Array) && value.all? { |item| __local_scalar?(item) })
+  end
+
+  def self.set_default(name, value)
+    raise ArgumentError, "buffer-local default must be a scalar, string, symbol, or array" unless __local_scalar?(value) || value.is_a?(Proc)
+    @local_defaults ||= {}
+    @local_defaults[name.to_s] = value
+  end
+
+  def self.setq_local(name, value)
+    name = name.to_s
+    if value.is_a?(Proc)
+      @local_procs ||= {}
+      (@local_procs[__host("buffer_id")] ||= {})[name] = value
+      __host("buffer_local_set", name, LOCAL_PROC)
+    else
+      raise ArgumentError, "buffer-local value must be a scalar, string, symbol, array, or proc" unless __local_scalar?(value)
+      @local_procs[__host("buffer_id")].delete(name) if @local_procs && @local_procs[__host("buffer_id")]
+      __host("buffer_local_set", name, value.inspect)
+    end
+    value
+  end
+
+  def self.local(name)
+    name = name.to_s
+    value = __host("buffer_local_get", name)
+    return (@local_procs && @local_procs.dig(__host("buffer_id"), name)) if value == LOCAL_PROC
+    return eval(value) unless value.nil?
+    @local_defaults && @local_defaults[name]
+  end
+
+  # Rust calls this when a Buffer is killed, releasing otherwise opaque VM procs.
+  def self.__forget_buffer(id)
+    @local_procs.delete(id.to_s) if @local_procs
+  end
+
+  def self.add_hook(event, &block)
+    raise ArgumentError, "Editor.add_hook requires a block" unless block
+    @hooks ||= {}
+    (@hooks[event.to_sym] ||= []) << block
+    block
+  end
+
+  def self.__run_hooks(event)
+    (@hooks && @hooks[event.to_sym] || []).each(&:call)
+  end
+
   def self.command(name, &block)
     raise ArgumentError, "Editor.command requires a block" unless block
     name = name.to_s

@@ -4,6 +4,7 @@ use std::{
     fs::{self, OpenOptions},
     io::{self, Write},
     path::{Path, PathBuf},
+    collections::HashMap,
     sync::atomic::{AtomicU64, AtomicUsize, Ordering},
     time::SystemTime,
 };
@@ -83,6 +84,10 @@ pub struct Buffer {
     /// Reusable vacant marker slots. Marker ids are internal and are never exposed
     /// beyond a cursor's lifetime, so reusing a removed slot is safe.
     free_markers: Vec<usize>,
+    /// Ruby buffer-local values encoded by the prelude. Scalar values use Ruby
+    /// source (`inspect`) and opaque procs use a sentinel whose callable lives in
+    /// the VM under this buffer's unique id. Dropping the buffer drops its keys.
+    local_variables: HashMap<String, String>,
 }
 
 impl Buffer {
@@ -117,6 +122,7 @@ impl Buffer {
             cursor_edits: Vec::new(),
             markers: Vec::new(),
             free_markers: Vec::new(),
+            local_variables: HashMap::new(),
         }
     }
 
@@ -132,7 +138,7 @@ impl Buffer {
             // parser until the first edit so opening files does not parse this banner.
             undo: UndoHistory::new(), default_directory: None, syntax: None, lazy_ruby_syntax: true,
             undo_recording: false, pending_undo: Vec::new(), pending_undo_point: 0, cursor_edits: Vec::new(),
-            markers: Vec::new(), free_markers: Vec::new(),
+            markers: Vec::new(), free_markers: Vec::new(), local_variables: HashMap::new(),
         }
     }
 
@@ -178,6 +184,7 @@ impl Buffer {
                 cursor_edits: Vec::new(),
                 markers: Vec::new(),
                 free_markers: Vec::new(),
+                local_variables: HashMap::new(),
             })
             }
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
@@ -211,14 +218,21 @@ impl Buffer {
                 cursor_edits: Vec::new(),
                 markers: Vec::new(),
                 free_markers: Vec::new(),
+                local_variables: HashMap::new(),
             })
             }
             Err(error) => Err(error),
         }
     }
 
-    /// Process-local identity used to key derived caches.
+    /// Process-local identity used to key derived caches and opaque Ruby procs.
     pub fn id(&self) -> u64 { self.id }
+
+    /// Returns this buffer's prelude-encoded Ruby-local value, if it has one.
+    pub(crate) fn local_variable(&self, name: &str) -> Option<&str> { self.local_variables.get(name).map(String::as_str) }
+
+    /// Stores a prelude-encoded Ruby-local value with this buffer's lifetime.
+    pub(crate) fn set_local_variable(&mut self, name: String, value: String) { self.local_variables.insert(name, value); }
 
     /// Returns the display name assigned by the buffer list.
     pub fn name(&self) -> &str {
@@ -246,7 +260,7 @@ impl Buffer {
             active_region: false, modified: false, goal_column: None, undo: UndoHistory::new(),
             default_directory: absolute_parent(&target), syntax: language_for_path(&target).map(|language| Syntax::new(language, &text)),
             lazy_ruby_syntax: false, undo_recording: false, pending_undo: Vec::new(), pending_undo_point: 0,
-            cursor_edits: Vec::new(), markers: Vec::new(), free_markers: Vec::new(),
+            cursor_edits: Vec::new(), markers: Vec::new(), free_markers: Vec::new(), local_variables: HashMap::new(),
         }
     }
 

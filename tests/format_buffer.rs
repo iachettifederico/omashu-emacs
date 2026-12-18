@@ -39,6 +39,22 @@ fn format_and_reindent_replay_the_emacs_recording() {
 }
 
 #[test]
+fn buffer_local_formatter_does_not_leak_to_another_buffer() {
+    let mut editor = Editor::new(Buffer::new()).expect("editor");
+    editor.eval_result("Editor.setq_local(:buffer_local_formatter, proc { Editor.insert(' formatted-A') })", "format-buffer-test.rb").unwrap();
+
+    editor.select_or_create_buffer("format-buffer-B");
+    editor.eval_result(r#"Editor.insert("if true  \nputs :ok\nend")"#, "format-buffer-test.rb").unwrap();
+    editor.set_current_mode_name("ruby-mode");
+    editor.handle_key(Key::from_str("H-=").unwrap());
+    assert_eq!(editor.buffer().contents(), "if true\n  puts :ok\nend", "B falls through to reindent");
+
+    editor.select_or_create_buffer("*scratch*");
+    editor.handle_key(Key::from_str("H-=").unwrap());
+    assert_eq!(editor.buffer().contents(), " formatted-A", "A retains its formatter");
+}
+
+#[test]
 fn reindent_buffer_is_available_as_a_command() {
     let mut buffer = Buffer::new();
     buffer.insert_str("if true  \n\tputs :ok\nend");

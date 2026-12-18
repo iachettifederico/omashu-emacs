@@ -2,8 +2,15 @@
 module Editor
   module Formatting
     class << self
-      attr_accessor :buffer_local_formatter, :lsp_formatter, :org_formatter
+      attr_accessor :org_formatter
     end
+
+    # The first two positions in the format chain are buffer-local.  LSP fills
+    # `lsp_formatter` in M15 T3 without affecting unrelated buffers.
+    def self.buffer_local_formatter=(formatter); Editor.setq_local(:buffer_local_formatter, formatter); end
+    def self.buffer_local_formatter; Editor.local(:buffer_local_formatter); end
+    def self.lsp_formatter=(formatter); Editor.setq_local(:lsp_formatter, formatter); end
+    def self.lsp_formatter; Editor.local(:lsp_formatter); end
 
     def self.untabify(text)
       column = 0
