@@ -20,7 +20,7 @@ impl Harness {
         let binary = std::env::var("CARGO_BIN_EXE_my-emacs").map_err(|_| "cargo did not provide the my-emacs binary".to_owned())?;
         let log = directory.path().join("editor.log");
         let root = std::env::current_dir().map_err(|error| error.to_string())?;
-        let command = format!("[workspace 2 silent] cd {} && devenv shell -- {binary} --test-server {} --test-window-size {}x{} {} > {} 2>&1", shell_quote(&root), shell_quote(&socket), width, height, shell_quote(file), shell_quote(&log));
+        let command = format!("[workspace 2 silent; float; size {width} {height}] cd {} && devenv shell -- {binary} --test-server {} --test-window-size {}x{} {} > {} 2>&1", shell_quote(&root), shell_quote(&socket), width, height, shell_quote(file), shell_quote(&log));
         let status = Command::new("hyprctl").args(["eval", &format!("hl.exec_cmd({command:?})")]).status().map_err(|error| format!("could not launch on Hyprland workspace 2: {error}"))?;
         if !status.success() { return Err(format!("Hyprland launch failed: {status}")); }
         let deadline = Instant::now() + Duration::from_secs(10);
