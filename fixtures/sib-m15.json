@@ -1,0 +1,290 @@
+{
+  "recording": "sib-m15",
+  "gem": {
+    "version": {
+      "arguments": [
+        "--version"
+      ],
+      "stdin": "",
+      "stdout": "4.0.1\n",
+      "stderr": "",
+      "exit_status": 0
+    },
+    "help": {
+      "arguments": [
+        "--help"
+      ],
+      "stdin": "",
+      "stdout": "Usage: seeing_is_believing [options] [filename]\n\n  seeing_is_believing is a program and library that will evaluate a Ruby file and capture/display the results.\n\nNotes:\n\n  * If no filename or program (-e option) are provided, the program will read from standard input.\n  * The process's stdin will be passed to the program unless the program body is on stdin.\n  * The exit status will be:\n    0 - No errors\n    1 - Displayable error (e.g. code raises an exception while running)\n    2 - Non-displayable error (e.g. a syntax error, a timeout)\n    n - The program's exit status if the --inherit-exitstatus option is set\n\nOptions:\n  -d,  --line-length n           # max length of the entire line (only truncates results, not source lines)\n  -D,  --result-length n         # max length of the portion after the \"# => \"\n  -n,  --max-line-captures n     # how many results to capture for a given line\n                                   if you had 1 million results on a line, it could take a long time to record\n                                   and serialize them, you might limit it to 1000 results as an optimization\n  -s,  --alignment-strategy name # select the alignment strategy:\n                                   chunk (DEFAULT) =>  each chunk of code is at the same alignment\n                                   file            =>  the entire file is at the same alignment\n                                   line            =>  each line is at its own alignment\n       --[no-]-interline-align   # align results on adjacent lines when they have the same number of results\n                                   defaults to --align\n  -t,  --timeout-seconds s       # how long to evaluate the source file before timing out\n                                   0 means it will never timeout (this is the default)\n                                   accepts floating point values (e.g. 0.5 would timeout after half a second)\n  -I,  --load-path dir           # a dir that should be added to the $LOAD_PATH\n  -r,  --require file            # additional files to be required before running the program\n  -e,  --program program-body    # pass the program body to execute as an argument\n  -a,  --as filename             # run the program as if it was the specified filename\n       --local-cwd               # run the program from the file's directory instead of the calling program's CWD\n  -c,  --clean                   # remove annotations from previous runs of seeing_is_believing\n  -g,  --debug                   # print debugging information\n       --debug-to FILE           # print debugging information to FILE\n  -x,  --xmpfilter-style         # annotate marked lines instead of every line\n       --toggle-mark n           # add / remove annotation on line n\n  -j,  --json                    # print results in json format (i.e. so another program can consume them)\n  -i,  --inherit-exitstatus      # exit with the exit status of the program being evaluated\n       --stream                  # a JSON stream of every event ias it is seen (such as recording a line)\n       --ignore-unknown-flags    # don't error when flag is not in this list\n                                   allows integrating code to support compatibility with future versions of SiB\n  -v,  --version                 # print the version (4.0.1)\n  -h,  --help                    # help screen without examples\n  -h+, --help+                   # help screen with examples\n",
+      "stderr": "",
+      "exit_status": 0
+    },
+    "command": "seeing_is_believing --xmpfilter-style --alignment-strategy chunk"
+  },
+  "notes": {
+    "xmpfilter_style": "Editor C-c C-c command; stdout replaces the Ruby buffer.",
+    "plain_annotation": "Recorded for comparison; it omits --xmpfilter-style.",
+    "h_semicolon": "The gem cannot add a mark. The editor appends # => when absent, then realigns the consecutive chunk without running the gem. The after_append xmpfilter result is the alignment oracle."
+  },
+  "cases": [
+    {
+      "name": "single_line",
+      "xmpfilter_style": {
+        "arguments": [
+          "--xmpfilter-style",
+          "--alignment-strategy",
+          "chunk"
+        ],
+        "stdin": "1 + 2  # =>\n",
+        "stdout": "1 + 2  # => 3\n",
+        "stderr": "",
+        "exit_status": 0
+      },
+      "plain_annotation": {
+        "arguments": [
+          "--alignment-strategy",
+          "chunk"
+        ],
+        "stdin": "1 + 2  # =>\n",
+        "stdout": "1 + 2  # => 3\n",
+        "stderr": "",
+        "exit_status": 0
+      }
+    },
+    {
+      "name": "chunk_different_lengths",
+      "xmpfilter_style": {
+        "arguments": [
+          "--xmpfilter-style",
+          "--alignment-strategy",
+          "chunk"
+        ],
+        "stdin": "short = 1 # =>\nmuch_longer_name = 22 # =>\nmid = 333 # =>\n",
+        "stdout": "short = 1 # => 1\nmuch_longer_name = 22 # => 22\nmid = 333 # => 333\n",
+        "stderr": "",
+        "exit_status": 0
+      },
+      "plain_annotation": {
+        "arguments": [
+          "--alignment-strategy",
+          "chunk"
+        ],
+        "stdin": "short = 1 # =>\nmuch_longer_name = 22 # =>\nmid = 333 # =>\n",
+        "stdout": "short = 1              # => 1\nmuch_longer_name = 22  # => 22\nmid = 333              # => 333\n",
+        "stderr": "",
+        "exit_status": 0
+      }
+    },
+    {
+      "name": "two_chunks_blank_separator",
+      "xmpfilter_style": {
+        "arguments": [
+          "--xmpfilter-style",
+          "--alignment-strategy",
+          "chunk"
+        ],
+        "stdin": "a = 1 # =>\nlongest_first_chunk = 22 # =>\n\nb = 3 # =>\nlonger = 44 # =>\n",
+        "stdout": "a = 1 # => 1\nlongest_first_chunk = 22 # => 22\n\nb = 3 # => 3\nlonger = 44 # => 44\n",
+        "stderr": "",
+        "exit_status": 0
+      },
+      "plain_annotation": {
+        "arguments": [
+          "--alignment-strategy",
+          "chunk"
+        ],
+        "stdin": "a = 1 # =>\nlongest_first_chunk = 22 # =>\n\nb = 3 # =>\nlonger = 44 # =>\n",
+        "stdout": "a = 1                     # => 1\nlongest_first_chunk = 22  # => 22\n\nb = 3        # => 3\nlonger = 44  # => 44\n",
+        "stderr": "",
+        "exit_status": 0
+      }
+    },
+    {
+      "name": "lines_without_marks",
+      "xmpfilter_style": {
+        "arguments": [
+          "--xmpfilter-style",
+          "--alignment-strategy",
+          "chunk"
+        ],
+        "stdin": "value = 1\nvalue + 2\n",
+        "stdout": "value = 1\nvalue + 2\n",
+        "stderr": "",
+        "exit_status": 0
+      },
+      "plain_annotation": {
+        "arguments": [
+          "--alignment-strategy",
+          "chunk"
+        ],
+        "stdin": "value = 1\nvalue + 2\n",
+        "stdout": "value = 1  # => 1\nvalue + 2  # => 3\n",
+        "stderr": "",
+        "exit_status": 0
+      }
+    },
+    {
+      "name": "stale_value",
+      "xmpfilter_style": {
+        "arguments": [
+          "--xmpfilter-style",
+          "--alignment-strategy",
+          "chunk"
+        ],
+        "stdin": "1 + 2 # => 999\n",
+        "stdout": "1 + 2 # => 3\n",
+        "stderr": "",
+        "exit_status": 0
+      },
+      "plain_annotation": {
+        "arguments": [
+          "--alignment-strategy",
+          "chunk"
+        ],
+        "stdin": "1 + 2 # => 999\n",
+        "stdout": "1 + 2  # => 3\n",
+        "stderr": "",
+        "exit_status": 0
+      }
+    },
+    {
+      "name": "multiple_values_one_line",
+      "xmpfilter_style": {
+        "arguments": [
+          "--xmpfilter-style",
+          "--alignment-strategy",
+          "chunk"
+        ],
+        "stdin": "(1..3).each { |n| n * 2 # => }\n",
+        "stdout": "",
+        "stderr": "Syntax Error: :2\nunexpected token $end\n",
+        "exit_status": 2
+      },
+      "plain_annotation": {
+        "arguments": [
+          "--alignment-strategy",
+          "chunk"
+        ],
+        "stdin": "(1..3).each { |n| n * 2 # => }\n",
+        "stdout": "",
+        "stderr": "Syntax Error: :2\nunexpected token $end\n",
+        "exit_status": 2
+      }
+    },
+    {
+      "name": "exception",
+      "xmpfilter_style": {
+        "arguments": [
+          "--xmpfilter-style",
+          "--alignment-strategy",
+          "chunk"
+        ],
+        "stdin": "raise \"boom\" # =>\n",
+        "stdout": "raise \"boom\" # => RuntimeError: boom\n\n# ~> RuntimeError\n# ~> boom\n# ~>\n# ~> <PROGRAM>:1:in '<main>'\n",
+        "stderr": "",
+        "exit_status": 1
+      },
+      "plain_annotation": {
+        "arguments": [
+          "--alignment-strategy",
+          "chunk"
+        ],
+        "stdin": "raise \"boom\" # =>\n",
+        "stdout": "raise \"boom\"  # ~> RuntimeError: boom\n\n# ~> RuntimeError\n# ~> boom\n# ~>\n# ~> <PROGRAM>:1:in '<main>'\n",
+        "stderr": "",
+        "exit_status": 1
+      }
+    },
+    {
+      "name": "puts_output",
+      "xmpfilter_style": {
+        "arguments": [
+          "--xmpfilter-style",
+          "--alignment-strategy",
+          "chunk"
+        ],
+        "stdin": "puts \"hello\" # =>\n",
+        "stdout": "puts \"hello\" # => nil\n\n# >> hello\n",
+        "stderr": "",
+        "exit_status": 0
+      },
+      "plain_annotation": {
+        "arguments": [
+          "--alignment-strategy",
+          "chunk"
+        ],
+        "stdin": "puts \"hello\" # =>\n",
+        "stdout": "puts \"hello\"  # => nil\n\n# >> hello\n",
+        "stderr": "",
+        "exit_status": 0
+      }
+    },
+    {
+      "name": "multibyte_before_mark",
+      "xmpfilter_style": {
+        "arguments": [
+          "--xmpfilter-style",
+          "--alignment-strategy",
+          "chunk"
+        ],
+        "stdin": "word = \"héllo\" # =>\n",
+        "stdout": "word = \"héllo\" # => \"héllo\"\n",
+        "stderr": "",
+        "exit_status": 0
+      },
+      "plain_annotation": {
+        "arguments": [
+          "--alignment-strategy",
+          "chunk"
+        ],
+        "stdin": "word = \"héllo\" # =>\n",
+        "stdout": "word = \"héllo\"  # => \"héllo\"\n",
+        "stderr": "",
+        "exit_status": 0
+      }
+    },
+    {
+      "name": "code_past_existing_column",
+      "xmpfilter_style": {
+        "arguments": [
+          "--xmpfilter-style",
+          "--alignment-strategy",
+          "chunk"
+        ],
+        "stdin": "x = 1                 # =>\nextraordinarily_long_name = 2 # =>\n",
+        "stdout": "x = 1                 # => 1\nextraordinarily_long_name = 2 # => 2\n",
+        "stderr": "",
+        "exit_status": 0
+      },
+      "plain_annotation": {
+        "arguments": [
+          "--alignment-strategy",
+          "chunk"
+        ],
+        "stdin": "x = 1                 # =>\nextraordinarily_long_name = 2 # =>\n",
+        "stdout": "x = 1                          # => 1\nextraordinarily_long_name = 2  # => 2\n",
+        "stderr": "",
+        "exit_status": 0
+      }
+    }
+  ],
+  "h_semicolon_alignment_oracle": {
+    "before_editor_adds_mark": "short = 1 # =>\nmuch_longer_name = 22 # =>\nmid = 333\n",
+    "after_editor_appends_mark": "short = 1 # =>\nmuch_longer_name = 22 # =>\nmid = 333 # =>\n",
+    "xmpfilter_style": {
+      "arguments": [
+        "--xmpfilter-style",
+        "--alignment-strategy",
+        "chunk"
+      ],
+      "stdin": "short = 1 # =>\nmuch_longer_name = 22 # =>\nmid = 333 # =>\n",
+      "stdout": "short = 1 # => 1\nmuch_longer_name = 22 # => 22\nmid = 333 # => 333\n",
+      "stderr": "",
+      "exit_status": 0
+    },
+    "editor_owned_logic": [
+      "append # => when the current line has no mark",
+      "realign the consecutive marked chunk without running seeing_is_believing"
+    ]
+  }
+}

@@ -83,3 +83,10 @@ behavior where it exists (port-from-emacs); external tools are replaced by stand
 - L9 (T6): jeg2/camelize is not defined anywhere in the user's config (only the ruby-ts-mode "class test" snippet
   calls it), so it is a void function in their Emacs too. The editor reports it like any unsupported expression; no
   invented definition. Mention it to the user at the end.
+- L10 (T7): SiB oracle recorded (gem 4.0.1). The user's Emacs has no SiB config, so the user's rule (M13 L7/L8)
+  is the spec. Recorded: `--xmpfilter-style --alignment-strategy chunk` fills values but does NOT realign existing
+  marks; the plain pass aligns with two spaces. So C-c C-c pipes the buffer through the gem (xmpfilter style, chunk,
+  in the buffer's direnv env) for the VALUES, keeps its `# >>` (output) and `# ~>` (exception) lines verbatim, then
+  the editor realigns every chunk of consecutive code lines carrying `# =>`: one column, exactly one space past the
+  longest code text in the chunk. H-; adds `# =>` to the current line if absent and realigns its chunk without running
+  the gem. A syntax error (exit 2) leaves the buffer unchanged and shows the gem's message.
