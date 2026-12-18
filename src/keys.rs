@@ -223,6 +223,9 @@ impl Keymap {
     }
 
     /// Immediate continuations of a pending prefix, retaining their command names.
+    /// All explicit bindings, used by `embark-bindings` to present the active maps.
+    pub fn bindings(&self) -> Vec<(KeySequence, String)> { self.bindings.clone() }
+
     pub fn continuations(&self, prefix: &KeySequence) -> Vec<(Key, String)> {
         let mut continuations = Vec::new();
         for (binding, command) in self.bindings.iter().filter(|(binding, _)| binding.keys().starts_with(prefix.keys()) && binding.keys().len() > prefix.keys().len()) {
@@ -385,6 +388,10 @@ pub fn default_global_keymap() -> Keymap {
         ("H-g", "fiachetti/consult-ripgrep-project"),
         ("H-G", "fiachetti/consult-ripgrep-dir"),
         ("C-s", "consult-line"),
+        ("C-.", "embark-act"),
+        ("C-;", "embark-dwim"),
+        ("C-h B", "embark-bindings"),
+        ("C-u C-h B", "embark-bindings"),
         ("C-c f", "consult-find"),
         ("C-c r", "consult-ripgrep"),
         ("C-c m", "consult-imenu"),

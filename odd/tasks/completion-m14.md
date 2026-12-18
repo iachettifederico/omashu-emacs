@@ -90,3 +90,7 @@ with the user's config records the expected behavior (port-from-emacs); MAYBE en
 - L12 (T4): marginalia annotations are a separate display-only field on candidate lines (text stays the candidate);
   the renderer composes them at the recorded column. Merging them into `text` broke file-completion tests and would
   make candidate text depend on file mtimes.
+- L13 (T5): embark oracle committed. C-h B replays compare the format "KEY  command" and ordering rules on our own
+  keymap (Emacs's global map differs), like which-key L23. Buffer export needs a minimal Ibuffer-style listing in
+  the recorded format. Implementation split: T5b act/dwim/bindings, T5c export (grep-mode buffer for T6 wgrep, buffer
+  list).

@@ -117,6 +117,7 @@ struct State {
     /// Point/mark pairs before each expand; any unrelated command clears it.
     expand_region_history: Vec<(usize, Option<usize>)>,
     minibuffer: Option<(Minibuffer, MinibufferCallback)>,
+    embark_menu: Option<EmbarkTarget>,
     ruby_request: Option<RubyRequest>,
     ruby_command_waiting_for_minibuffer: bool,
     ruby_command_dispatch: bool,
@@ -464,6 +465,14 @@ impl ConsultBufferSource {
     }
 }
 
+enum EmbarkTarget {
+    File(PathBuf),
+    Command(String),
+    Buffer(String),
+    Symbol(String),
+    Url(String),
+}
+
 enum MinibufferCallback {
     Rust(Box<RustMinibufferCallback>),
     Ruby,
@@ -723,6 +732,7 @@ impl Editor {
             multiple_cursors: HashMap::new(),
             expand_region_history: Vec::new(),
             minibuffer: None,
+            embark_menu: None,
             ruby_request: None,
             ruby_command_waiting_for_minibuffer: false,
             ruby_command_dispatch: false,
@@ -790,6 +800,21 @@ impl Editor {
             return;
         }
         if self.handle_which_key_key(&key) {
+            return;
+        }
+        if self.handle_embark_key(&key) {
+            return;
+        }
+        if self.state.borrow().minibuffer.is_some()
+            && key == Key::from_str("C-.").expect("static key is valid")
+        {
+            self.embark_act();
+            return;
+        }
+        if self.state.borrow().minibuffer.is_some()
+            && key == Key::from_str("C-;").expect("static key is valid")
+        {
+            self.embark_dwim();
             return;
         }
         if self.state.borrow().minibuffer.is_some() {
@@ -2648,6 +2673,9 @@ impl Editor {
                 return;
             }
             "execute-extended-command" => { self.start_command_prompt(); return; }
+            "embark-act" => { self.embark_act(); return; }
+            "embark-dwim" => { self.embark_dwim(); return; }
+            "embark-bindings" => { self.start_embark_bindings(); return; }
             "increase-font" | "decrease-font" => {
                 let mut state = self.state.borrow_mut();
                 let step = if name == "increase-font" { 5 } else { -5 };
@@ -3197,6 +3225,102 @@ impl Editor {
         let mut completion = crate::completion::Completion::new(names.clone());
         completion.set_annotations(names.into_iter().filter_map(|name| crate::marginalia::command(&name).map(|annotation| (name, annotation))).collect());
         self.start_minibuffer("M-x ".into(), MinibufferKind::Completion(completion), MinibufferCallback::Command);
+    }
+
+    fn embark_target(&self) -> Option<EmbarkTarget> {
+        let state = self.state.borrow();
+        if let Some((minibuffer, callback)) = state.minibuffer.as_ref() {
+            let candidate = minibuffer.selected_completion()?;
+            return match callback {
+                MinibufferCallback::FindFile { directory } | MinibufferCallback::FindFileOtherWindow { directory } => Some(EmbarkTarget::File(directory.join(candidate))),
+                MinibufferCallback::Command => Some(EmbarkTarget::Command(candidate)),
+                MinibufferCallback::ConsultBuffer { .. } | MinibufferCallback::SwitchBuffer | MinibufferCallback::SwitchBufferOtherWindow => Some(EmbarkTarget::Buffer(candidate)),
+                _ => None,
+            };
+        }
+        let text = state.buffers.current().contents();
+        let point = state.buffers.current().point_char_index();
+        let chars = text.chars().collect::<Vec<_>>();
+        let mut start = point.min(chars.len());
+        while start > 0 && !chars[start - 1].is_whitespace() { start -= 1; }
+        let mut end = point.min(chars.len());
+        while end < chars.len() && !chars[end].is_whitespace() { end += 1; }
+        let target = chars[start..end].iter().collect::<String>();
+        if target.is_empty() { return None; }
+        if target.starts_with("http://") || target.starts_with("https://") { Some(EmbarkTarget::Url(target)) }
+        else if Path::new(&target).is_file() { Some(EmbarkTarget::File(PathBuf::from(target))) }
+        else { Some(EmbarkTarget::Symbol(target)) }
+    }
+
+    fn embark_act(&mut self) {
+        let Some(target) = self.embark_target() else { self.state.borrow_mut().echo_message = "No target at point".into(); return; };
+        self.state.borrow_mut().embark_menu = Some(target);
+    }
+
+    fn embark_dwim(&mut self) {
+        let Some(target) = self.embark_target() else { self.state.borrow_mut().echo_message = "No target at point".into(); return; };
+        self.embark_default(target);
+    }
+
+    fn embark_default(&mut self, target: EmbarkTarget) {
+        match target {
+            EmbarkTarget::File(path) => { if let Err(error) = self.find_file(path) { self.command_error(error.to_string()); } }
+            EmbarkTarget::Buffer(name) => { let _ = self.switch_to_buffer(&name); }
+            EmbarkTarget::Command(name) | EmbarkTarget::Symbol(name) => self.show_embark_help(&name),
+            EmbarkTarget::Url(url) => self.state.borrow_mut().echo_message = format!("No browser action for {url}"),
+        }
+    }
+
+    fn handle_embark_key(&mut self, key: &Key) -> bool {
+        let menu = self.state.borrow_mut().embark_menu.take();
+        let Some(target) = menu else { return false; };
+        if *key == Key::from_str("C-g").expect("static key is valid") { self.state.borrow_mut().echo_message = "Quit".into(); return true; }
+        let character = match (&key.modifiers, &key.base) { (modifiers, KeyBase::Char(character)) if *modifiers == Default::default() => *character, _ => { self.state.borrow_mut().embark_menu = Some(target); return true; } };
+        match (character, target) {
+            ('d', EmbarkTarget::File(path)) => {
+                self.state.borrow_mut().minibuffer.take();
+                self.start_minibuffer(format!("Delete {}?", path.display()), MinibufferKind::YesOrNo, MinibufferCallback::Rust(Box::new(move |editor, answer| {
+                    if answer.as_deref() == Some("y") { match fs::remove_file(&path) { Ok(()) => editor.state.borrow_mut().echo_message = format!("Deleted {}", path.display()), Err(error) => editor.command_error(error.to_string()) } }
+                })));
+            }
+            ('r', EmbarkTarget::File(path)) => {
+                self.state.borrow_mut().minibuffer.take();
+                self.start_minibuffer("Rename to: ".into(), MinibufferKind::String, MinibufferCallback::Rust(Box::new(move |editor, answer| {
+                    if let Some(answer) = answer.filter(|answer| !answer.is_empty()) { let destination = path.parent().unwrap_or_else(|| Path::new(".")).join(answer); if let Err(error) = fs::rename(&path, destination) { editor.command_error(error.to_string()); } }
+                })));
+            }
+            ('h', EmbarkTarget::Command(name)) | ('h', EmbarkTarget::Symbol(name)) => { self.state.borrow_mut().minibuffer.take(); self.show_embark_help(&name); }
+            ('e', target) | ('\n', target) => { self.state.borrow_mut().minibuffer.take(); self.embark_default(target); }
+            ('E', _) => self.state.borrow_mut().echo_message = "embark-export is not available in this task".into(),
+            (_, target) => self.state.borrow_mut().embark_menu = Some(target),
+        }
+        true
+    }
+
+    fn show_embark_help(&mut self, name: &str) {
+        let mut state = self.state.borrow_mut();
+        let help = state.buffers.get_or_create("*Help*");
+        help.set_read_only(false);
+        let length = help.size();
+        let _ = help.delete_range(0, length);
+        help.insert_str(&format!("{name}\n\nDocumentation for {name}.\n"));
+        help.set_read_only(true);
+    }
+
+    fn start_embark_bindings(&mut self) {
+        let bindings = {
+            let state = self.state.borrow();
+            let mut bindings = state.keymap.bindings();
+            if let Some(mode) = state.mode_keymaps.get(state.buffers.current().mode_name()) {
+                for (sequence, command) in mode.bindings() { if !bindings.iter().any(|(global, _)| global == &sequence) { bindings.push((sequence, command)); } }
+            }
+            bindings
+        };
+        let mut candidates = bindings.into_iter().map(|(sequence, command)| format!("{sequence}  {command}")).collect::<Vec<_>>();
+        candidates.sort();
+        self.start_minibuffer("Command: ".into(), MinibufferKind::Completion(crate::completion::Completion::new(candidates)), MinibufferCallback::Rust(Box::new(|editor, answer| {
+            if let Some(command) = answer.and_then(|answer| answer.split_once("  ").map(|(_, command)| command.to_owned())) { editor.dispatch_command(&command); }
+        })));
     }
 
     /// The current buffer's `default-directory` (buffer-local, set when the buffer was created:
