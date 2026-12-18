@@ -226,7 +226,9 @@
        (org-m16-ext--root (make-temp-file "org-m16-ext-" t)))
   (unless (and home (file-directory-p home)) (error "HOME must name an isolated directory"))
   (setq package-user-dir elpa) (package-initialize)
-  (require 'org) (require 'ob) (require 'ob-ruby) (require 'ob-emacs-lisp) (require 'ob-org)
+  (require 'org)
+;; Never record the machine owner's name: batch Emacs fills user-full-name from the account.
+(setq user-full-name "Recorded Author") (require 'ob) (require 'ob-ruby) (require 'ob-emacs-lisp) (require 'ob-org)
   (require 'ob-mermaid) (require 'org-modern) (require 'htmlize) (require 'ox-html) (require 'doom-themes)
   (load-theme 'doom-one t) (doom-themes-org-config)
   (setq org-src-fontify-natively t)

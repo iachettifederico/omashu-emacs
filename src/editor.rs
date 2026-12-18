@@ -944,7 +944,7 @@ impl Editor {
         editor.bind_global("H-o h", "hover-help-at-point").expect("static hover binding is valid");
         for (keys, command) in [("S-<tab>", "yas-expand"), ("C-<tab>", "yas-insert-snippet"), ("S-<f7>", "yas-recompile-all")] { editor.bind_global(keys, command).expect("static snippet binding is valid"); }
         for (keys, command) in [("RET", "rspec-goto-error"), ("n", "rspec-next-error"), ("p", "rspec-previous-error")] { editor.bind_in_mode("rspec-compilation-mode", keys, command).expect("static rspec binding is valid"); }
-        for (keys, command) in [("TAB", "org-cycle"), ("S-<tab>", "org-global-cycle"), ("C-c C-c", "org-ctrl-c-ctrl-c")] { editor.bind_in_mode("org-mode", keys, command).expect("static Org binding is valid"); }
+        for (keys, command) in [("TAB", "org-cycle"), ("S-<tab>", "org-global-cycle"), ("C-c C-c", "org-ctrl-c-ctrl-c"), ("C-c C-e", "org-export-dispatcher")] { editor.bind_in_mode("org-mode", keys, command).expect("static Org binding is valid"); }
         for mode in ["ruby-mode", "ruby-ts-mode"] {
             for (keys, command) in [("C-c C-c", "seeing-is-believing-run"), ("H-;", "seeing-is-believing-mark")] {
                 editor.bind_in_mode(mode, keys, command).expect("static SiB binding is valid");
@@ -1775,6 +1775,34 @@ impl Editor {
             let Some(buffer) = state.buffers.get_mut(&session.1).filter(|buffer| buffer.id() == session.0) else { return; };
             let size = buffer.size(); let _ = buffer.delete_range(0, size); buffer.insert_str(&replacement);
             let point = buffer.line_start(session.2).map(|start| start + session.3.min(buffer.line_char_len(session.2).unwrap_or(0))).unwrap_or_else(|| buffer.size()); let _ = buffer.set_point(point);
+        });
+    }
+
+    /// S6 divergence: native export identifies itself as my-emacs rather than Emacs.
+    fn start_org_export_dispatcher(&mut self) {
+        self.read("Export (h h: HTML file, h H: HTML buffer): ", MinibufferKind::String, |editor, choice| {
+            let Some(choice) = choice else { return; };
+            let (source, path, title, author) = {
+                let buffer = editor.buffer();
+                let source = buffer.contents();
+                let metadata = crate::org_export::metadata_from_org(&source, "my-emacs 0.1.0");
+                (source, buffer.file_path().map(Path::to_path_buf), metadata.title, metadata.author)
+            };
+            let html = crate::org_export::full(&source, crate::org_export::Metadata { title, author, generator: "my-emacs 0.1.0".into() });
+            match choice.as_str() {
+                "h h" => {
+                    let Some(path) = path else { editor.command_error("Current buffer is not visiting a file".into()); return; };
+                    let output = path.with_extension("html");
+                    match fs::write(&output, html) { Ok(()) => editor.state.borrow_mut().echo_message = format!("Wrote {}", output.display()), Err(error) => editor.command_error(error.to_string()) }
+                }
+                "h H" => {
+                    let name = "*Org HTML Export*";
+                    let mut state = editor.state.borrow_mut();
+                    let buffer = state.buffers.get_or_create(name); buffer.set_read_only(false); let size = buffer.size(); let _ = buffer.delete_range(0, size); buffer.insert_str(&html); let _ = buffer.set_point(0); buffer.set_read_only(true);
+                    state.buffers.switch_to(name); state.windows.set_selected_buffer(name, 0);
+                }
+                _ => editor.command_error("Unknown Org export".into()),
+            }
         });
     }
 
@@ -3745,6 +3773,7 @@ impl Editor {
             "scratch-eval-top-level" => { self.evaluate_scratch(Evaluation::TopLevel, false); return; }
             "scratch-eval-buffer" => { self.evaluate_scratch(Evaluation::Buffer, false); return; }
             "org-ctrl-c-ctrl-c" => { self.start_org_babel(); return; }
+            "org-export-dispatcher" => { self.start_org_export_dispatcher(); return; }
             "project-find-file" => { self.start_project_find_file(); return; }
             "fiachetti/consult-ripgrep-project" => { self.start_consult_ripgrep_project(false); return; }
             "fiachetti/consult-ripgrep-dir" => { self.start_consult_ripgrep_dir(false); return; }

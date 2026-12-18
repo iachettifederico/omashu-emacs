@@ -87,3 +87,9 @@ user's elpa are the oracle. Clocking and export to other file types are MAYBE: o
   Ruby (the user's (org-mode . org-modern-mode)). The S1 replays turn it off because the core oracle was recorded
   without it. All 112 recorded org-modern runs replay; renderer approximations: :box borders drawn as their recorded
   colors without a border, and (space :align-to) stretches as plain spaces.
+- L16 (parent, T6 review): the HTML recording captured the machine owner's full name as the default author
+  (batch user-full-name), and it was pushed with M15 (origin/main, private repo whose URL already holds the name).
+  The push scan missed it: it was case-sensitive and dropped whole lines containing fiachetti/. Fixed forward:
+  "Recorded Author" placeholder in fixture/test/export constant, recorder sets user-full-name, the scan is now
+  case-insensitive and strips only the fiachetti/ token. History rewrite of main needs a force-push: offered to the
+  user, not done. Also: production export no longer embeds the 420 KB fixture (const head/CSS).
