@@ -202,6 +202,10 @@ struct State {
     /// rspec-mode's last directory and command; `rspec-rerun` repeats it verbatim.
     last_rspec_command: Option<(PathBuf, Vec<String>)>,
     last_rspec_failure: Option<String>,
+    /// User snippets: config dir first, then the read-only Emacs fallback. Tests override both through Editor.set_default.
+    snippets_config_dir: Option<PathBuf>,
+    snippets_fallback_dir: Option<PathBuf>,
+    snippet_session: Option<crate::snippets::Session>,
 }
 
 #[derive(Clone)]
@@ -846,6 +850,9 @@ impl Editor {
             rspec_screencasts_root: None,
             last_rspec_command: None,
             last_rspec_failure: None,
+            snippets_config_dir: None,
+            snippets_fallback_dir: None,
+            snippet_session: None,
         }));
         let host_state = Rc::clone(&state);
         let mut ruby = Ruby::new(Box::new(move |name, args| host_action(&host_state, name, args)))?;
@@ -853,6 +860,7 @@ impl Editor {
         let mut editor = Self { state, ruby, processes: ProcessManager::new(), git: GitManager::new(), direnv: DirenvManager::new(), lsp: LspManager::new(), lsp_buffers: HashMap::new(), lsp_pending: HashMap::new(), mouse: Tracker::default() };
         editor.refresh_current_direnv();
         editor.bind_global("H-o h", "hover-help-at-point").expect("static hover binding is valid");
+        for (keys, command) in [("S-<tab>", "yas-expand"), ("C-<tab>", "yas-insert-snippet"), ("S-<f7>", "yas-recompile-all")] { editor.bind_global(keys, command).expect("static snippet binding is valid"); }
         for (keys, command) in [("RET", "rspec-goto-error"), ("n", "rspec-next-error"), ("p", "rspec-previous-error")] { editor.bind_in_mode("rspec-compilation-mode", keys, command).expect("static rspec binding is valid"); }
         for (keys, command) in [
             ("C-x C-e", "scratch-eval-line-or-region"),
@@ -962,6 +970,7 @@ impl Editor {
                 state.last_command_was_self_insert = true;
                 drop(state);
                 self.schedule_corfu_popup();
+                self.refresh_snippet_after_edit();
             }
             DispatchOutcome::Pending(message) => {
                 let mut state = self.state.borrow_mut();
@@ -2731,6 +2740,40 @@ impl Editor {
         self.state.borrow().echo_message.clone()
     }
 
+    /// Current yasnippet field number, exposed for deterministic replay.
+    pub fn snippet_active_field(&self) -> Option<usize> { let state = self.state.borrow(); state.snippet_session.as_ref().and_then(|session| session.active.get(session.index).copied()) }
+    pub fn snippet_active(&self) -> bool { self.state.borrow().snippet_session.is_some() }
+
+    fn snippet_candidates(&self) -> Vec<crate::snippets::Snippet> { let state=self.state.borrow(); crate::snippets::load(&crate::snippets::directories(state.snippets_config_dir.as_deref(), state.snippets_fallback_dir.as_deref()), state.buffers.current().mode_name()) }
+    fn snippet_eval(&self, expression:&str, yas_text:&str) -> Result<String,String> {
+        let state=self.state.borrow(); let buffer=state.buffers.current();
+        let context=crate::elisp_subset::Context { file_name:buffer.file_path().and_then(|path|path.to_str()), buffer_name:buffer.name(), yas_text };
+        match crate::elisp_subset::evaluate_value(expression,&context) { Ok(crate::elisp_subset::Value::Text(text))=>Ok(text), Ok(crate::elisp_subset::Value::Choice(choices))=>Ok(choices.into_iter().next().unwrap_or_default()), Err(error)=>Ok(error.to_string()) }
+    }
+    fn expand_snippet_key(&mut self) { let point=self.buffer().point_char_index(); let before=self.buffer().substring(0,point).unwrap_or_default(); let key=before.rsplit(|c:char|c.is_whitespace()).next().unwrap_or_default(); if let Some(snippet)=self.snippet_candidates().into_iter().find(|snippet|snippet.key==key) { self.expand_snippet(snippet,point.saturating_sub(key.chars().count())); } }
+    fn set_snippet_field(&mut self, session:&crate::snippets::Session, number:usize, point_at_end:bool) { let Some(field)=session.fields.iter().find(|field|field.number==number) else{return}; let mut state=self.state.borrow_mut(); let buffer=state.buffers.current_mut(); let _=buffer.set_mark_at(session.start+field.start); let _=buffer.set_point(session.start+if point_at_end{field.end}else{field.start}); }
+    fn expand_snippet(&mut self, snippet:crate::snippets::Snippet,start:usize) {
+        let template=crate::snippets::parse(&snippet.body); let result=crate::snippets::instantiate(&template,|expression,yas_text|self.snippet_eval(expression,yas_text)); let Ok((text,fields,_,snippet_state))=result else{return};
+        let mut active=fields.iter().map(|field|field.number).filter(|number|*number>0).collect::<Vec<_>>(); active.sort_unstable(); active.dedup();
+        let session=crate::snippets::Session { start,end:start+text.chars().count(),state:snippet_state,fields,active,index:0,final_offset:crate::snippets::exit_offset(&template,&text) };
+        { let mut state=self.state.borrow_mut(); let end=state.buffers.current().point_char_index(); let buffer=state.buffers.current_mut(); let _=buffer.delete_range(start,end); buffer.insert_str(&text); state.snippet_session=(!session.active.is_empty()).then_some(session.clone()); }
+        if let Some(number)=session.active.first(){self.set_snippet_field(&session,*number,true)}else{let _=self.state.borrow_mut().buffers.current_mut().set_point(session.end);}
+    }
+    fn refresh_snippet_after_edit(&mut self) {
+        let Some(mut session)=self.state.borrow().snippet_session.clone() else{return}; let Some(number)=session.active.get(session.index).copied() else{return};
+        let Some(field)=session.fields.iter().find(|field|field.number==number).cloned() else{return}; let point=self.buffer().point_char_index(); let contents=self.buffer().contents(); let absolute_start=session.start+field.start; let absolute_end=session.start+field.end;
+        if point<absolute_start || point>absolute_end.saturating_add(1) || absolute_end>contents.chars().count(){self.state.borrow_mut().snippet_session=None;return}
+        let field_end=point.max(absolute_end); let value=contents.chars().skip(absolute_start).take(field_end-absolute_start).collect::<String>(); let relative=point.saturating_sub(absolute_start).min(value.chars().count());
+        let Ok(expansion)=crate::snippets::recompute(&mut session.state,number,value,|expression,yas_text|self.snippet_eval(expression,yas_text)) else{return}; session.fields=expansion.fields; session.end=session.start+expansion.text.chars().count();
+        { let mut state=self.state.borrow_mut(); let buffer=state.buffers.current_mut(); let _=buffer.delete_range(session.start,session.end.min(buffer.size())); buffer.insert_str(&expansion.text); if let Some(field)=session.fields.iter().find(|field|field.number==number){let _=buffer.set_point(session.start+field.start+relative);} buffer.deactivate_mark(); } self.state.borrow_mut().snippet_session=Some(session);
+    }
+    fn next_snippet_field(&mut self)->bool { let Some(mut session)=self.state.borrow_mut().snippet_session.take() else{return false}; session.index+=1; if session.index>=session.active.len(){let _=self.state.borrow_mut().buffers.current_mut().set_point(session.start+session.final_offset);return true} let number=session.active[session.index]; self.set_snippet_field(&session,number,true); self.state.borrow_mut().snippet_session=Some(session);true }
+
+    fn insert_snippet_prompt(&mut self) {
+        let snippets=self.snippet_candidates(); let names=snippets.iter().map(|snippet| snippet.name.clone()).collect();
+        self.start_minibuffer("Choose a snippet: ".into(), MinibufferKind::Completion(crate::completion::Completion::new(names)), MinibufferCallback::Rust(Box::new(move |editor, answer| { if let Some(answer)=answer && let Some(snippet)=snippets.iter().find(|snippet| snippet.name==answer).cloned() { let point=editor.buffer().point_char_index(); editor.expand_snippet(snippet, point); } })));
+    }
+
     /// Runs a command by its M-x name, returning its command error when it fails.
     ///
     /// This follows the same dispatch path as a selected `execute-extended-command`
@@ -2817,6 +2860,10 @@ impl Editor {
     fn dispatch_command(&mut self, name: &str) {
         if name == "server-edit" { self.server_edit(); return; }
         if name == "hover-help-at-point" { self.hide_hover(false); self.request_hover(); return; }
+        if name == "yas-expand" { self.expand_snippet_key(); return; }
+        if name == "yas-insert-snippet" { self.insert_snippet_prompt(); return; }
+        if name == "yas-recompile-all" { self.state.borrow_mut().echo_message = "Snippets reloaded".into(); return; }
+        if matches!(name, "indent-for-tab-command") && self.next_snippet_field() { return; }
         if !matches!(name, "expand-region" | "contract-region") { self.state.borrow_mut().expand_region_history.clear(); }
         let mirror = self.current_multiple_cursor_count() > 0 && !multiple_cursor_run_once(name);
         if matches!(name, "undo-tree-undo" | "undo-tree-redo" | "undo-tree-visualize" | "undo-tree-visualize-parent" | "undo-tree-visualize-child" | "undo-tree-visualize-branch-left" | "undo-tree-visualize-branch-right" | "undo-tree-visualize-quit" | "undo-tree-visualize-abort") {
@@ -7179,6 +7226,8 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
             state.borrow_mut().rspec_screencasts_root = Some(PathBuf::from(path));
             Ok(None)
         }
+        ("snippets_config_dir", [path]) => { state.borrow_mut().snippets_config_dir = Some(PathBuf::from(path)); Ok(None) }
+        ("snippets_fallback_dir", [path]) => { state.borrow_mut().snippets_fallback_dir = Some(PathBuf::from(path)); Ok(None) }
         ("lsp_format", []) => {
             let id = state.borrow().buffers.current().id();
             state.borrow_mut().lsp_format_requests.push(id);

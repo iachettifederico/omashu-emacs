@@ -42,6 +42,8 @@ module Editor
     @local_defaults ||= {}
     @local_defaults[name.to_s] = value
     __host("rspec_screencasts_root", value.to_s) if name.to_s == "rspec_screencasts_root"
+    __host("snippets_config_dir", value.to_s) if name.to_s == "snippets_config_dir"
+    __host("snippets_fallback_dir", value.to_s) if name.to_s == "snippets_fallback_dir"
   end
 
   def self.setq_local(name, value)

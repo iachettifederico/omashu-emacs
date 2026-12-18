@@ -8,6 +8,7 @@ pub mod corfu; // M14 T7: bounded in-buffer completion popup
 pub mod dired; // M7 T3
 pub mod direnv; // M15 T1: directory listing
 pub mod electric; // M9 S1: recorded electric pairs
+pub mod elisp_subset; // M15 S5: closed embedded-elisp evaluator
 pub mod expand_region; // M9 S2: semantic region expansion history
 pub mod git; // M11 T3: asynchronous Git process queue and Magit-style logs
 pub mod hover; // M15 S3: delayed LSP hover child-frame popup
@@ -27,6 +28,7 @@ pub mod multiple_cursors; // M9 S3: fake cursor state and marker updates
 pub mod render; // T5
 pub mod save_place; // M12 S6: persisted file cursor positions
 pub(crate) mod scratch; // M12 S7: Ruby scratch evaluation ranges
+pub mod snippets; // M15 S5: yasnippet loading and expansion
 pub mod server; // M12 S12: private editor server and client protocol
 pub mod show_paren; // M13 S2: point-local matching delimiter display
 pub(crate) mod revert_diff; // M12 S5: fileio.c REPLACE point/mark mapping on file reverts

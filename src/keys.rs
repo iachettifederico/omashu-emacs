@@ -78,6 +78,7 @@ impl FromStr for Key {
     type Err = String;
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
+        if value == "<backtab>" { return Ok(Self::new(Modifiers { shift: true, ..Modifiers::default() }, KeyBase::Tab)); }
         if value.is_empty() || value.contains(char::is_whitespace) {
             return Err(format!("invalid key notation {value:?}"));
         }
@@ -529,7 +530,7 @@ fn parse_base(value: &str) -> Result<KeyBase, String> {
             "return" => Ok(KeyBase::GuiReturn),
             "backspace" => Ok(KeyBase::Backspace),
             "delete" => Ok(KeyBase::Delete),
-            "tab" => Ok(KeyBase::Tab),
+            "tab" | "backtab" => Ok(KeyBase::Tab),
             "escape" => Ok(KeyBase::Escape),
             "left" => Ok(KeyBase::Left),
             "right" => Ok(KeyBase::Right),
