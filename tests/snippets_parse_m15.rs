@@ -18,6 +18,12 @@ fn parses_and_recomputes_all_yasnippet_shapes() {
     let update = snippets::recompute(&mut state, 1, "Hello".into(), |expression, yas_text| Ok(if expression.contains("downcase") { yas_text.to_lowercase() } else { expression.into() })).unwrap();
     assert_eq!(update.text, "HelloHello hello [Hello] once  done");
     assert!(update.fields[0].children.is_empty(), "editing a parent field removes nested children");
+    let offset = snippets::parse("`stamp` ${1:value} ${1/(.*)/[$1]/} $0");
+    let (expanded, mut offset_state) = snippets::instantiate_expansion(&offset, |expression, _| Ok(if expression == "stamp" { "prefix".into() } else { expression.into() })).unwrap();
+    assert_eq!(expanded.exit_offset, Some(21));
+    let rerendered = snippets::recompute(&mut offset_state, 1, "x".into(), |expression, _| Ok(if expression == "stamp" { "prefix".into() } else { expression.into() })).unwrap();
+    assert_eq!(rerendered.text, "prefix x [x] ");
+    assert_eq!(rerendered.exit_offset, Some(13));
 }
 
 #[test]
