@@ -468,7 +468,8 @@ impl ConsultBufferSource {
 enum EmbarkTarget {
     File(PathBuf),
     Command(String),
-    Buffer(String),
+    Ripgrep { directory: PathBuf, candidates: Vec<String>, input: String },
+    Buffers(Vec<String>),
     Symbol(String),
     Url(String),
 }
@@ -2676,6 +2677,10 @@ impl Editor {
             "embark-act" => { self.embark_act(); return; }
             "embark-dwim" => { self.embark_dwim(); return; }
             "embark-bindings" => { self.start_embark_bindings(); return; }
+            "grep-goto-error" => { self.grep_goto_error(); return; }
+            "grep-next-error" => { self.grep_move_error(true); return; }
+            "grep-previous-error" => { self.grep_move_error(false); return; }
+            "ibuffer-visit-buffer" => { self.ibuffer_visit_buffer(); return; }
             "increase-font" | "decrease-font" => {
                 let mut state = self.state.borrow_mut();
                 let step = if name == "increase-font" { 5 } else { -5 };
@@ -3234,7 +3239,12 @@ impl Editor {
             return match callback {
                 MinibufferCallback::FindFile { directory } | MinibufferCallback::FindFileOtherWindow { directory } => Some(EmbarkTarget::File(directory.join(candidate))),
                 MinibufferCallback::Command => Some(EmbarkTarget::Command(candidate)),
-                MinibufferCallback::ConsultBuffer { .. } | MinibufferCallback::SwitchBuffer | MinibufferCallback::SwitchBufferOtherWindow => Some(EmbarkTarget::Buffer(candidate)),
+                MinibufferCallback::Ripgrep { directory, .. } => state.ripgrep.as_ref().map(|search| EmbarkTarget::Ripgrep {
+                    directory: directory.clone(), candidates: search.candidates.clone(), input: search.input.clone(),
+                }),
+                MinibufferCallback::ConsultBuffer { .. } | MinibufferCallback::SwitchBuffer | MinibufferCallback::SwitchBufferOtherWindow => {
+                    Some(EmbarkTarget::Buffers(minibuffer.completion().expect("completion callback has completion").matches()))
+                }
                 _ => None,
             };
         }
@@ -3265,8 +3275,8 @@ impl Editor {
     fn embark_default(&mut self, target: EmbarkTarget) {
         match target {
             EmbarkTarget::File(path) => { if let Err(error) = self.find_file(path) { self.command_error(error.to_string()); } }
-            EmbarkTarget::Buffer(name) => { let _ = self.switch_to_buffer(&name); }
             EmbarkTarget::Command(name) | EmbarkTarget::Symbol(name) => self.show_embark_help(&name),
+            EmbarkTarget::Ripgrep { .. } | EmbarkTarget::Buffers(_) => self.state.borrow_mut().echo_message = "Use E to export".into(),
             EmbarkTarget::Url(url) => self.state.borrow_mut().echo_message = format!("No browser action for {url}"),
         }
     }
@@ -3291,10 +3301,102 @@ impl Editor {
             }
             ('h', EmbarkTarget::Command(name)) | ('h', EmbarkTarget::Symbol(name)) => { self.state.borrow_mut().minibuffer.take(); self.show_embark_help(&name); }
             ('e', target) | ('\n', target) => { self.state.borrow_mut().minibuffer.take(); self.embark_default(target); }
-            ('E', _) => self.state.borrow_mut().echo_message = "embark-export is not available in this task".into(),
+            ('E', EmbarkTarget::Ripgrep { directory, candidates, input }) => { self.state.borrow_mut().minibuffer.take(); self.export_ripgrep(directory, candidates, input); }
+            ('E', EmbarkTarget::Buffers(names)) => { self.state.borrow_mut().minibuffer.take(); self.export_buffers(names); }
+            ('E', target) => self.state.borrow_mut().embark_menu = Some(target),
             (_, target) => self.state.borrow_mut().embark_menu = Some(target),
         }
         true
+    }
+
+    fn export_ripgrep(&mut self, directory: PathBuf, mut candidates: Vec<String>, input: String) {
+        candidates.sort_by(|left, right| crate::ripgrep::compare_candidates(left, right));
+        let name = format!("*Embark Export: nil - {input}*");
+        {
+            let mut state = self.state.borrow_mut();
+            let buffer = state.buffers.get_or_create(&name);
+            buffer.set_read_only(false);
+            let size = buffer.size();
+            let _ = buffer.delete_range(0, size);
+            buffer.set_mode_name("grep-mode");
+            buffer.set_default_directory(Some(directory));
+            buffer.insert_str("Exported grep results:\n\n");
+            for candidate in candidates { buffer.insert_str(&candidate); buffer.insert_str("\n"); }
+            let _ = buffer.set_point(0);
+            buffer.set_read_only(true);
+        }
+        let _ = self.switch_to_buffer(&name);
+        for (keys, command) in [("RET", "grep-goto-error"), ("n", "grep-next-error"), ("p", "grep-previous-error")] {
+            self.bind_in_mode("grep-mode", keys, command).expect("static grep export binding is valid");
+        }
+    }
+
+    fn export_buffers(&mut self, names: Vec<String>) {
+        let name = "*Embark Export: nil - *";
+        let (rows, total_size) = {
+            let state = self.state.borrow();
+            let mut names = names.into_iter().filter(|name| state.buffers.get(name).is_some()).collect::<Vec<_>>();
+            names.sort_by_key(|name| (name.starts_with('*'), name == "*Messages*"));
+            let rows = names.into_iter().filter_map(|name| state.buffers.get(&name).map(|buffer| {
+                let mode = match buffer.mode_name() { "fundamental-mode" => "Fundamental", "ruby-mode" => "Ruby", other => other.trim_end_matches("-mode") };
+                let marks = format!("{}{}", if buffer.is_modified() { '*' } else { ' ' }, if name == "*Messages*" { '%' } else { ' ' });
+                (name, buffer.size(), mode.to_owned(), marks)
+            })).collect::<Vec<_>>();
+            let total_size = rows.iter().map(|(_, size, _, _)| *size).sum::<usize>();
+            (rows, total_size)
+        };
+        let mut text = String::from(" MRL Name                    Size Mode             Filename/Process\n --- ----                    ---- ----             ----------------\n[ Default ]\n");
+        for (buffer_name, size, mode, marks) in &rows {
+            text.push_str(&format!(" {marks}  {buffer_name:<24} {size:>4} {mode:<16} \n"));
+        }
+        text.push_str(&format!("\n     {} buffers                {total_size:<4}                 No files, no processes", rows.len()));
+        {
+            let mut state = self.state.borrow_mut();
+            let buffer = state.buffers.get_or_create(name);
+            buffer.set_read_only(false);
+            let size = buffer.size();
+            let _ = buffer.delete_range(0, size);
+            buffer.set_mode_name("ibuffer-mode");
+            buffer.insert_str(&text);
+            let _ = buffer.set_point(0);
+            buffer.set_read_only(true);
+        }
+        let _ = self.switch_to_buffer(name);
+        self.bind_in_mode("ibuffer-mode", "RET", "ibuffer-visit-buffer").expect("static ibuffer export binding is valid");
+    }
+
+    fn grep_goto_error(&mut self) {
+        let (directory, line) = { let buffer = self.buffer(); (buffer.default_directory().map(Path::to_path_buf), buffer.line_text(buffer.point().0)) };
+        let Some((directory, line)) = directory.zip(line) else { return; };
+        let Some((path, line)) = crate::ripgrep::selection(&line) else { return; };
+        if self.find_file(directory.join(path)).is_ok() {
+            let mut state = self.state.borrow_mut();
+            let buffer = state.buffers.current_mut();
+            let _ = buffer.set_point(0);
+            buffer.forward_line(line.saturating_sub(1) as isize);
+        }
+    }
+
+    fn grep_move_error(&mut self, forward: bool) {
+        let mut state = self.state.borrow_mut();
+        let buffer = state.buffers.current_mut();
+        let line_count = buffer.line_count();
+        let mut line = buffer.point().0;
+        while if forward { line + 1 < line_count } else { line > 0 } {
+            line = if forward { line + 1 } else { line - 1 };
+            if buffer.line_text(line).is_some_and(|text| crate::ripgrep::selection(&text).is_some()) {
+                let _ = buffer.set_point(0);
+                buffer.forward_line(line as isize);
+                break;
+            }
+        }
+    }
+
+    fn ibuffer_visit_buffer(&mut self) {
+        let line = { let buffer = self.buffer(); buffer.line_text(buffer.point().0) };
+        let Some(line) = line else { return; };
+        let target = self.state.borrow().buffers.names().into_iter().find(|name| name != "*Embark Export: nil - *" && line.contains(name));
+        if let Some(target) = target { let _ = self.switch_to_buffer(&target); }
     }
 
     fn show_embark_help(&mut self, name: &str) {
