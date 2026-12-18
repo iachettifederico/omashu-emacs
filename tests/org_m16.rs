@@ -112,6 +112,49 @@ fn doom_one_has_the_recorded_org_faces() {
     assert!(theme.face("org-link").underline);
 }
 
+#[test]
+fn org_recorded_templates_and_shot_commands_replay() {
+    let recording = recorded();
+    for cases in ["empty", "wrapping"] {
+        for case in recording["templates"][cases].as_array().unwrap() {
+            let source = if cases == "empty" { "" } else { "before\nselected\nafter\n" };
+            let mut editor = Editor::new(org(source)).unwrap();
+            if cases == "wrapping" {
+                editor.goto_char(7).unwrap();
+                editor.eval_result("Editor::Buffer.set_mark(15)", "template-region").unwrap();
+            }
+            press(&mut editor, "C-c");
+            press(&mut editor, "C-,");
+            let prompt = editor.minibuffer().unwrap();
+            assert!(prompt.display_prompt.ends_with(recording["templates"]["prompt"].as_str().unwrap()));
+            let expected = recording["templates"]["candidates"].as_array().unwrap().iter().map(|key| key.as_str().unwrap().to_owned()).collect::<Vec<_>>();
+            assert_eq!(prompt.candidates.into_iter().map(|candidate| candidate.text).collect::<Vec<_>>(), expected[..10]);
+            press(&mut editor, case["key"].as_str().unwrap());
+            press(&mut editor, "RET");
+            assert_eq!(editor.buffer().contents(), case["text"].as_str().unwrap());
+            assert_eq!(editor.buffer().point_char_index(), case["point"].as_u64().unwrap() as usize - 1);
+            assert_eq!(editor.buffer().region_active(), case["region_active"].as_bool().unwrap_or(false));
+        }
+    }
+    let mut tempo = Editor::new(org("<s")).unwrap();
+    tempo.goto_char(2).unwrap();
+    press(&mut tempo, "TAB");
+    assert_eq!(tempo.buffer().contents(), recording["templates"]["s_tab_text"].as_str().unwrap());
+    assert_eq!(tempo.buffer().point_char_index(), recording["templates"]["s_tab_point"].as_u64().unwrap() as usize - 1);
+
+    for name in ["out_of_order", "insert_and_populate", "numeric_prefix"] {
+        let case = &recording["shots"][name];
+        let mut editor = Editor::new(org(case["before"].as_str().unwrap())).unwrap();
+        editor.goto_char(case["before_point"].as_u64().unwrap() as usize - 1).unwrap();
+        if name == "insert_and_populate" { editor.goto_char(14).unwrap(); }
+        if name == "numeric_prefix" { press(&mut editor, "C-u"); press(&mut editor, "5"); }
+        editor.run_command_by_name(if name == "insert_and_populate" { "fiachetti/insert-and-populate-org-shots" } else { "fiachetti/populate-org-shots" }).unwrap();
+        assert_eq!(editor.buffer().contents(), case["after"].as_str().unwrap());
+        assert_eq!(editor.buffer().point_char_index(), case["after_point"].as_u64().unwrap() as usize - 1);
+        assert_eq!(editor.echo_message(), "");
+    }
+}
+
 fn recorded() -> serde_json::Value {
     serde_json::from_str(include_str!("../fixtures/org-m16-core.json")).unwrap()
 }

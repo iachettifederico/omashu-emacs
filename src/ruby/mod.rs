@@ -79,6 +79,8 @@ impl Ruby {
         self.eval(include_str!("runtime/define_key.rb"), "<my-emacs runtime/define_key.rb>")?;
         self.eval(include_str!("runtime/bookmarks.rb"), "<my-emacs runtime/bookmarks.rb>")?;
         self.eval(include_str!("runtime/sudo_edit.rb"), "<my-emacs runtime/sudo_edit.rb>")?;
+        self.eval(include_str!("runtime/org_templates.rb"), "<my-emacs runtime/org_templates.rb>")?;
+        self.eval(include_str!("runtime/org_shots.rb"), "<my-emacs runtime/org_shots.rb>")?;
         self.eval(include_str!("runtime/engine_entries.rb"), "<my-emacs runtime/engine_entries.rb>").map(|_| ())
     }
 

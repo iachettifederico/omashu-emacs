@@ -80,3 +80,6 @@ user's elpa are the oracle. Clocking and export to other file types are MAYBE: o
   (org-shifttab) and a major-mode map beats the user's global yas <backtab>, exactly as in their Emacs; snippets
   expand there via C-<tab>. An ACTIVE snippet field still wins TAB (yas-keymap is an overlay map), and org-cycle off
   headings dispatches the ordinary indent-for-tab-command so the snippet/corfu chain keeps working.
+- L14 (T2b): C-u was unbound; it is now Emacs's universal-argument (C-u multiplies by 4, digits after it set the
+  number), read by Ruby commands through Editor.prefix_argument (the shot macros' numeric ARG). Commands that ignore
+  the prefix are unchanged. The user's config does not rebind C-u.

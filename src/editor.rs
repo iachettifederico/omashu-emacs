@@ -17,7 +17,7 @@ use crate::{
     buffer::Buffer,
     buffers::BufferList,
     clipboard::{Clipboard, SystemClipboard},
-    keys::{default_global_keymap, run_builtin, DispatchOutcome, Dispatcher, Key, KeyBase, KeySequence, Keymap},
+    keys::{default_global_keymap, run_builtin, DispatchOutcome, Dispatcher, Key, KeyBase, KeySequence, Keymap, Modifiers},
     mouse::{click_count, MouseButton, MouseEvent, MouseEventKind, MouseKey, MousePosition, Press, Tracker, WheelDirection, WheelEvent},
     killring::KillRing,
     minibuffer::{InputResult, Minibuffer, MinibufferKind, MinibufferView},
@@ -96,6 +96,9 @@ struct State {
     keymap: Keymap,
     mode_keymaps: HashMap<String, Keymap>,
     org_global_cycle: usize,
+    /// Numeric universal argument supplied before the next command.
+    prefix_argument: Option<usize>,
+    prefix_argument_has_digits: bool,
     dispatcher: Dispatcher,
     echo_message: String,
     /// A prefix becomes visible after the user's recorded 0.4 second idle delay.
@@ -831,6 +834,8 @@ impl Editor {
             keymap,
             mode_keymaps: HashMap::new(),
             org_global_cycle: 0,
+            prefix_argument: None,
+            prefix_argument_has_digits: false,
             echo_message: String::new(),
             which_key_due: None,
             which_key: None,
@@ -983,6 +988,7 @@ impl Editor {
             self.handle_minibuffer_key(crate::keys::gui_return_fallback(key));
             return;
         }
+        if self.handle_prefix_argument(&key) { return; }
         let mc_active = self.current_multiple_cursor_count() > 0;
         let mut mc_keymap = Keymap::new();
         if mc_active {
@@ -3096,11 +3102,32 @@ impl Editor {
         }
         self.normalize_current_point_after_command(point_before);
         let mut state = self.state.borrow_mut();
+        if name != "execute-extended-command" {
+            state.prefix_argument = None;
+            state.prefix_argument_has_digits = false;
+        }
         let point = state.buffers.current().point_char_index();
         state.windows.save_selected_point(point);
         drop(state);
         self.keep_selected_point_visible();
         self.schedule_primary_selection();
+    }
+
+    fn handle_prefix_argument(&mut self, key: &Key) -> bool {
+        if *key == Key::from_str("C-u").expect("static universal argument key is valid") {
+            let mut state = self.state.borrow_mut();
+            state.prefix_argument = Some(state.prefix_argument.unwrap_or(1) * 4);
+            state.prefix_argument_has_digits = false;
+            return true;
+        }
+        let Key { modifiers, base: KeyBase::Char(digit) } = key else { return false; };
+        if *modifiers != Modifiers::default() || !digit.is_ascii_digit() { return false; }
+        let mut state = self.state.borrow_mut();
+        let Some(argument) = state.prefix_argument else { return false; };
+        let digit = digit.to_digit(10).expect("ASCII digit") as usize;
+        state.prefix_argument = Some(if state.prefix_argument_has_digits { argument * 10 + digit } else { digit });
+        state.prefix_argument_has_digits = true;
+        true
     }
 
     /// Normalizes source-only locations exactly once after a public command.
@@ -3477,7 +3504,9 @@ impl Editor {
                 if self.snippet_active() { self.dispatch_command("indent-for-tab-command"); return; }
                 let message = self.state.borrow_mut().buffers.current_mut().org_cycle();
                 if let Some(message) = message { self.state.borrow_mut().echo_message = message.into(); return; }
-                let table = { let state = self.state.borrow(); state.buffers.current().line_text(state.buffers.current().point().0).is_some_and(|line| line.starts_with('|')) };
+                let (table, tempo_prefix) = { let state = self.state.borrow(); let buffer = state.buffers.current(); let line = buffer.line_text(buffer.point().0).unwrap_or_default(); (line.starts_with('|'), line == "<s") };
+                // org-tempo is not loaded: its `<s TAB` expansion is absent.
+                if tempo_prefix { return; }
                 // Off headings, org-cycle falls back to the ordinary TAB command and its snippet/corfu chain.
                 self.dispatch_command("indent-for-tab-command");
                 if table { self.state.borrow_mut().echo_message = "EMPTY ENTRY".into(); }
@@ -7492,6 +7521,7 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
             state.borrow_mut().echo_message.clone_from(message);
             Ok(None)
         }
+        ("prefix_argument", []) => Ok(state.borrow().prefix_argument.map(|argument| argument.to_string())),
         ("counter_format", [format]) => {
             state.borrow_mut().counter_format = Some(format.clone());
             Ok(None)

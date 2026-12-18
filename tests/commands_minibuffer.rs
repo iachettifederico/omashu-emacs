@@ -23,7 +23,7 @@ fn mx_runs_builtin_and_ruby_commands() {
     press(&mut editor, "M-x");
     let view = editor.minibuffer().unwrap();
     let count = baseline + 1; // plus the test-defined ruby_command
-    assert_eq!(view.display_prompt, format!("{count}   M-x "));
+    assert_eq!(view.display_prompt, format!("{count:<4} M-x ")); // ivy-count-format "%-4d "
     type_text(&mut editor, "ruby_command");
     assert_eq!(editor.minibuffer().unwrap().candidates[0].text, "ruby_command");
     press(&mut editor, "RET");

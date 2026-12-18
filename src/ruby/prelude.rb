@@ -114,6 +114,12 @@ module Editor
     __host("insert", str)
   end
 
+  # The universal-argument value for the command currently being dispatched.
+  def self.prefix_argument
+    value = __host("prefix_argument")
+    value.nil? || value.empty? ? nil : value.to_i
+  end
+
   def self.message(str)
     __host("message", str)
   end
