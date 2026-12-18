@@ -123,6 +123,8 @@ struct State {
     ruby_command_dispatch: bool,
     ruby_key_read: Option<RubyKeyRead>,
     ripgrep: Option<RipgrepSearch>,
+    /// Original text and writable fields while an Embark grep export is in wgrep.
+    wgrep: Option<crate::wgrep::Session>,
     next_ripgrep_generation: u64,
     yank_preview: Option<YankState>,
     /// Default for newly opened Dired buffers. Each listing retains its own toggle state.
@@ -739,6 +741,7 @@ impl Editor {
             ruby_command_dispatch: false,
             ruby_key_read: None,
             ripgrep: None,
+            wgrep: None,
             next_ripgrep_generation: 1,
             yank_preview: None,
             dired_omit: true,
@@ -851,6 +854,10 @@ impl Editor {
             }
             DispatchOutcome::SelfInsert(character) => {
                 { let mut state = self.state.borrow_mut(); state.which_key_due = None; state.which_key = None; state.expand_region_history.clear(); }
+                if self.wgrep_rejects_edit() {
+                    self.state.borrow_mut().echo_message = "Text is read-only".into();
+                    return;
+                }
 
                 let amalgamate = self.state.borrow().last_command_was_self_insert;
                 if self.current_multiple_cursor_count() == 0 {
@@ -2647,6 +2654,10 @@ impl Editor {
             self.state.borrow_mut().echo_message = "Quit".into();
             return;
         }
+        if matches!(name, "delete-backward-char" | "delete-forward-char" | "delete-char" | "newline") && self.wgrep_rejects_command(name) {
+            self.state.borrow_mut().echo_message = "Text is read-only".into();
+            return;
+        }
         match name {
             "mc/mark-all-like-this" => { self.mark_all_like_this(); return; }
             "mc/mark-next-like-this" => { self.mark_more_like_this(true, false); return; }
@@ -2680,6 +2691,12 @@ impl Editor {
             "grep-goto-error" => { self.grep_goto_error(); return; }
             "grep-next-error" => { self.grep_move_error(true); return; }
             "grep-previous-error" => { self.grep_move_error(false); return; }
+            "wgrep-change-to-wgrep-mode" => { self.wgrep_change_to_edit_mode(); return; }
+            "wgrep-finish-edit" => { self.wgrep_finish_edit(); return; }
+            "wgrep-abort-changes" => { self.wgrep_abort_changes(); return; }
+            "wgrep-mark-deletion" => { self.wgrep_mark_deletion(); return; }
+            "wgrep-insert-p" => { self.wgrep_insert('p'); return; }
+            "wgrep-insert-n" => { self.wgrep_insert('n'); return; }
             "ibuffer-visit-buffer" => { self.ibuffer_visit_buffer(); return; }
             "increase-font" | "decrease-font" => {
                 let mut state = self.state.borrow_mut();
@@ -3314,6 +3331,7 @@ impl Editor {
         let name = format!("*Embark Export: nil - {input}*");
         {
             let mut state = self.state.borrow_mut();
+            state.wgrep = None;
             let buffer = state.buffers.get_or_create(&name);
             buffer.set_read_only(false);
             let size = buffer.size();
@@ -3326,7 +3344,7 @@ impl Editor {
             buffer.set_read_only(true);
         }
         let _ = self.switch_to_buffer(&name);
-        for (keys, command) in [("RET", "grep-goto-error"), ("n", "grep-next-error"), ("p", "grep-previous-error")] {
+        for (keys, command) in [("RET", "grep-goto-error"), ("n", "grep-next-error"), ("p", "grep-previous-error"), ("C-c C-e", "wgrep-change-to-wgrep-mode")] {
             self.bind_in_mode("grep-mode", keys, command).expect("static grep export binding is valid");
         }
     }
@@ -3363,6 +3381,147 @@ impl Editor {
         }
         let _ = self.switch_to_buffer(name);
         self.bind_in_mode("ibuffer-mode", "RET", "ibuffer-visit-buffer").expect("static ibuffer export binding is valid");
+    }
+
+    fn wgrep_rejects_edit(&self) -> bool {
+        let state = self.state.borrow();
+        state.wgrep.as_ref().is_some_and(|session| !session.editable_at(state.buffers.current(), state.buffers.current().point_char_index()))
+    }
+
+    fn wgrep_rejects_command(&self, command: &str) -> bool {
+        let state = self.state.borrow();
+        let Some(session) = state.wgrep.as_ref() else { return false; };
+        let buffer = state.buffers.current();
+        let point = buffer.point_char_index();
+        match command {
+            "delete-backward-char" => point == 0 || !session.editable_at(buffer, point) || !session.editable_at(buffer, point - 1),
+            "delete-forward-char" | "delete-char" => !session.editable_at(buffer, point) || !session.editable_at(buffer, point + 1),
+            "newline" => true,
+            _ => false,
+        }
+    }
+
+    fn wgrep_change_to_edit_mode(&mut self) {
+        let mut state = self.state.borrow_mut();
+        if state.buffers.current().mode_name() != "grep-mode" || state.wgrep.is_some() { return; }
+        state.wgrep = Some(crate::wgrep::Session::new(state.buffers.current()));
+        state.buffers.current_mut().set_read_only(false);
+        state.echo_message = "Press C-x C-s when finished or C-c C-k to abort changes.".into();
+        drop(state);
+        for (keys, command) in [("C-c C-c", "wgrep-finish-edit"), ("C-x C-s", "wgrep-finish-edit"), ("C-c C-k", "wgrep-abort-changes"), ("C-c C-d", "wgrep-mark-deletion"), ("p", "wgrep-insert-p"), ("n", "wgrep-insert-n")] {
+            self.bind_in_mode("grep-mode", keys, command).expect("static wgrep binding is valid");
+        }
+    }
+
+    fn wgrep_insert(&mut self, character: char) {
+        if self.wgrep_rejects_edit() {
+            self.state.borrow_mut().echo_message = "Text is read-only".into();
+            return;
+        }
+        self.state.borrow_mut().buffers.current_mut().insert_str(&character.to_string());
+    }
+
+    fn wgrep_abort_changes(&mut self) {
+        let mut state = self.state.borrow_mut();
+        let Some(session) = state.wgrep.take() else { return; };
+        let buffer = state.buffers.current_mut();
+        let size = buffer.size();
+        let _ = buffer.delete_range(0, size);
+        buffer.insert_str(session.original());
+        buffer.set_read_only(true);
+        state.echo_message = "Changes discarded".into();
+        drop(state);
+        self.restore_grep_navigation_bindings();
+    }
+
+    fn wgrep_mark_deletion(&mut self) {
+        let mut state = self.state.borrow_mut();
+        let Some(session) = state.wgrep.as_ref() else { return; };
+        let Some((start, end)) = session.deletion_at_point(state.buffers.current()) else {
+            state.echo_message = "Not a grep result".into();
+            return;
+        };
+        let line = state.buffers.current().point().0;
+        let text = state.buffers.current().line_text(line).expect("wgrep line exists");
+        let (path, number) = crate::ripgrep::selection(&text).expect("wgrep result was checked");
+        let prefix = format!("{path}:{number}:");
+        let content_start = start + prefix.chars().count();
+        let _ = state.buffers.current_mut().delete_range(content_start, end.saturating_sub(1));
+        let _ = state.buffers.current_mut().set_point(content_start);
+    }
+
+    fn wgrep_finish_edit(&mut self) {
+        let (edits, grep_name) = {
+            let state = self.state.borrow();
+            let Some(session) = state.wgrep.as_ref() else { return; };
+            let buffer = state.buffers.current();
+            let Some(directory) = buffer.default_directory() else { return; };
+            (session.edits(buffer, directory), buffer.name().to_owned())
+        };
+        let mut grouped: HashMap<PathBuf, Vec<crate::wgrep::Edit>> = HashMap::new();
+        for edit in edits { grouped.entry(edit.path.clone()).or_default().push(edit); }
+        let file_count = grouped.len();
+        let mut done = 0;
+        let mut unapplied = 0;
+        for (path, mut file_edits) in grouped {
+            file_edits.sort_by_key(|edit| std::cmp::Reverse(edit.line));
+            let mut changed_file = false;
+            let mut file_unapplied = 0;
+            {
+                let mut state = self.state.borrow_mut();
+                let result = state.buffers.find_file(&path).map_err(|error| error.to_string());
+                match result {
+                    Ok(buffer) => {
+                        for edit in file_edits {
+                            let line = edit.line.saturating_sub(1);
+                            let disk_matches = fs::read_to_string(&path).ok().and_then(|contents| contents.lines().nth(line).map(str::to_owned)).as_deref() == Some(&edit.old);
+                            if !disk_matches || buffer.line_text(line).as_deref() != Some(&edit.old) {
+                                file_unapplied += 1;
+                                continue;
+                            }
+                            let start = buffer.line_start(line).expect("existing target line has start");
+                            match edit.new {
+                                Some(new) => {
+                                    let end = buffer.line_end_at(start).expect("target line end exists");
+                                    let _ = buffer.delete_range(start, end);
+                                    let _ = buffer.set_point(start);
+                                    buffer.insert_str(&new);
+                                }
+                                None => {
+                                    let end = buffer.line_after(line).expect("existing target line has end");
+                                    let _ = buffer.delete_range(start, end);
+                                }
+                            }
+                            changed_file = true;
+                            done += 1;
+                        }
+                        if changed_file && buffer.save().is_err() { file_unapplied += 1; }
+                    }
+                    Err(_) => file_unapplied += file_edits.len(),
+                }
+            }
+            unapplied += file_unapplied;
+        }
+        let mut state = self.state.borrow_mut();
+        let _ = state.buffers.switch_to(&grep_name);
+        if let Some(session) = state.wgrep.take() { let _ = session; }
+        state.buffers.current_mut().set_read_only(true);
+        state.echo_message = if unapplied == 0 {
+            format!("Successfully finished. ({done} changed)")
+        } else if unapplied == 1 {
+            format!("There is an unapplied change. ({done} changed)")
+        } else {
+            format!("There are {unapplied} unapplied changes. ({done} changed)")
+        };
+        let _ = file_count;
+        drop(state);
+        self.restore_grep_navigation_bindings();
+    }
+
+    fn restore_grep_navigation_bindings(&mut self) {
+        for (keys, command) in [("n", "grep-next-error"), ("p", "grep-previous-error")] {
+            self.bind_in_mode("grep-mode", keys, command).expect("static grep binding is valid");
+        }
     }
 
     fn grep_goto_error(&mut self) {
