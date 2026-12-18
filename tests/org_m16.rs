@@ -174,12 +174,6 @@ fn merged_face(run: &serde_json::Value) -> Option<String> {
     }
 }
 
-fn excluded_native_src_face(face: &str) -> bool {
-    // S1 supplies Org's outer block face. Native src-body fontification belongs
-    // to S4, where the language injection owns these inner face combinations.
-    matches!(face, "(font-lock-builtin-face org-block)" | "(font-lock-constant-face org-block)" | "(font-lock-string-face org-block)")
-}
-
 #[test]
 fn org_recorded_face_runs_replay_exactly() {
     let recording = recorded();
@@ -189,7 +183,6 @@ fn org_recorded_face_runs_replay_exactly() {
     let mut expected = Vec::new();
     for run in recording["faces"]["font-lock"]["runs"].as_array().unwrap() {
         let Some(face) = merged_face(run) else { continue; };
-        if excluded_native_src_face(&face) { continue; }
         let start = run["start"].as_u64().unwrap() as usize - 1;
         let mut end = run["end"].as_u64().unwrap() as usize - 1;
         while end > start && corpus.as_bytes()[end - 1] == b'\n' { end -= 1; }
@@ -197,7 +190,7 @@ fn org_recorded_face_runs_replay_exactly() {
     }
     let actual = buffer.highlights(0, usize::MAX).into_iter().map(|(line, start, end, face)| {
         (buffer.line_start(line).unwrap() + start, buffer.line_start(line).unwrap() + end, face)
-    }).filter(|(_, _, face)| !excluded_native_src_face(face)).collect::<Vec<_>>();
+    }).collect::<Vec<_>>();
     let mismatches = expected.iter().filter(|run| !actual.contains(run)).count()
         + actual.iter().filter(|run| !expected.contains(run)).count();
     assert_eq!(mismatches, 0, "recorded face replay mismatches: {mismatches}\nexpected: {expected:?}\nactual: {actual:?}");

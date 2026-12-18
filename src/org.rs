@@ -181,7 +181,9 @@ fn block_highlights(line_no: usize, line: &str, kind: &str, spans: &mut Vec<(usi
             let builtin_end = line.find(' ').unwrap_or(line.len());
             add(0, builtin_end, "(font-lock-builtin-face org-block)", spans);
             add(builtin_end, builtin_end + 1, "(org-block)", spans);
-            add(builtin_end + 1, line.chars().count(), "(font-lock-string-face org-block)", spans);
+            let argument = &line[builtin_end + 1..];
+            let face = if argument.starts_with(':') { "(font-lock-constant-face org-block)" } else { "(font-lock-string-face org-block)" };
+            add(builtin_end + 1, line.chars().count(), face, spans);
         }
         "emacs-lisp" => {
             let string_start = line.find('\"').unwrap_or(line.len());

@@ -26,6 +26,7 @@ pub mod killring; // M3 T5: internal kill ring
 pub mod minibuffer; // M2 T4
 pub mod mouse; // M10 T2: front-end-independent mouse gestures: modal input
 pub mod org; // M16 S1: base Org fontification and outline parsing
+pub(crate) mod org_babel; // M16 S4: Babel source-block evaluation
 pub mod org_modern; // M16 S3: org-modern display replacements
 pub mod multiple_cursors; // M9 S3: fake cursor state and marker updates
 pub mod render; // T5

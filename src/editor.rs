@@ -81,6 +81,18 @@ struct SibSession {
     stdout: String,
 }
 
+struct BabelSession {
+    process_id: u64,
+    generation: u64,
+    buffer_id: u64,
+    buffer_name: String,
+    revision: u64,
+    end: usize,
+    old_results_end: usize,
+    results: String,
+    stdout: String,
+}
+
 struct State {
     buffers: BufferList,
     windows: Windows,
@@ -224,6 +236,8 @@ struct State {
     /// One current-buffer Seeing Is Believing invocation (M15 S6).
     sib: Option<SibSession>,
     next_sib_generation: u64,
+    babel: Option<BabelSession>,
+    next_babel_generation: u64,
 }
 
 #[derive(Clone)]
@@ -917,6 +931,8 @@ impl Editor {
             snippet_session: None,
             sib: None,
             next_sib_generation: 1,
+            babel: None,
+            next_babel_generation: 1,
         }));
         let host_state = Rc::clone(&state);
         let mut ruby = Ruby::new(Box::new(move |name, args| host_action(&host_state, name, args)))?;
@@ -926,7 +942,7 @@ impl Editor {
         editor.bind_global("H-o h", "hover-help-at-point").expect("static hover binding is valid");
         for (keys, command) in [("S-<tab>", "yas-expand"), ("C-<tab>", "yas-insert-snippet"), ("S-<f7>", "yas-recompile-all")] { editor.bind_global(keys, command).expect("static snippet binding is valid"); }
         for (keys, command) in [("RET", "rspec-goto-error"), ("n", "rspec-next-error"), ("p", "rspec-previous-error")] { editor.bind_in_mode("rspec-compilation-mode", keys, command).expect("static rspec binding is valid"); }
-        for (keys, command) in [("TAB", "org-cycle"), ("S-<tab>", "org-global-cycle")] { editor.bind_in_mode("org-mode", keys, command).expect("static Org binding is valid"); }
+        for (keys, command) in [("TAB", "org-cycle"), ("S-<tab>", "org-global-cycle"), ("C-c C-c", "org-ctrl-c-ctrl-c")] { editor.bind_in_mode("org-mode", keys, command).expect("static Org binding is valid"); }
         for mode in ["ruby-mode", "ruby-ts-mode"] {
             for (keys, command) in [("C-c C-c", "seeing-is-believing-run"), ("H-;", "seeing-is-believing-mark")] {
                 editor.bind_in_mode(mode, keys, command).expect("static SiB binding is valid");
@@ -1760,6 +1776,44 @@ impl Editor {
         });
     }
 
+    fn start_org_babel(&mut self) {
+        let block = { let state = self.state.borrow(); crate::org_babel::block_at(state.buffers.current().rope(), state.buffers.current().point_char_index()) };
+        let Some(block) = block else { return; };
+        if block.language != "ruby" { self.command_error(format!("No Babel executor for {}", block.language)); return; }
+        let prompt = "Evaluate this ruby code block on your system? ".to_owned();
+        self.start_minibuffer(prompt, MinibufferKind::YesOrNo, MinibufferCallback::Rust(Box::new(move |editor, answer| {
+            if answer.as_deref() == Some("y") { editor.run_ruby_babel(block); }
+            else { editor.state.borrow_mut().echo_message = "Evaluation of this ruby code block is aborted.".into(); }
+        })));
+    }
+
+    fn run_ruby_babel(&mut self, block: crate::org_babel::Block) {
+        let (buffer_id, buffer_name, revision, directory) = { let state = self.state.borrow(); let buffer = state.buffers.current(); (buffer.id(), buffer.name().to_owned(), buffer.revision(), buffer.default_directory().map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from("/"))) };
+        let input = if block.results == "output" { block.body.clone() } else { format!("print((begin\n{}\nend).inspect)", block.body) };
+        let generation = { let mut state = self.state.borrow_mut(); let generation = state.next_babel_generation; state.next_babel_generation += 1; generation };
+        let mut command = Command::new("ruby"); command.current_dir(&directory).env_clear().envs(self.process_environment_for(&directory));
+        match self.processes.spawn_with_input(&mut command, generation, input.into_bytes()) {
+            Ok(process_id) => {
+                self.state.borrow_mut().babel = Some(BabelSession { process_id, generation, buffer_id, buffer_name, revision, end: block.end, old_results_end: block.old_results_end, results: block.results, stdout: String::new() });
+                self.state.borrow_mut().echo_message = "Evaluating ruby code block...".into();
+            }
+            Err(error) => self.command_error(error),
+        }
+    }
+
+    fn finish_babel(&mut self, completion: ProcessCompletion) {
+        let Some(session) = self.state.borrow().babel.as_ref().filter(|session| session.process_id == completion.id && session.generation == completion.generation).map(|session| (session.buffer_id, session.buffer_name.clone(), session.revision, session.end, session.old_results_end, session.results.clone(), session.stdout.clone())) else { return; };
+        self.state.borrow_mut().babel = None;
+        if !completion.status.success() { self.command_error(if completion.stderr.is_empty() { session.6 } else { completion.stderr }); return; }
+        if session.5 == "silent" { return; }
+        if self.state.borrow().buffers.get(&session.1).is_none_or(|buffer| buffer.id() != session.0 || buffer.revision() != session.2) { self.state.borrow_mut().echo_message = "Buffer changed while Babel ran; result discarded".into(); return; }
+        let result = crate::org_babel::result_text(&session.6);
+        self.record_edit(false, |editor| {
+            let mut state = editor.state.borrow_mut(); let buffer = state.buffers.get_mut(&session.1).expect("Babel buffer remains open");
+            let _ = buffer.delete_range(session.3, session.4); let _ = buffer.set_point(session.3); buffer.insert_str(&result);
+        });
+    }
+
     fn mark_sib_line(&mut self) {
         let (line, column, text) = { let buffer = self.buffer(); let (line, column) = buffer.point(); (line, column, buffer.contents()) };
         let mut lines = text.lines().map(str::to_owned).collect::<Vec<_>>();
@@ -1844,8 +1898,11 @@ impl Editor {
         let mut rspec_received = Vec::new();
         let mut sib_received = Vec::new();
         let mut sib_completed = Vec::new();
+        let mut babel_received = Vec::new();
+        let mut babel_completed = Vec::new();
         let rspec_identity = self.state.borrow().rspec.as_ref().map(|session| (session.generation, session.process_id));
         let sib_identity = self.state.borrow().sib.as_ref().map(|session| (session.generation, session.process_id));
+        let babel_identity = self.state.borrow().babel.as_ref().map(|session| (session.generation, session.process_id));
         let changed = self.processes.drain_with_completion(|output| {
             if Some(output.generation) == generation && Some(output.id) == process_id
                 && let Some(candidate) = crate::ripgrep::candidate(&output.line)
@@ -1856,11 +1913,16 @@ impl Editor {
             }
             if Some((output.generation, output.id)) == rspec_identity { rspec_received.push(output.line); }
             else if Some((output.generation, output.id)) == sib_identity { sib_received.push(output.line); }
-        }, |completion| sib_completed.push(completion));
+            else if Some((output.generation, output.id)) == babel_identity { babel_received.push(output.line); }
+        }, |completion| { sib_completed.push(completion.clone()); babel_completed.push(completion); });
         if !sib_received.is_empty() && let Some(session) = self.state.borrow_mut().sib.as_mut() {
             for line in &sib_received { session.stdout.push_str(line); session.stdout.push('\n'); }
         }
+        if !babel_received.is_empty() && let Some(session) = self.state.borrow_mut().babel.as_mut() {
+            for line in &babel_received { session.stdout.push_str(line); session.stdout.push('\n'); }
+        }
         for completion in sib_completed { self.finish_sib(completion); }
+        for completion in babel_completed { self.finish_babel(completion); }
         if !rspec_received.is_empty() {
             let mut state = self.state.borrow_mut();
             let directory = state.rspec.as_ref().map(|session| session.directory.clone());
@@ -3643,6 +3705,7 @@ impl Editor {
             "scratch-eval-print-line-or-region" => { self.evaluate_scratch(Evaluation::LineOrRegion, true); return; }
             "scratch-eval-top-level" => { self.evaluate_scratch(Evaluation::TopLevel, false); return; }
             "scratch-eval-buffer" => { self.evaluate_scratch(Evaluation::Buffer, false); return; }
+            "org-ctrl-c-ctrl-c" => { self.start_org_babel(); return; }
             "project-find-file" => { self.start_project_find_file(); return; }
             "fiachetti/consult-ripgrep-project" => { self.start_consult_ripgrep_project(false); return; }
             "fiachetti/consult-ripgrep-dir" => { self.start_consult_ripgrep_dir(false); return; }
