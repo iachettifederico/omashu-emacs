@@ -40,7 +40,8 @@ pub fn consult_files_with_environment(root: &Path, environment: Option<&[(std::f
         Ok(output) if output.status.success() => output,
         Ok(_) | Err(_) => {
             let mut find_command = Command::new("find");
-            find_command.args([".", "-type", "f", "-not", "-path", "./.git/*"]).current_dir(root).stdout(Stdio::piped()).stderr(Stdio::null());
+            // consult-find-args' default prunes hidden paths (including .git), as fd does.
+            find_command.args([".", "-not", "(", "-path", "*/.[A-Za-z]*", "-prune", ")", "-type", "f"]).current_dir(root).stdout(Stdio::piped()).stderr(Stdio::null());
             if let Some(environment) = environment { find_command.env_clear().envs(environment.iter().cloned()); }
             find_command.output().map_err(|error| format!("could not list project files: {error}"))?
         },

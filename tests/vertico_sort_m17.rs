@@ -144,3 +144,16 @@ fn replays_consult_buffer_other_window_and_find_source_order() {
     assert_eq!(candidates(&find), rows(&case("consult find without history")));
     assert_eq!(candidates(&find), rows(&case("consult find with history")));
 }
+
+#[test]
+fn consult_find_without_fd_omits_hidden_paths_like_consult_find_args() {
+    // consult-find-args defaults to `find . -not ( -path */.[A-Za-z]* -prune )`; without fd
+    // (as in the Nix build sandbox) the fallback must prune hidden paths the same way.
+    let temp = tempdir().unwrap(); let root = temp.path().join("project"); let tools = temp.path().join("tools");
+    fs::create_dir_all(root.join(".hidden")).unwrap(); fs::create_dir_all(&tools).unwrap();
+    for name in [".code", "code", "codex", ".hidden/inside"] { fs::write(root.join(name), "x").unwrap(); }
+    let find = std::env::split_paths(&std::env::var_os("PATH").unwrap()).map(|dir| dir.join("find")).find(|path| path.is_file()).unwrap();
+    std::os::unix::fs::symlink(find, tools.join("find")).unwrap();
+    let environment = vec![(std::ffi::OsString::from("PATH"), tools.into_os_string())];
+    assert_eq!(omashu_emacs::project::consult_files_with_environment(&root, Some(&environment)).unwrap(), ["code", "codex"]);
+}
