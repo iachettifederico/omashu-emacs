@@ -132,6 +132,10 @@ struct State {
     previous_echo_message: String,
     last_command_error: Option<String>,
     ruby_commands: Vec<String>,
+    /// In-session Emacs minibuffer histories, newest accepted item first.
+    minibuffer_history: Vec<String>,
+    extended_command_history: Vec<String>,
+    file_name_history: Vec<PathBuf>,
     advised_commands: HashSet<String>,
     global_minor_modes: HashMap<String, bool>,
     after_init_ran: bool,
@@ -552,6 +556,8 @@ enum EmbarkTarget {
 
 enum MinibufferCallback {
     Rust(Box<RustMinibufferCallback>),
+    /// Completing-read callers whose accepted values belong to minibuffer-history.
+    RustWithHistory(Box<RustMinibufferCallback>),
     Ruby,
     Command,
     FindFile { directory: PathBuf },
@@ -881,6 +887,9 @@ impl Editor {
             previous_echo_message: String::new(),
             last_command_error: None,
             ruby_commands: Vec::new(),
+            minibuffer_history: Vec::new(),
+            extended_command_history: Vec::new(),
+            file_name_history: Vec::new(),
             advised_commands: HashSet::new(),
             global_minor_modes: HashMap::new(),
             after_init_ran: false,
@@ -3165,7 +3174,7 @@ impl Editor {
         let template = crate::snippets::parse(&snippet.body);
         if let Some((expression, choices)) = self.snippet_choice(&template, &selected) {
             let default = choices.first().cloned().unwrap_or_default();
-            self.start_minibuffer("Choose: ".into(), MinibufferKind::Completion(crate::completion::Completion::new(choices)), MinibufferCallback::Rust(Box::new(move |editor, answer| {
+            self.start_minibuffer("Choose: ".into(), MinibufferKind::Completion(crate::completion::Completion::new(choices)), MinibufferCallback::RustWithHistory(Box::new(move |editor, answer| {
                 let mut selected = selected;
                 selected.push((expression, answer.unwrap_or(default)));
                 editor.expand_snippet_with_choices(snippet, start, selected);
@@ -3190,7 +3199,7 @@ impl Editor {
 
     fn insert_snippet_prompt(&mut self) {
         let snippets=self.snippet_candidates(); let names=snippets.iter().map(|snippet| snippet.name.clone()).collect();
-        self.start_minibuffer("Choose a snippet: ".into(), MinibufferKind::Completion(crate::completion::Completion::new(names)), MinibufferCallback::Rust(Box::new(move |editor, answer| { if let Some(answer)=answer && let Some(snippet)=snippets.iter().find(|snippet| snippet.name==answer).cloned() { let point=editor.buffer().point_char_index(); editor.expand_snippet(snippet, point); } })));
+        self.start_minibuffer("Choose a snippet: ".into(), MinibufferKind::Completion(crate::completion::Completion::new(names)), MinibufferCallback::RustWithHistory(Box::new(move |editor, answer| { if let Some(answer)=answer && let Some(snippet)=snippets.iter().find(|snippet| snippet.name==answer).cloned() { let point=editor.buffer().point_char_index(); editor.expand_snippet(snippet, point); } })));
     }
 
     /// Runs a command by its M-x name, returning its command error when it fails.
@@ -3243,7 +3252,7 @@ impl Editor {
     /// minibuffer has closed, with `None` when the user types C-g.
     pub fn read<F>(&mut self, prompt: impl Into<String>, kind: MinibufferKind, on_done: F)
     where F: FnOnce(&mut Editor, Option<String>) + 'static {
-        self.start_minibuffer(prompt.into(), kind, MinibufferCallback::Rust(Box::new(on_done)));
+        self.start_minibuffer(prompt.into(), kind, MinibufferCallback::RustWithHistory(Box::new(on_done)));
     }
 
     /// C-x C-c: quit at once when no file buffer is modified; otherwise ask once
@@ -3383,8 +3392,14 @@ impl Editor {
             return;
         }
         let mut kind = kind;
-        if let (MinibufferKind::Completion(completion), Some(format)) = (&mut kind, &state.counter_format) {
-            completion.set_counter_format(format.clone());
+        if let MinibufferKind::Completion(completion) = &mut kind {
+            let history = match &callback {
+                MinibufferCallback::Command => Some(state.extended_command_history.clone()),
+                MinibufferCallback::RustWithHistory(_) | MinibufferCallback::Ruby if !completion.is_file_style() => Some(state.minibuffer_history.clone()),
+                _ => None,
+            };
+            if let Some(history) = history { completion.set_display_sort(crate::completion::DisplaySort::HistoryLengthAlpha(history)); }
+            if let Some(format) = &state.counter_format { completion.set_counter_format(format.clone()); }
         }
         state.minibuffer = Some((Minibuffer::new(prompt, kind), callback));
     }
@@ -3474,10 +3489,26 @@ impl Editor {
             }
             InputResult::Message(message) => self.state.borrow_mut().echo_message = message,
             InputResult::Finish(answer) => {
-                let (callback, typed_file_directory) = {
+                let (callback, typed_file_directory, file_completion) = {
                     let (minibuffer, callback) = self.state.borrow_mut().minibuffer.take().expect("active minibuffer checked");
-                    (callback, !minibuffer.input().is_empty() && minibuffer.input().ends_with('/'))
+                    (callback, !minibuffer.input().is_empty() && minibuffer.input().ends_with('/'), minibuffer.is_file_completion())
                 };
+                if let Some(answer) = answer.as_ref() {
+                    let mut state = self.state.borrow_mut();
+                    if file_completion {
+                        let directory = match &callback {
+                            MinibufferCallback::FindFile { directory } | MinibufferCallback::FindFileOtherWindow { directory } => directory.clone(),
+                            _ => state.dired_listings.get(state.buffers.current().name()).map(|listing| listing.directory.clone())
+                                .or_else(|| state.buffers.current().file_path().and_then(Path::parent).map(Path::to_path_buf))
+                                .unwrap_or_else(|| PathBuf::from("/")),
+                        };
+                        record_history(&mut state.file_name_history, dired_destination(&directory, answer));
+                    } else if matches!(callback, MinibufferCallback::Command) {
+                        record_history(&mut state.extended_command_history, answer.clone());
+                    } else if matches!(callback, MinibufferCallback::RustWithHistory(_) | MinibufferCallback::Ruby) {
+                        record_history(&mut state.minibuffer_history, answer.clone());
+                    }
+                }
                 if answer.is_none() { self.state.borrow_mut().echo_message = "Quit".into(); }
                 match callback {
                     MinibufferCallback::Ripgrep { directory, original, original_point, .. } => {
@@ -3486,7 +3517,7 @@ impl Editor {
                         if let Some(answer) = answer { self.finish_ripgrep(directory, &answer, &pattern); }
                         else if self.switch_to_buffer(&original) { let _ = self.state.borrow_mut().buffers.current_mut().set_point(original_point); }
                     }
-                    MinibufferCallback::Rust(callback) => callback(self, answer),
+                    MinibufferCallback::Rust(callback) | MinibufferCallback::RustWithHistory(callback) => callback(self, answer),
                     MinibufferCallback::Ruby => self.resume_ruby(answer.as_deref()),
                     MinibufferCallback::Command => {
                         if let Some(name) = answer { self.dispatch_command(&name); }
@@ -6686,7 +6717,8 @@ impl Editor {
     fn dired_create_directory(&mut self) {
         let directory = self.dired_directory();
         let anchor = self.dired_entry_at_point().map(|(_, entry)| entry.name);
-        let completion = crate::completion::Completion::new(dired_file_candidates(&directory));
+        let history = file_history_candidates(&self.state.borrow().file_name_history, &directory);
+        let completion = crate::completion::Completion::with_style_and_display_sort(dired_file_candidates(&directory), crate::completion::CompletionStyle::File, crate::completion::DisplaySort::HistoryLengthAlpha(history));
         self.start_minibuffer("Create directory: ".into(), MinibufferKind::Completion(completion), MinibufferCallback::Rust(Box::new(move |editor, answer| {
             let Some(answer) = answer.filter(|answer| !answer.is_empty()) else { return; };
             let path = dired_destination(&directory, &answer);
@@ -6709,7 +6741,8 @@ impl Editor {
         let prompt = if paths.len() == 1 {
             format!("{verb} {} to: ", paths[0].file_name().map(|name| name.to_string_lossy()).unwrap_or_default())
         } else { format!("{verb} * [{} files] to: ", paths.len()) };
-        let completion = crate::completion::Completion::new(dired_file_candidates(&directory));
+        let history = file_history_candidates(&self.state.borrow().file_name_history, &directory);
+        let completion = crate::completion::Completion::with_style_and_display_sort(dired_file_candidates(&directory), crate::completion::CompletionStyle::File, crate::completion::DisplaySort::HistoryLengthAlpha(history));
         self.start_minibuffer(prompt, MinibufferKind::Completion(completion), MinibufferCallback::Rust(Box::new(move |editor, answer| {
             let Some(answer) = answer.filter(|answer| !answer.is_empty()) else { return; };
             let destination = dired_destination(&directory, &answer);
@@ -7086,8 +7119,9 @@ impl Editor {
             let path = directory.join(candidate.trim_end_matches('/'));
             fs::metadata(&path).ok().map(|metadata| (candidate.clone(), crate::marginalia::file(&path, &metadata)))
         }).collect();
+        let history = file_history_candidates(&self.state.borrow().file_name_history, &directory);
         let callback = if other_window { MinibufferCallback::FindFileOtherWindow { directory } } else { MinibufferCallback::FindFile { directory } };
-        let mut completion = crate::completion::Completion::with_style(candidates, crate::completion::CompletionStyle::File);
+        let mut completion = crate::completion::Completion::with_style_and_display_sort(candidates, crate::completion::CompletionStyle::File, crate::completion::DisplaySort::HistoryLengthAlpha(history));
         completion.set_annotations(annotations);
         self.start_minibuffer(prompt, MinibufferKind::Completion(completion), callback);
     }
@@ -7325,6 +7359,24 @@ fn dired_file_candidates(directory: &Path) -> Vec<String> {
     candidates.extend(directories);
     candidates.extend(files);
     candidates
+}
+
+/// Vertico compares file history with the completion base removed, retaining only
+/// the next path component (vertico-sort.el's `vertico-sort--history`).
+fn file_history_candidates(history: &[PathBuf], directory: &Path) -> Vec<String> {
+    history.iter().filter_map(|path| {
+        let component = path.strip_prefix(directory).ok()?.components().next()?;
+        let name = component.as_os_str().to_string_lossy().into_owned();
+        let candidate = directory.join(&name);
+        Some(if candidate.is_dir() { format!("{name}/") } else { name })
+    }).collect()
+}
+
+fn record_history<T: PartialEq>(history: &mut Vec<T>, value: T) {
+    // `read-from-minibuffer` skips only the current history head. With
+    // history-delete-duplicates nil, add-to-history otherwise pushes a fresh
+    // leading occurrence even when the value already appears later.
+    if history.first() != Some(&value) { history.insert(0, value); }
 }
 
 fn report_clipboard_failure(state: &mut State, error: String) {
@@ -7793,7 +7845,8 @@ fn host_action(state: &Rc<RefCell<State>>, name: &str, args: &[String]) -> Resul
             if let Ok(entries) = fs::read_dir(&directory) { for entry in entries.flatten() { let name = entry.file_name().to_string_lossy().into_owned(); candidates.push(if entry.path().is_dir() { format!("{name}/") } else { name }); } }
             candidates.sort();
             let mut state = state.borrow_mut();
-            let mut minibuffer = Minibuffer::new(prompt, MinibufferKind::Completion(crate::completion::Completion::new(candidates)));
+            let history = file_history_candidates(&state.file_name_history, &directory);
+            let mut minibuffer = Minibuffer::new(prompt, MinibufferKind::Completion(crate::completion::Completion::with_style_and_display_sort(candidates, crate::completion::CompletionStyle::File, crate::completion::DisplaySort::HistoryLengthAlpha(history))));
             minibuffer.set_input(old.file_name().unwrap_or_default().to_string_lossy().into_owned());
             state.minibuffer = Some((minibuffer, MinibufferCallback::Ruby));
             Ok(None)

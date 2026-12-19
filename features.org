@@ -350,7 +350,9 @@ easier to understand. The current packages work well; ivy/swiper felt simpler.
 
 ** DONE Vertico minibuffer
    - Done in milestone 14 on the Ivy-style layout (L2): vertico-directory RET/DEL/M-DEL, ~/ and // shadowing, vertico
-     history-length-alpha sort where recorded (tests/file_prompt_m14.rs, tests/project_m6.rs).   - Package: =vertico=, =vertico-directory= — § Completion UI / Vertico
+     history-length-alpha sort where recorded (tests/file_prompt_m14.rs, tests/project_m6.rs). Milestone 17 extends the
+     recorded sort and in-session minibuffer, extended-command and absolute file-name histories to Dired, Ruby and M-x
+     prompts (tests/vertico_sort_m17.rs).   - Package: =vertico=, =vertico-directory= — § Completion UI / Vertico
    - Does: vertical candidate list; path-aware editing when completing files.
    - Keys (file prompts): =RET= enter dir; =DEL= delete char or dir; =M-DEL= delete word.
 

@@ -64,7 +64,14 @@ impl Completion {
 
     /// Create an Orderless completion session with a caller-selected display sort.
     pub fn with_display_sort(candidates: Vec<String>, display_sort: DisplaySort) -> Self {
-        let mut completion = Self::with_style_and_initial_selection(candidates, CompletionStyle::Orderless, 0);
+        Self::with_style_and_display_sort(candidates, CompletionStyle::Orderless, display_sort)
+    }
+
+    /// Create a completion session with independent matching and display ordering.
+    /// File prompts use this to combine Emacs's `partial-completion` matcher with
+    /// Vertico's history-first display order.
+    pub fn with_style_and_display_sort(candidates: Vec<String>, style: CompletionStyle, display_sort: DisplaySort) -> Self {
+        let mut completion = Self::with_style_and_initial_selection(candidates, style, 0);
         completion.display_sort = display_sort;
         completion.refilter();
         completion
@@ -144,6 +151,12 @@ impl Completion {
             return;
         };
         self.set_input(prefix);
+    }
+
+    /// Replace the presentation order without changing matching semantics.
+    pub fn set_display_sort(&mut self, display_sort: DisplaySort) {
+        self.display_sort = display_sort;
+        self.refilter();
     }
 
     /// Set Ivy's count format, such as `"%-4d "` or `"(%d/%d) "`.

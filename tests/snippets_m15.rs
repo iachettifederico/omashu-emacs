@@ -78,7 +78,7 @@ fn replay_yas_choose_value() {
     press(&mut editor, "<backtab>");
     let view = editor.minibuffer().expect("choose-value opens completion");
     assert!(view.display_prompt.ends_with("Choose: "));
-    assert_eq!(view.candidates.into_iter().map(|candidate| candidate.text).collect::<Vec<_>>(), ["/usr/bin/env ruby", "/bin/bash", "/bin/sh"]);
+    assert_eq!(view.candidates.into_iter().map(|candidate| candidate.text).collect::<Vec<_>>(), serde_json::from_str::<serde_json::Value>(include_str!("../fixtures/snippets-m15-vertico.json")).unwrap()[0]["snapshots"][0]["candidates"].as_array().unwrap().iter().map(|candidate| candidate.as_str().unwrap().to_owned()).collect::<Vec<_>>());
     press(&mut editor, "C-n RET");
     assert_eq!(editor.buffer().contents(), "#!/bin/bash\n");
     assert_eq!(editor.snippet_active_field(), Some(1));

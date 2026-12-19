@@ -1,0 +1,23 @@
+[
+  {
+    "name": "yas choose value with Vertico and Orderless",
+    "outcome": "returned",
+    "result": null,
+    "error": null,
+    "messages": [],
+    "snapshots": [
+      {
+        "label": "empty",
+        "prompt": "Choose: ",
+        "contents": "",
+        "candidates": [
+          "/bin/sh",
+          "/bin/bash",
+          "/usr/bin/env ruby"
+        ],
+        "vertico_index": 0,
+        "vertico_total": 3
+      }
+    ]
+  }
+]

@@ -128,6 +128,11 @@ impl Minibuffer {
 
     pub fn is_empty(&self) -> bool { self.input.is_empty() }
 
+    /// Whether this prompt matches candidates as file names.
+    pub fn is_file_completion(&self) -> bool {
+        self.completion().is_some_and(Completion::is_file_style)
+    }
+
     /// Replaces the editable input and synchronizes completion state.
     pub fn set_input(&mut self, input: String) {
         self.point = input.chars().count();
