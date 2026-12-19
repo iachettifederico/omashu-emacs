@@ -61,3 +61,7 @@ published (flake package/app/overlay/module, README install recipe plus agent ch
   allows dead_code; `cargo clippy --all-targets --locked -- -D warnings` now exits 0. Added `meta.mainProgram`
   (as omashu-voice) and the README "Non-NixOS or manual installation" and "Troubleshooting" sections (as both).
   Remaining T7 steps are the user's: force-push main and wip/word-wrap, make the repo public, first green CI run.
+- L10 (parent, 2026-12-19): the user force-pushed main; CI then failed at 0 s with no jobs: `run: ... grep -F
+  'usage: omashu-emacs'` is invalid YAML (`: ` in a plain scalar; actionlint syntax-check). Also both binaries exit
+  1 after printing usage, which pipefail would fail. The smoke step is now a block scalar that checks the usage text;
+  actionlint exits 0 and the step passes under `bash -eo pipefail` against local builds.
