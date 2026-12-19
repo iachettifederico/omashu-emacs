@@ -102,6 +102,33 @@ nix run github:iachettifederico/omashu-emacs
 The package wraps the editor and `omashu-emacs-client` with the Wayland, X11, Vulkan,
 and OpenGL runtime libraries that winit and wgpu load dynamically.
 
+### Non-NixOS or manual installation
+
+Build the release binaries with mruby available, then run the editor:
+
+```sh
+MRUBY_PREFIX=/path/to/mruby cargo build --release
+./target/release/omashu-emacs
+```
+
+The build needs Rust, a C compiler, and an mruby installation (`MRUBY_PREFIX` must
+contain `lib/libmruby.flags.mak`). At runtime winit/wgpu need Wayland, libxkbcommon,
+Vulkan loader, libGL, X11, Xcursor, Xi, and Xrandr libraries. Some commands call
+external tools: `wl-copy`/`wl-paste` (clipboard), `rg` (ripgrep search), `git`
+(Magit), and `ls`/`df` (Dired).
+
+### Troubleshooting
+
+- **The app compiles locally instead of downloading:** the Cachix substituter or key
+  is missing from `nix.settings`, the rebuild that enables it has not run yet, or the
+  input uses `inputs.nixpkgs.follows` (the cache only holds builds made with this
+  repository's pinned nixpkgs).
+- **The window does not open (no Vulkan or GL adapter):** check that the graphics
+  drivers are enabled (`hardware.graphics.enable = true;`) and that `vulkaninfo` or
+  `glxinfo` works in the same session.
+- **Copy and paste do nothing:** install `wl-clipboard`; the editor falls back to
+  `wl-copy`/`wl-paste` when the native clipboard backend is unavailable.
+
 ## Configuration
 
 The editor loads its user configuration from

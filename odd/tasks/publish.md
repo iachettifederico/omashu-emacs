@@ -55,3 +55,9 @@ published (flake package/app/overlay/module, README install recipe plus agent ch
   file renamed); the orderless oracle keeps its recorded `~/code/my-emacs` path and `~/c/m-e` input (recorded data,
   not a project name). Suite exit 0, clippy unchanged (165). Push blocked: local main is the scrubbed history (446
   ahead / 443 behind origin), so it needs the user's force-push before the repo goes public.
+- L9 (user, 2026-12-18): "ok, finish preparing this repo for nix installation as we did with the other omashu-*
+  repos". Compared with omashu-camera and omashu-voice: CI clippy runs `-D warnings` but 165 dead_code warnings in the
+  shared tests/support helpers (each test binary uses a subset; lib/bins had 0) would fail it, so each support file
+  allows dead_code; `cargo clippy --all-targets --locked -- -D warnings` now exits 0. Added `meta.mainProgram`
+  (as omashu-voice) and the README "Non-NixOS or manual installation" and "Troubleshooting" sections (as both).
+  Remaining T7 steps are the user's: force-push main and wip/word-wrap, make the repo public, first green CI run.

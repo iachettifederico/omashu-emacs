@@ -103,6 +103,8 @@
               --prefix LD_LIBRARY_PATH : ${pkgs.lib.makeLibraryPath runtimeLibs}
           done
         '';
+
+        meta.mainProgram = "omashu-emacs";
       };
     in
     {
