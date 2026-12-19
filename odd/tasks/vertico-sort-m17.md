@@ -24,9 +24,9 @@ Minibuffer prompts must order and match candidates the way the user's Emacs (Ver
   `cod`, with and without history; report any quirk. Prompts: yas choice "Choose: " (editor.rs:3168), "Choose a
   snippet: " (3193), "Yank from kill-ring: " (4284), M-x (4323), Dired create-directory (6689) and copy/move/rename
   (6712), consult-find (7005), switch-to-buffer-other-window (7113), Ruby `read_file_name` (7796), Ruby completion
-  read (7831). Commit: —
-- T2 S3 File prompts use File style + Vertico sort; replay T1 recordings. Complete (2026-12-19): File style combines partial-completion with history-length-alpha for Dired, find-file and Ruby file reads; `tests/vertico_sort_m17.rs` replays the recorded file cases. Commit: —
-- T3 S2/S4 Non-file prompts use Vertico sort where recorded, with minibuffer history; replay T1 recordings. Complete (2026-12-19): generic, YAS and M-x histories drive Vertico ordering; Consult async/buffer source-order prompts remain unsorted and replay in `tests/vertico_sort_m17.rs`. Commit: —
+  read (7831). Commit: 1e0e6fe
+- T2 S3 File prompts use File style + Vertico sort; replay T1 recordings. Complete (2026-12-19): File style combines partial-completion with history-length-alpha for Dired, find-file and Ruby file reads; `tests/vertico_sort_m17.rs` replays the recorded file cases. Commit: b7035e8
+- T3 S2/S4 Non-file prompts use Vertico sort where recorded, with minibuffer history; replay T1 recordings. Complete (2026-12-19): generic, YAS and M-x histories drive Vertico ordering; Consult async/buffer source-order prompts remain unsorted and replay in `tests/vertico_sort_m17.rs`. Commit: b7035e8
 - T4 Docs/features.org/HANDOFF; full suite, clippy, nix build. Commit: —
 
 ## Log

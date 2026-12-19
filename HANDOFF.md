@@ -25,6 +25,7 @@ State of the project when work moved to another computer (2026-12-13), and what 
 | M14 | completion on the Ivy-style layout from the user's vertico/orderless/consult config: consult (C-x b, C-c f/r/m), orderless, vertico-directory file prompts, marginalia, embark (act/dwim/bindings/export), wgrep, corfu; Ivy-era oracles re-recorded (L7-L11) | `odd/tasks/completion-m14.md` |
 | M15 | IDE: direnv, buffer-local hooks/state, LiveTyping LSP and hover, RSpec, snippets, Seeing Is Believing, process input and floating window-harness windows | `odd/tasks/ide-m15.md` |
 | M16 | Org next; both oracle sets are committed | `odd/tasks/org-m16.md` |
+| M17 | Vertico candidate order (history, length, alpha) on every prompt that Vertico sorts; in-session minibuffer, M-x and file-name histories; Dired/Ruby file prompts use partial-completion | `odd/tasks/vertico-sort-m17.md` |
 
 ## Setting up a new machine
 
