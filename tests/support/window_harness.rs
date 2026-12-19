@@ -1,3 +1,5 @@
+// Shared by many test binaries; each uses only some helpers.
+#![allow(dead_code)]
 //! Opt-in client for the real desktop test server.  Hyprland receives workspace 2
 //! before spawning the editor, so this never opens a window on the active workspace.
 

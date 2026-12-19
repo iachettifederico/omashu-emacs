@@ -1,3 +1,5 @@
+// Shared by many test binaries; each uses only some helpers.
+#![allow(dead_code)]
 use std::{collections::BTreeMap, ffi::OsString, fs, path::{Path, PathBuf}, process::Command};
 
 pub struct GitRepo {

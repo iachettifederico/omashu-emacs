@@ -1,3 +1,5 @@
+// Shared by many test binaries; each uses only some helpers.
+#![allow(dead_code)]
 //! Shared replay support for recorded Emacs fixture cases.
 //!
 //! Integration tests call [`replay_group`] for their fixture group, assert the

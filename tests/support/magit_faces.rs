@@ -1,3 +1,5 @@
+// Shared by many test binaries; each uses only some helpers.
+#![allow(dead_code)]
 /// L38: the recorder cannot observe Magit's post-redisplay status hunk-body
 /// faces.  Keep every recorded face exact while omitting only those derived runs.
 pub fn without_l38_hunk_body_faces(
