@@ -109,7 +109,7 @@
     in
     {
       devShells.${system}.default = pkgs.mkShell {
-        packages = with pkgs; [ cargo rustc mruby pkg-config ] ++ runtimeLibs;
+        packages = with pkgs; [ cargo rustc clippy mruby pkg-config ] ++ runtimeLibs;
         MRUBY_PREFIX = "${pkgs.mruby}";
         LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath runtimeLibs;
       };

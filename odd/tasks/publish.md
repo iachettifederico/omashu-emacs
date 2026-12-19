@@ -65,3 +65,7 @@ published (flake package/app/overlay/module, README install recipe plus agent ch
   'usage: omashu-emacs'` is invalid YAML (`: ` in a plain scalar; actionlint syntax-check). Also both binaries exit
   1 after printing usage, which pipefail would fail. The smoke step is now a block scalar that checks the usage text;
   actionlint exits 0 and the step passes under `bash -eo pipefail` against local builds.
+- L11 (parent, 2026-12-19): CI clippy failed (exit 101): the flake devShell had cargo and rustc but no clippy, so
+  `nix develop --command cargo clippy` had no clippy of its own. Added `clippy` to the devShell; the exact CI command
+  now exits 0 locally (clippy 0.1.99 from the pinned nixpkgs). The devShell change does not alter the package
+  derivation, so the Cachix build stays valid.
